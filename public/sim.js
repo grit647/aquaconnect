@@ -83,6 +83,7 @@
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (b.dataset.act === 'pump') { if (state.pond === 'canal') { toast('คลองเป็นแหล่งน้ำธรรมชาติ — เลือก ② บ่อพัก หรือ ③ บ่อเลี้ยง แล้วกดสูบน้ำ'); return; } openPump(state.pond); return; }
     if (b.dataset.act === 'feed') { renderFeedBox(); $('feedBox').hidden = false; return; }
+    if (b.dataset.act === 'tray') { openTrayBox(); return; }
     if (b.dataset.act === 'lime') { renderChemBox(); $('chemBox').hidden = false; return; }
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
@@ -321,6 +322,7 @@
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
     const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '03' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
+    if (c && c.equip) ensureTrayNos(c);
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
     for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
@@ -877,13 +879,36 @@
     if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0);
   }, 500);
   // ===== ยอ (ถาดเช็คอาหาร): ยกดูจำนวนเม็ดอาหารที่ตกลงยอ =====
-  function trayDraw(e) {
-    const cv = $('trayPic'), g = cv.getContext('2d'), W = cv.width, H = cv.height, n = Math.round(e.pel || 0), R = 62, cx = W / 2, cy = H / 2;
+  function ensureTrayNos(c) { if (!c || !c.equip) return; let mx = 0; c.equip.forEach((e) => { if (e.type === 'tray' && e.no > mx) mx = e.no; }); c.equip.forEach((e) => { if (e.type === 'tray' && !(e.no > 0)) e.no = ++mx; }); }   // หมายเลขยอ 1–N คงที่ตามลำดับที่วาง
+  function trayDraw(e, cvEl) {
+    const cv = cvEl || $('trayPic'), g = cv.getContext('2d'), W = cv.width, H = cv.height, n = Math.round(e.pel || 0), R = 62, cx = W / 2, cy = H / 2;
     g.clearRect(0, 0, W, H); g.fillStyle = '#12254a'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#2a323c'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#8b97a8'; g.beginPath(); g.arc(cx, cy, R - 4, 0, 7); g.stroke();
     let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) >>> 0; const rnd = () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const m = Math.min(n, 700); g.fillStyle = '#f0cf86'; for (let i = 0; i < m; i++) { const a = rnd() * 6.2832, r = (R - 8) * Math.sqrt(rnd()); g.beginPath(); g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2.1, 0, 7); g.fill(); }
     cv.hidden = false;
   }
+  // ===== เมนู "เช็คถาดอาหาร": เลือกยอ 1–N แล้วยกดูเม็ดอาหาร (ยอแต่ละอันมีเสาธงเลขกำกับในบ่อ) =====
+  let traySel = null;
+  function openTrayBox() { const c = state.cfg; if (!c) { toast('เริ่มเกมก่อนนะครับ'); return; } ensureEquip(); ensureTrayNos(c); $('trayBox').hidden = false; renderTrayBox(); }
+  function renderTrayBox() {
+    const c = state.cfg, body = $('trayBoxBody'); body.textContent = ''; const trays = (c.equip || []).filter((e) => e.type === 'tray').sort((a, b) => a.no - b.no);
+    if (!trays.length) { body.innerHTML = '<div class="muted">ยังไม่มียอในบ่อ — วางที่ คลัง → อาหาร → ถาดเช็คอาหาร (ยอ) (วางได้สูงสุด ' + EQ_KINDS.tray.max + ' อัน)</div>'; if (window.__p3SelectEq) window.__p3SelectEq(null); return; }
+    if (!trays.find((e) => e.id === traySel)) traySel = trays[0].id;
+    const info = document.createElement('div'); info.className = 'muted tiny'; info.textContent = 'ยอที่วางไว้ทั้งหมด ' + trays.length + ' อัน — แต่ละอันมีเสาธงเลขกำกับอยู่ในบ่อ แตะเลือกยอที่จะตรวจ'; body.appendChild(info);
+    const list = document.createElement('div'); list.className = 'tray-list'; trays.forEach((e) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (e.id === traySel ? ' on' : ''); const n = Math.round(e.pel || 0); b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = 'ยอ ' + e.no; b.querySelector('small').textContent = n < 1 ? 'ว่าง' : n.toLocaleString('th-TH') + ' เม็ด'; b.addEventListener('click', () => { traySel = e.id; renderTrayBox(); }); list.appendChild(b); }); body.appendChild(list);
+    const e = trays.find((q) => q.id === traySel), det = document.createElement('div'); det.className = 'tray-det'; body.appendChild(det);
+    if (window.__pond3dCfg) window.__pond3dCfg.selEq = e.id;   // ไฮไลต์ยอที่เลือกในฉาก
+    const nm = document.createElement('b'); nm.textContent = '🔍 ยอ ' + e.no + ' (ตำแหน่ง ' + e.x.toFixed(0) + ', ' + e.z.toFixed(0) + ' ม.)'; det.appendChild(nm);
+    const sh = state.pop && window.Shrimp ? Shrimp.inspect(state.pop, e.x, e.z, 0.6).n : null; const sub = document.createElement('div'); sub.className = 'muted tiny'; sub.textContent = sh == null ? 'ปากยอกว้าง 0.9 ม. วางก้นบ่อ' : 'กุ้งอยู่รอบยอตอนนี้ ~' + sh + ' ตัว (วง 1.2 ม.) • ปากยอกว้าง 0.9 ม.'; det.appendChild(sub);
+    const lift = document.createElement('button'); lift.type = 'button'; lift.className = 'btn'; lift.textContent = '🪣 ยกยอดู'; lift.style.margin = '6px 0'; det.appendChild(lift);
+    const cv = document.createElement('canvas'); cv.width = 180; cv.height = 180; cv.hidden = true; det.appendChild(cv); const txt = document.createElement('div'); txt.className = 'muted tiny'; det.appendChild(txt);
+    const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn ghost'; clr.hidden = true; clr.textContent = '🗑️ เทอาหารทิ้ง วางยอคืน'; det.appendChild(clr);
+    lift.addEventListener('click', () => { const n = Math.round(e.pel || 0), s = feedSz(); trayDraw(e, cv); cv.hidden = false; txt.textContent = n < 1 ? 'ยกยอ ' + e.no + ': ไม่มีเม็ดอาหารเหลือในยอ' : 'ยกยอ ' + e.no + ': มีเม็ดอาหารในยอ ' + n.toLocaleString('th-TH') + ' เม็ด (~' + (n / s.ppg).toFixed(1) + ' กรัม, เบอร์ ' + s.k + ')'; clr.hidden = n < 1; log('ยกยอ ' + e.no + ' พบเม็ดอาหาร ' + n + ' เม็ด'); });
+    clr.addEventListener('click', () => { e.pel = 0; cv.hidden = true; clr.hidden = true; txt.textContent = 'เทอาหารทิ้งแล้ว วางยอ ' + e.no + ' คืนที่เดิม'; renderTrayBox(); });
+  }
+  $('trayBoxClose').addEventListener('click', () => { $('trayBox').hidden = true; if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqSel || null; });
+  $('trayBox').addEventListener('click', (ev) => { if (ev.target === $('trayBox')) { $('trayBox').hidden = true; if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqSel || null; } });
+  setInterval(() => { if (!$('trayBox').hidden && state.cfg) { const cvs = $('trayBoxBody').querySelector('canvas'); if (!cvs || cvs.hidden) renderTrayBox(); } }, 3000);   // ตัวเลขเม็ดในยอบนปุ่มอัปเดตเอง (ไม่รีเฟรชตอนกำลังดูภาพยกยอ)
   function trayUI(e) {
     $('trayPic').hidden = true; $('trayClear').hidden = true; $('trayTxt').textContent = '';
     $('trayLift').onclick = () => {
@@ -960,7 +985,7 @@
     if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
     if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
