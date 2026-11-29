@@ -156,7 +156,7 @@
     $('kvDensity').textContent = Math.round(c.stock / (c.rai * 1600)) + ' ตัว/ตร.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม. (ลึกสุด 3 ม.)';
     $('kvProvince').textContent = sel('fProvince');
     $('chipWx').textContent = sel('fProvince'); $('chipCash').textContent = '–';
-    window.__pond3dCfg = { rai: c.rai, pe: c.system === 'pe', water: state.water, shrimp: 0 };
+    window.__pond3dCfg = { rai: c.rai, pe: c.system === 'pe', water: state.water, shrimp: 0, species: c.species };
     $('setup').hidden = true;
     refreshSim();
   }
@@ -292,7 +292,7 @@
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(2) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
@@ -433,7 +433,7 @@
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
     { cat: 'air', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
-    { cat: 'air', img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ', on: false },
+    { cat: 'air', img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
     { cat: 'pump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ยังไม่เปิดใช้ในเกม (ระบบถ่ายน้ำออกอยู่ในแผน)', on: false },
@@ -441,13 +441,15 @@
     { cat: 'feed', img: 'eq-autofeeder.png', name: 'เครื่องให้อาหารอัตโนมัติ', d: 'ถังอาหารพร้อมจานสาดอาหาร ตั้งเวลาให้อาหารเองได้', s: 'ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'feed', img: 'eq-feedtray.png', name: 'ถาดเช็คอาหาร (ยอ)', d: 'วางก้นบ่อ ดูว่ากุ้งกินอาหารหมดไหม ใช้ปรับปริมาณอาหาร', s: 'แสดงในบ่อ 4 จุด เมื่อปล่อยกุ้งแล้ว', on: true },
     { cat: 'feed', img: 'eq-platform.png', name: 'แท่นให้อาหาร + สะพาน', d: 'แท่นยื่นจากคันบ่อ ใช้เดินไปให้อาหาร/เก็บตัวอย่าง', s: 'แสดงในบ่อฝั่งขวา', on: true },
-    { cat: 'feed', img: 'eq-bridge.png', name: 'สะพานให้อาหารแบบยาว', d: 'สะพานเหล็กตะแกรงพาดยาวกลางบ่อ', s: 'ภาพกำลังสร้าง', on: false },
+    { cat: 'feed', img: 'eq-bridge.png', name: 'สะพานให้อาหารแบบยาว', d: 'สะพานเหล็กตะแกรงพาดยาวกลางบ่อ', s: 'สะพานเหล็กตะแกรงพาดยาว • ยังไม่เปิดใช้ในเกม (ตอนนี้ใช้สะพานของแท่นให้อาหาร)', on: false },
     { cat: 'pond', img: 'eq-drain.png', name: 'ท่อระบายกลางบ่อ', d: 'ท่อระบายน้ำ/เลนที่จุดลึกสุดกลางบ่อ', s: 'แสดงกลางบ่อ', on: true },
     { cat: 'pond', img: 'eq-inlet-pipe.png', name: 'ท่อน้ำเข้า', d: 'ท่อเหล็กพาดข้ามคันเทน้ำลงบ่อ น้ำไหลลงเมื่อกำลังสูบเข้าบ่อเลี้ยง', s: 'แสดงมุมซ้ายบน', on: true },
     { cat: 'pond', img: 'eq-tank.png', name: 'ถังกลมสีฟ้า', d: 'ถังพักน้ำ/ถังเก็บ ริมคันบ่อ', s: 'ตกแต่ง (ยังไม่มีหน้าที่ในเกม)', on: true },
     { cat: 'shrimp', img: 'shrimp-top.png', name: 'กุ้งขาวแวนนาไม', d: 'กุ้งหลักของเกม เลี้ยงบ่อดิน/ผ้า PE ความเค็ม 0–30 ppt', s: 'แสดงในบ่อเมื่อปล่อยกุ้ง', on: true },
-    { cat: 'shrimp', img: 'shrimp-tiger-top.png', name: 'กุ้งกุลาดำ', d: 'ตัวเลือกรูปแบบการเลี้ยง', s: 'ภาพกำลังสร้าง', on: false },
-    { cat: 'shrimp', img: 'shrimp-giant-prawn-top.png', name: 'กุ้งก้ามกราม', d: 'เลี้ยงผสมกับกุ้งขาวในบ่อดิน ความเค็ม 0 ขนาด 3–5 ไร่', s: 'ภาพกำลังสร้าง', on: false },
+    { cat: 'shrimp', img: 'shrimp-tiger-top.png', name: 'กุ้งกุลาดำ', d: 'ตัวเลือกรูปแบบการเลี้ยง ลำตัวลายแถบสีเข้ม', s: 'แสดงในบ่อเมื่อเลือกเลี้ยงกุลาดำและปล่อยกุ้ง', on: true },
+    { cat: 'shrimp', img: 'shrimp-giant-prawn-top.png', name: 'กุ้งก้ามกราม', d: 'เลี้ยงผสมกับกุ้งขาวในบ่อดิน ความเค็ม 0 ขนาด 3–5 ไร่', s: 'แสดงในบ่อเมื่อเลือกกุ้งขาวผสมก้ามกรามและปล่อยกุ้ง (สัดส่วนภาพ ขาว 2 : ก้ามกราม 1 — สัดส่วนจริงรอกำหนด)', on: true },
+    { cat: 'shrimp', img: 'shrimp-side.png', name: 'กุ้งขาว (มุมข้าง)', d: 'ภาพมุมข้างสำหรับหน้าจอสถานะกุ้ง/ตรวจสุขภาพ', s: 'ยังไม่เปิดใช้ในเกม', on: false },
+    { cat: 'shrimp', img: 'pl-cluster.png', name: 'ลูกกุ้ง (PL) เป็นกลุ่ม', d: 'ภาพสำหรับขั้นตอนปล่อยลูกกุ้ง', s: 'ยังไม่เปิดใช้ในเกม', on: false },
   ];
   let catSel = 'all';
   function renderCatalog() {

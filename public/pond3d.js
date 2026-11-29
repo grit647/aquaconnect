@@ -42,8 +42,8 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping }; }
-  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0);
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei' }; }
+  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species;
   function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
   function mkMat(m) { S.clipped.push(m); return m; }
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
@@ -78,7 +78,7 @@
     if (S) { disposeObj(S.scene); S = null; }
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), shrimpDecal: null, wprim: null, wdec: null };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), decalSets: [], wprim: null, wdec: null };
     group.add(S.prim, S.decals);
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 70, 40); scene.add(sun);
@@ -153,7 +153,12 @@
       const N = 420; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
       while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.93) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
-      S.shrimpDecal = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5 * 479 / 512).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img('shrimp-top.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), N); group.add(S.shrimpDecal);
+      const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
+      const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
+        const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids }); };
+      const all = Array.from({ length: N }, (_, i) => i);
+      if (cfg.species === 'mix') { mk('vannamei', all.filter((i) => i % 3 !== 0)); mk('prawn', all.filter((i) => i % 3 === 0)); }
+      else mk(cfg.species === 'blacktiger' ? 'blacktiger' : 'vannamei', all);
     }
     staticKey = keyOf(cfg);
     view.x = -L / 6; view.z = 0; view.yaw = Math.PI / 2; view.pitch = -0.15;
@@ -214,7 +219,7 @@
     S.scene.fog = under ? new THREE.FogExp2(0x0e4a6b, 0.075) : null;
     const top = mode === 'top'; S.prim.visible = !top; S.decals.visible = top;
     if (S.wprim) { S.wprim.visible = !top; S.wdec.visible = top; }
-    if (S.shrimp) { S.shrimp.visible = !top; S.shrimpDecal.visible = top; }
+    if (S.shrimp) { S.shrimp.visible = !top; S.decalSets.forEach((d) => { d.mesh.visible = top; }); }
     S.group.scale.y = sec ? Math.max(4, Math.round(L / 12)) : 1;
   }
 
@@ -253,9 +258,11 @@
         S.dummy.scale.setScalar(mode === 'explore' ? 0.25 : 1); S.dummy.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy.updateMatrix(); S.shrimp.setMatrixAt(i, S.dummy.matrix);
       }
       S.shrimp.instanceMatrix.needsUpdate = true;
-      if (mode === 'top' && S.shrimpDecal) {
-        for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.15, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy2.updateMatrix(); S.shrimpDecal.setMatrixAt(i, S.dummy2.matrix); }
-        S.shrimpDecal.instanceMatrix.needsUpdate = true;
+      if (mode === 'top' && S.decalSets.length) {
+        S.decalSets.forEach((set) => {
+          set.ids.forEach((id, k) => { const s = S.sp[id]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.15, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
+          set.mesh.instanceMatrix.needsUpdate = true;
+        });
       }
     }
     if (mode === 'explore') {
