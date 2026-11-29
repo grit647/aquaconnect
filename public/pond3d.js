@@ -45,6 +45,41 @@
   function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null }; }
   const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0].join(':')).join('|') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
+  // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
+  const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
+  const isPump = (t) => !!EQV[t];
+  function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
+    const cf = S.cfg;
+    if (key === 'canal') {
+      let bd = 1e9, q = null; F.canalPts.forEach((p) => { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; q = p; } });
+      const inside = bd < F.cw / 2, k = inside ? 0 : (bd - F.cw / 2) / bd; return { x: x + (q.x - x) * (1 - k), z: z + (q.z - z) * (1 - k), d: inside ? 0 : bd - F.cw / 2, inside, y: -0.9 };
+    }
+    if (key === 'culture') {
+      const yw = -MAXD + cf.water, n = nrm(x, z), nw = waterN(yw), inside = cf.water > 0.01 && n < nw, k = n > 1e-6 ? nw / n : 1;
+      const ex = x * k, ez = z * k; return { x: ex, z: ez, d: inside ? 0 : Math.hypot(x - ex, z - ez), inside, y: yw };
+    }
+    const bs = key === 'reservoir' ? F.res : F.waste, lv = key === 'reservoir' ? cf.resLevel : cf.wasteLevel, yw = -MAXD + lv, n = bs.n(x, z), nw = waterNb(bs, yw), inside = lv > 0.02 && n < nw, k = n > 1e-6 ? nw / n : 1;
+    const ex = bs.cx + (x - bs.cx) * k, ez = bs.cz + (z - bs.cz) * k; return { x: ex, z: ez, d: inside ? 0 : Math.hypot(x - ex, z - ez), inside, y: yw };
+  }
+  function groundY(x, z) { return Math.max(-0.5, farmSample(x, z).h); }
+  function linkGeom(e) {
+    if (!S) return { ok: false, reason: 'เปิดหน้า 3 มิติก่อน' };
+    const cn = { canal: 'คลอง', reservoir: 'บ่อพัก', culture: 'บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
+    if (e.type === 'subpump') {
+      const dst = e.dst || 'waste', c = edgeOf('culture', e.x, e.z), d = edgeOf(dst, e.x, e.z);
+      if (!c.inside) return { ok: false, reason: 'ปั๊มแช่ต้องอยู่ในน้ำของบ่อเลี้ยงถึงจะทำงานได้' };
+      if (d.d > 70) return { ok: false, reason: 'สายส่งไป' + cn[dst] + ' ไม่ถึง (ห่าง ' + Math.round(d.d) + ' ม. เกิน 70 ม.)' };
+      return { ok: true, ps: { x: e.x, z: e.z, y: c.y }, pm: { x: e.x, z: e.z, y: c.y + 0.5 }, pd: { x: d.x, z: d.z, y: d.y + 0.15 }, dDst: d.d };
+    }
+    const src = e.src || 'canal', dst = e.dst || 'reservoir';
+    if (src === dst) return { ok: false, reason: 'ต้นทางกับปลายทางต้องเป็นคนละแหล่ง' };
+    const s0 = edgeOf(src, e.x, e.z), d0 = edgeOf(dst, e.x, e.z), y0 = groundY(e.x, e.z) + 0.6;
+    if (['canal', 'reservoir', 'culture', 'waste'].some((k) => edgeOf(k, e.x, e.z).inside)) return { ok: false, reason: 'ปั๊มชนิดนี้ห้ามวางในน้ำ ให้วางบนคันบ่อ/ริมคลอง' };
+    if (s0.d > 12) return { ok: false, reason: 'ท่อดูดไม่ถึง: เครื่องอยู่ห่าง' + cn[src] + ' ' + Math.round(s0.d) + ' ม. (ต้องไม่เกิน 12 ม.) — ย้ายเครื่องเข้าไปใกล้ขึ้น' };
+    if (d0.d > 35) return { ok: false, reason: 'ท่อส่งไม่ถึง: เครื่องอยู่ห่าง' + cn[dst] + ' ' + Math.round(d0.d) + ' ม. (ต้องไม่เกิน 35 ม.)' };
+    return { ok: true, ps: { x: s0.x, z: s0.z, y: s0.y + 0.15 }, pm: { x: e.x, z: e.z, y: y0 }, pd: { x: d0.x, z: d0.z, y: d0.y + 0.15 }, dSrc: s0.d, dDst: d0.d };
+  }
+  window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   const _lampTex = {};
   function lampMat(on) {
     const k = on ? 'on' : 'off';
@@ -365,6 +400,23 @@
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
+    // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
+    S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
+    (cfg.equip || []).forEach((e) => {
+      const v = EQV[e.type]; if (!v) return;
+      const ground = e.type !== 'subpump', gy = ground ? groundY(e.x, e.z) : yw + 0.05;
+      if (!ground && !has) return;
+      wg.add(pumpSprite(v[0], e.x, gy, e.z, v[1], v[2]));
+      const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
+      const gm = linkGeom(e); if (!gm.ok) return;
+      const mk = (a, b, key) => {
+        const pa = new THREE.Vector3(a.x, a.y, a.z), pb = new THREE.Vector3(b.x, b.y, b.z); wg.add(flowPipe(pa, pb, 0.28, 'eq:' + e.id));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.7, 10), new THREE.MeshBasicMaterial({ color: 0x2ad4ff })); const mid = pa.clone().add(pb).multiplyScalar(0.5); cone.position.copy(mid);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
+      };
+      if (e.type === 'subpump') mk(gm.pm, gm.pd); else { mk(gm.ps, gm.pm); mk(gm.pm, gm.pd); }
+    });
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
     if (cfg.pumping && window.PondFX) {
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
@@ -470,7 +522,7 @@
       else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== eqSig(S.cfg)) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
-    S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = time; p.mat.uniforms.uOn.value = (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
+    S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = time; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
     S.fx.forEach((f) => f.update(time));
@@ -548,9 +600,12 @@
   window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; };
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
-    tapRay.setFromCamera(ptrNdc(e), R.camera); const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3();
+    tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && (me.type === 'pump_e' || me.type === 'pump_d');
+    const yw = ground ? 0.4 : -MAXD + S.cfg.water, pt = new THREE.Vector3();
     if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
-    let x = pt.x, z = pt.z; const n = nrm(x, z), lim = 0.86 * Math.min(1, waterN(yw)); if (n > lim) { x *= lim / n; z *= lim / n; }
+    let x = pt.x, z = pt.z;
+    if (ground) { x = Math.max(F.x0 + 6, Math.min(F.x1 - 6, x)); z = Math.max(F.z0 + 6, Math.min(F.z1 - 6, z)); }
+    else { const n = nrm(x, z), lim = 0.86 * Math.min(1, waterN(yw)); if (n > lim) { x *= lim / n; z *= lim / n; } }
     if (window.__onEquipMove) window.__onEquipMove(moveId, x, z); window.__p3Refresh();
   }
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -566,7 +621,7 @@
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointermove', (e) => {
     const prev = ptrs.get(e.pointerId); if (!prev) return;
-    if (mode === 'top' && moveId && S.hasWater) { moveTo(e); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
+    if (mode === 'top' && moveId) { moveTo(e); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
     if (mode === 'top') {
       if (ptrs.size >= 2) {   // บีบนิ้วซูม
         const other = Array.from(ptrs.entries()).find(([id]) => id !== e.pointerId)[1];
