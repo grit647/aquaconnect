@@ -466,7 +466,8 @@
     log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + Math.round(n / (c.rai * 1600)) + ' ตัว/ตร.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   function shrimpTick(dt) {
-    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) return; const pop = state.pop; if (!pop || state.water < 0.05 || !c.bio) return;
+    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) return; const pop = state.pop; if (!pop) return; window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
+    if (state.water < 0.05 || !c.bio) return;
     if (!(dt > 0) && !(state.speed > 0)) return; const nS = pop.slices, now = state.simSec; let ran = 0;
     while (ran < 2) {
       const k = pop.cursor % nS, last = pop.lastT[k], dts = Math.min(7200, now - last); if (dts < 120) break;
@@ -1035,7 +1036,7 @@
   let lastT = performance.now();
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
-    if (!state.started || !state.speed) return;
+    if (!state.started) return; if (!state.speed) { shrimpTick(0); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
     const dt = dtReal * state.speed; state.simSec += dt; pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
