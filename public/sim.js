@@ -101,6 +101,8 @@
     if (tc) root.setProperty('--p3top', (tc.offsetTop + tc.offsetHeight + 8) + 'px');
   };
   window.addEventListener('resize', fitUi); setInterval(fitUi, 700); setTimeout(fitUi, 50);
+  // ซ่อนปุ่มหน้าเล่นเกมตอนอยู่หน้าเริ่มเกม (การ์ดตั้งค่า)
+  (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => st.classList.toggle('in-setup', !su.hidden); sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
   $('fsBtn').addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
