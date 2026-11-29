@@ -395,3 +395,5 @@ body {
 .boat-map b { position: absolute; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; font-size: .8em; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
 .boat-map b.on { background: rgba(34, 211, 238, .25); border-color: var(--neon); color: var(--neon); }
 .boat-map .bm-a { left: 38px; bottom: 0; } .boat-map .bm-c { left: 38px; top: 0; } .boat-map .bm-b { right: 0; top: 22px; } .boat-map .bm-d { left: 0; top: 22px; }
+
+.br-tip { color: var(--muted); font-size: .76em; line-height: 1.35; margin-top: 3px; }

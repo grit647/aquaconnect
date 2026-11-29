@@ -521,10 +521,12 @@
         const df = F.feed[n] * (1 - Math.exp(-h / (6 * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
+        F.decomp = (F.decomp || 0) + bk * 0.5 + kg;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
       }
       move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); const kw = Math.exp(-h / (60 * 86400)); for (let n = 0; n < N; n++) F.pW[n] *= kw;   // ตะกอนปูนละลายช้ามากที่พื้น
     }
   }
+  window.__p3TakeDecomp = () => { const F = FS; if (!F) return 0; const v = F.decomp || 0; F.decomp = 0; return v; };
   window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } let wh = 0; for (let n = 0; n < F.N; n++) wh += F.pW[n] + F.pLm[n]; return { whiteG: wh, brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
 
   // ===== ก้อนสารที่ปล่อยจากถัง กระจายตามกระแสน้ำ (ปริมาณต่อเซลล์ ผสมไปกับกระแสผิวน้ำ + การแพร่แบบปั่นป่วน D ≈ 0.08 ม.²/วินาที) =====

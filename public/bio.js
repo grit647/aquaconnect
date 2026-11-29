@@ -1,0 +1,185 @@
+// แกนจำลองชีวภาพของบ่อกุ้ง (AquaConnect /sim) — อากาศจริง, ออกซิเจน (DO), แพลงก์ตอน, แบคทีเรีย, สัตว์หน้าดิน, ไนโตรเจน
+// เขียนเป็นฟังก์ชันล้วน (ไม่แตะหน้าเว็บ) เพื่อเทสต์ด้วย node ได้: node server/bioTest.js
+// ค่าคงที่ส่วนใหญ่เป็น "ค่าประมาณจากเอกสารทั่วไป" — ปรับด้วยข้อมูลจริงทีหลังได้ (ดู CLAUDE.md หัวข้อระบบชีวภาพ)
+// หน่วยภายใน: ความเข้มข้นในน้ำ มก./ล. (มก.C/ล. สำหรับสิ่งมีชีวิต) • ก้นบ่อ ก.C/ตร.ม. • สัตว์หน้าดิน ตัว/ตร.ม. • เวลา: ชั่วโมงในฟังก์ชัน step
+(function (root) {
+  'use strict';
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const q10 = (T, T0, q) => Math.pow(q || 2, (T - T0) / 10);
+  const O2C = 2.67;   // มก.O₂ ต่อ มก.C ที่ถูกออกซิไดซ์/สร้างขึ้น (32/12)
+
+  // ---------- ตัวช่วยฟิสิกส์/เคมี ----------
+  function DOsat(T, S) {   // ออกซิเจนอิ่มตัว มก./ล. (APHA 1992 / Weiss 1970) T °C, S ppt (คลอรินิตี้ ≈ S/1.80655)
+    const Tk = T + 273.15, Cl = S / 1.80655;
+    let ln = -139.34411 + 1.575701e5 / Tk - 6.642308e7 / (Tk * Tk) + 1.2438e10 / (Tk * Tk * Tk) - 8.621949e11 / (Tk * Tk * Tk * Tk);
+    ln -= Cl * (3.1929e-2 - 19.428 / Tk + 3.8673e3 / (Tk * Tk));
+    return Math.exp(ln);
+  }
+  const nh3Frac = (pH, T) => 1 / (1 + Math.pow(10, 0.09018 + 2729.92 / (T + 273.15) - pH));   // สัดส่วน NH₃ (ไม่แตกตัว) ใน TAN
+
+  // ---------- กลุ่มแพลงก์ตอนพืช ----------
+  // mu = อัตราโตสูงสุด /ชม. ที่อุณหภูมิเหมาะสม • Ik = แสงที่โตครึ่งหนึ่ง (µmol/ตร.ม./วินาที) • pHo = pH เหมาะสม, sl/sh = ความกว้างด้านต่ำ/สูง
+  // pgC = มวลคาร์บอนต่อเซลล์ (พิโคกรัม) แปลงเป็นเซลล์/มล. • v = ความเร็วจม ม./ชม. • fix = สัดส่วนที่ตรึงไนโตรเจนเองได้ (ไซยาโนแบคทีเรีย)
+  const PHY = {
+    dia: { name: 'ไดอะตอม', mu: 0.090, Ik: 120, Topt: 27, Tw: 8, pHo: 8.2, sl: 0.9, sh: 0.9, pgC: 100, v: 0.020, fix: 0 },
+    grn: { name: 'สาหร่ายเขียว', mu: 0.085, Ik: 220, Topt: 30, Tw: 8, pHo: 7.65, sl: 0.6, sh: 0.8, pgC: 40, v: 0.008, fix: 0 },   // ชอบ pH 7.5–7.8
+    cya: { name: 'ไซยาโนแบคทีเรีย', mu: 0.070, Ik: 150, Topt: 32, Tw: 7, pHo: 9.0, sl: 0.7, sh: 1.5, pgC: 10, v: 0, fix: 0.35 },   // ไม่ชอบ pH ต่ำ
+    din: { name: 'ไดโนแฟลเจลเลต', mu: 0.045, Ik: 100, Topt: 28, Tw: 6, pHo: 8.0, sl: 0.7, sh: 0.7, pgC: 1000, v: 0, fix: 0 }
+  };
+  const ZOO = {
+    cop: { name: 'โคพีพอด', Imax: 0.022, K: 0.35, salLo: 3, salHi: 45, salOpt: [8, 30] },   // ชอบน้ำกร่อย-เค็ม
+    rot: { name: 'โรติเฟอร์', Imax: 0.060, K: 0.25, salLo: 0, salHi: 25, salOpt: [0, 8] }     // ชอบน้ำจืด-กร่อยอ่อน
+  };
+  const phyFpH = (g, pH) => Math.exp(-0.5 * Math.pow((pH - g.pHo) / (pH < g.pHo ? g.sl : g.sh), 2));
+  const phyFT = (g, T) => Math.exp(-Math.pow((T - g.Topt) / g.Tw, 2));
+  const salWin = (S, lo, hi, opt) => S < lo || S > hi ? 0.02 : S < opt[0] ? clamp(0.3 + 0.7 * (S - lo) / Math.max(0.1, opt[0] - lo), 0.1, 1) : S > opt[1] ? clamp(1 - 0.9 * (S - opt[1]) / Math.max(0.1, hi - opt[1]), 0.05, 1) : 1;
+
+  // ---------- สร้างสถานะ ----------
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  // น้ำธรรมชาติแบบสุ่ม (คลอง/บ่อพัก): ค่าอยู่ในช่วงที่พบจริงของน้ำผิวดินกร่อย-จืดในไทย
+  function newWater(seed, o) {
+    o = o || {}; const rng = mulberry32(seed | 0), r = () => rng(), sal = o.sal || 0, T = o.T || 28, sat = DOsat(T, sal);
+    return {
+      rs: (seed * 2654435761 >>> 0) || 1,
+      do: sat * (0.6 + 0.35 * r()), tan: 0.05 + 0.25 * r(), no2: 0.004 + 0.03 * r(), no3: 0.2 + 0.8 * r(), po4: 0.01 + 0.06 * r(), det: 0.3 + 1.2 * r(), turb: 5 + 40 * r(),
+      phy: { dia: 0.1 + 0.5 * r(), grn: 0.2 + 0.8 * r(), cya: 0.05 + 0.6 * r(), din: 0.005 + 0.05 * r() },
+      zoo: { cop: sal > 3 ? 0.01 + 0.04 * r() : 0.002, rot: 0.02 + 0.1 * r() },
+      bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
+      larv: { poly: sal > 5 ? 0.5 + 3 * r() : 0, mol: sal > 8 ? 0.5 + 4 * r() : 0 },
+      ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
+    };
+  }
+  function clone(s) { return JSON.parse(JSON.stringify(s)); }
+  // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
+  function mix(dst, src, Vd, dv, area) {
+    if (!(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
+    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
+    Object.keys(dst.phy).forEach((k) => { dst.phy[k] = L(dst.phy[k], src.phy[k]); }); Object.keys(dst.zoo).forEach((k) => { dst.zoo[k] = L(dst.zoo[k], src.zoo[k]); });
+    if (area > 0) { const dl = dv * 1000; ['poly', 'mol'].forEach((k) => { dst.ben[k] += src.larv[k] * dl * 0.3 / area; }); }
+  }
+
+  // ---------- ตัวคูณสภาพแวดล้อมของแบคทีเรีย ----------
+  const bacEnv = (T, DO, pH, sal) => q10(T, 28, 2) * (DO / (0.5 + DO)) * (1 / (1 + Math.exp(-(pH - 6.0) * 2))) * (1 / (1 + Math.exp((pH - 9.8) * 2))) * (sal > 45 ? 0.3 : 1);
+
+  // ---------- 1 ก้าวเวลา ----------
+  // ctx = { T, par, sal, pH, depth, area, aerKw, decompG, floorOrgGm2, mud, bacillus(CFU/มล.), hour, chemShock }
+  // คืน { dCt (โมล/ล.), dAlk (eq/ล.) } ให้ฝั่งเกมนำไปปรับเคมีคาร์บอเนต (หายใจ/ย่อยสลายปล่อย CO₂ • สังเคราะห์แสงดูด CO₂ • ไนตริฟิเคชันกินด่าง)
+  function step(s, c, dtSec) {
+    const n = clamp(Math.ceil(dtSec / 900), 1, 24), h = dtSec / 3600 / n, z = Math.max(0.1, c.depth), VL = c.area * z * 1000, sal = c.sal || 0;
+    const gph = dtSec > 0 ? (c.decompG || 0) / (dtSec / 3600) : 0;   // กรัมอินทรีย์วัตถุจากพื้นบ่อที่ย่อยสลาย ต่อชั่วโมง
+    const dcO2 = gph * 1.2 * 1000 / VL, dcTan = gph * 0.06 * 1000 / VL, dcPo4 = gph * 0.012 * 1000 / VL;   // มก./ล./ชม. (1 ก. อินทรีย์ใช้ O₂ ~1.2 ก., ให้ N 6%, P 1.2%)
+    let sumDCt = 0, sumDAlk = 0, aerO2 = 0, photoO2 = 0, respO2 = 0;
+    for (let it = 0; it < n; it++) {
+      const T = c.T, pH = c.pH, sat = DOsat(T, sal), fT2 = q10(T, 28, 2);
+      let Pt = 0; for (const k in s.phy) Pt += s.phy[k];
+      // แสงเฉลี่ยในคอลัมน์น้ำ (กฎเบียร์–แลมเบิร์ต): kd = พื้นฐาน + แพลงก์ตอน + ซากอินทรีย์ + ตะกอนดินขุ่น
+      const kd = 0.3 + 0.7 * Pt + 0.3 * s.det + 0.03 * s.turb, Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
+      const din = s.tan + s.no2 + s.no3, fNraw = din / (0.06 + din), fP = s.po4 / (0.01 + s.po4);
+      let respL = 0, photoL = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0;   // dAlk = มิลลิอีควิวาเลนต์/ล./ชม.
+      // ----- แพลงก์ตอนสัตว์: อัตรากินต่อหน่วยอาหาร (แพลงก์ตอนพืช + แบคทีเรียฟล็อก + ซากอินทรีย์) -----
+      const zo = {}; let grazeBw = 0, grazeDet = 0;
+      for (const k in ZOO) { const zp = ZOO[k], sf = salWin(sal, zp.salLo, zp.salHi, zp.salOpt), detPref = k === 'rot' ? 0.3 : 0.1, food = Pt + 0.5 * s.bw + detPref * s.det, per = zp.Imax * fT2 * sf / (zp.K + food), Z = s.zoo[k];
+        zo[k] = { sf, per, food, ing: per * food, detPref }; grazeBw += Z * per * 0.5 * s.bw; grazeDet += Z * per * detPref * s.det; }
+      // ----- แพลงก์ตอนพืช -----
+      const dPhy = {}; let botIn = 0;
+      for (const k in PHY) {
+        const g = PHY[k], P = s.phy[k], fpH = phyFpH(g, pH), fN = g.fix ? Math.max(fNraw, g.fix) : fNraw, fL = Iavg / (g.Ik + Iavg);
+        const gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, resp = 0.006 * fT2, mort = 0.004 + 0.03 * Math.pow(1 - fpH, 2) * (fpH < 0.4 ? 1 : 0.2), sink = g.v / z;
+        let graz = 0; for (const zk in ZOO) graz += s.zoo[zk] * zo[zk].per * (zk === 'cop' && k === 'cya' ? 0.2 : 1);
+        dPhy[k] = P * (gross - resp - mort - sink - graz); photoL += gross * P * O2C; respL += resp * P * O2C; botIn += sink * P * z;
+        const upN = gross * P / 5.7 * (1 - g.fix * (1 - fN)), frT = s.tan / Math.max(1e-9, din), no3Share = s.no3 / Math.max(1e-9, s.no3 + s.no2);
+        dTan += -upN * frT + resp * P / 5.7 * 0.7; dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
+        dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
+      }
+      // ----- แพลงก์ตอนสัตว์: โต/ตาย -----
+      const dZoo = {};
+      for (const k in ZOO) { const Zc = s.zoo[k], z0 = zo[k], mort = 0.004 + (s.do < 1.5 ? 0.1 * (1.5 - s.do) / 1.5 : 0) + 0.02 * (1 - z0.sf);
+        dZoo[k] = Zc * (0.3 * z0.ing - 0.005 * fT2 - mort); dDet += Zc * (0.35 * z0.ing + mort); respL += Zc * (0.005 * fT2 + 0.2 * z0.ing) * O2C; dTan += Zc * (0.005 * fT2 + 0.2 * z0.ing) / 5.7; }
+      dDet -= grazeDet;
+      // ----- แบคทีเรียแบบฟล็อกในน้ำ (3 ส่วน: ที่อยู่อาศัย = พื้นผิวฟล็อก/ซากอินทรีย์/แพลงก์ตอน • อาหาร = ซากอินทรีย์ • สภาพแวดล้อม = อุณหภูมิ pH ออกซิเจน ความเค็ม) -----
+      const boost = 1 + 1.5 * (c.bacillus || 0) / ((c.bacillus || 0) + 2e5), envW = bacEnv(T, s.do, pH, sal), hab = 0.5 + 3 * s.det + 1.5 * Pt + 0.03 * s.turb;
+      let dBw, dAob, dNob;
+      { const S = s.det, mu0 = 0.30 * S / (2 + S) * envW * Math.max(0, 1 - s.bw / hab); let q = mu0 * s.bw / 0.35 * boost, mu = mu0 * s.bw; const sc = q * h > 0 ? Math.min(1, 0.5 * (s.det + 1e-9) / (q * h)) : 1; q *= sc; mu *= sc;
+        dBw = mu - 0.01 * s.bw - grazeBw; dDet += -q + 0.004 * s.bw; respL += (q - mu + 0.006 * s.bw) * O2C; dTan += q / 8 - mu / 5; dPo4 += q / 100 - mu / 40; }
+      // ----- แบคทีเรียก้นบ่อ (ไบโอฟิล์มบนพื้น) ย่อยตะกอนอินทรีย์ที่สะสม — หน่วย ก.C/ตร.ม. -----
+      let dBot = 0, dBb = 0, botResp = 0, botTan = 0;
+      { const S = s.bot.org, habB = 1 + 0.06 * (c.mud == null ? 15 : c.mud), mu = 0.012 * S / (8 + S) * envW * Math.max(0, 1 - s.bot.bb / habB); let q = (mu * s.bot.bb) / 0.35 * boost + 0.0006 * S * envW * fT2; q = Math.min(q, S / Math.max(h, 1e-6) * 0.5);
+        dBb = mu * s.bot.bb - 0.008 * s.bot.bb; dBot -= q; botResp = (q - mu * s.bot.bb) * O2C; botTan = q / 8 - mu * s.bot.bb / 5; }
+      // ----- ไนตริฟิเคชัน (แอมโมเนีย→ไนไตรท์→ไนเตรต) ต้องออกซิเจน กินด่าง เริ่มจากเชื้อน้อยแล้วค่อยๆ เพิ่ม (ใช้เวลาเป็นวัน) -----
+      const envN = q10(T, 28, 2.2) * (s.do / (1.0 + s.do)) * (1 / (1 + Math.exp(-(pH - 6.8) * 2.5))) * (1 / (1 + Math.exp((pH - 9.4) * 2))) * (sal > 35 ? 0.5 : 1), habN = 0.05 + 0.15 * s.det + 0.1 * Pt + 0.1 / z;
+      const crowd = Math.max(0, 1 - (s.aob + s.nob) / (2 * habN)), muA = 0.035 * envN * s.tan / (0.5 + s.tan) * crowd, muN = 0.035 * envN * s.no2 / (0.15 + s.no2) * crowd;
+      const oxA = muA * s.aob / 0.10, oxN = muN * s.nob / 0.05;   // มก.N/ล./ชม. (ผลผลิตเชื้อ AOB 0.10, NOB 0.05 มก.C/มก.N)
+      dTan -= oxA; dNo2 += oxA - oxN; dNo3 += oxN; dAlk -= 2 * oxA / 14; dAob = muA * s.aob - 0.003 * s.aob; dNob = muN * s.nob - 0.003 * s.nob;
+      const nitO2 = 3.43 * oxA + 1.14 * oxN;
+      // ----- วิบริโอ (ต้องมีความเค็ม ชอบอุ่น กินซากอินทรีย์ ถูกบาซิลลัสแย่งที่) -----
+      { const fS = clamp((sal - 2) / 10, 0, 1), fTv = Math.exp(-Math.pow((T - 33) / 6, 2)), K = 2e5 / (1 + (c.bacillus || 0) / 5e5), mu = 0.35 * fTv * fS * s.det / (0.5 + s.det) * (s.do > 1 ? 1 : 1.3);
+        s.vib = Math.max(0, s.vib + s.vib * (mu * Math.max(0, 1 - s.vib / K) - 0.12 * (1 - 0.7 * fS)) * h); s.ems = Math.max(0, s.ems + s.ems * (0.2 * fS * fTv * Math.max(0, 1 - s.vib / K) - 0.18) * h); }
+      // ----- สัตว์หน้าดิน (ต่อ ตร.ม.) -----
+      let benResp = 0, benTan = 0, benFeed = 0;
+      { const food = s.bot.org + 0.45 * (c.floorOrgGm2 || 0), lowDO = s.do < 2 ? clamp((2 - s.do) / 2, 0, 1) : 0, hr = c.hour == null ? 12 : c.hour, night = hr >= 18 || hr < 6 ? 1 : 0.2;
+        const spec = {
+          poly: { mgC: 5, r: 0.0050, K: 3000, d: 0.0015, fs: salWin(sal, 5, 45, [12, 32]), fpH: 1 / (1 + Math.exp((pH - 9.3) * 3)) },
+          mol: { mgC: 8, r: 0.0020, K: 1500, d: 0.0015, fs: salWin(sal, 8, 45, [15, 32]), fpH: 1 / (1 + Math.exp((pH - 9.2) * 3)) },
+          chi: { mgC: 1.2, r: 0.0060, K: 8000, d: 0.0015, fs: sal < 8 ? 1 : clamp(1 - (sal - 8) / 8, 0.02, 1), fpH: 1 / (1 + Math.exp((pH - 9.3) * 3)) }
+        };
+        for (const k in spec) { const sp = spec[k], N = s.ben[k], Kf = sp.K * food / (food + 10), fenv = sp.fs * sp.fpH * (1 - lowDO);
+          const dN = N * (sp.r * fenv * Math.max(0, 1 - N / Math.max(1, Kf)) - sp.d - 0.05 * lowDO - 0.02 * (1 - sp.fs) - 0.05 * (1 - sp.fpH)); s.ben[k] = Math.max(0, N + dN * h);
+          benResp += s.ben[k] * sp.mgC * 0.002 * O2C / 1000; const ing = s.ben[k] * sp.mgC * 0.01 / 1000; benFeed += ing; benTan += ing * 0.2 / 5; }
+        // หนอนแดง/แมลง: แม่แมลงมาวางไข่เอง (สุ่ม) — เฉพาะน้ำจืด-กร่อยอ่อน, pH ไม่สูงเกิน, ไม่มีปูนช็อก/สารเคมีตกค้าง, ออกซิเจนพอ, ช่วงเย็น-กลางคืน, เครื่องตีน้ำรบกวน
+        const lay = (sal < 8 ? 1 : clamp(1 - (sal - 8) / 8, 0, 1)) * (1 / (1 + Math.exp((pH - 9.3) * 3))) * (1 - clamp(s.chemMem, 0, 1)) * (s.do > 3 ? 1 : 0.2) * night * (c.aerKw > 0 ? 0.4 : 1) * clamp(food / (food + 5), 0, 1);
+        s.rs = (Math.imul(s.rs, 1664525) + 1013904223) >>> 0; const u = s.rs / 4294967296;
+        if (u < lay * 0.35 * h) { s.rs = (Math.imul(s.rs, 1664525) + 1013904223) >>> 0; s.ben.chi += 5 + 40 * (s.rs / 4294967296); } }
+      // ----- ซากอินทรีย์ตกตะกอนลงก้นบ่อ + สารเคมี/ปูนช็อกจำ 3 วัน + ตะกอนดินขุ่นตกตะกอน -----
+      const ks = 0.012; dDet -= s.det * ks; dBot += s.det * ks * z + botIn - benFeed * 0.5;
+      s.chemMem = Math.min(1, Math.max(0, s.chemMem - h / 72) + ((c.chemShock || pH > 10) ? 1 : 0) * Math.min(1, h)); s.turb *= Math.exp(-h / 72);
+      s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
+      // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
+      const reaer = 0.03 / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
+      const o2use = respL + benResp / z + botResp / z + dcO2 + nitO2;
+      dTan += botTan / z + benTan / z + dcTan; dPo4 += dcPo4; dAlk += dcTan / 14;
+      const vol = 0.03 * nh3Frac(pH, T) / z * s.tan; dTan -= vol; dAlk -= vol / 14;   // แอมโมเนียระเหยเป็น NH₃ (มากเมื่อ pH สูง)
+      for (const k in PHY) s.phy[k] = Math.max(1e-6, s.phy[k] + dPhy[k] * h); for (const k in ZOO) s.zoo[k] = Math.max(1e-6, s.zoo[k] + dZoo[k] * h);
+      s.bw = Math.max(1e-4, s.bw + dBw * h); s.aob = Math.max(1e-5, s.aob + dAob * h); s.nob = Math.max(1e-5, s.nob + dNob * h);
+      s.det = Math.max(0, s.det + dDet * h); s.tan = Math.max(0, s.tan + dTan * h); s.no2 = Math.max(0, s.no2 + dNo2 * h); s.no3 = Math.max(0, s.no3 + dNo3 * h);
+      s.po4 = Math.max(0, (s.po4 + dPo4 * h) * (1 - 0.003 * h));   // ฟอสเฟตจับกับตะกอนดิน
+      s.do = clamp(s.do + (photoL - o2use + reaer + aer) * h, 0, sat * 1.6);
+      // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)
+      sumDCt += (respL + benResp / z + botResp / z + dcO2 - photoL) / 32000 * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += o2use * h;
+    }
+    return { dCt: sumDCt, dAlk: sumDAlk, aerO2, photoO2, respO2 };
+  }
+
+  // ---------- ค่าสำหรับแสดงผล ----------
+  function view(s, c) {
+    const out = { do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
+    let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
+    for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
+    out.secchi = 1.7 / (0.3 + 0.7 * Pt + 0.3 * s.det + 0.03 * s.turb) * 100;
+    const T = c && c.T != null ? c.T : 28, pH = c && c.pH != null ? c.pH : 8; out.nh3 = s.tan * nh3Frac(pH, T); out.sat = DOsat(T, c && c.sal || 0); out.Pt = Pt;
+    return out;
+  }
+
+  // ---------- สภาพอากาศจริง (Open-Meteo) ----------
+  const PROV = [['กรุงเทพมหานคร', 13.75, 100.50], ['กระบี่', 8.09, 98.91], ['กาญจนบุรี', 14.02, 99.53], ['กาฬสินธุ์', 16.43, 103.51], ['กำแพงเพชร', 16.48, 99.52], ['ขอนแก่น', 16.44, 102.84], ['จันทบุรี', 12.61, 102.10], ['ฉะเชิงเทรา', 13.69, 101.07], ['ชลบุรี', 13.36, 100.98], ['ชัยนาท', 15.19, 100.13], ['ชัยภูมิ', 15.81, 102.03], ['ชุมพร', 10.49, 99.18], ['เชียงราย', 19.91, 99.83], ['เชียงใหม่', 18.79, 98.98], ['ตรัง', 7.56, 99.61], ['ตราด', 12.24, 102.52], ['ตาก', 16.88, 99.13], ['นครนายก', 14.20, 101.21], ['นครปฐม', 13.82, 100.06], ['นครพนม', 17.41, 104.78], ['นครราชสีมา', 14.97, 102.10], ['นครศรีธรรมราช', 8.43, 99.96], ['นครสวรรค์', 15.70, 100.14], ['นนทบุรี', 13.86, 100.52], ['นราธิวาส', 6.43, 101.82], ['น่าน', 18.78, 100.77], ['บึงกาฬ', 18.36, 103.65], ['บุรีรัมย์', 14.99, 103.10], ['ปทุมธานี', 14.02, 100.53], ['ประจวบคีรีขันธ์', 11.81, 99.80], ['ปราจีนบุรี', 14.05, 101.37], ['ปัตตานี', 6.87, 101.25], ['พระนครศรีอยุธยา', 14.35, 100.57], ['พะเยา', 19.17, 99.90], ['พังงา', 8.45, 98.53], ['พัทลุง', 7.62, 100.08], ['พิจิตร', 16.44, 100.35], ['พิษณุโลก', 16.82, 100.26], ['เพชรบุรี', 13.11, 99.94], ['เพชรบูรณ์', 16.42, 101.16], ['แพร่', 18.14, 100.14], ['ภูเก็ต', 7.88, 98.39], ['มหาสารคาม', 16.18, 103.30], ['มุกดาหาร', 16.54, 104.72], ['แม่ฮ่องสอน', 19.30, 97.97], ['ยโสธร', 15.79, 104.15], ['ยะลา', 6.54, 101.28], ['ร้อยเอ็ด', 16.05, 103.65], ['ระนอง', 9.96, 98.64], ['ระยอง', 12.68, 101.28], ['ราชบุรี', 13.53, 99.82], ['ลพบุรี', 14.80, 100.65], ['ลำปาง', 18.29, 99.49], ['ลำพูน', 18.57, 99.01], ['เลย', 17.49, 101.72], ['ศรีสะเกษ', 15.12, 104.32], ['สกลนคร', 17.16, 104.15], ['สงขลา', 7.19, 100.60], ['สตูล', 6.62, 100.07], ['สมุทรปราการ', 13.60, 100.60], ['สมุทรสงคราม', 13.41, 100.00], ['สมุทรสาคร', 13.55, 100.27], ['สระแก้ว', 13.82, 102.07], ['สระบุรี', 14.53, 100.91], ['สิงห์บุรี', 14.89, 100.40], ['สุโขทัย', 17.01, 99.82], ['สุพรรณบุรี', 14.47, 100.12], ['สุราษฎร์ธานี', 9.14, 99.33], ['สุรินทร์', 14.88, 103.49], ['หนองคาย', 17.88, 102.74], ['หนองบัวลำภู', 17.20, 102.44], ['อ่างทอง', 14.59, 100.45], ['อำนาจเจริญ', 15.86, 104.63], ['อุดรธานี', 17.41, 102.79], ['อุตรดิตถ์', 17.62, 100.10], ['อุทัยธานี', 15.38, 100.02], ['อุบลราชธานี', 15.24, 104.85]];
+  const provLatLon = (name) => { const p = PROV.find((x) => x[0] === name) || PROV.find((x) => x[0] === 'สมุทรสาคร'); return [p[1], p[2]]; };
+  function wxUrl(lat, lon) { return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&hourly=temperature_2m,shortwave_radiation&past_days=2&forecast_days=3&timezone=Asia%2FBangkok'; }
+  function wxParse(j) {   // ข้อมูลรายชั่วโมง 5 วัน (ย้อนหลัง 2 + พยากรณ์ 3) → { t:[120], sw:[120], at }
+    const h = j && j.hourly; if (!h || !h.temperature_2m || !h.temperature_2m.length) return null;
+    const t = h.temperature_2m.map((v) => (v == null ? null : +v)), sw = (h.shortwave_radiation || []).map((v) => (v == null ? 0 : +v)), L = Math.floor(t.length / 24) * 24; if (L < 24) return null;
+    const fix = t.slice(0, L); let last = fix.find((v) => v != null); if (last == null) return null; for (let i = 0; i < L; i++) { if (fix[i] == null) fix[i] = last; else last = fix[i]; }
+    return { t: fix.map((v) => +v.toFixed(1)), sw: sw.slice(0, L).map((v) => Math.round(v)), at: Date.now() };
+  }
+  async function wxFetch(prov) { const [la, lo] = provLatLon(prov), r = await fetch(wxUrl(la, lo)); if (!r.ok) throw new Error('wx ' + r.status); const d = wxParse(await r.json()); if (!d) throw new Error('wx parse'); d.prov = prov; return d; }
+  // อากาศ ณ เวลาในเกม: วันที่ d ในเกมวนซ้ำข้อมูล 5 วัน (d mod 5) ชั่วโมงไล่ตามนาฬิกาเกม ประมาณค่าระหว่างชั่วโมง; ไม่มีข้อมูล → ค่าจำลองรายวัน
+  function wxAt(wx, hoursSinceStart) {
+    const day = Math.floor(hoursSinceStart / 24), hr = hoursSinceStart - day * 24;
+    if (!wx || !wx.t || wx.t.length < 24) { const T = 28.5 + 4.5 * Math.cos((hr - 15) / 24 * 2 * Math.PI), sw = Math.max(0, 900 * Math.sin(Math.PI * (hr - 6) / 12)); return { T, sw, synthetic: true }; }
+    const nd = wx.t.length / 24, d = ((day % nd) + nd) % nd, i0 = Math.floor(hr), f = hr - i0, a = d * 24 + i0, b = (a + 1) % wx.t.length;
+    return { T: wx.t[a] + (wx.t[b] - wx.t[a]) * f, sw: (wx.sw[a] || 0) + ((wx.sw[b] || 0) - (wx.sw[a] || 0)) * f, synthetic: false };
+  }
+  const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
+  const waterTemp = (airT) => airT - 3;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3 °C
+
+  const Bio = { DOsat, nh3Frac, PHY, ZOO, newWater, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;
+})(typeof window !== 'undefined' ? window : globalThis);

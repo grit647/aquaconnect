@@ -1,0 +1,105 @@
+// เทสต์แกนจำลองชีวภาพ (public/bio.js) — รัน: node server/bioTest.js
+// ครอบคลุม: ออกซิเจนอิ่มตัว, วัฏจักรกลางวัน-กลางคืนของ DO/pH, เครื่องตีน้ำ, แพลงก์ตอนชอบ pH ต่างกัน, ไนตริฟิเคชัน, สัตว์หน้าดิน/หนอนแดง,
+// ผสมน้ำบ่อพัก, สภาพอากาศ (แปลงรูป/วนซ้ำ 5 วัน/อุณหภูมิน้ำ = อากาศ−3), และเครือข่ายจริง Open-Meteo (ข้ามเมื่อไม่มีเน็ต)
+const Bio = require('../public/bio.js');
+let fail = 0, pass = 0;
+const ok = (c, m) => { if (c) { pass++; console.log('✅ ' + m); } else { fail++; console.log('❌ ' + m); } };
+
+// ---- เคมีคาร์บอเนต (คัดลอกแนวเดียวกับ sim.js) ----
+const wqK = (sal, T) => { const Tk = T + 273.15, lk = -171.9065 - 0.077993 * Tk + 2839.319 / Tk + 71.595 * Math.log10(Tk); return { K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, lk + 0.0594 * sal) }; };
+const wqPH = (A, Ct, sal, T) => { const c = wqK(sal, T); let lo = 3, hi = 13.8; for (let i = 0; i < 50; i++) { const pH = (lo + hi) / 2, H = Math.pow(10, -pH), d = H * H + c.K1 * H + c.K1 * c.K2, a1 = c.K1 * H / d, a2 = c.K1 * c.K2 / d, f = Ct * (a1 + 2 * a2) + c.Kw / H - H - A; if (f > 0) hi = pH; else lo = pH; } return (lo + hi) / 2; };
+function mkPond(o) {
+  o = o || {}; const sal = o.sal || 0, A = (o.alk || 100) / 50000, H = 1e-8, c = wqK(sal, 28), d = H * H + c.K1 * H + c.K1 * c.K2, ct = A / (c.K1 * H / d + 2 * c.K1 * c.K2 / d);
+  const s = Bio.newWater(o.seed || 7, { sal, T: 28 }); if (o.mod) o.mod(s);
+  return { s, alk: A, ct, sal, depth: o.depth || 1.2, area: o.area || 2400, aerKw: o.aerKw || 0, T: o.T, log: [] };
+}
+function run(p, days, o) {
+  o = o || {}; const dt = o.dt || 300, N = Math.round(days * 86400 / dt), rec = [];
+  for (let i = 0; i < N; i++) {
+    const t = 6 + i * dt / 3600, hr = t % 24, wx = o.wx ? Bio.wxAt(o.wx, t) : Bio.wxAt(null, t), airT = o.airT != null ? o.airT : wx.T, T = o.T != null ? o.T : Bio.waterTemp(airT), par = Bio.parFromSw(o.sw != null ? o.sw : wx.sw);
+    const pH = wqPH(p.alk, p.ct, p.sal, T), ctx = { T, par, sal: p.sal, pH, depth: p.depth, area: p.area, aerKw: (o.aerNightOnly ? (hr >= 20 || hr < 6) : true) ? p.aerKw : 0, decompG: o.decompGph ? o.decompGph * dt / 3600 : 0, floorOrgGm2: o.floorOrg || 0, mud: 15, hour: hr, bacillus: o.bacillus || 0, chemShock: o.chemShock && i < o.chemShock };
+    const r = Bio.step(p.s, ctx, dt); p.alk += r.dAlk; p.ct += r.dCt;
+    // ดูดซับ CO₂ จากอากาศ τ≈2 วัน (เหมือน chemTick)
+    const k = wqK(p.sal, T), H = Math.pow(10, -pH), Cteq = 0.030 * 420e-6 * (1 + k.K1 / H + k.K1 * k.K2 / (H * H)); p.ct += (Cteq - p.ct) * (1 - Math.exp(-dt / (2 * 86400)));
+    if (i % Math.round(1800 / dt) === 0) rec.push({ t, hr, DO: p.s.do, pH, T, tan: p.s.tan, no2: p.s.no2, no3: p.s.no3, alk: p.alk * 50000, gr: p.s.phy.grn, cy: p.s.phy.cya, di: p.s.phy.dia, dn: p.s.phy.din });
+  }
+  return rec;
+}
+const finite = (s) => JSON.stringify(s, (k, v) => (typeof v === 'number' && !isFinite(v) ? 'BAD' : v)).indexOf('BAD') < 0;
+const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
+
+// 1) ออกซิเจนอิ่มตัว
+{ const a = Bio.DOsat(30, 0), b = Bio.DOsat(20, 0), c = Bio.DOsat(30, 20);
+  ok(a > 7.3 && a < 7.8, 'DO อิ่มตัวที่ 30°C น้ำจืด ≈ 7.5 (ได้ ' + a.toFixed(2) + ')'); ok(b > 8.9 && b < 9.4, 'DO อิ่มตัวที่ 20°C ≈ 9.1 (ได้ ' + b.toFixed(2) + ')'); ok(c < a - 0.5, 'น้ำเค็ม 20 ppt ละลายออกซิเจนได้น้อยลง (ได้ ' + c.toFixed(2) + ')'); }
+
+// 2) วัฏจักรกลางวัน-กลางคืน (บ่อเขียว ไม่มีเครื่องตีน้ำ) 6 วัน
+{ const p = mkPond({ seed: 3, mod: (s) => { s.phy.grn = 3; s.phy.dia = 1; s.phy.cya = 1; s.tan = 1.0; s.no3 = 1.0; s.po4 = 0.4; s.det = 1.2; s.do = 6; } }); const rec = run(p, 6);
+  ok(finite(p.s), 'ไม่มีค่า NaN/∞ หลังจำลอง 6 วัน');
+  const d5 = dayRec(rec, 5 + 0), mx = Math.max.apply(null, d5.map((r) => r.DO)), mn = Math.min.apply(null, d5.map((r) => r.DO)), pmx = Math.max.apply(null, d5.map((r) => r.pH)), pmn = Math.min.apply(null, d5.map((r) => r.pH));
+  console.log('   DO วันที่ 6: ต่ำสุด ' + mn.toFixed(2) + ' สูงสุด ' + mx.toFixed(2) + ' • pH ' + pmn.toFixed(2) + '–' + pmx.toFixed(2));
+  ok(mx - mn > 0.8, 'DO แกว่งกลางวัน-กลางคืนชัดเจน (>0.8 มก./ล.)'); ok(mn >= 0 && mx < Bio.DOsat(30, 0) * 1.6, 'DO อยู่ในช่วงที่เป็นไปได้');
+  const peakHr = d5.reduce((a, r) => (r.DO > a.DO ? r : a)).hr, minHr = d5.reduce((a, r) => (r.DO < a.DO ? r : a)).hr;
+  ok(peakHr >= 11 && peakHr <= 19, 'DO สูงสุดช่วงบ่าย (ชั่วโมงที่ ' + peakHr.toFixed(1) + ')'); ok(minHr >= 21 || minHr <= 8, 'DO ต่ำสุดช่วงดึก-เช้ามืด (ชั่วโมงที่ ' + minHr.toFixed(1) + ')');
+  ok(pmx - pmn > 0.08, 'pH ขึ้นช่วงกลางวัน ลงช่วงกลางคืน (แกว่ง ' + (pmx - pmn).toFixed(2) + ')'); }
+
+// 3) เครื่องตีน้ำ: เติม DO กลางคืน
+{ const mod = (s) => { s.phy.grn = 3; s.phy.dia = 1; s.phy.cya = 1; s.tan = 1.0; s.no3 = 1.0; s.po4 = 0.4; s.det = 1.2; s.do = 6; };
+  const a = run(mkPond({ seed: 3, mod }), 3), b = run(mkPond({ seed: 3, mod, aerKw: 6 }), 3), na = dayRec(a, 2).concat(dayRec(a, 3)), nb = dayRec(b, 2).concat(dayRec(b, 3));
+  const mnA = Math.min.apply(null, na.map((r) => r.DO)), mnB = Math.min.apply(null, nb.map((r) => r.DO)); console.log('   DO ต่ำสุด ไม่มีเครื่อง ' + mnA.toFixed(2) + ' • มีเครื่อง 6 kW ' + mnB.toFixed(2));
+  ok(mnB > mnA + 0.5, 'เครื่องตีน้ำช่วยยก DO ต่ำสุดตอนกลางคืน'); }
+
+// 4) แพลงก์ตอนชอบ pH ต่างกัน
+{ const G = Bio.PHY; const f = (g, pH) => Bio.phyFpH(g, pH);
+  ok(f(G.grn, 7.65) > f(G.cya, 7.65) * 1.5, 'pH 7.65: สาหร่ายเขียวเหมาะกว่าไซยาโนแบคทีเรียชัดเจน'); ok(f(G.cya, 9.2) > f(G.grn, 9.2) * 2, 'pH 9.2: ไซยาโนแบคทีเรียได้เปรียบสาหร่ายเขียว');
+  ok(f(G.cya, 7.0) < 0.35, 'ไซยาโนแบคทีเรียไม่ชอบ pH ต่ำ (7.0 → ' + f(G.cya, 7.0).toFixed(2) + ')'); ok(f(G.dia, 8.2) > f(G.dia, 7.0) && f(G.dia, 8.2) > f(G.dia, 9.5), 'ไดอะตอมชอบ pH ปานกลาง-ด่างอ่อน');
+  // แข่งขันกันจริงในบ่อ: ด่างสูง → ไซยาโนฯ เพิ่ม, ด่างต่ำ → เขียวชนะ
+  const mk = (alk) => mkPond({ seed: 5, alk, mod: (s) => { s.phy.grn = 0.5; s.phy.cya = 0.5; s.phy.dia = 0.1; s.phy.din = 0.01; s.tan = 0.6; s.no3 = 0.5; s.po4 = 0.08; s.det = 0.5; } });
+  const lowA = mk(40), highA = mk(250); run(lowA, 10); run(highA, 10);
+  console.log('   10 วัน: ด่างต่ำ เขียว ' + lowA.s.phy.grn.toFixed(2) + ' ไซยาโน ' + lowA.s.phy.cya.toFixed(2) + ' • ด่างสูง เขียว ' + highA.s.phy.grn.toFixed(2) + ' ไซยาโน ' + highA.s.phy.cya.toFixed(2));
+  ok(finite(lowA.s) && finite(highA.s), 'บ่อแข่งขันแพลงก์ตอนไม่ NaN'); ok(highA.s.phy.cya / highA.s.phy.grn > lowA.s.phy.cya / lowA.s.phy.grn, 'น้ำที่ pH สูงกว่า สัดส่วนไซยาโนฯ ต่อเขียวสูงกว่า'); }
+
+// 5) ไนตริฟิเคชัน: แอมโมเนีย → ไนไตรท์ → ไนเตรต + ด่างลด
+{ const p = mkPond({ seed: 9, alk: 120, mod: (s) => { s.tan = 2.5; s.no2 = 0.01; s.no3 = 0.2; s.phy = { dia: 0.02, grn: 0.02, cya: 0.02, din: 0.001 }; s.aob = 0.01; s.nob = 0.01; s.do = 6.5; s.det = 0.3; } });
+  const alk0 = p.alk * 50000, rec = run(p, 25, { dt: 600 }), maxNo2 = Math.max.apply(null, rec.map((r) => r.no2)), last = rec[rec.length - 1];
+  console.log('   TAN 2.5→' + last.tan.toFixed(2) + ' • NO2 สูงสุด ' + maxNo2.toFixed(2) + ' → ' + last.no2.toFixed(3) + ' • NO3 → ' + last.no3.toFixed(2) + ' • ด่าง ' + alk0.toFixed(0) + '→' + last.alk.toFixed(0));
+  ok(last.tan < 0.8, 'แอมโมเนียลดลงจากการไนตริฟิเคชัน'); ok(maxNo2 > 0.2 && maxNo2 > last.no2 * 3, 'ไนไตรท์พุ่งขึ้นแล้วค่อยลง (' + maxNo2.toFixed(2) + ' มก./ล.)'); ok(last.no3 > 1.0, 'ไนเตรตสะสม'); ok(last.alk < alk0 - 5, 'ด่างลดลงจากไนตริฟิเคชัน'); ok(finite(p.s), 'ไม่ NaN'); }
+
+// 6) อินทรีย์วัตถุจากพื้นบ่อ (ย่อยสลายอาหารเหลือ) กินออกซิเจน/ปล่อยแอมโมเนีย
+{ const mod = (s) => { s.phy = { dia: 0.02, grn: 0.02, cya: 0.02, din: 0.001 }; s.tan = 0.1; s.do = 6; };
+  const a = mkPond({ seed: 2, mod }), b = mkPond({ seed: 2, mod }); const ra = run(a, 2, { sw: 0 }), rb = run(b, 2, { sw: 0, decompGph: 3000 });
+  ok(rb[rb.length - 1].DO < ra[ra.length - 1].DO - 0.5, 'อาหารเหลือย่อยสลายที่พื้น → DO ต่ำลง'); ok(rb[rb.length - 1].tan > ra[ra.length - 1].tan + 0.1, 'อาหารเหลือย่อยสลายที่พื้น → แอมโมเนียสูงขึ้น'); }
+
+// 7) สัตว์หน้าดิน / หนอนแดง
+{ const mk = (sal, extra) => mkPond({ seed: 11, sal, mod: (s) => { s.bot.org = 20; s.do = 6.5; s.larv = { poly: sal > 5 ? 2 : 0, mol: sal > 8 ? 2 : 0 }; if (extra) extra(s); } });
+  const fresh = mk(0), salty = mk(25); let pk = 0, pkS = 0; for (let d = 0; d < 30; d++) { run(fresh, 1, { dt: 600 }); run(salty, 1, { dt: 600 }); pk = Math.max(pk, fresh.s.ben.chi); pkS = Math.max(pkS, salty.s.ben.chi); }
+  console.log('   หนอนแดง/แมลง 30 วัน: น้ำจืดสูงสุด ' + pk.toFixed(0) + ' ตัว/ตร.ม. • 25 ppt สูงสุด ' + pkS.toFixed(0));
+  ok(pk > 50, 'น้ำจืด: แม่แมลงมาวางไข่ หนอนแดงเพิ่ม'); ok(pkS < pk * 0.1, 'น้ำเค็ม: ไม่วางไข่/หนอนแดงไม่เพิ่ม');
+  const sh = mk(0); run(sh, 12, { dt: 600, chemShock: 1 }); // pH ต่ำแล้ว shock ไม่ได้ เทสต์ผ่าน chemMem แทน
+  const ctl = mk(0), shk = mk(0, (s) => { s.chemMem = 1; }); run(ctl, 3, { dt: 600 }); run(shk, 3, { dt: 600 }); ok(shk.s.ben.chi <= ctl.s.ben.chi, 'มีสารเคมี/ปูนช็อกตกค้าง → แมลงไม่วางไข่ (' + shk.s.ben.chi.toFixed(0) + ' ≤ ' + ctl.s.ben.chi.toFixed(0) + ')');
+  // หนอนทะเลต้องมีความเค็มและตัวอ่อนจากน้ำที่สูบเข้า
+  const mar = mk(20, (s) => { s.ben.poly = 5; }), frs = mk(0, (s) => { s.ben.poly = 5; }); run(mar, 20, { dt: 600 }); run(frs, 20, { dt: 600 });
+  ok(mar.s.ben.poly > 8 && frs.s.ben.poly < 2, 'โพลีคีท: โตในน้ำกร่อย-เค็ม ตายในน้ำจืด (' + mar.s.ben.poly.toFixed(0) + ' vs ' + frs.s.ben.poly.toFixed(1) + ')');
+  // DO ต่ำ → ตาย
+  const low = mk(0, (s) => { s.ben.chi = 500; s.do = 0.2; }); const lowA = mkPond({ seed: 11, sal: 0, mod: (s) => { s.bot.org = 20; s.ben.chi = 500; s.do = 0.2; s.phy = { dia: 0, grn: 0, cya: 0, din: 0 }; } }); run(lowA, 2, { dt: 300, sw: 0 }); ok(lowA.s.ben.chi < 500, 'DO ต่ำมาก → สัตว์หน้าดินลดลง'); }
+
+// 8) ผสมน้ำบ่อพัก → บ่อเลี้ยง
+{ const res = Bio.newWater(21, { sal: 10 }), cul = Bio.newWater(22, { sal: 0 }); res.tan = 1; cul.tan = 0; const before = cul.tan; Bio.mix(cul, res, 3000, 1000, 2400);
+  ok(Math.abs(cul.tan - 0.25) < 1e-6 && before === 0, 'ผสมน้ำตามปริมาตร: TAN 1 มก./ล. จาก 1000 ลบ.ม. เข้า 3000 ลบ.ม. → 0.25'); ok(cul.ben.poly > 0, 'ตัวอ่อนหอย/หนอนทะเลจากบ่อพักตกลงก้นบ่อเลี้ยง'); const e = Bio.newWater(23, {}); Bio.mix(e, res, 0, 500, 2400); ok(Math.abs(e.tan - res.tan) < 1e-9, 'บ่อว่างเปล่า → รับค่าน้ำจากบ่อพักทั้งหมด'); }
+
+// 9) สุ่มน้ำธรรมชาติ: ต่างกันตาม seed และค่าอยู่ในช่วงจริง
+{ const a = Bio.newWater(1, { sal: 5 }), b = Bio.newWater(2, { sal: 5 }); ok(a.tan !== b.tan && a.phy.grn !== b.phy.grn, 'น้ำสุ่มแต่ละ seed ไม่เหมือนกัน'); ok(a.tan < 0.4 && a.no3 < 1.2 && a.do > 3 && a.do < 9, 'ค่าน้ำสุ่มอยู่ในช่วงที่พบจริง'); }
+
+// 10) สภาพอากาศ
+{ const fake = { t: [], sw: [] }; for (let d = 0; d < 5; d++) for (let h = 0; h < 24; h++) { fake.t.push(26 + d + 5 * Math.cos((h - 14) / 24 * 2 * Math.PI)); fake.sw.push(Math.max(0, 800 * Math.sin(Math.PI * (h - 6) / 12))); }
+  const a = Bio.wxAt(fake, 14), b = Bio.wxAt(fake, 14 + 24), c = Bio.wxAt(fake, 14 + 24 * 5), mid = Bio.wxAt(fake, 14.5);
+  ok(Math.abs(a.T - 31) < 0.01 && Math.abs(b.T - 32) < 0.01, 'อุณหภูมิตามชั่วโมงและวันในเกม (14:00 วัน1=31, วัน2=32)'); ok(Math.abs(c.T - a.T) < 1e-6, 'ข้อมูล 5 วันวนซ้ำเมื่อเล่นเกินวันที่ 5');
+  ok(mid.T < a.T && mid.T > Bio.wxAt(fake, 15).T - 1e-6, 'ประมาณค่าระหว่างชั่วโมง'); ok(Bio.waterTemp(33) === 30, 'อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3'); ok(Bio.parFromSw(800) > 1400 && Bio.parFromSw(800) < 1900, 'แสงแดดแรง 800 W/ตร.ม. → PAR ≈ 1600 µmol');
+  const syn = Bio.wxAt(null, 15), syn3 = Bio.wxAt(null, 3); ok(syn.synthetic && syn.T > syn3.T && syn.T > 31, 'ไม่มีข้อมูลจริง → ใช้ค่าจำลอง บ่ายร้อนกว่าดึก');
+  const parsed = Bio.wxParse({ hourly: { temperature_2m: new Array(120).fill(30), shortwave_radiation: new Array(120).fill(100) } }); ok(parsed && parsed.t.length === 120, 'แปลงข้อมูล Open-Meteo 5 วัน (120 ชั่วโมง)');
+  ok(Bio.PROV.length === 77, 'มีจังหวัดครบ 77 จังหวัด (' + Bio.PROV.length + ')'); const ll = Bio.provLatLon('สมุทรสาคร'); ok(Math.abs(ll[0] - 13.55) < 0.2, 'พิกัดจังหวัด'); }
+async function net() {
+  try { const d = await Bio.wxFetch('สมุทรสาคร'); ok(d.t.length >= 96 && d.t.length % 24 === 0, 'ดึงอากาศจริง Open-Meteo สำเร็จ (' + d.t.length + ' ชม.)'); const mx = Math.max.apply(null, d.t), mn = Math.min.apply(null, d.t); ok(mx < 45 && mn > 10, 'อุณหภูมิจริงอยู่ในช่วงสมเหตุผล (' + mn + '–' + mx + '°C)'); ok(Math.max.apply(null, d.sw) > 300, 'มีรังสีแสงแดดตอนกลางวัน'); }
+  catch (e) { console.log('⚠️ ข้ามเทสต์เครือข่ายจริง: ' + e.message); }
+  console.log('\n' + (fail ? '❌ ไม่ผ่าน ' + fail + ' ข้อ' : '✅ ผ่านทั้งหมด ' + pass + ' ข้อ')); process.exit(fail ? 1 : 0);
+}
+net();

@@ -300,7 +300,7 @@
       const room = Math.max(0, (pondTarget(k) - pondLevel(k)) * ar);
       if (vol >= room) { vol = room; why = 'ถึงระดับเป้าหมายแล้ว'; }
       if (k === 'culture') { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (vol >= avail) { vol = avail; why = 'น้ำในบ่อพักเหลือน้อย (ต่ำกว่า ' + SRC_MIN + ' ม.) สูบต่อไม่ได้'; } }
-      setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes();
+      setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes(); bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol);
       const sec = vol / qs; if (eq.lph) state.cost.fuelL += eq.lph * sec / 3600; else state.cost.kwh += eq.kw * sec / 3600;
       p.vol += vol; p.sec += sec; if (why) stopPump(k, why);
     });
@@ -320,7 +320,7 @@
   });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
-    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '03' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0;
+    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '03' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
     for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
@@ -346,7 +346,7 @@
   const TANK_PUMP_KW = 0.55, PTANK_PUMP_KW = 0.2;   // ไฟฟ้าปั๊ม 2 นิ้ว ~0.55 kW (ยก ~3 ม. ประสิทธิภาพ ~35%) • ปั๊ม 1 นิ้ว ~0.2 kW (ค่าประมาณ)
   const TANK_CAP = 5000, PUMP2_LPM = 333;   // ถัง 5 ลบ.ม. • ปั๊ม 2 นิ้ว ~20 ลบ.ม./ชม.
   // เคมีคาร์บอเนต (ระบบปิด: A = ความเป็นด่างรวม อีควิวาเลนต์/ลิตร, Ct = คาร์บอนอนินทรีย์รวม โมล/ลิตร) ค่าคงที่ปรับตามความเค็ม
-  const WQ_T = 29;   // อุณหภูมิน้ำ °C (คงที่ — ค่าประมาณ)
+  let WQ_T = 29;   // อุณหภูมิน้ำ °C — อัปเดตทุกก้าวเวลาจากอากาศจริง (น้ำ = อากาศ − 3) ผ่าน bioTick
   const wqLogKsp = (tc) => { const T = tc + 273.15; return -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T); };   // log Ksp ของแคลไซต์ (Plummer & Busenberg 1982)
   const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
   function wqPH(A, Ct, sal) {
@@ -360,6 +360,57 @@
     c.wq = { ca: (30 + 11 * sal) / 40078, mg: (10 + 36 * sal) / 24305, alk: A, ct: A / (a1 + 2 * a2), sal, temp: 29 };
   }
   function relInit(c) { if (!c.rel) c.rel = { chem: { x: -18, z: 4 }, mic: { x: -18, z: 11 } }; }
+  // ===== ระบบชีวภาพ + สภาพอากาศจริง (แกนจำลองอยู่ใน /bio.js — ทดสอบด้วย node server/bioTest.js) =====
+  const BIO_CELL_PER_MGC = 5e6;   // 1 มก.C/ล. ≈ 5×10⁶ เซลล์แบคทีเรีย/มล. (เซลล์ ~0.2 พิโคกรัม C)
+  (() => { const sel = document.getElementById('fProvince'); if (sel && window.Bio) { const cur = sel.value || 'สมุทรสาคร'; sel.textContent = ''; Bio.PROV.map((p) => p[0]).sort((a, b) => a.localeCompare(b, 'th')).forEach((n) => { const o = document.createElement('option'); o.textContent = n; sel.appendChild(o); }); sel.value = cur; } })();
+  function bioRnd(c) { c.bseed = (Math.imul(c.bseed || 12345, 1664525) + 1013904223) >>> 0; return c.bseed / 4294967296; }
+  function srcWq(c, sal) {   // เคมีน้ำธรรมชาติแบบสุ่ม (คลอง/บ่อพัก): ด่าง 60–140 มก./ล., pH 7.6–8.3, Ca/Mg ตามความเค็ม ±20%
+    const A = (60 + 80 * bioRnd(c)) / 50000, pH = 7.6 + 0.7 * bioRnd(c), k = wqK(sal), H = Math.pow(10, -pH), d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d;
+    return { ca: (30 + 11 * sal) * (0.8 + 0.4 * bioRnd(c)) / 40078, mg: (10 + 36 * sal) * (0.8 + 0.4 * bioRnd(c)) / 24305, alk: A, ct: A / (a1 + 2 * a2), sal: sal * (0.9 + 0.2 * bioRnd(c)), mic: {} };
+  }
+  function bioInit(c) {
+    if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
+    c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
+    c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal);
+  }
+  function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal'].forEach((k) => { dst[k] += (src[k] - dst[k]) * w; }); }
+  function bioFlow(sk, dk, vol) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
+    const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
+    const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
+    const dB = dk === 'culture' ? c.bio : c.rbio, dW = dk === 'culture' ? c.wq : c.rwq, area = dk === 'culture' ? c.rai * 1600 : aRes(), lvl = dk === 'culture' ? state.water : c.reservoir.level, Vd = Math.max(0, lvl * area - vol);
+    Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0); mixWq(dW, sW, Vd, vol);
+  }
+  function co2Relax(w, dt, T) {   // ดูดซับ/คายก๊าซ CO₂ กับอากาศ τ ≈ 2 วัน (ใช้กับบ่อพัก)
+    const k = wqK(w.sal), H = Math.pow(10, -wqPH(w.alk, w.ct, w.sal)), Cteq = 0.030 * 420e-6 * (1 + k.K1 / H + k.K1 * k.K2 / (H * H)); w.ct += (Cteq - w.ct) * (1 - Math.exp(-dt / (2 * 86400)));
+  }
+  async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
+    const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
+    if (!force && c.wx && c.wx.prov === prov && Date.now() - (c.wx.at || 0) < 6 * 3600e3) return; if (!force && Date.now() - (wxEnsure._try || 0) < 10 * 60e3) return;
+    wxEnsure._busy = true; wxEnsure._try = Date.now();
+    try { const d = await Bio.wxFetch(prov); c.wx = d; log('☁️ ดึงสภาพอากาศจริง ' + prov + ' (5 วัน) สำเร็จ'); toast('☁️ ดึงสภาพอากาศจริง ' + prov + ' แล้ว'); } catch (e) { if (!c.wx) log('ดึงสภาพอากาศจริงไม่ได้ — ใช้ค่าจำลองรายวันแทน'); } finally { wxEnsure._busy = false; }
+  }
+  function bioTick(dt) {
+    const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
+    const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), T = Bio.waterTemp(wx.T), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
+    c.airT = wx.T; c.wxSynth = !!wx.synthetic; WQ_T = T; if (c.wq) c.wq.temp = Math.round(T * 10) / 10;
+    if (!(dt > 0)) return;
+    if (c.wq && c.wq.mic && c.wq.mic.nitrify > 0) { const m = c.wq.mic.nitrify / BIO_CELL_PER_MGC; c.bio.aob += m * 0.5; c.bio.nob += m * 0.5; c.wq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์เพิ่มเชื้อในบ่อ
+    const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
+    let rem = dt, first = true;
+    while (rem > 1e-6) {
+      const d = Math.min(rem, 21600); rem -= d;
+      { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), aerKw: 0, decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Relax(w, d, T); } }
+      if (state.water >= 0.05 && c.wq) {
+        const bk = wqBulk(), w = c.wq; let aerKw = 0; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aerKw += EQ_KINDS.aerator.kw; });
+        const decompG = first && window.__p3TakeDecomp ? window.__p3TakeDecomp() : 0;
+        if (!bioTick._fs || performance.now() - bioTick._fsT > 2000) { bioTick._fsT = performance.now(); bioTick._fs = window.__p3FloorStat ? window.__p3FloorStat() : null; }
+        const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
+        const r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour }, d);
+        w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
+      }
+      first = false;
+    }
+  }
   function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: w.ca + pm.ca, mg: w.mg + pm.mg, alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal }; }
   window.__wqPH = (A, Ct, sal) => wqPH(A, Ct, sal);
   function tankInit(c) { relInit(c); if (!c.tank) c.tank = { vol: 0, solids: {}, dis: {}, amt: { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }, pump: false, valve: false, rate: 60 }; }
@@ -464,10 +515,19 @@
     const w = state.cfg.wq, now = performance.now(); if (now - (pondPH._t || 0) > 1500) { pondPH._t = now; pondPH._v = window.__p3PHMean ? window.__p3PHMean() : null; }
     return pondPH._v != null ? pondPH._v : wqPH(w.alk, w.ct, w.sal);
   }
-  function updateParams() {   // แสดงค่าน้ำจริงของบ่อเลี้ยงบนแดชบอร์ด (เฉพาะค่าที่มีแบบจำลองแล้ว)
-    const c = state.cfg, w = c && c.wq && wqBulk(); qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
-      if (w && state.pond === 'culture') { if (k === 'ph') t = pondPH().toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = w.temp; }
+  function updateParams() {   // แสดงค่าน้ำจริงของบ่อที่เลือก (บ่อเลี้ยง/บ่อพัก/คลอง) จากแกนจำลองเคมี+ชีวภาพ
+    const c = state.cfg; if (!c) { qsa('.param', $('params')).forEach((d) => { const v = d.querySelector('.val'); if (v && v.textContent !== '–') v.textContent = '–'; }); return; }
+    const pk = state.pond, isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
+    const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
+    let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT); vw = Bio.view(b, { T: Tw, pH, sal: w.sal }); }
+    qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
+      if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : (c.airT - 3).toFixed(1);
+        else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
+      if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
+      if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
+      if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 3';
       if (v.textContent !== String(t)) v.textContent = t; });
+    { const wc = $('chipWx'); if (wc && c.airT != null) { const tx = (c.province || '') + ' ' + c.airT.toFixed(0) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (wc.textContent !== tx) wc.textContent = tx; } }
   }
 
 
@@ -762,7 +822,7 @@
       const qs = k.q / 3600; let vol = qs * dt, why = '';
       if (!s0.inf) { const av = Math.max(0, (s0.get() - s0.min) * s0.area); if (vol >= av) { vol = av; why = 'น้ำต้นทางเหลือน้อยจนสูบต่อไม่ได้'; } }
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
-      if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area);
+      if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area); if (!d0.inf) bioFlow(e.src || k.fixedSrc || 'canal', e.dst, vol);
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
       if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนรอบตัวเครื่องลดลงเฉพาะที่ (กลางบ่อลดลงเรื่อยๆ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
         const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(0, 0, vol) : null;
@@ -812,7 +872,7 @@
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started || !state.speed) return;
-    const dt = dtReal * state.speed; state.simSec += dt; pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    const dt = dtReal * state.speed; state.simSec += dt; pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====
@@ -984,11 +1044,11 @@
       { h: 'แบคทีเรียที่เป็นประโยชน์', rows: [['บาซิลลัส (ย่อยของเสีย)', 'CFU/มล.'], ['ไนตริไฟเออร์ (ย่อยแอมโมเนีย/ไนไตรท์)', 'CFU/มล.']] },
       { h: 'แบคทีเรียก่อโรค', rows: [['วิบริโอ (Vibrio)', 'CFU/มล.'], ['วิบริโอก่อโรคตายด่วน (EMS/AHPND)', 'CFU/มล.']] }] },
   };
-  function bioRow(name, vText, frac, alt) {
+  function bioRow(name, vText, frac, alt, tip) {
     const r = document.createElement('div'); r.className = 'bio-row' + (alt ? ' alt' : '');
     const h = document.createElement('div'); h.className = 'br-h'; const b = document.createElement('b'); b.textContent = name; const v = document.createElement('span'); v.textContent = vText; h.append(b, v);
     const bar = document.createElement('div'); bar.className = 'bio-bar'; const i = document.createElement('i'); i.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + '%'; bar.appendChild(i);
-    r.append(h, bar); return r;
+    r.append(h, bar); if (tip) { const t = document.createElement('div'); t.className = 'br-tip'; t.textContent = tip; r.appendChild(t); } return r;
   }
   function openBio(key) {
     const box = $('bioRows'); box.textContent = '';
@@ -1006,13 +1066,50 @@
     } else {
       const g = BIO[key]; $('bioTitle').textContent = g.title;
       $('bioNote').textContent = wet ? 'ปริมาณจริงจะมาจากแกนจำลองชีวภาพ (กำลังพัฒนา) — ตอนนี้ยังไม่มีตัวเลข' : 'บ่อยังไม่มีน้ำ — ยังไม่มีสิ่งมีชีวิตกลุ่มนี้';
-      g.secs.forEach((sec, si) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = sec.h; box.appendChild(h); sec.rows.forEach(([n, u], ri) => box.appendChild(bioRow(n, wet ? '— ' + u : '0 ' + u, 0, (si + ri) % 2 === 1))); });
+      if (wet && c && c.bio && window.Bio) { bioKey = key; bioFill(key, box); }
+      else g.secs.forEach((sec, si) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = sec.h; box.appendChild(h); sec.rows.forEach(([n, u], ri) => box.appendChild(bioRow(n, wet ? '— ' + u : '0 ' + u, 0, (si + ri) % 2 === 1))); });
     }
+    if (key === 'shrimp') bioKey = null;
     $('bioBox').hidden = false; $('bioMenu').hidden = true;
   }
+  let bioKey = null;
+  const fmtCell = (x) => (x < 1 ? '0' : x < 1000 ? String(Math.round(x)) : (x / Math.pow(10, Math.floor(Math.log10(x)))).toFixed(1) + '×10^' + Math.floor(Math.log10(x)));
+  const logFrac = (x, top) => Math.log10(1 + Math.max(0, x)) / top;
+  function bioFill(key, box) {   // แสดงค่าจริงจากแกนจำลองชีวภาพ (สิ่งมีชีวิตในบ่อเลี้ยงตอนนี้) — อัปเดตสดทุก ~1.5 วินาทีขณะเปิดอยู่
+    const c = state.cfg, b = c.bio, bk = wqBulk(), pH = pondPH(), Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(b, { T: Tw, pH, sal: bk.sal }), sec = (t) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = t; box.appendChild(h); };
+    let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
+    $('bioNote').textContent = 'ค่าจากแกนจำลองชีวภาพ — เปลี่ยนตามเวลาเกม • pH ตอนนี้ ' + pH.toFixed(2) + ' • น้ำ ' + Tw.toFixed(1) + '°C • DO ' + vw.do.toFixed(1) + ' มก./ล. • TAN ' + vw.tan.toFixed(2) + ' มก./ล.';
+    if (key === 'plankton') {
+      sec('แพลงก์ตอนพืช (โตตามอาหาร N/P + แสง + pH ที่ชอบ + อุณหภูมิ)');
+      const names = { dia: 'ไดอะตอม', grn: 'สาหร่ายเขียว', cya: 'สาหร่ายเขียวแกมน้ำเงิน (ไซยาโนแบคทีเรีย)', din: 'ไดโนแฟลเจลเลต' };
+      Object.keys(Bio.PHY).forEach((k) => { const g = Bio.PHY[k], f = Bio.phyFpH(g, pH), ok = f > 0.7 ? 'เหมาะ' : f > 0.35 ? 'พอใช้' : 'ไม่เหมาะ';
+        row(names[k], fmtCell(vw.phy[k]) + ' เซลล์/มล.', logFrac(vw.phy[k], 7), 'ชอบ pH ≈ ' + g.pHo + ' • pH ตอนนี้' + ok + ' (' + Math.round(f * 100) + '%)' + (k === 'cya' ? ' • ไม่ชอบ pH ต่ำ ตรึงไนโตรเจนเองได้ เด่นเมื่อ N น้อย P สูง' : k === 'grn' ? ' • ชอบ pH 7.5–7.8' : k === 'dia' ? ' • ชอบ pH 7.8–8.5 ต้องมีธาตุอาหารสมบูรณ์' : ' • เติบโตช้า ชอบน้ำนิ่งอุ่น'));
+      });
+      sec('แพลงก์ตอนสัตว์ (กินแพลงก์ตอนพืช/แบคทีเรีย)'); alt = false;
+      row('โคพีพอด', fmtCell(vw.zoo.cop) + ' ตัว/ล.', logFrac(vw.zoo.cop, 4), 'ชอบน้ำกร่อย-เค็ม (ความเค็ม 8–30 ppt) • ออกซิเจนต่ำกว่า 1.5 ตาย');
+      row('โรติเฟอร์', fmtCell(vw.zoo.rot) + ' ตัว/ล.', logFrac(vw.zoo.rot, 4), 'ชอบน้ำจืด-กร่อยอ่อน (0–8 ppt) โตเร็ว กินแบคทีเรีย/ซากอินทรีย์');
+      row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.', Math.min(1, vw.secchi / 100), 'ยิ่งมีแพลงก์ตอน/ซากอินทรีย์/ตะกอนดินมาก ยิ่งขุ่น');
+    } else if (key === 'benthos') {
+      sec('สัตว์หน้าดินในโคลนก้นบ่อ (กินซากอินทรีย์ที่จมสะสม)');
+      row('หนอนทะเล (โพลีคีท)', fmtCell(vw.ben.poly) + ' ตัว/ตร.ม.', logFrac(vw.ben.poly, 4), 'ต้องมีความเค็ม ≥ 5 ppt (เหมาะ 12–32) ตัวอ่อนมากับน้ำที่สูบเข้า');
+      row('หอยและตัวอ่อนหอย', fmtCell(vw.ben.mol) + ' ตัว/ตร.ม.', logFrac(vw.ben.mol, 4), 'ต้องมีความเค็ม ≥ 8 ppt (เหมาะ 15–32) ตัวอ่อนมากับน้ำที่สูบเข้า');
+      row('ไส้เดือนน้ำและตัวอ่อนแมลง (หนอนแดง)', fmtCell(vw.ben.chi) + ' ตัว/ตร.ม.', logFrac(vw.ben.chi, 4), 'แม่แมลงมาวางไข่เองตอนเย็น-กลางคืน: ไม่วางไข่ถ้าน้ำเค็ม (>8 ppt) pH สูง (>9.3) มีปูนช็อก/สารเคมีตกค้าง ออกซิเจนต่ำ หรือมีเครื่องตีน้ำรบกวน');
+      row('ซากอินทรีย์ที่จมสะสมก้นบ่อ (อาหารของสัตว์หน้าดิน)', vw.botOrg.toFixed(1) + ' ก.C/ตร.ม.', Math.min(1, vw.botOrg / 40), 'มาจากแพลงก์ตอนตาย/ซากที่ตกตะกอน ถูกแบคทีเรียก้นบ่อและสัตว์หน้าดินย่อย');
+    } else if (key === 'bacteria') {
+      const bac = (c.wq.mic && c.wq.mic.bacillus) || 0;
+      sec('แบคทีเรียที่เป็นประโยชน์ (โตตาม: ที่อยู่อาศัย • อาหาร • สภาพแวดล้อม)');
+      row('บาซิลลัส (ย่อยของเสีย)', fmtCell(bac) + ' CFU/มล.', logFrac(bac, 8), 'มาจากถังหมักจุลินทรีย์ เร่งย่อยซากอินทรีย์ แย่งที่วิบริโอ (ลดลงเองครึ่งชีวิต ~2 วัน)');
+      row('ไนตริไฟเออร์ (แอมโมเนีย→ไนไตรท์→ไนเตรต)', fmtCell((vw.aob + vw.nob) * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac((vw.aob + vw.nob) * BIO_CELL_PER_MGC, 8), 'ต้องออกซิเจน pH 6.8–9.4 และกินด่าง • โตช้า (เพิ่มเป็นเท่าตัวใน ~1 วัน) • ไนไตรท์ ' + vw.no2.toFixed(3) + ' ไนเตรต ' + vw.no3.toFixed(2) + ' มก./ล.');
+      row('แบคทีเรียฟล็อกในน้ำ (ย่อยซากอินทรีย์)', fmtCell(vw.bw * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac(vw.bw * BIO_CELL_PER_MGC, 8), 'อาหาร = ซากอินทรีย์ในน้ำ ' + vw.det.toFixed(2) + ' มก.C/ล. • ที่อยู่ = พื้นผิวฟล็อก/แพลงก์ตอน • ใช้ออกซิเจนตอนย่อยสลาย');
+      sec('แบคทีเรียก่อโรค'); alt = false;
+      row('วิบริโอ (Vibrio)', fmtCell(vw.vib) + ' CFU/มล.', logFrac(vw.vib, 6), 'ต้องมีความเค็ม ชอบน้ำอุ่น ~33°C กินซากอินทรีย์ — น้ำจืดแทบไม่โต');
+      row('วิบริโอก่อโรคตายด่วน (EMS/AHPND)', fmtCell(vw.ems) + ' CFU/มล.', logFrac(vw.ems, 5), 'ยังไม่มีกุ้งในแบบจำลอง จึงยังไม่ก่อโรค');
+    }
+  }
+  setInterval(() => { if (bioKey && !$('bioBox').hidden && state.cfg && state.cfg.bio && state.water > 0.01) { const card = $('bioRows').closest('.card'), top = card ? card.scrollTop : 0; const box = $('bioRows'); box.textContent = ''; bioFill(bioKey, box); if (card) card.scrollTop = top; } }, 1500);
   $('bioBtn').addEventListener('click', () => { $('bioMenu').hidden = !$('bioMenu').hidden; });
   qsa('[data-bio]', $('bioMenu')).forEach((b) => b.addEventListener('click', () => openBio(b.dataset.bio)));
-  $('bioClose').addEventListener('click', () => { $('bioBox').hidden = true; });
+  $('bioClose').addEventListener('click', () => { $('bioBox').hidden = true; bioKey = null; });
   $('bioBox').addEventListener('click', (e) => { if (e.target === $('bioBox')) $('bioBox').hidden = true; });
   document.addEventListener('click', (e) => { if (!$('bioMenu').hidden && !e.target.closest('.bio-wrap')) $('bioMenu').hidden = true; });
   // แตะพื้นที่นอกการ์ดของ popup ทุกอัน = ปิด เหมือนกดปุ่มปิด (ยกเว้นหน้าเริ่มเกม/ถามเล่นต่อ ที่ต้องเลือกเอง)
