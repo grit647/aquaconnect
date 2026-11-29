@@ -26,6 +26,7 @@
       <button class="sp" data-sp="60" title="เร็ว 60 เท่า (1 วินาที = 1 นาที)">▶▶</button>
       <button class="sp" data-sp="600" title="เร็ว 600 เท่า (1 วินาที = 10 นาที)">▶▶▶</button>
     </div>
+    <span class="chip">🕒 เวลา <b id="chipTime">–</b></span>
     <button class="btn ghost small" id="logBtn" title="บันทึก / เหตุการณ์" type="button">📜 บันทึก</button>
     <button class="btn ghost small" id="pipBtn" title="ย่อเป็นหน้าต่างลอย (เล่นต่อเนื่องขณะใช้แอปอื่น)" type="button">📺 ย่อ</button>
     <button class="btn ghost small" id="musicBtn" title="เพลงประกอบ" type="button">🎵</button>
@@ -38,6 +39,7 @@
     <!-- ซ้าย: เลือกบ่อ + ปุ่มจัดการ -->
     <aside class="left">
       <div class="title side-title">🦐 <span id="farmName">ฟาร์มกุ้งจำลอง</span> <span class="proto">ต้นแบบหน้าจอ</span></div>
+      <div class="side-day"><span class="chip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
       <nav class="ponds" id="pondTabs">
         <button class="pond" data-pond="canal">① คลอง<small>แหล่งน้ำธรรมชาติ</small></button>
         <div class="pondrow"><button class="pond" data-pond="reservoir">② บ่อพัก<small>เตรียมน้ำ/เติมน้ำ</small></button><button class="pump-btn" data-pump="reservoir" type="button">🚰 สูบน้ำ</button></div>
@@ -69,7 +71,6 @@
           <path d="M372 120H442"/><text x="407" y="110" text-anchor="middle" class="lbl">เติม/ถ่าย</text>
           <g id="flow_res" class="flow-run"><path class="flow-anim" d="M156 120H226"/><text x="191" y="141" text-anchor="middle" class="fi" id="flow_res_a"></text><text x="191" y="153" text-anchor="middle" class="fi" id="flow_res_b"></text></g><g id="flow_cul" class="flow-run"><path class="flow-anim" d="M372 120H442"/><text x="407" y="141" text-anchor="middle" class="fi" id="flow_cul_a"></text><text x="407" y="153" text-anchor="middle" class="fi" id="flow_cul_b"></text></g><g class="gear-btn" data-pump="reservoir" id="gear_reservoir" transform="translate(191 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g><g class="gear-btn" data-pump="culture" id="gear_culture" transform="translate(407 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g><path d="M516 204V228" marker-end="url(#ar)"/><text x="516" y="238" text-anchor="middle" class="lbl">น้ำทิ้ง</text>
         </svg>
-        <div class="tchips"><span class="chip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span><span class="chip">🕒 เวลา <b id="chipTime">–</b></span></div>
         <div class="stage-badge" id="stageBadge" hidden><b id="stageMain"></b><small id="stageSub"></small></div>
         <div class="credit" id="credit"><span class="av-sm" id="creditAv">👤</span><span id="creditTxt">ทดลองใช้งาน</span></div>
         <div class="bio-wrap">

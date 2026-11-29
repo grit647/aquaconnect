@@ -264,3 +264,15 @@ body {
 /* แผงซ้าย/ขวาอยู่เหนือชิป/ป้ายต่างๆ แต่ปุ่มเปิด-ปิดแผง (จัดการ, ค่า/ต้นทุน) ต้องอยู่เหนือแผงเสมอ จะได้กดปิดได้ */
 .left, .right { z-index: 48; }
 .edge, .edge-group { z-index: 49; }
+
+/* จัดแนวซ้ายให้ตรงกัน: จัดการ / ปุ่มมุมมอง / โปรไฟล์ (ชั้น 3 มิติไม่ถูกเว้นขอบกันรอยบากจอ ต้องบวกเอง) */
+:root { --lx: 8px; }
+.compact { --lx: 4px; }
+.edge.l, .compact .edge.l { left: var(--lx); }
+.credit, .compact .credit { left: var(--lx); }
+.p3-bar, .compact .p3-bar { left: calc(var(--lx) + env(safe-area-inset-left, 0px)); }
+.side-day { margin: 0 0 6px; }
+.side-day .chip { display: inline-block; background: var(--panel2); }
+.top .chip b { color: var(--text); }
+.zoomsl { right: calc(12px + env(safe-area-inset-right, 0px)); }
+.top .chips { flex: 0 0 auto; min-width: max-content; overflow: visible; }
