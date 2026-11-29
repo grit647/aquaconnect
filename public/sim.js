@@ -315,7 +315,7 @@
   Object.assign(EQ_KINDS, {
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
     feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, water: true, max: 6, feeder: true, tank: 75, rate: 4, note: 'วางในน้ำ หว่านอาหารเป็นวงกลมรอบตัวเครื่อง (ตั้งรัศมีที่เครื่อง) ถังจุ 75 กก. อาหารหมดถังจะหยุดเอง' },
-    sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
+    sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • มอเตอร์ 3 แรงม้า • ท่อ 3 นิ้ว • ทุ่นลอยน้ำ • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };

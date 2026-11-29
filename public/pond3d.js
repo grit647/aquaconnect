@@ -49,7 +49,7 @@
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
-  EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 1.5, 0.805];
+  EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.734]; EQV.tray = ['eq-feedtray.png', 1.5, 0.805];
   const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
@@ -948,6 +948,7 @@
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.7, 10), new THREE.MeshBasicMaterial({ color: air ? 0xffffff : 0x2ad4ff })); const mid = pa.clone().add(pb).multiplyScalar(0.5); cone.position.copy(mid);
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
       };
+      if (e.type === 'sludgepump') return;   // ปั๊มดูดเลน: ไม่แสดงท่อ/ลูกศรในบ่อ (ปลายทางเลือกจากเมนู "ส่งไป")
       if (e.type === 'subpump' || e.type === 'sludgepump' || air) mk(gm.pm, gm.pd); else { mk(gm.ps, gm.pm); mk(gm.pm, gm.pd); }
       if (air && has && gm.diff && gm.diff.length) {   // ท่อกระจายอากาศก้นบ่อ + ฟองอากาศตามแนวท่อ
         const last = gm.diff[gm.diff.length - 1], fy = (x, z) => Math.max(floorY(x, z), yw - 3) + 0.12, A0 = new THREE.Vector3(gm.pd.x, fy(gm.pd.x, gm.pd.z), gm.pd.z), B0 = new THREE.Vector3(last.x, fy(last.x, last.z), last.z);
