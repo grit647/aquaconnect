@@ -396,7 +396,8 @@
     }
   }
   function tankStatus(c) {
-    const t = c.tank, ids = Object.keys(t.solids); let S = 0, D = 0; ids.forEach((id) => { S += t.solids[id] || 0; }); Object.keys(t.dis).forEach((id) => { D += t.dis[id] || 0; });
+    const t = c.tank, ids = Object.keys(t.solids); let S = 0, D = 0;
+    if ((t.pump || t.valve) && !state.speed) return '⏸ เวลาหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน'; ids.forEach((id) => { S += t.solids[id] || 0; }); Object.keys(t.dis).forEach((id) => { D += t.dis[id] || 0; });
     if (t.valve && t.vol > 0.5) return 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที';
     if (S < 0.05 && D < 0.05) return t.pump ? '⚠ ปั๊มเดินเปล่า ไม่มีวัสดุ' : '';
     if (t.vol < 1) return 'ใส่วัสดุแล้ว รอเปิดปั๊มน้ำ';
@@ -417,11 +418,11 @@
   }
   function fillTankUI() {
     if ($('tankCard').hidden || !state.cfg || !state.cfg.tank) return; const t = state.cfg.tank, sl = tankSol();
-    $('tkState').textContent = 'น้ำในถัง ' + Math.round(t.vol).toLocaleString('th-TH') + ' / ' + TANK_CAP.toLocaleString('th-TH') + ' ล. • ปั๊ม ' + (t.pump ? '🟢 เปิด' : '⚪ ปิด') + ' • วาล์ว ' + (t.valve ? '🟢 เปิด' : '⚪ ปิด') + ' • ไฟฟ้าที่ถังใช้ ' + (t.kwh || 0).toFixed(2) + ' kWh (฿' + ((t.kwh || 0) * PRICE.kwh).toFixed(1) + ')';
+    $('tkState').textContent = 'น้ำในถัง ' + Math.round(t.vol).toLocaleString('th-TH') + ' / ' + TANK_CAP.toLocaleString('th-TH') + ' ล. • ปั๊ม ' + (t.pump ? '🟢 เปิด' : '⚪ ปิด') + ' • วาล์ว ' + (t.valve ? '🟢 เปิด' : '⚪ ปิด');
     $('tkBar').style.width = (t.vol / TANK_CAP * 100) + '%'; $('tkPump').textContent = t.pump ? '⏹ ปิดปั๊ม' : '🔌 เปิดปั๊ม ดูดน้ำจากบ่อเข้าถัง'; $('tkValve').textContent = t.valve ? '⏹ ปิดวาล์ว' : '🚰 เปิดวาล์วปล่อยลงบ่อ';
     const w = state.cfg.wq; const rows = [['pH', sl ? sl.ph.toFixed(2) : '—'], ['ด่าง (มก./ล.)', sl ? Math.round(sl.alk).toLocaleString('th-TH') : '—'], ['แคลเซียม (มก./ล.)', sl ? Math.round(sl.ca).toLocaleString('th-TH') : '—'], ['แมกนีเซียม (มก./ล.)', sl ? Math.round(sl.mg).toLocaleString('th-TH') : '—'], ['ความเค็ม (ppt)', sl ? sl.sal.toFixed(1) : '—'], ['บ่อเลี้ยงตอนนี้ pH', w ? wqPH(w.alk, w.ct, w.sal).toFixed(2) : '—']];
     $('tkVals').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
-    $('tkWarn').textContent = sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
+    $('tkWarn').textContent = (t.pump || t.valve) && !state.speed ? '⏸ ตั้งปั๊ม/วาล์วไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน' : sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
     const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': ตะกอน ' + s.toFixed(1) + ' กก. • ละลาย ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
     $('tkSolids').innerHTML = lines.length ? lines.join('<br>') : 'ยังไม่มีวัสดุในถัง';
   }
@@ -475,7 +476,7 @@
     Object.keys(w.mic).forEach((k) => { w.mic[k] *= Math.exp(-dt / (3 * 86400)); if (w.mic[k] < 1e-3) w.mic[k] = 0; });   // เชื้อในบ่อลดลงเอง (ครึ่งชีวิตประมาณ 2 วัน)
   }
   const ptankView = () => { const c = state.cfg; if (!c || !c.ptank) return null; const t = c.ptank; const m = t.prod ? PROBIO_BY[t.prod] : null, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
-    let st = ''; if (t.valve && t.vol > 0.5) st = 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที'; else if (!t.prod) st = (t.pump || t.aer) ? '⚠ เดินเปล่า ยังไม่มีหัวเชื้อ' : ''; else if (t.vol < 5) st = 'ใส่หัวเชื้อแล้ว รอเติมน้ำ'; else if (t.sugar < 0.01 * t.vol) st = (t.pump || t.aer ? '⚠ ' : '') + 'น้ำตาลหมด เชื้อหยุดโต' + (t.pump || t.aer ? ' ปิดเครื่องได้' : ''); else st = (m.aerob && !t.aer) ? '⚠ รอลม เชื้อโตช้า' : 'กำลังเพิ่มจำนวนเชื้อ';
+    let st = ''; if ((t.pump || t.aer || t.valve) && !state.speed) st = '⏸ เวลาหยุดอยู่ — กดเล่นเวลา เครื่องถึงจะทำงาน'; else if (t.valve && t.vol > 0.5) st = 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที'; else if (!t.prod) st = (t.pump || t.aer) ? '⚠ เดินเปล่า ยังไม่มีหัวเชื้อ' : ''; else if (t.vol < 5) st = 'ใส่หัวเชื้อแล้ว รอเติมน้ำ'; else if (t.sugar < 0.01 * t.vol) st = (t.pump || t.aer ? '⚠ ' : '') + 'น้ำตาลหมด เชื้อหยุดโต' + (t.pump || t.aer ? ' ปิดเครื่องได้' : ''); else st = (m.aerob && !t.aer) ? '⚠ รอลม เชื้อโตช้า' : 'กำลังเพิ่มจำนวนเชื้อ';
     return { vol: t.vol, n, prod: t.prod, aer: !!t.aer, pump: !!t.pump, valve: !!t.valve, sugar: t.vol > 1 ? t.sugar / t.vol : 0, status: st, kwh: t.kwh || 0, baht: (t.kwh || 0) * PRICE.kwh }; };
   const fmtN = (n) => (n < 1 ? '0' : n >= 1e3 ? (n / Math.pow(10, Math.floor(Math.log10(n)))).toFixed(1) + '×10^' + Math.floor(Math.log10(n)) : Math.round(n));
   function renderProbioBox() {
@@ -489,12 +490,12 @@
   }
   function fillPTankUI() {
     if ($('ptankCard').hidden || !state.cfg || !state.cfg.ptank) return; const t = state.cfg.ptank, w = state.cfg.wq, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
-    $('pkState').textContent = 'น้ำ ' + Math.round(t.vol) + ' / ' + PTANK_CAP + ' ล. • ปั๊มน้ำ ' + (t.pump ? '🟢' : '⚪') + ' • ลม ' + (t.aer ? '🟢' : '⚪') + ' • วาล์ว ' + (t.valve ? '🟢' : '⚪') + (t.prod ? ' • ' + PROBIO_BY[t.prod].name.split(' ')[0] : '') + ' • ไฟฟ้า ' + (t.kwh || 0).toFixed(2) + ' kWh (฿' + ((t.kwh || 0) * PRICE.kwh).toFixed(1) + ')';
+    $('pkState').textContent = 'น้ำ ' + Math.round(t.vol) + ' / ' + PTANK_CAP + ' ล. • ปั๊มน้ำ ' + (t.pump ? '🟢' : '⚪') + ' • ลม ' + (t.aer ? '🟢' : '⚪') + ' • วาล์ว ' + (t.valve ? '🟢' : '⚪') + (t.prod ? ' • ' + PROBIO_BY[t.prod].name.split(' ')[0] : '');
     $('pkBar').style.width = (t.vol / PTANK_CAP * 100) + '%'; $('pkPump').textContent = t.pump ? '⏹ ปิดปั๊มน้ำ' : '🔌 เปิดปั๊ม 1 นิ้ว ดูดน้ำจากบ่อ'; $('pkAer').textContent = t.aer ? '⏹ ปิดปั๊มลม' : '💨 เปิดปั๊มลม (เติมอากาศ)'; $('pkValve').textContent = t.valve ? '⏹ ปิดวาล์ว' : '🚰 เปิดวาล์วปล่อยลงบ่อ';
     const mic = (w && w.mic && t.prod) ? (w.mic[t.prod] || 0) : 0;
     $('pkVals').innerHTML = [['เชื้อในถัง (CFU/มล.)', fmtN(n)], ['กากน้ำตาลเหลือ (ก./ล.)', t.vol > 1 ? (t.sugar / t.vol).toFixed(2) : '—'], ['เติมอากาศมาแล้ว', t.hrs.toFixed(1) + ' ชม.'], ['เชื้อชนิดนี้ในบ่อ (CFU/มล.)', fmtN(mic)]].map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     const m = t.prod ? PROBIO_BY[t.prod] : null;
-    $('pkWarn').textContent = !t.prod ? 'ใส่หัวเชื้อก่อน' : (m.aerob && !t.aer && t.vol > 5 ? '⚠️ เชื้อชนิดนี้ต้องการอากาศ — ไม่เปิดปั๊มลมจะเพิ่มจำนวนช้ามาก' : (t.sugar < 0.01 * Math.max(1, t.vol) && t.ncfu > 0 ? 'ℹ️ กากน้ำตาลหมดแล้ว เชื้อหยุดเพิ่มจำนวน (ปล่อยลงบ่อได้)' : ''));
+    $('pkWarn').textContent = (t.pump || t.aer || t.valve) && !state.speed ? '⏸ ตั้งเครื่องไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา เครื่องถึงจะทำงาน' : !t.prod ? 'ใส่หัวเชื้อก่อน' : (m.aerob && !t.aer && t.vol > 5 ? '⚠️ เชื้อชนิดนี้ต้องการอากาศ — ไม่เปิดปั๊มลมจะเพิ่มจำนวนช้ามาก' : (t.sugar < 0.01 * Math.max(1, t.vol) && t.ncfu > 0 ? 'ℹ️ กากน้ำตาลหมดแล้ว เชื้อหยุดเพิ่มจำนวน (ปล่อยลงบ่อได้)' : ''));
   }
   function openPTank(preId) {
     if (!state.started || !state.cfg) { toast('กด "เริ่มเกม" ก่อนครับ'); return; } wqInit(state.cfg); ptankInit(state.cfg);

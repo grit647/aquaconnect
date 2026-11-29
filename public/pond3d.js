@@ -1028,12 +1028,12 @@
     const fmtE = (n) => (n >= 1e3 ? (n / Math.pow(10, Math.floor(Math.log10(n)))).toFixed(1) + 'e' + Math.floor(Math.log10(n)) : String(Math.round(n)));
     if (S.ptankLbl) {   // ป้ายถังหมักจุลินทรีย์ + ฟันเฟืองเมื่อปั๊ม/ลมทำงาน
       const pv = (window.__pond3dCfg || {}).ptankView, on = !!(pv && (pv.vol > 1 || pv.pump || pv.aer || pv.n > 0)), run = !!(pv && (pv.pump || pv.aer));
-      drawLbl(S.ptankLbl, on ? [(pv.status || 'ว่าง') + (pv.valve ? ' 🚰' : ''), 'เชื้อ ' + (pv.n >= 1 ? fmtE(pv.n) : '0') + ' /มล.  น้ำตาล ' + pv.sugar.toFixed(1) + ' ก./ล.', 'น้ำ ' + Math.round(pv.vol) + '/300 ล.  ปั๊ม ' + (pv.pump ? 'ON' : 'off') + '  ลม ' + (pv.aer ? 'ON' : 'off'), 'ค่าไฟ ' + pv.kwh.toFixed(2) + ' kWh  ฿' + pv.baht.toFixed(1)] : [], on && /⚠/.test(pv.status || ''));
+      drawLbl(S.ptankLbl, on ? [(pv.status || 'ว่าง') + (pv.valve ? ' 🚰' : ''), 'เชื้อ ' + (pv.n >= 1 ? fmtE(pv.n) : '0') + ' /มล.  น้ำตาล ' + pv.sugar.toFixed(1) + ' ก./ล.', 'น้ำ ' + Math.round(pv.vol) + '/300 ล.  ปั๊ม ' + (pv.pump ? 'ON' : 'off') + '  ลม ' + (pv.aer ? 'ON' : 'off')] : [], on && /⚠/.test(pv.status || ''));
       if (S.ptankGear) S.ptankGear.visible = run;
     }
     if (S.tankLbl) {   // ป้ายถังผสมปูน/สารเคมี + ฟันเฟืองเมื่อปั๊มทำงาน (กันลืมปิดปั๊ม)
       const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status));
-      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.', 'ปั๊ม ' + (tv.pump ? 'ON' : 'off') + '  ค่าไฟ ' + tv.kwh.toFixed(2) + ' kWh  ฿' + tv.baht.toFixed(1)] : [], on && /⚠/.test(tv.status || ''));
+      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.', 'ปั๊ม ' + (tv.pump ? 'ON' : 'off') + (tv.valve ? '   วาล์ว ON' : '   วาล์ว off')] : [], on && /⚠/.test(tv.status || ''));
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
     (S.feedBars || []).forEach((b) => {
