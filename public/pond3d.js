@@ -35,14 +35,15 @@
   }
   const NOTES = {
     top: 'มองรอบบ่อ — ลากนิ้วเพื่อหมุน/เอียงมุม (เริ่มต้นเอียง 45°) • บีบสองนิ้ว/เลื่อนล้อเมาส์เพื่อซูม • เอียงลงมามากๆ จะเห็นอุปกรณ์เป็น 3 มิติ',
+    farm: 'ทั้งฟาร์ม — เห็นคลอง บ่อพักน้ำ บ่อเลี้ยง บ่อน้ำทิ้ง และถนน • ลากหมุน/เอียง บีบนิ้วซูม • ตอนสูบ/ระบายน้ำจะเห็นน้ำวิ่งตามท่อ',
     explore: 'สำรวจพื้นบ่อ — ลากนิ้วเพื่อมอง • แตะค้างบนภาพเพื่อเดินไปข้างหน้า',
   };
   let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0;
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei' }; }
-  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species;
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining }; }
+  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
   function mkMat(m) { S.clipped.push(m); return m; }
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
@@ -78,17 +79,109 @@
     mesh.position.copy(p1).addScaledVector(dir, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); return mesh;
   };
 
+  // ===== ฟาร์มโดยรอบ ตามแผนผังของเจ้าของ: คลองโค้ง • บ่อพักน้ำ (ซ้าย) • บ่อเลี้ยง (กลาง) • บ่อน้ำทิ้ง (ขวา) • ถนน • ท่อ/ปั๊มที่เห็นน้ำไหล =====
+  const F = { res: null, waste: null, canalPts: [], cw: 22, roadPts: [], rw: 8, x0: 0, x1: 0, z0: 0, z1: 0, cx: 0, cz: 0 };
+  function mkBasin(cx, cz, len, wid, Pp) {
+    const a = len / 2, b = wid / 2;
+    return { cx, cz, a, b, P: Pp, ref: Math.sqrt(a * b), n(x, z) { return Math.pow(Math.pow(Math.abs(x - cx) / a, Pp) + Math.pow(Math.abs(z - cz) / b, Pp), 1 / Pp); } };
+  }
+  function profH(n, ref) {   // โปรไฟล์บ่อ/คัน ตามค่า n (เหมือน terrainY ของบ่อเลี้ยง)
+    if (n <= 1) return -MAXD + 0.6 * n;
+    const d = (n - 1) * ref;
+    if (d < RAMP) return -2.4 + 2.8 * sstep(d / RAMP);
+    if (d < RAMP + TOP) return 0.4;
+    if (d < RAMP + TOP + OUT) return 0.4 - 1.0 * sstep((d - RAMP - TOP) / OUT);
+    return -0.6;
+  }
+  function distPoly(pts, x, z) {
+    let best = 1e9;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i].x, az = pts[i].z, bx = pts[i + 1].x - ax, bz = pts[i + 1].z - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+      const dx = x - (ax + bx * t), dz = z - (az + bz * t), d = dx * dx + dz * dz; if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
+  function canalH(dl) {   // dl = ระยะจากขอบคลอง (ติดลบ = ในคลอง)
+    if (dl <= 0) return -2.2;
+    if (dl < 3) return -2.2 + 2.2 * sstep(dl / 3);
+    if (dl < 6) return 0.0;
+    if (dl < 9) return -0.6 * sstep((dl - 6) / 3);
+    return -0.6;
+  }
+  function smoothPts(arr, n) { const c = new THREE.CatmullRomCurve3(arr.map((p) => new THREE.Vector3(p[0], 0, p[1]))); return c.getSpacedPoints(n); }
+  function layoutFarm(resRai) {
+    const a = A(), Wr = Math.sqrt((resRai || 7) * 1600 / 1.5), Lr = Wr * 1.5;
+    F.res = mkBasin(-(a + 30 + Lr / 2), 0, Lr, Wr, 5);
+    F.waste = mkBasin(a + 70, 6, 80, 56, 3);
+    const rx = F.res.cx;
+    F.canalPts = smoothPts([[rx - 300, 150], [rx - 210, 50], [rx - 150, -30], [rx - 95, -100], [rx, -112], [rx + 120, -140], [rx + 260, -195], [rx + 420, -260]], 160);
+    F.roadPts = smoothPts([[rx - 130, 82], [rx - 20, 84], [0, 80], [a + 130, 74], [a + 330, 58]], 90);
+    F.x0 = rx - 330; F.x1 = F.waste.cx + F.waste.a + 150; F.z0 = -340; F.z1 = 170; F.cx = (F.x0 + F.x1) / 2 - 40; F.cz = (F.z0 + F.z1) / 2 + 20;
+  }
+  function farmSample(x, z) {   // ความสูง + ระยะจากขอบสิ่งที่ใกล้ที่สุด (ใช้ระบายสีพื้น)
+    let best = { h: -0.6, d: 99 };
+    const take = (h, d) => { if (d < best.d) best = { h, d }; };
+    const nc = nrm(x, z), dc = (nc - 1) * REF(); if (dc < 12) take(terrainY(x, z), dc);
+    [F.res, F.waste].forEach((bs) => { const n = bs.n(x, z), d = (n - 1) * bs.ref; if (d < 12) take(profH(n, bs.ref), d); });
+    const dl = distPoly(F.canalPts, x, z) - F.cw / 2; if (dl < 9) take(canalH(dl), dl);
+    return best;
+  }
+  function waterNb(bs, yw) {
+    if (yw <= -2.4) return Math.max(0, (yw + MAXD) / 0.6);
+    let lo = 0, hi = RAMP; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (-2.4 + 2.8 * sstep(m / RAMP) < yw) lo = m; else hi = m; }
+    return 1 + ((lo + hi) / 2) / bs.ref;
+  }
+  function superPtsB(bs, n, cnt) {
+    const pts = [];
+    for (let i = 0; i < cnt; i++) { const t = i / cnt * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); pts.push(new THREE.Vector2(Math.sign(c) * Math.pow(Math.abs(c), 2 / bs.P) * bs.a * n, Math.sign(s) * Math.pow(Math.abs(s), 2 / bs.P) * bs.b * n)); }
+    return pts;
+  }
+  function ribbon(pts, width, y, uvLen) {   // แถบพื้นราบตามเส้นทาง (คลอง/ถนน) พร้อม UV ตามความยาว
+    const pos = [], uv = [], nor = [], idx = []; let acc = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)];
+      let tx = q.x - r.x, tz = q.z - r.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; const nx = -tz, nz = tx;
+      if (i > 0) acc += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+      pos.push(p.x + nx * width / 2, y, p.z + nz * width / 2, p.x - nx * width / 2, y, p.z - nz * width / 2); uv.push(0, acc / uvLen, 1, acc / uvLen); nor.push(0, 1, 0, 0, 1, 0);
+      if (i < pts.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+  }
+  function newWaterMat() {
+    const m = window.PondWater ? PondWater.createMaterial({ color: 0x2aa0d8, opacity: 0.55 }) : new THREE.MeshBasicMaterial({ color: 0x2aa0d8, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    S.waterMats.push(m); return m;
+  }
+  function basinWater(bs, lv) {
+    const yw = -MAXD + lv, nw = waterNb(bs, yw), eg = new THREE.ExtrudeGeometry(new THREE.Shape(superPtsB(bs, nw, 160)), { depth: lv, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(eg, newWaterMat()); m.position.set(bs.cx, -MAXD, bs.cz); return m;
+  }
+  // ท่อที่เห็นน้ำไหล: ปกติเป็นโลหะเทา ตอนมีการสูบ/ระบาย จะมีแถบน้ำสีฟ้าวิ่งตามท่อ
+  function flowPipe(p1, p2, r, key) {
+    const dir = new THREE.Vector3().subVectors(p2, p1), len = dir.length();
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOn: { value: 0 }, uLen: { value: len }, uDim: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float uTime; uniform float uOn; uniform float uLen; uniform float uDim; varying vec2 vUv; varying vec3 vN; void main() { float sh = 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.4, 0.8, 0.5))), 0.0); vec3 base = vec3(0.60, 0.65, 0.70) * sh; float band = smoothstep(0.55, 1.0, sin(vUv.y * uLen * 0.9 - uTime * 7.0) * 0.5 + 0.5); vec3 col = mix(base, vec3(0.30, 0.78, 1.0), band * 0.6 * uOn); gl_FragColor = vec4(col * uDim, 1.0); }' });
+    S.pipeMats.push({ mat, key });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat);
+    mesh.position.copy(p1).addScaledVector(dir, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); return mesh;
+  }
+  function pumpSprite(name, x, y, z, size, ratio) {
+    const m = new THREE.SpriteMaterial({ map: img(name), transparent: true, alphaTest: 0.06 }); S.dimMats.push(m);
+    const sp = new THREE.Sprite(m); sp.center.set(0.5, 0); sp.scale.set(size, size * ratio, 1); sp.position.set(x, y, z); return sp;
+  }
+
   // ---------- ส่วนที่ไม่เปลี่ยนตามระดับน้ำ: ภูมิประเทศ คันบ่อ ท่อ ถัง ท่อระบาย แท่น ----------
   function buildStatic(cfg) {
     if (!R) {
       const renderer = new THREE.WebGLRenderer({ canvas: $('pond3dCanvas'), antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.localClippingEnabled = true;
-      R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 900) };
+      R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 1800) };
     }
     if (S) { disposeObj(S.scene); S = null; }
-    WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
+    WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai);
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], dimMats: [], env: null, sky: null, amb: null, sun: null, dim: 1, wprim: null, wdec: null };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], dimMats: [], waterMats: [], pipeMats: [], env: null, sky: null, amb: null, sun: null, dim: 1, wprim: null, wdec: null };
     group.add(S.prim, S.decals, S.primTall, S.decalsTall);
     S.amb = new THREE.AmbientLight(0xfff3e2, 0.72); scene.add(S.amb);
     const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun); S.sun = sun;
@@ -121,20 +214,35 @@
           diffuseColor.rgb *= (cf * vW.x + cs * vW.y + cg * vW.z) * vW.w;`);
     };
     group.add(new THREE.Mesh(g, tmat));
+    { // ภูมิประเทศหยาบทั้งฟาร์ม (เซลล์ 2.5 ม.) ต่ำกว่าพื้นละเอียด 3 ซม. ให้พื้นละเอียดของบ่อเลี้ยงเด่นกว่า
+      const cw = F.x1 - F.x0, cd = F.z1 - F.z0, gc = new THREE.PlaneGeometry(cw, cd, Math.ceil(cw / 2.5), Math.ceil(cd / 2.5)); gc.rotateX(-Math.PI / 2); gc.translate((F.x0 + F.x1) / 2, 0, (F.z0 + F.z1) / 2);
+      const pc = gc.attributes.position, wc = new Float32Array(pc.count * 4);
+      for (let i = 0; i < pc.count; i++) {
+        const x = pc.getX(i), z = pc.getZ(i), sm = farmSample(x, z), d = sm.d; pc.setY(i, sm.h - 0.03);
+        const toSand = sstep((d + 0.8) / 1.6), toGrass = sstep((d - (RAMP + TOP + 0.5)) / 3.0);
+        wc[i * 4] = 1 - toSand; wc[i * 4 + 1] = toSand * (1 - toGrass); wc[i * 4 + 2] = toGrass;
+        let sh = 1; if (d < 0) sh = 1 - 0.28 * sstep((d + 6) / 6); else if (d < RAMP) sh = 0.72 + 0.28 * sstep(d / RAMP); else if (d > RAMP + TOP) sh = 1 - 0.08 * sstep((d - RAMP - TOP) / OUT);
+        wc[i * 4 + 3] = sh;
+      }
+      gc.setAttribute('aW', new THREE.BufferAttribute(wc, 4)); gc.computeVertexNormals(); group.add(new THREE.Mesh(gc, tmat));
+      // ถนนเข้าฟาร์ม (ภาพพื้นผิวถนนจาก Gemini วนซ้ำตามความยาว)
+      const rt = new THREE.TextureLoader().load('/sim-assets/tex-road.jpg'); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 4;
+      const road = new THREE.Mesh(ribbon(F.roadPts, F.rw, -0.55, F.rw), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide })); group.add(road);
+    }
 
     // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
     S.env = new THREE.Group(); scene.add(S.env);
     { const gt = new THREE.TextureLoader().load('/sim-assets/tex-ground-grass2.jpg'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9); gt.anisotropy = 4;
-      const hx = L / 2 + RAMP + TOP + OUT + MARGIN - 2, hz = WD / 2 + RAMP + TOP + OUT + MARGIN - 2, ring = new THREE.Shape();   // พื้นไกล = ห่วงสี่เหลี่ยมเจาะรูตรงบริเวณภูมิประเทศหลัก (ไม่งั้นบังตัวบ่อ)
-      ring.moveTo(-800, -800); ring.lineTo(800, -800); ring.lineTo(800, 800); ring.lineTo(-800, 800); ring.closePath();
-      const hole = new THREE.Path(); hole.moveTo(-hx, -hz); hole.lineTo(-hx, hz); hole.lineTo(hx, hz); hole.lineTo(hx, -hz); hole.closePath(); ring.holes.push(hole);
+      const ring = new THREE.Shape();   // พื้นไกล = ห่วงสี่เหลี่ยมเจาะรูตรงบริเวณภูมิประเทศหลัก (ไม่งั้นบังตัวบ่อ)
+      ring.moveTo(-640, -640); ring.lineTo(640, -640); ring.lineTo(640, 640); ring.lineTo(-640, 640); ring.closePath();
+      const hole = new THREE.Path(); hole.moveTo(F.x0 + 2, F.z0 + 2); hole.lineTo(F.x0 + 2, F.z1 - 2); hole.lineTo(F.x1 - 2, F.z1 - 2); hole.lineTo(F.x1 - 2, F.z0 + 2); hole.closePath(); ring.holes.push(hole);
       const far = new THREE.Mesh(new THREE.ShapeGeometry(ring).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gt, side: THREE.DoubleSide })); far.position.y = -0.62; S.env.add(far);
-      const sky = new THREE.Mesh(new THREE.CylinderGeometry(420, 420, 260, 72, 1, true), new THREE.ShaderMaterial({
+      const sky = new THREE.Mesh(new THREE.CylinderGeometry(900, 900, 520, 96, 1, true), new THREE.ShaderMaterial({
         uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, rA: { value: 5 }, rB: { value: 5 } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'uniform sampler2D tA; uniform sampler2D tB; uniform float uMix; uniform float rA; uniform float rB; varying vec2 vUv; void main() { vec3 a = texture2D(tA, vec2(vUv.x * rA, vUv.y)).rgb; vec3 b = texture2D(tB, vec2(vUv.x * rB, vUv.y)).rgb; gl_FragColor = vec4(mix(a, b, uMix), 1.0); }',
         side: THREE.BackSide, depthWrite: false, fog: false }));
-      sky.position.y = -0.6 + 130; sky.frustumCulled = false; sky.renderOrder = -10; S.env.add(sky); S.sky = sky; }
+      sky.position.y = -0.6 + 260; sky.frustumCulled = false; sky.renderOrder = -10; S.env.add(sky); S.sky = sky; }
 
     // ท่อระบายกลางบ่อ (ตะแกรงกลม + ท่อยกระดับ)
     const dy = floorY(0, 0);
@@ -158,21 +266,26 @@
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.primTall.add(lid);
     S.primTall.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
-    // ท่อน้ำเข้ามุมซ้ายบน (พาดข้ามคัน เทน้ำลงบ่อ)
+    // ท่อส่งน้ำจากบ่อพักน้ำ (ซ้าย) พาดข้ามคันมาเทลงบ่อเลี้ยงที่มุมซ้ายบน — มีแถบน้ำวิ่งตามท่อตอนสูบ
     const dFar = RAMP + TOP + OUT + 6, E = new THREE.Vector3(-A() * 0.78, 0.9, -B() * 0.78);
-    S.primTall.add(cylBetween(new THREE.Vector3(-dxAt(dFar), 2.6, -dzAt(dFar)), E, 0.24, 0xa0a9b2));
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); S.primTall.add(mouth);
+    group.add(flowPipe(new THREE.Vector3(F.res.cx + F.res.a - 6, 1.3, E.z), E, 0.3, 'transfer'));
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); group.add(mouth);
+    { // ปั๊มส่งน้ำริมบ่อพัก
+      group.add(pumpSprite('eq-pump-electric.png', F.res.cx + F.res.a + 7, 0.4, E.z + 4, 5, 1.16)); }
+    { // ปั๊มดูดน้ำจากคลองเข้าบ่อพักน้ำ: ตั้งริมฝั่งคลองด้านใต้ แล้วท่อพาดข้ามคันเทลงบ่อพักน้ำ
+      const ix = F.res.cx + 15; let pz = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ix); if (dd < bd) { bd = dd; pz = p.z; } }); }
+      const bankZ = pz + F.cw / 2 + 4.5, endZ = -F.res.b + 8;
+      group.add(pumpSprite('eq-pump-engine.png', ix, 0.0, bankZ, 7, 0.92));
+      group.add(flowPipe(new THREE.Vector3(ix, 1.6, bankZ - 1), new THREE.Vector3(ix, 1.0, endZ), 0.34, 'intake'));
+      S.intakeMouth = new THREE.Vector3(ix + 0.0, 1.0, endZ); }
+    { // ท่อระบายน้ำทิ้งจากบ่อเลี้ยง (ฝั่งขวา) ไปบ่อน้ำทิ้ง
+      group.add(flowPipe(new THREE.Vector3(A() - 6, 0.75, 0), new THREE.Vector3(F.waste.cx - F.waste.a + 8, 0.75, F.waste.cz), 0.36, 'drain')); }
     S.pipeEnd = E;
     decal('eq-drain.png', 3.8, 3.8, 0, dy + 1.0, 0, 0, S.decals);
     decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, S.decals);
     { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
       const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decalsTall);
-    { // ท่อน้ำเข้า: ย่อเหลือ ~55% ของขนาดเดิม ปลายท่อฝั่งบ่อคงที่เดิม (สั้นลงจากด้านนอก) + เงาตกกระทบบนคัน
-      const s0x = -dxAt(dFar), s0z = -dzAt(dFar), dx = E.x - s0x, dz = E.z - s0z, dh = Math.hypot(dx, dz), size = dh / (1.414 * 0.9) * 0.55;
-      const ux = dx / dh, uz = dz / dh, half = size * 1.414 * 0.9 / 2, cx = E.x - ux * half, cz = E.z - uz * half, rot = Math.PI / 4 - Math.atan2(dz, dx);
-      shadowDecal('eq-inlet-pipe.png', size, size, cx - 1.0, 0.46, cz - 0.8, rot, S.decals, 0.3);
-      decal('eq-inlet-pipe.png', size, size, cx, 2.4, cz, rot, S.decalsTall); }
     shadowDecal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx - 1.4, 0.47, -1.1, 0, S.decals, 0.32);
     shadowDecal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px - 0.9, platY - 0.05, -0.7, 0, S.decals, 0.28);
 
@@ -212,12 +325,12 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.fx = []; S.waterCut = null;
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
       const water = new THREE.Mesh(eg, mkMat(window.PondWater ? PondWater.createMaterial({ color: 0x2aa0d8, opacity: 0.55 }) : new THREE.MeshBasicMaterial({ map: tex('tex-water.jpg', 9), color: 0xbfe8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
-      water.position.y = -MAXD; wg.add(water); S.waterMat = water.material;
+      water.position.y = -MAXD; wg.add(water); S.waterMat = water.material; S.waterMats.push(water.material);
       // หน้าตัดน้ำ
       const X = S.X, prof = []; for (let x = A() * nw; x >= -A() * nw - 0.01; x -= (2 * A() * nw) / 120) prof.push([x, Math.min(yw, terrainY(x, 0))]);
       const wat = new THREE.Shape(); prof.forEach(([x, y], i) => (i ? wat.lineTo(x, y) : wat.moveTo(x, y))); wat.lineTo(-A() * nw, yw); wat.lineTo(A() * nw, yw); wat.closePath();
@@ -243,6 +356,11 @@
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
       addFx(PondFX.createInletFlow({ mouth: new THREE.Vector3(mx, E.y, mz), surfaceY: has ? yw : floorY(mx, mz), width: 0.5 }), wg);
     }
+    // น้ำทั้งฟาร์ม: บ่อพักน้ำ + บ่อน้ำทิ้ง + คลอง (+ น้ำไหลลงบ่อพักตอนสูบจากคลอง)
+    if (cfg.resLevel > 0.02) wg.add(basinWater(F.res, cfg.resLevel));
+    if (cfg.wasteLevel > 0.02) wg.add(basinWater(F.waste, cfg.wasteLevel));
+    { const cm = new THREE.Mesh(ribbon(F.canalPts, F.cw + 3.2, -0.9, 20), newWaterMat()); wg.add(cm); }
+    if (cfg.pumpingRes && window.PondFX && S.intakeMouth) addFx(PondFX.createInletFlow({ mouth: S.intakeMouth.clone(), surfaceY: cfg.resLevel > 0.02 ? -MAXD + cfg.resLevel : -2.6, width: 0.6 }), wg);
     S.water = wg; S.group.add(wg); applyVisuals();
   }
 
@@ -271,9 +389,10 @@
     const ang = (h - 6) / 12 * Math.PI, up = Math.sin(ang); S.sun.position.set(-Math.cos(ang) * 60, up > 0.12 ? up * 70 : 40, 25);   // กลางวัน: แดดเคลื่อนตะวันออก→ตะวันตก • กลางคืน: แสงจันทร์นิ่ง
     const fog = new THREE.Color().copy(col(a[5], b[5])), dim = L2(a[6], b[6]); S.dim = dim;
     S.dimMats.forEach((m) => m.color.setScalar(dim));
-    if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uDim) { S.waterMat.uniforms.uDim.value = dim; S.waterMat.uniforms.uSun.value = Math.min(1.3, L2(a[4], b[4]) / 0.7); }
+    S.waterMats.forEach((m) => { if (m.uniforms && m.uniforms.uDim) { m.uniforms.uDim.value = dim; m.uniforms.uSun.value = Math.min(1.3, L2(a[4], b[4]) / 0.7); } });
+    S.pipeMats.forEach((p) => { p.mat.uniforms.uDim.value = dim; });
     const seg = SKY_SEG.find((s) => h >= s[0] && h < s[1]) || SKY_SEG[0], t = (h - seg[0]) / (seg[1] - seg[0]);
-    const u = S.sky.material.uniforms, ta = skyTex(seg[2]), tb = skyTex(seg[3]), cyc = (2 * Math.PI * 420) / 260;
+    const u = S.sky.material.uniforms, ta = skyTex(seg[2]), tb = skyTex(seg[3]), cyc = (2 * Math.PI * 900) / 520;
     u.tA.value = ta; u.tB.value = tb; u.rA.value = cyc / (ta.userData.asp || 2.2); u.rB.value = cyc / (tb.userData.asp || 2.2);
     u.uMix.value = seg[2] === seg[3] ? 0 : (t * t * (3 - 2 * t));
     if (mode === 'top') {
@@ -281,7 +400,8 @@
     }
   }
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
-  const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false };
+  const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false, tx: 0, tz: 0, preset: 'top' };
+  let btnKey = 'top';
   function applyVisuals() {
     S.cut.visible = false; if (S.waterCut) S.waterCut.visible = false;
     S.clipped.forEach((x) => { x.clippingPlanes = []; });
@@ -310,16 +430,21 @@
   function fitDist() { const asp = R.camera.aspect || 2, k = 0.933; return Math.max((L + 36) / (k * asp), (WD + 36) / k) * 0.92; }
   function placeOrbit() {
     const c = R.camera, sp = Math.sin(orb.pol), ty = -1.2; c.up.set(0, 1, 0);
-    c.position.set(orb.dist * sp * Math.sin(orb.az), ty + orb.dist * Math.cos(orb.pol), orb.dist * sp * Math.cos(orb.az)); c.lookAt(0, ty, 0);
+    c.position.set(orb.tx + orb.dist * sp * Math.sin(orb.az), ty + orb.dist * Math.cos(orb.pol), orb.tz + orb.dist * sp * Math.cos(orb.az)); c.lookAt(orb.tx, ty, orb.tz);
   }
   function setMode(m) {
-    mode = m;
+    btnKey = m; mode = m === 'explore' ? 'explore' : 'top';
     Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.classList.toggle('on', b.dataset.p3 === m));
-    $('p3Note').textContent = NOTES[m] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)');
+    $('p3Note').textContent = NOTES[m] + (S.hasWater || m === 'farm' ? '' : ' • (บ่อเลี้ยงยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)');
     applyVisuals();
     const c = R.camera;
-    if (m === 'top') { orb.d0 = fitDist(); if (!orb.set) { orb.dist = orb.d0; orb.pol = Math.PI / 4; orb.az = 0; orb.set = true; } placeOrbit(); applyVisuals(); }
-    else { c.up.set(0, 1, 0); c.rotation.order = 'YXZ'; }
+    if (mode === 'top') {
+      orb.d0 = fitDist();
+      if (!orb.set) { orb.dist = orb.d0; orb.pol = Math.PI / 4; orb.az = 0; orb.tx = 0; orb.tz = 0; orb.preset = 'top'; orb.set = true; }
+      if (m === 'farm' && orb.preset !== 'farm') { orb.tx = F.cx; orb.tz = F.cz; orb.dist = 520; orb.pol = 1.0; orb.az = 0.15; orb.preset = 'farm'; }
+      else if (m === 'top' && orb.preset !== 'top') { orb.tx = 0; orb.tz = 0; orb.dist = orb.d0; orb.pol = Math.PI / 4; orb.az = 0; orb.preset = 'top'; }
+      placeOrbit(); applyVisuals();
+    } else { c.up.set(0, 1, 0); c.rotation.order = 'YXZ'; }
   }
 
   function frame(t) {
@@ -327,10 +452,11 @@
     const c = R.camera, time = t / 1000;
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
-      if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(mode); }
-      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
+      if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
+      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
     }
-    if (window.PondWater && S.waterMat && S.waterMat.uniforms) PondWater.update(S.waterMat, time);
+    if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
+    S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = time; p.mat.uniforms.uOn.value = (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
     S.fx.forEach((f) => f.update(time));
@@ -359,7 +485,7 @@
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
     $('pond3d').hidden = false; open = true;
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
-    resize(); setMode(mode); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    resize(); setMode(btnKey); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function closePond() { clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
@@ -374,7 +500,7 @@
   let drag = null, walkT = null; const cv = $('pond3dCanvas'); const portraitMq = window.matchMedia('(orientation: portrait)');
   const ptrs = new Map();
   const stopWalk = () => { clearTimeout(walkT); keys.f = 0; };
-  const clampDist = () => { orb.dist = Math.max(10, Math.min(orb.d0 * 2.2, orb.dist)); };
+  const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
   cv.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
     if (mode === 'explore') walkT = setTimeout(() => { keys.f = 1; }, 350);
@@ -402,5 +528,5 @@
     view.yaw += dx * 0.006; view.pitch = Math.max(-1.2, Math.min(1.2, view.pitch + dy * 0.006));
   });
   cv.addEventListener('wheel', (e) => { if (mode !== 'top') return; e.preventDefault(); orb.dist *= Math.exp(e.deltaY * 0.001); clampDist(); }, { passive: false });
-  if (window.ResizeObserver) new ResizeObserver(() => { resize(); if (open && S) setMode(mode); }).observe($('pond3d')); else window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(() => { resize(); if (open && S) setMode(btnKey); }).observe($('pond3d')); else window.addEventListener('resize', resize);
 })();

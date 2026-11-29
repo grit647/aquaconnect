@@ -36,7 +36,7 @@ const get = async (p) => { const r = await fetch(BASE + p); return { status: r.s
 
   const p3 = await get('/pond3d.js'); const th = await get('/vendor/three.min.js');
   ok = true; why = ''; try { new vm.Script(p3.text, { filename: 'pond3d.js' }); } catch (e) { ok = false; why = e.message; }
-  check('pond3d.js คอมไพล์ผ่าน + three.js เสิร์ฟได้ + หน้ามี 2 มุมมอง (มองรอบบ่อ/สำรวจ — ไม่มีภาพตัดแล้ว)', ok && th.status === 200 && th.text.length > 100000 && ['data-p3="top"', 'data-p3="explore"'].every((k) => sim.text.includes(k)) && !sim.text.includes('data-p3="section"'), why);
+  check('pond3d.js คอมไพล์ผ่าน + three.js เสิร์ฟได้ + หน้ามี 3 มุมมอง (มองรอบบ่อ/ทั้งฟาร์ม/สำรวจ — ไม่มีภาพตัดแล้ว)', ok && th.status === 200 && th.text.length > 100000 && ['data-p3="top"', 'data-p3="farm"', 'data-p3="explore"'].every((k) => sim.text.includes(k)) && !sim.text.includes('data-p3="section"'), why);
   const mj = await get('/music.js'); const pl = JSON.parse((await get('/music/playlist.json')).text);
   const ctxm = { window: {}, Uint8Array, Math, Error, String, Number }; vm.createContext(ctxm); vm.runInContext(mj.text, ctxm);
   let songsOk = pl.length === 3; const counts = [];
