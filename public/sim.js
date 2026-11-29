@@ -457,6 +457,7 @@
   }
   $('tkRel').addEventListener('click', () => startRelMove('__relC'));
   $('tkClose').addEventListener('click', () => { $('tankCard').hidden = true; });
+  $('tkX').addEventListener('click', () => { $('tankCard').hidden = true; });
   $('chemClose').addEventListener('click', () => { $('chemBox').hidden = true; });
   setInterval(fillTankUI, 500);
   function pondPH() {   // pH ของทั้งบ่อ = เฉลี่ยของ pH เฉพาะจุดทุกเซลล์ (ถ้ายังมีก้อนสารที่ไม่กระจายทั่ว pH จะค่อยๆ เปลี่ยนตามการผสม) — คำนวณทุก ~1.5 วินาที
@@ -540,6 +541,7 @@
   $('pkClear').addEventListener('click', () => { const t = state.cfg.ptank; Object.assign(t, { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, hrs: 0 }); log('เคลียร์ถังหมักจุลินทรีย์'); toast('เคลียร์ถังแล้ว'); fillPTankUI(); });
   $('pkRel').addEventListener('click', () => startRelMove('__relM'));
   $('pkClose').addEventListener('click', () => { $('ptankCard').hidden = true; });
+  $('pkX').addEventListener('click', () => { $('ptankCard').hidden = true; });
   $('probioClose').addEventListener('click', () => { $('probioBox').hidden = true; });
   setInterval(fillPTankUI, 500);
 
@@ -677,7 +679,7 @@
 
   $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; selPush(); });
   // แตะนอกการ์ด = ปิดการ์ด (แตะที่ว่างในฉาก 3 มิติปิดผ่าน pond3d)
-  document.addEventListener('pointerdown', (ev) => { const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } const tc = $('tankCard'); if (!tc.hidden && !tc.contains(ev.target) && ev.target.id !== 'pond3dCanvas') tc.hidden = true; const pc = $('ptankCard'); if (!pc.hidden && !pc.contains(ev.target) && ev.target.id !== 'pond3dCanvas') pc.hidden = true; }, true);
+  document.addEventListener('pointerdown', (ev) => { const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } const tc = $('tankCard'); if (!tc.hidden && !tc.contains(ev.target)) tc.hidden = true; const pc = $('ptankCard'); if (!pc.hidden && !pc.contains(ev.target)) pc.hidden = true; }, true);
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
     if (!e.on && e.type !== 'aerator') {
