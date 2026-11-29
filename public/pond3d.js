@@ -267,7 +267,7 @@
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
       const n = j * nx + i; if (!F.mask[n]) { F.w[n] = 0; continue; } const x = F.x0 + i * cs, z = F.z0 + j * cs;
       const dvg = F.mask[n - 1] && F.mask[n + 1] && F.mask[n - nx] && F.mask[n + nx] ? ((bx[n + 1] - bx[n - 1]) + (bz[n + nx] - bz[n - nx])) / (2 * cs) : 0;
-      const base = Math.exp(-Math.pow(F.avg[n] / 0.06, 2)), focus = 1 + 0.9 * Math.pow(1 - Math.min(1, nrm(x, z) / F.nw), 1.5), conv = 1 + 35 * Math.max(0, -dvg);
+      const base = Math.exp(-Math.pow(F.avg[n] / 0.035, 2)), focus = 1 + 0.9 * Math.pow(1 - Math.min(1, nrm(x, z) / F.nw), 1.5), conv = 1 + 35 * Math.max(0, -dvg);
       F.w[n] = base * focus * conv; sum += F.w[n]; cnt++;
     }
     const mean = sum / Math.max(1, cnt) || 1; for (let n = 0; n < F.N; n++) F.w[n] /= mean;
@@ -341,7 +341,7 @@
   // สมดุลแรง: (ρp−ρw)·g·V = ½·ρw·Cd·A·v²  →  v = √(4·g·d·(ρp−ρw) / (3·Cd·ρw)) ; Cd ตามเลขเรย์โนลด์ Re = v·d/ν (Clift–Gauvin), เม็ดบดเป็นก้อนไม่กลม Cd ×1.3
   // ระหว่างจมจากผิวน้ำถึงพื้น ความเร็วแนวนอนของน้ำไล่จากกระแสผิวน้ำ (บน) ไปกระแสก้นบ่อ (ล่าง) ตามสัดส่วนความลึกที่จมแล้ว
   function pelletVt(dmm, pellet, sal) {
-    const d = dmm / 1000, rw = 1000 + 0.75 * (sal || 0), rp = 1250, nu = 1.0e-6, sh = pellet ? 1 : 1.3; let v = 0.05;
+    const d = dmm / 1000, rw = 1000 + 0.75 * (sal || 0), rp = 1120, nu = 1.0e-6, sh = pellet ? 1 : 1.3; let v = 0.05;
     for (let i = 0; i < 60; i++) { const Re = Math.max(0.05, v * d / nu), Cd = sh * (24 / Re * (1 + 0.15 * Math.pow(Re, 0.687)) + 0.42 / (1 + 42500 / Math.pow(Re, 1.16))); const vn = Math.sqrt(4 * 9.81 * d * (rp - rw) / (3 * Cd * rw)); v = 0.5 * v + 0.5 * vn; }
     return v;
   }
@@ -377,10 +377,11 @@
   };
 
   // ===== เม็ดอาหารที่นอนอยู่ก้นบ่อ ถูกกระแสน้ำก้นบ่อพาเคลื่อนที่ (การเคลื่อนที่ของตะกอนบนพื้น) =====
-  // เกณฑ์เริ่มขยับของ Shields: τ_c = θ_c·(ρp−ρw)·g·d (θ_c ≈ 0.045) ; แรงเฉือนที่พื้น τ_b = ρw·C_f·u_b² (C_f ≈ 0.003)
-  // → ความเร็วกระแสก้นบ่อวิกฤต u_c = √(τ_c / (ρw·C_f)) : เม็ดเล็กขยับง่ายกว่าเม็ดใหญ่ ถ้ากระแสต่ำกว่า u_c เม็ดนอนนิ่ง
-  // เมื่อเกิน u_c เม็ดกลิ้ง/ไหลตามกระแสด้วยความเร็ว v_p = 0.5·(u_b − u_c) ในทิศของกระแสก้นบ่อ (แบบ upwind รักษามวลรวม) ชนคันบ่อแล้วกองอยู่ที่ขอบ
-  function pelletUc() { if (window.__p3UcOverride) return window.__p3UcOverride; const c = window.__pond3dCfg || {}, d = (c.feedD || 1.3) / 1000, rw = 1000 + 0.75 * (c.sal || 0); return Math.sqrt(0.045 * (1250 - rw) * 9.81 * d / (rw * 0.003)); }
+  // ความเร็วกระแสก้นบ่อวิกฤตที่เม็ดอาหารเริ่มขยับ: ใช้ค่าจากการทดลองรางน้ำ (flume) ของอาหารปลาเชิงพาณิชย์ u_c ≈ 8.6–9.5 ซม./วินาที (วิทยานิพนธ์ Univ. of Strathclyde)
+  // และแรงเฉือนวิกฤต τ_c ≈ 0.03–0.28 Pa ตามชนิดพื้น (Law et al. 2016) — ค่าทฤษฎี Shields ของเม็ดทรายสูงเกินจริงสำหรับเม็ดอาหารเบา (~0.30 ม./วินาที)
+  // ปรับตามขนาดเม็ดด้วย u_c ∝ √d (รูปเดียวกับ Shields) อ้างอิงเม็ด 2.4 มม. = 9.05 ซม./วินาที ; เม็ดเล็กขยับง่ายกว่า — กระแสต่ำกว่า u_c เม็ดนอนนิ่ง
+  // เมื่อเกิน u_c เม็ดกลิ้ง/กระโดดไปตามกระแส (saltation) ด้วยความเร็ว v_p = 0.5·(u_b − u_c) ทิศเดียวกับกระแสก้นบ่อ (upwind รักษามวลรวม) ชนคันแล้วกองที่ขอบ
+  function pelletUc() { if (window.__p3UcOverride) return window.__p3UcOverride; const c = window.__pond3dCfg || {}, d = (c.feedD || 1.3); return 0.0905 * Math.sqrt(d / 2.4); }
   function fsMoveFeed(dt) {
     const F = FS; if (!(F.feedTotal > 0)) return; const uc = pelletUc(), kd = fsKd(), { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N));
     const ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns;
