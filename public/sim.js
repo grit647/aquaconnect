@@ -311,7 +311,7 @@
   };
   Object.assign(EQ_KINDS, {
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
-    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 75, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 75 กก. อาหารหมดถังจะหยุดเอง' },
+    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, water: true, max: 6, feeder: true, tank: 75, rate: 4, note: 'วางในน้ำ หว่านอาหารเป็นวงกลมรอบตัวเครื่อง (ตั้งรัศมีที่เครื่อง) ถังจุ 75 กก. อาหารหมดถังจะหยุดเอง' },
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
   });
@@ -361,6 +361,11 @@
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
     $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); upd(); } });
   })();
+  setInterval(() => {   // แถบอาหารเหลือในถัง อัปเดตสดขณะเปิดการ์ดเครื่องหว่าน
+    if ($('eqCard').hidden || !eqSel || !state.cfg || !state.cfg.equip) return; const e = state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'feeder' || e.tank == null) return;
+    const fr = Math.min(1, Math.max(0, e.tank / EQ_KINDS.feeder.tank)); $('efTankBar').style.width = (fr * 100) + '%'; $('efTankBar').style.background = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444';
+    if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0);
+  }, 500);
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
   function eqTab(t) { qsa('[data-eqt]', $('eqCard')).forEach((b) => b.classList.toggle('on', b.dataset.eqt === t)); $('eqPaneSet').hidden = t !== 'set'; $('eqPaneMove').hidden = t !== 'move'; }
@@ -379,7 +384,7 @@
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
-      lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ อยู่ใกล้ขอบบ่อ — สาดอาหารลงบ่อได้' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
+      lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ วางอยู่ในน้ำ — หว่านอาหารรอบตัวเครื่อง' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
     }
     if (k.pump) {
       e.src = e.src || k.fixedSrc || 'canal'; e.dst = e.dst || (k.fixedSrc ? 'waste' : 'reservoir');
@@ -453,7 +458,7 @@
       if (!k.pump) {
         if (k.air) { if (!e.link || !e.link.ok) { stop('ท่อลมไม่ถึงบ่อ'); return; } state.cost.kwh += k.kw * dt / 3600; return; }
         if (k.feeder) {
-          if (!e.link || !e.link.ok) { stop('อยู่ไกลขอบบ่อเกินไป'); return; }
+          if (!e.link || !e.link.ok) { stop('เครื่องหว่านต้องวางในน้ำของบ่อเลี้ยง'); return; }
           feederDefaults(e); const sz = feedSz(), flow = feederFlow(e, sz);
           if (flow <= 0) { stop('รูปล่อยอาหารเล็กเกินไปสำหรับเม็ดเบอร์ ' + sz.k + ' (อาหารสะพานติด)'); return; }
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);

@@ -50,7 +50,7 @@
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
   EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 2.4, 0.805];
-  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1, feeder: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, feeder: 1, sludgepump: 1 };
+  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, feeder: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -69,7 +69,8 @@
     if (!S) return { ok: false, reason: 'เปิดหน้า 3 มิติก่อน' };
     const cn = { canal: 'คลอง', reservoir: 'บ่อพัก', culture: 'บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
     if (e.type === 'tray') { const c = edgeOf('culture', e.x, e.z); return c.inside ? { ok: true } : { ok: false, reason: 'ถาดเช็คอาหารต้องวางในน้ำของบ่อเลี้ยง (ที่ก้นบ่อ)' }; }
-    if (e.type === 'blower' || e.type === 'feeder') {
+    if (e.type === 'feeder') { const c = edgeOf('culture', e.x, e.z); return c.inside ? { ok: true } : { ok: false, reason: 'เครื่องหว่านอาหารรุ่นนี้ต้องวางในน้ำของบ่อเลี้ยง (หว่านเป็นวงกลมรอบตัวเครื่อง)' }; }
+    if (e.type === 'blower') {
       const c = edgeOf('culture', e.x, e.z), lim = e.type === 'blower' ? 15 : 10;
       if (c.inside || ['canal', 'reservoir', 'waste'].some((k) => edgeOf(k, e.x, e.z).inside)) return { ok: false, reason: 'เครื่องนี้ห้ามวางในน้ำ ให้วางบนคันบ่อ' };
       if (c.d > lim) return { ok: false, reason: (e.type === 'blower' ? 'ท่อลมไม่ถึง' : 'สาดอาหารไม่ถึงบ่อ') + ': เครื่องอยู่ห่างขอบบ่อเลี้ยง ' + Math.round(c.d) + ' ม. (ต้องไม่เกิน ' + lim + ' ม.)' };
@@ -416,8 +417,8 @@
   let _dropTex = null;
   function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); } return _dropTex; }
   function makeFeedCast(e, y0, yl, rr) {   // เม็ดอาหารถูกหว่านเป็นวงกลมรอบเครื่อง (เห็นเฉพาะช่วงที่เครื่องกำลังหว่านตามเวลาที่ตั้ง)
-    const N = 110, pos = new Float32Array(N * 3), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9b36c, size: 0.32, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
+    const N = 240, pos = new Float32Array(N * 3), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf0cf86, size: 0.55, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
     const f = { pts, pos, tl, age, N, e, y0, yl, rr, T: 0.9 };
     f.reset = (i, d) => { const a = Math.random() * Math.PI * 2, r = rr * Math.sqrt(Math.random()); tl[i * 2] = e.x + r * Math.cos(a); tl[i * 2 + 1] = e.z + r * Math.sin(a); age[i] = -d; };
     for (let i = 0; i < N; i++) f.reset(i, Math.random() * f.T);
@@ -721,7 +722,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -768,6 +769,9 @@
       if (LAMP_T[e.type]) {
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
+      }
+      if (e.type === 'feeder') {   // แถบอาหารเหลือในถัง (อัปเดตสด)
+        const c2 = document.createElement('canvas'); c2.width = 180; c2.height = 50; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z); sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
       }
       if (e.type === 'feeder') {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
         const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: !!e.on }; S.selObjs.push(rg); wg.add(rg);
@@ -899,6 +903,12 @@
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = ptime * 6; });
+    (S.feedBars || []).forEach((b) => {
+      const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width, H = b.c.height, fr = Math.min(1, lv / 75);
+      g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.88)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();
+      g2.fillStyle = '#27345c'; g2.fillRect(10, 30, W - 20, 12); g2.fillStyle = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444'; g2.fillRect(10, 30, (W - 20) * fr, 12);
+      g2.fillStyle = '#e8eefc'; g2.font = 'bold 20px sans-serif'; g2.textAlign = 'center'; g2.fillText('อาหาร ' + lv.toFixed(lv < 10 ? 1 : 0) + ' กก.', W / 2, 24); b.tx.needsUpdate = true;
+    });
     { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
     fsFrame(dtRun);
     { const dtp = dtRun;

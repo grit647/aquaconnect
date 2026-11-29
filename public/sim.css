@@ -354,3 +354,6 @@ body {
 .eq-tabs button { flex: 1; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 7px 4px; font-family: inherit; font-weight: 800; font-size: 1em; cursor: pointer; }
 .eq-tabs button.on { color: var(--neon); border-color: var(--neon); background: rgba(34, 211, 238, .12); }
 #eqPaneSet .row, #eqPaneMove .row, .eqcard > .row { margin-top: 6px; }
+
+.tankbar { height: 12px; background: #27345c; border-radius: 6px; overflow: hidden; margin: 2px 0 6px; }
+.tankbar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #22d36b; transition: width .3s linear, background .3s; }
