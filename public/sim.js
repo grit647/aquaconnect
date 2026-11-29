@@ -301,14 +301,14 @@
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====
   const EQ_KINDS = {
-    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
+    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
     subpump: { name: 'ปั๊มแช่สูบน้ำออก', img: 'eq-pump-drain.png', kw: 1.1, q: 60, water: true, max: 4, pump: true, fixedSrc: 'culture', note: 'ต้องจมอยู่ในน้ำถึงจะทำงาน • สูบน้ำจากบ่อเลี้ยงออก ~60 ลบ.ม./ชม. • กินไฟ 1.1 kW' },
     pump_e: { name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 4, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~50 ลบ.ม./ชม. • 2.6 kW' },
     pump_d: { name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', img: 'eq-pump-engine.png', lph: 20, q: 340, max: 3, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~340 ลบ.ม./ชม. • น้ำมัน ~20 ล./ชม.' }
   };
   Object.assign(EQ_KINDS, {
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
-    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
+    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, dir: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
   });
@@ -319,9 +319,11 @@
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
     for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
   }
-  let eqSel = null;
+  let eqSel = null, eqMove = null;
+  const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
   function showEqCard(id) {
-    ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; const k = EQ_KINDS[e.type];
+    if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
+    ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
     const idx = state.cfg.equip.filter((q) => q.type === e.type).indexOf(e) + 1;
     $('eqImg').src = '/sim-assets/' + k.img; $('eqName').textContent = k.name + ' #' + idx;
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
@@ -348,12 +350,30 @@
   $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
-  function startMove(id) { $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id); }
+  function eqDialUpdate() {
+    const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const az = window.__p3Az ? window.__p3Az() : 0, rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
+    const kx = hx * Math.cos(az) + hz * -Math.sin(az), ky = hx * -Math.sin(az) + hz * -Math.cos(az), ball = $('eqDialBall'); ball.style.left = (50 + kx * 36) + '%'; ball.style.top = (50 - ky * 36) + '%';
+  }
+  function startMove(id) {
+    const e = state.cfg.equip.find((q) => q.id === id); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id);
+    const dir = e && EQ_KINDS[e.type].dir; $('eqDial').hidden = !dir; $('eqBannerTxt').textContent = dir ? '✋ ลากย้ายในฉาก • หมุนลูกบอลเพื่อเปลี่ยนทิศ' : '✋ ลากในฉากเพื่อย้ายอุปกรณ์'; if (dir) eqDialUpdate();
+  }
+  (() => {
+    const dl = $('eqDial'); let down = false;
+    const turn = (ev) => {
+      const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const r = dl.getBoundingClientRect(); let kx = ev.clientX - (r.left + r.width / 2), ky = -(ev.clientY - (r.top + r.height / 2)); const l = Math.hypot(kx, ky); if (l < 4) return; kx /= l; ky /= l;
+      const az = window.__p3Az ? window.__p3Az() : 0, hx = kx * Math.cos(az) + ky * -Math.sin(az), hz = kx * -Math.sin(az) + ky * -Math.cos(az);
+      e.rot = Math.atan2(-hz, hx); eqDialUpdate(); if (window.__p3Refresh) window.__p3Refresh();
+    };
+    dl.addEventListener('pointerdown', (ev) => { down = true; dl.setPointerCapture(ev.pointerId); turn(ev); ev.preventDefault(); });
+    dl.addEventListener('pointermove', (ev) => { if (down) turn(ev); });
+    dl.addEventListener('pointerup', () => { down = false; }); dl.addEventListener('pointercancel', () => { down = false; });
+  })();
   $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
-  $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
+  $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; eqMove = null; selPush(); if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
   $('eqRemove').addEventListener('click', () => {
     const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
-    const nm = EQ_KINDS[c.equip[i].type].name; c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
+    const nm = EQ_KINDS[c.equip[i].type].name; c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; selPush(); log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
   });
   function addEquip(type) {
     ensureEquip(); const c = state.cfg, k = EQ_KINDS[type];
@@ -364,7 +384,9 @@
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
-  $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; });
+  $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; selPush(); });
+  // แตะนอกการ์ด = ปิดการ์ด (แตะที่ว่างในฉาก 3 มิติปิดผ่าน pond3d)
+  document.addEventListener('pointerdown', (ev) => { const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } }, true);
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
     if (!e.on && e.type !== 'aerator') {

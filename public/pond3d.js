@@ -42,8 +42,8 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0].join(':')).join('|') : '');
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null }; }
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -89,8 +89,28 @@
     if (d0.d > 35) return { ok: false, reason: 'ท่อส่งไม่ถึง: เครื่องอยู่ห่าง' + cn[dst] + ' ' + Math.round(d0.d) + ' ม. (ต้องไม่เกิน 35 ม.)' };
     return { ok: true, ps: { x: s0.x, z: s0.z, y: s0.y + 0.15 }, pm: { x: e.x, z: e.z, y: y0 }, pd: { x: d0.x, z: d0.z, y: d0.y + 0.15 }, dSrc: s0.d, dDst: d0.d };
   }
+  window.__p3Az = () => orb.az;
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
-  const _lampTex = {};
+  const _lampTex = {}; let _gearTex = null;
+  function gearMat() {
+    if (!_gearTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.fillStyle = '#ffd24a'; g.strokeStyle = '#0b0f1e'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 0.5) / 16 * Math.PI * 2, r1 = i % 2 ? 44 : 33; g.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); g.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fillStyle = '#0b0f1e'; g.fill(); _gearTex = new THREE.CanvasTexture(c); }
+    const m = new THREE.SpriteMaterial({ map: _gearTex, depthTest: false, transparent: true }); S.gears.push(m); return m;
+  }
+  function headArrow(x, y, z, hx, hz, len, color) {   // ลูกศรแบนบนผิวน้ำ/พื้น ชี้ทิศทางการทำงาน
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
+    const st = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.34), mat); st.position.x = len / 2; const hd = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.3, 3), mat); hd.rotation.z = -Math.PI / 2; hd.rotation.y = 0; hd.position.x = len + 0.4; hd.scale.y = 1; hd.rotation.x = Math.PI / 2;
+    g.add(st, hd); g.position.set(x, y, z); g.rotation.y = Math.atan2(-hz, hx); g.renderOrder = 20; return g;
+  }
+  let _dropTex = null;
+  function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); } return _dropTex; }
+  function makeSpray(x, y, z, hx, hz) {   // น้ำกระเด็นจากใบพัดเครื่องตีน้ำ
+    const N = 100, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xeaf8ff, size: 0.7, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
+    const sp = { pts, pos, vel, age, N, x, y, z, hx, hz };
+    sp.reset = (i, delay) => { const sd = 2.5 + Math.random() * 3.5, side = (Math.random() - 0.5) * 3.2; pos[i * 3] = x + (Math.random() - 0.5) * 0.4; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4; vel[i * 3] = hx * sd - hz * side; vel[i * 3 + 1] = 3.5 + Math.random() * 4.5; vel[i * 3 + 2] = hz * sd + hx * side; age[i] = -delay; };
+    for (let i = 0; i < N; i++) sp.reset(i, Math.random() * 1.4);
+    return sp;
+  }
   function lampMat(on) {
     const k = on ? 'on' : 'off';
     if (!_lampTex[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = on ? '#22e06b' : '#8a93a8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0f1e'; g.stroke(); g.beginPath(); g.arc(24, 24, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); _lampTex[k] = new THREE.CanvasTexture(c); }
@@ -377,7 +397,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -394,12 +414,15 @@
       if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
       eqs.forEach((e) => {
         if (e.type !== 'aerator') return; const x = e.x, z = e.z; if (nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
-        const g = new THREE.Group(); g.position.set(x, yw + 0.05, z);
+        const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
+        const g = new THREE.Group(); g.position.set(x, yw + 0.05, z); g.rotation.y = rot;
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
         wprim.add(g);
         if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
-        shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
+        shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, rot, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, rot, wdec);
+        if (e.on) { const sp = makeSpray(x + hx * 1.7, yw + 0.2, z + hz * 1.7, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
+        if (e.on || cfg.selEq === e.id) wg.add(headArrow(x + hx * 2.6, yw + 0.4, z + hz * 2.6, hx, hz, 2.2, 0xffd24a));
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -418,7 +441,11 @@
       if (!ground && !has) return;
       if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 20), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
       wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
-      if (LAMP_T[e.type]) { const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp); }
+      if (LAMP_T[e.type]) {
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
+        if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
+      }
+      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) { const rr = Number(e.rot || 0); wg.add(headArrow(e.x + Math.cos(rr) * 1.6, gy + 0.6, e.z - Math.sin(rr) * 1.6, Math.cos(rr), -Math.sin(rr), 3.0, 0xffd24a)); }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
@@ -542,6 +569,9 @@
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = time; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
+    { const dtp = Math.min(0.05, Math.max(0, time - (S._lt || time))); S._lt = time;
+      (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < sp.y - 0.05) sp.reset(i, Math.random() * 0.5); } sp.pts.geometry.attributes.position.needsUpdate = true; });
+      (S.gears || []).forEach((m) => { m.rotation = -time * 3; }); }
     S.fx.forEach((f) => f.update(time));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
@@ -627,12 +657,12 @@
   }
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   function tryTap(e) {
-    if (!tapStart || !S || !S.picks || !S.picks.length) return;
+    if (!tapStart || !S || !S.picks) return;
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     const hit = tapRay.intersectObjects(S.picks, false)[0];
-    if (hit && window.__onEquipTap) window.__onEquipTap(hit.object.userData.eqId);
+    if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
   }
   const up = (e) => { if (e.type === 'pointerup') tryTap(e); ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; stopWalk(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
