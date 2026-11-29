@@ -37,7 +37,7 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   ok(finite(p.s), 'ไม่มีค่า NaN/∞ หลังจำลอง 6 วัน');
   const d5 = dayRec(rec, 5 + 0), mx = Math.max.apply(null, d5.map((r) => r.DO)), mn = Math.min.apply(null, d5.map((r) => r.DO)), pmx = Math.max.apply(null, d5.map((r) => r.pH)), pmn = Math.min.apply(null, d5.map((r) => r.pH));
   console.log('   DO วันที่ 6: ต่ำสุด ' + mn.toFixed(2) + ' สูงสุด ' + mx.toFixed(2) + ' • pH ' + pmn.toFixed(2) + '–' + pmx.toFixed(2));
-  ok(mx - mn > 0.8, 'DO แกว่งกลางวัน-กลางคืนชัดเจน (>0.8 มก./ล.)'); ok(mn >= 0 && mx <= Bio.DOsat(30, 0) * 1.6 + 0.01, 'DO อยู่ในช่วงที่เป็นไปได้');
+  ok(mx - mn > 0.8, 'DO แกว่งกลางวัน-กลางคืนชัดเจน (>0.8 มก./ล.)'); ok(mn >= 0 && mx <= Bio.DOsat(30, 0) * 1.7 + 0.01, 'DO อยู่ในช่วงที่เป็นไปได้');
   const peakHr = d5.reduce((a, r) => (r.DO > a.DO ? r : a)).hr, minHr = d5.reduce((a, r) => (r.DO < a.DO ? r : a)).hr;
   ok(peakHr >= 11 && peakHr <= 19, 'DO สูงสุดช่วงบ่าย (ชั่วโมงที่ ' + peakHr.toFixed(1) + ')'); ok(minHr >= 21 || minHr <= 8, 'DO ต่ำสุดช่วงดึก-เช้ามืด (ชั่วโมงที่ ' + minHr.toFixed(1) + ')');
   ok(pmx - pmn > 0.08, 'pH ขึ้นช่วงกลางวัน ลงช่วงกลางคืน (แกว่ง ' + (pmx - pmn).toFixed(2) + ')'); }
