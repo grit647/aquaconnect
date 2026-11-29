@@ -45,7 +45,7 @@
       </nav>
       <section class="actions" id="actions">
         <div class="sec-t">จัดการ</div>
-        <button data-act="feed">🍤 ให้อาหาร</button>
+        <button data-act="feed">🍤 อาหารกุ้ง</button>
         <button data-act="aerator">🌀 เครื่องตีน้ำ</button>
         <button data-act="pump">🚰 สูบ/เติม/ถ่ายน้ำ</button>
         <button data-act="lime">🧂 ปูน/แร่ธาตุ</button>
@@ -211,6 +211,16 @@
   </div>
 </div>
 
+<!-- อาหารกุ้ง: โปรตีน + เบอร์เม็ด -->
+<div id="feedBox" class="modal" hidden style="z-index:53">
+  <div class="card pump-card">
+    <div class="cat-head"><div class="card-t">🍤 อาหารกุ้ง</div><button class="btn small" id="feedClose" type="button">✕ ปิด</button></div>
+    <div class="sec-t">① โปรตีนอาหาร (%)</div><div class="fchips" id="feedProt"></div>
+    <div class="sec-t">② ขนาดเม็ดอาหาร (เบอร์)</div><div class="fchips" id="feedSize"></div>
+    <div class="muted tiny" id="feedInfo"></div>
+  </div>
+</div>
+
 <!-- คลังอุปกรณ์ -->
 <div id="catalogBox" class="modal" hidden style="z-index:52">
   <div class="card cat-card">
@@ -237,6 +247,14 @@
   <div class="eq-note muted" id="eqNote"></div>
   <div class="eq-route" id="eqRoute" hidden><label id="eqSrcL">ดูดจาก <select id="eqSrc"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label><label>ส่งไป <select id="eqDst"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label></div>
   <div class="eq-link" id="eqLink"></div>
+  <div class="eq-feed" id="eqFeed" hidden>
+    <div class="eqf-t">⚙️ ตั้งค่าเครื่องหว่านอาหาร</div>
+    <label>รูปล่อยอาหาร <b id="efHoleV"></b> มม.<input type="range" id="efHole" min="8" max="40" step="1"></label>
+    <label>รัศมีหว่าน <b id="efRadV"></b> ม. <span class="muted" id="efDia"></span><input type="range" id="efRad" min="2" max="12" step="0.5"></label>
+    <label>หว่านครั้งละ <b id="efCastV"></b> วินาที<input type="range" id="efCast" min="1" max="120" step="1"></label>
+    <div class="efrest"><span>พักระหว่างรอบ</span><input type="number" id="efRest" min="1" max="999" step="1"><select id="efRestU"><option value="1">วินาที</option><option value="60">นาที</option></select></div>
+    <div class="eq-note muted" id="efInfo"></div>
+  </div>
   <div class="row"><button class="btn ghost" id="eqFill" type="button" hidden>🍤 เติมอาหาร</button></div>
   <div class="row"><button class="btn ghost" id="eqMove" type="button">✋ ย้าย</button><button class="btn ghost" id="eqRemove" type="button">📦 เก็บ</button></div>
   <div class="row"><button class="btn" id="eqToggle" type="button">🔌 เปิด</button><button class="btn ghost" id="eqClose" type="button">ปิด</button></div>

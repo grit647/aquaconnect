@@ -45,7 +45,7 @@
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
   function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '' }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowMode || '') : '');
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowMode || '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -343,6 +343,13 @@
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
   window.__p3Tick = fsAdvance;
+  window.__p3FeedLand = (x, z, r) => {   // สัดส่วนของวงหว่านที่ตกในน้ำของบ่อเลี้ยง (ที่เหลือตกบนคัน)
+    const cfg = getCfg(); if (cfg.water < 0.05) return 0;
+    if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } }
+    const nw = waterN(-MAXD + cfg.water); let inn = 0, tot = 0;
+    for (let i = 0; i < 14; i++) { const rr = r * Math.sqrt((i + 0.5) / 14); for (let j = 0; j < 24; j++) { const a = j / 24 * Math.PI * 2; tot++; if (nrm(x + rr * Math.cos(a), z + rr * Math.sin(a)) < 0.97 * nw) inn++; } }
+    return inn / tot;
+  };
   window.__p3Spin = (n) => { for (let i = 0; i < n; i++) fsFrame(0.05); };   // (ทดสอบ) เดินอนุภาคล่วงหน้า
   function fsFrame(dtR) {   // วาดเท่านั้น: อนุภาคตามกระแส + แผ่นสี
     const F = FS; if (!F || !S || !S.hasWater) return;
@@ -366,6 +373,14 @@
   }
   let _dropTex = null;
   function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); } return _dropTex; }
+  function makeFeedCast(e, y0, yl, rr) {   // เม็ดอาหารถูกหว่านเป็นวงกลมรอบเครื่อง (เห็นเฉพาะช่วงที่เครื่องกำลังหว่านตามเวลาที่ตั้ง)
+    const N = 110, pos = new Float32Array(N * 3), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9b36c, size: 0.32, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
+    const f = { pts, pos, tl, age, N, e, y0, yl, rr, T: 0.9 };
+    f.reset = (i, d) => { const a = Math.random() * Math.PI * 2, r = rr * Math.sqrt(Math.random()); tl[i * 2] = e.x + r * Math.cos(a); tl[i * 2 + 1] = e.z + r * Math.sin(a); age[i] = -d; };
+    for (let i = 0; i < N; i++) f.reset(i, Math.random() * f.T);
+    return f;
+  }
   function makeSpray(x, y, z, hx, hz) {   // น้ำกระเด็นจากใบพัดเครื่องตีน้ำ
     const N = 100, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xeaf8ff, size: 0.7, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
@@ -664,7 +679,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -712,7 +727,10 @@
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
       }
-      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) { const rr = Number(e.rot || 0); wg.add(headArrow(e.x + Math.cos(rr) * 1.6, gy + 0.6, e.z - Math.sin(rr) * 1.6, Math.cos(rr), -Math.sin(rr), 2.4, 0xffd24a)); }
+      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
+        const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; wg.add(rg);
+        if (e.on) { const fs = makeFeedCast(e, gy + v[1] * v[2] * 0.7, Math.max(gy, yw) + 0.25, rr); S.feeds.push(fs); wg.add(fs.pts); }
+      }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
@@ -842,6 +860,16 @@
     fsFrame(dtRun);
     { const dtp = dtRun;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < sp.y - 0.05) sp.reset(i, Math.random() * 0.5); } sp.pts.geometry.attributes.position.needsUpdate = true; });
+      (S.feeds || []).forEach((f) => {
+        const e = f.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
+        for (let i = 0; i < f.N; i++) {
+          if (!casting && f.age[i] <= 0) { f.pos[i * 3 + 1] = -50; continue; }
+          if (casting || f.age[i] > 0) f.age[i] += dtRun; if (f.age[i] < 0) { f.pos[i * 3 + 1] = -50; continue; }
+          const t = f.age[i] / f.T; if (t >= 1) { f.reset(i, casting ? Math.random() * 0.3 : 99); f.pos[i * 3 + 1] = -50; continue; }
+          f.pos[i * 3] = e.x + (f.tl[i * 2] - e.x) * t; f.pos[i * 3 + 2] = e.z + (f.tl[i * 2 + 1] - e.z) * t; f.pos[i * 3 + 1] = f.y0 + (f.yl - f.y0) * t + 4 * 2.4 * t * (1 - t);
+        }
+        f.pts.geometry.attributes.position.needsUpdate = true;
+      });
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));

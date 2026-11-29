@@ -82,6 +82,7 @@
   qsa('[data-act]', $('actions')).forEach((b) => b.addEventListener('click', () => {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (b.dataset.act === 'pump') { if (state.pond === 'canal') { toast('คลองเป็นแหล่งน้ำธรรมชาติ — เลือก ② บ่อพัก หรือ ③ บ่อเลี้ยง แล้วกดสูบน้ำ'); return; } openPump(state.pond); return; }
+    if (b.dataset.act === 'feed') { renderFeedBox(); $('feedBox').hidden = false; return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
   }));
 
@@ -310,17 +311,54 @@
   };
   Object.assign(EQ_KINDS, {
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
-    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, dir: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
+    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
   });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
-    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15;
+    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '03' }; if (c && c.feedPond == null) c.feedPond = 0;
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
     for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
   }
+  // ===== อาหารกุ้ง: โปรตีน + เบอร์เม็ด =====
+  // จำนวนเม็ด/กรัม: คำนวณจากขนาดเม็ดสมมติ (เส้นผ่านศูนย์กลาง d, ยาว 1.2d, ความหนาแน่นเม็ด 1.25 ก./ซม.³; เม็ดบด crumble คิดปริมาตร 60% ของแท่งกลม) — ยังไม่ใช่ตารางผู้ผลิตจริง
+  const FEED_P = [32, 35, 38, 42, 45];
+  const FEED_T = [['01', 0.6, 0], ['02', 0.9, 0], ['02s', 1.1, 0], ['03', 1.3, 0], ['03s', 1.5, 0], ['03p', 1.7, 1], ['04s', 1.9, 1], ['04', 2.1, 1], ['05', 2.4, 1]];
+  const FEED_RHO = 1.25;
+  const feedPPG = (t) => 1 / (Math.PI / 4 * t[1] * t[1] * (1.2 * t[1]) * (t[2] ? 1 : 0.6) * 1e-3 * FEED_RHO);
+  const feedSz = () => { const f = (state.cfg && state.cfg.feed) || { size: '03' }, t = FEED_T.find((x) => x[0] === f.size) || FEED_T[3]; return { k: t[0], d: t[1], pellet: !!t[2], ppg: feedPPG(t) }; };
+  // อัตราไหลของอาหารผ่านรูล่างถัง (Beverloo): W = 0.58·ρ_bulk·√g·(D0 − 1.4·d)^2.5 ; รูเล็กกว่า ~6 เท่าของเม็ด = อาหารสะพานติด ไม่ไหล
+  const feederFlow = (e, sz) => { const D0 = e.hole / 1000, d = sz.d / 1000; if (e.hole < 6 * sz.d) return 0; const eff = D0 - 1.4 * d; return eff <= 0 ? 0 : 0.58 * 600 * Math.sqrt(9.81) * Math.pow(eff, 2.5) * 1000; };
+  const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; };
+  function renderFeedBox() {
+    const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' };
+    const pr = $('feedProt'), sz = $('feedSize'); pr.textContent = ''; sz.textContent = '';
+    FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '%'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
+    FEED_T.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.size === t[0] ? ' on' : ''); b.textContent = 'เบอร์ ' + t[0]; b.addEventListener('click', () => { c.feed.size = t[0]; renderFeedBox(); log('เลือกอาหารเบอร์ ' + t[0]); }); sz.appendChild(b); });
+    const s = feedSz(); $('feedInfo').textContent = 'ตอนนี้: โปรตีน ' + c.feed.protein + '% • เบอร์ ' + s.k + ' (เม็ด ≈ ' + s.d + ' มม. แบบ' + (s.pellet ? 'เม็ดอัด' : 'บด crumble') + ') • ประมาณ ' + Math.round(s.ppg).toLocaleString('th-TH') + ' เม็ด/กรัม — ค่านี้คำนวณจากขนาดเม็ดสมมติ ไม่ใช่ตารางของผู้ผลิต (แต่ละยี่ห้อต่างกัน) • เครื่องหว่านใช้เบอร์นี้คิดการไหลและจำนวนเม็ด';
+  }
+  $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
+  function feederInfo(e) {
+    const s = feedSz(), flow = feederFlow(e, s), cyc = e.cast + e.rest, g = flow * e.cast, land = e.land == null ? 1 : e.land, area = Math.PI * e.rad * e.rad;
+    $('efHoleV').textContent = e.hole; $('efRadV').textContent = e.rad; $('efDia').textContent = '(กว้าง ' + (e.rad * 2) + ' ม.)'; $('efCastV').textContent = e.cast;
+    if (flow <= 0) { $('efInfo').textContent = '⚠️ รูปล่อย ' + e.hole + ' มม. เล็กเกินไปสำหรับเม็ดเบอร์ ' + s.k + ' (' + s.d + ' มม.) — อาหารสะพานติด ไม่ไหล ต้องเปิดรูอย่างน้อย ~' + Math.ceil(6 * s.d) + ' มม.'; return; }
+    $('efInfo').textContent = 'เบอร์ ' + s.k + ' • ไหล ~' + flow.toFixed(1) + ' ก./วินาที → รอบละ ~' + Math.round(g).toLocaleString('th-TH') + ' ก. (~' + Math.round(g * s.ppg).toLocaleString('th-TH') + ' เม็ด, ~' + (g * s.ppg / area).toFixed(0) + ' เม็ด/ตร.ม. ในวงหว่าน) • ทุก ' + (cyc >= 120 ? (cyc / 60).toFixed(1) + ' นาที' : cyc + ' วินาที') + ' → ถ้าเดินทั้งวัน ~' + (flow * e.cast / cyc * 86.4).toFixed(1) + ' กก./วัน • ตกลงน้ำ ' + Math.round(land * 100) + '% ของวงหว่าน (ที่เหลือตกบนคัน)';
+  }
+  function feederUI(e) {
+    feederDefaults(e); e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : (e.land == null ? 1 : e.land);
+    $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast;
+    const useMin = e.rest >= 120 && e.rest % 60 === 0; $('efRestU').value = useMin ? '60' : '1'; $('efRest').value = useMin ? e.rest / 60 : e.rest; feederInfo(e);
+  }
+  (() => {
+    const cur = () => state.cfg.equip.find((q) => q.id === eqSel), upd = () => { const e = cur(); if (!e) return; e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : e.land; feederInfo(e); if (window.__p3Refresh) window.__p3Refresh(); };
+    $('efHole').addEventListener('input', () => { const e = cur(); if (e) { e.hole = Number($('efHole').value); upd(); } });
+    $('efRad').addEventListener('input', () => { const e = cur(); if (e) { e.rad = Number($('efRad').value); upd(); } });
+    $('efCast').addEventListener('input', () => { const e = cur(); if (e) { e.cast = Number($('efCast').value); upd(); } });
+    const rest = () => { const e = cur(); if (e) { e.rest = Math.max(1, Number($('efRest').value) || 1) * Number($('efRestU').value); upd(); } };
+    $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
+  })();
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
   function showEqCard(id) {
@@ -331,7 +369,7 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = !k.feeder;
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = !k.feeder; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e);
     if (k.feeder) { if (e.tank == null) e.tank = k.tank; $('eqFill').textContent = '🍤 เติมอาหารเต็มถัง (ตอนนี้ ' + Math.round(e.tank) + '/' + k.tank + ' กก.)'; }
     if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(e.x, e.z) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • จุดที่วางอยู่ เลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.6 ? ' (ควรย้ายไปจุดที่เลนรวมตัว — เปิด 🌊 กระแสน้ำ ดูพื้นที่สีน้ำตาลเข้ม)' : ''); }
     if (nl && !k.pump) {
@@ -348,7 +386,7 @@
     $('eqCard').hidden = false;
   }
   window.__onEquipTap = showEqCard;
-  window.__onEquipMove = (id, x, z) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); } };
+  window.__onEquipMove = (id, x, z) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
   $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
@@ -382,7 +420,7 @@
     if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
     if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
@@ -412,8 +450,12 @@
         if (k.air) { if (!e.link || !e.link.ok) { stop('ท่อลมไม่ถึงบ่อ'); return; } state.cost.kwh += k.kw * dt / 3600; return; }
         if (k.feeder) {
           if (!e.link || !e.link.ok) { stop('อยู่ไกลขอบบ่อเกินไป'); return; }
-          if (e.tank == null) e.tank = k.tank; const use = Math.min(e.tank, k.rate * dt / 3600); e.tank -= use; state.cost.feedKg = (state.cost.feedKg || 0) + use; state.cost.kwh += k.kw * dt / 3600;
-          if (e.tank <= 0.01) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
+          feederDefaults(e); const sz = feedSz(), flow = feederFlow(e, sz);
+          if (flow <= 0) { stop('รูปล่อยอาหารเล็กเกินไปสำหรับเม็ดเบอร์ ' + sz.k + ' (อาหารสะพานติด)'); return; }
+          const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
+          let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
+          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
+          if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
         }
         if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
       }

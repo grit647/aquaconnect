@@ -331,3 +331,18 @@ body {
 #p3Flow:not(.vis) { display: none; }
 #p3Flow.on { border-color: var(--neon); color: var(--neon); }
 .bio-menu button.on { border-color: var(--neon); color: var(--neon); }
+
+/* อาหารกุ้ง + ตั้งค่าเครื่องหว่าน */
+.fchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.fchip { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; font-family: inherit; font-weight: 700; font-size: 1.02em; cursor: pointer; }
+.fchip.on { border-color: var(--neon); color: var(--neon); background: rgba(34, 211, 238, .12); }
+.fchip.on::before { content: '✓ '; }
+.eqcard { max-height: 72vh; overflow-y: auto; }
+.eq-feed { border-top: 1px dashed var(--line); margin: 4px 0 8px; padding-top: 6px; }
+.eqf-t { font-weight: 800; color: var(--neon); font-size: .95em; margin-bottom: 2px; }
+.eq-feed label { display: block; font-size: .9em; color: var(--muted); margin: 3px 0; }
+.eq-feed label b { color: var(--text); }
+.eq-feed input[type=range] { width: 100%; margin: 2px 0 0; accent-color: #4f8cff; }
+.efrest { display: flex; gap: 6px; align-items: center; font-size: .9em; color: var(--muted); margin: 4px 0; }
+.efrest input, .efrest select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font-family: inherit; }
+.efrest input { width: 80px; }
