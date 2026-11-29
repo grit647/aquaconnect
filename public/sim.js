@@ -44,7 +44,7 @@
       v.appendChild(val);
       if (p.unit) { const u = document.createElement('small'); u.textContent = p.unit; v.appendChild(u); }
       const dot = document.createElement('i'); dot.className = 'dot';
-      d.append(l, v, dot); box.appendChild(d);
+      d.append(l, v, dot); d.addEventListener('click', () => { if (window.openParamChart) window.openParamChart(p.key); }); box.appendChild(d);
     });
   }
 
@@ -410,6 +410,47 @@
   $('wxClose').addEventListener('click', () => { $('wxBox').hidden = true; });
   $('wxBox').addEventListener('click', (e) => { if (e.target === $('wxBox')) $('wxBox').hidden = true; });
   setInterval(() => { if (!$('wxBox').hidden) wxRender(); }, 2000);
+  // ===== กราฟย้อนหลัง 24 ชม. ของค่าน้ำ (บันทึกค่าทุก 15 นาทีเกม เก็บ 2 วัน ไปกับเซฟ) =====
+  const PDEC = { ph: 2, alk: 0, temp: 1, ca: 0, mg: 0, sal: 1, tan: 2, no2: 3, secchi: 0, do: 1 };
+  const PIDEAL = { ph: [7.5, 8.5], alk: [80, 150], temp: [26, 32], tan: [0, 1], no2: [0, 0.5], secchi: [35, 45], do: [4, 12] };   // ช่วงเหมาะกับกุ้ง (ค่าประมาณ)
+  function paramSnapshot(pk) {
+    const c = state.cfg; if (!c || !window.Bio) return null; const isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
+    const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio; if (!w || !b || !wet || c.airT == null) return null;
+    const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: c.airT - 3, pH, sal: w.sal });
+    return { ph: pH, alk: w.alk * 50000, temp: c.airT - 3, ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
+  }
+  function histSample(c, hrs) {
+    if (!c.hist) c.hist = {};
+    ['culture', 'reservoir', 'canal'].forEach((pk) => { const h = c.hist[pk] || (c.hist[pk] = { t: [], v: {} }); if (h.t.length && hrs - h.t[h.t.length - 1] < 0.25) return; const sn = paramSnapshot(pk); if (!sn) return;
+      h.t.push(+hrs.toFixed(3)); Object.keys(sn).forEach((k) => { (h.v[k] || (h.v[k] = [])).push(+sn[k].toFixed(4)); }); if (h.t.length > 200) { h.t.shift(); Object.keys(h.v).forEach((k) => h.v[k].shift()); } });
+  }
+  window.openParamChart = (key) => {
+    const c = state.cfg; if (!c) { toast('เริ่มเกมก่อนนะครับ'); return; } $('pcBox').hidden = false; drawParamChart(key); pcKey = key;
+  };
+  let pcKey = null;
+  function drawParamChart(key) {
+    const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key), cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
+    $('pcTitle').textContent = '📈 ' + p.label + (p.unit ? ' (' + p.unit + ')' : '') + ' — ย้อนหลัง 24 ชม. • ' + PONDS[pk].replace(/^[^ ]+ /, '');
+    const h = c.hist && c.hist[pk], pts = []; if (h && h.v[key]) for (let i = 0; i < h.t.length; i++) if (h.t[i] >= hrs - 24 && h.v[key][i] != null) pts.push([h.t[i], h.v[key][i]]);
+    g.clearRect(0, 0, W, H); g.fillStyle = '#0e1a30'; g.fillRect(0, 0, W, H);
+    const L = 46, R = 12, T = 12, B = 26, pw = W - L - R, ph = H - T - B;
+    if (pts.length < 2) { g.fillStyle = '#9fb0d0'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText('ยังมีข้อมูลไม่พอ — เดินเวลาในเกมสักครู่ (บันทึกทุก 15 นาทีเกม)', W / 2, H / 2); $('pcNow').textContent = ''; $('pcInfo').textContent = ''; return; }
+    const ys = pts.map((q) => q[1]), id = PIDEAL[key]; let lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys); if (id) { lo = Math.min(lo, id[0]); hi = Math.max(hi, id[1]); }
+    if (hi - lo < 1e-6) { lo -= 0.5 * Math.max(1, Math.abs(lo) * 0.05); hi += 0.5 * Math.max(1, Math.abs(hi) * 0.05); } const padY = (hi - lo) * 0.12; lo -= padY; hi += padY; if (key !== 'ph' && key !== 'temp' && lo < 0 && Math.min.apply(null, ys) >= 0) lo = 0;
+    const X = (t) => L + (t - (hrs - 24)) / 24 * pw, Y = (v) => T + (1 - (v - lo) / (hi - lo)) * ph;
+    if (id) { g.fillStyle = 'rgba(34,211,100,.13)'; const y1 = Y(Math.min(hi, id[1])), y2 = Y(Math.max(lo, id[0])); g.fillRect(L, y1, pw, y2 - y1); }
+    g.strokeStyle = '#27345c'; g.fillStyle = '#9fb0d0'; g.font = '12px sans-serif'; g.lineWidth = 1; g.textAlign = 'right';
+    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(v.toFixed(dec), L - 5, y + 4); }
+    g.textAlign = 'center'; const t0 = Math.ceil(hrs - 24); for (let t = t0; t <= hrs; t++) { if (t % 4 !== 0) continue; const x = X(t); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(String(((t % 24) + 24) % 24).padStart(2, '0') + ':00', x, H - 8); }
+    g.strokeStyle = '#22d3ee'; g.lineWidth = 2.5; g.beginPath(); pts.forEach((q, i) => { const x = X(q[0]), y = Y(q[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+    const last = pts[pts.length - 1]; g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(X(last[0]), Y(last[1]), 5, 0, 7); g.fill();
+    const mn = pts.reduce((a, q) => (q[1] < a[1] ? q : a)), mx = pts.reduce((a, q) => (q[1] > a[1] ? q : a)), clock = (t) => String(Math.floor(((t % 24) + 24) % 24)).padStart(2, '0') + ':' + String(Math.floor((t % 1) * 60)).padStart(2, '0');
+    $('pcNow').innerHTML = ''; [['ตอนนี้', last[1].toFixed(dec)], ['ต่ำสุด', mn[1].toFixed(dec) + ' @' + clock(mn[0])], ['สูงสุด', mx[1].toFixed(dec) + ' @' + clock(mx[0])], ['เปลี่ยนใน ' + Math.round(last[0] - pts[0][0]) + ' ชม.', (last[1] - pts[0][1] >= 0 ? '+' : '') + (last[1] - pts[0][1]).toFixed(dec)]].forEach(([a, b]) => { const d = document.createElement('div'); d.innerHTML = a + ' <b></b>'; d.querySelector('b').textContent = b; $('pcNow').appendChild(d); });
+    $('pcInfo').textContent = (id ? 'แถบเขียว = ช่วงเหมาะกับกุ้ง (' + id[0] + '–' + id[1] + ') • ' : '') + 'จุดเหลือง = ค่าตอนนี้ • แกนเวลาเป็นนาฬิกาในเกม (บันทึกค่าทุก 15 นาทีเกม)';
+  }
+  $('pcClose').addEventListener('click', () => { $('pcBox').hidden = true; pcKey = null; });
+  $('pcBox').addEventListener('click', (e) => { if (e.target === $('pcBox')) { $('pcBox').hidden = true; pcKey = null; } });
+  setInterval(() => { if (pcKey && !$('pcBox').hidden) drawParamChart(pcKey); }, 2000);
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
     const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), T = Bio.waterTemp(wx.T), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
@@ -431,6 +472,7 @@
       }
       first = false;
     }
+    histSample(c, hrs);
   }
   function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: w.ca + pm.ca, mg: w.mg + pm.mg, alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal }; }
   window.__wqPH = (A, Ct, sal) => wqPH(A, Ct, sal);

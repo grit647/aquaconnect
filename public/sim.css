@@ -410,3 +410,11 @@ body {
 .wx-bars { display: flex; align-items: flex-end; gap: 2px; height: 70px; margin: 8px 0 2px; }
 .wx-bars i { flex: 1; background: #3b6ea8; border-radius: 2px 2px 0 0; min-height: 3px; } .wx-bars i.now { background: #fbbf24; }
 .wx-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .72em; }
+
+/* การ์ดค่าน้ำ: โทนสีพื้นหลังใหม่ (เขียวน้ำทะเลเข้ม) + แตะดูกราฟย้อนหลัง 24 ชม. */
+.param { background: linear-gradient(160deg, #0f3a46 0%, #12283f 100%); border-color: #1f6f82; cursor: pointer; transition: transform .08s, border-color .15s; }
+.param:hover { border-color: var(--neon); } .param:active { transform: scale(.97); }
+.param::after { content: '📈'; position: absolute; right: 5px; bottom: 2px; font-size: .62em; opacity: .55; }
+.pc-now { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.pc-now div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; font-size: .86em; color: var(--muted); } .pc-now b { color: var(--neon); font-size: 1.15em; }
+#pcCanvas { width: 100%; height: auto; background: #0e1a30; border: 1px solid var(--line); border-radius: 10px; }
