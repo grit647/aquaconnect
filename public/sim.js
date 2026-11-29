@@ -426,7 +426,7 @@
     if ($('tankCard').hidden || !state.cfg || !state.cfg.tank) return; const t = state.cfg.tank, sl = tankSol();
     $('tkState').textContent = 'น้ำในถัง ' + Math.round(t.vol).toLocaleString('th-TH') + ' / ' + TANK_CAP.toLocaleString('th-TH') + ' ล. • ปั๊ม ' + (t.pump ? '🟢 เปิด' : '⚪ ปิด') + ' • วาล์ว ' + (t.valve ? '🟢 เปิด' : '⚪ ปิด');
     $('tkBar').style.width = (t.vol / TANK_CAP * 100) + '%'; $('tkPump').textContent = t.pump ? '⏹ ปิดปั๊ม' : '🔌 เปิดปั๊ม ดูดน้ำจากบ่อเข้าถัง'; $('tkValve').textContent = t.valve ? '⏹ ปิดวาล์ว' : '🚰 เปิดวาล์วปล่อยลงบ่อ';
-    const w = wqBulk(); const rows = [['pH', sl ? sl.ph.toFixed(2) : '—'], ['ด่าง (มก./ล.)', sl ? Math.round(sl.alk).toLocaleString('th-TH') : '—'], ['แคลเซียม (มก./ล.)', sl ? Math.round(sl.ca).toLocaleString('th-TH') : '—'], ['แมกนีเซียม (มก./ล.)', sl ? Math.round(sl.mg).toLocaleString('th-TH') : '—'], ['ความเค็ม (ppt)', sl ? sl.sal.toFixed(1) : '—'], ['บ่อเลี้ยงตอนนี้ pH', w ? wqPH(w.alk, w.ct, w.sal).toFixed(2) : '—']];
+    const w = wqBulk(); const rows = [['pH', sl ? sl.ph.toFixed(2) : '—'], ['ด่าง (มก./ล.)', sl ? Math.round(sl.alk).toLocaleString('th-TH') : '—'], ['แคลเซียม (มก./ล.)', sl ? Math.round(sl.ca).toLocaleString('th-TH') : '—'], ['แมกนีเซียม (มก./ล.)', sl ? Math.round(sl.mg).toLocaleString('th-TH') : '—'], ['ความเค็ม (ppt)', sl ? sl.sal.toFixed(1) : '—'], ['บ่อเลี้ยงตอนนี้ pH', w ? pondPH().toFixed(2) : '—']];
     $('tkVals').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     $('tkWarn').textContent = (t.pump || t.valve) && !state.speed ? '⏸ ตั้งปั๊ม/วาล์วไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน' : sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
     const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': ตะกอน ' + s.toFixed(1) + ' กก. • ละลาย ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
@@ -451,9 +451,13 @@
   $('tkClose').addEventListener('click', () => { $('tankCard').hidden = true; });
   $('chemClose').addEventListener('click', () => { $('chemBox').hidden = true; });
   setInterval(fillTankUI, 500);
+  function pondPH() {   // pH ของทั้งบ่อ = เฉลี่ยของ pH เฉพาะจุดทุกเซลล์ (ถ้ายังมีก้อนสารที่ไม่กระจายทั่ว pH จะค่อยๆ เปลี่ยนตามการผสม) — คำนวณทุก ~1.5 วินาที
+    const w = state.cfg.wq, now = performance.now(); if (now - (pondPH._t || 0) > 1500) { pondPH._t = now; pondPH._v = window.__p3PHMean ? window.__p3PHMean() : null; }
+    return pondPH._v != null ? pondPH._v : wqPH(w.alk, w.ct, w.sal);
+  }
   function updateParams() {   // แสดงค่าน้ำจริงของบ่อเลี้ยงบนแดชบอร์ด (เฉพาะค่าที่มีแบบจำลองแล้ว)
     const c = state.cfg, w = c && c.wq && wqBulk(); qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
-      if (w && state.pond === 'culture') { if (k === 'ph') t = wqPH(w.alk, w.ct, w.sal).toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = w.temp; }
+      if (w && state.pond === 'culture') { if (k === 'ph') t = pondPH().toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = w.temp; }
       if (v.textContent !== String(t)) v.textContent = t; });
   }
 
