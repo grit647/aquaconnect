@@ -424,7 +424,25 @@
       start = bestEnd; len = M - bestRun;
     }
     const out = []; let acc = 0, prev = null, pf = null;
-    for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 3 || f !== pf || k === len - 1) { out.push([+p[0].toFixed(2), +p[1].toFixed(2), f]); acc = 0; } prev = p; pf = f; }
+    for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 1.5 || f !== pf || k === len - 1) { out.push([p[0], p[1], f]); acc = 0; } prev = p; pf = f; }
+    // สิ่งกีดขวางจริง: เรือ (อยู่ในน้ำ) ต้องอ้อมอุปกรณ์ในน้ำ — คนเดินหว่าน (ริมคัน) ต้องอ้อมอุปกรณ์บนคัน; จุดทางเดินที่ชนสิ่งกีดขวางจะถูกดันออกไปรอบๆ
+    const hand = inset < 0, obs = [];
+    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 3.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 1.0 : v ? v[1] * 0.5 : 2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); });
+    const inWater = (x, z) => nrm(x, z) < 0.95 * nw;
+    obs.forEach((o) => {   // ช่วงทางเดินที่ทะลุสิ่งกีดขวาง → แทนด้วยส่วนโค้งอ้อมรอบสิ่งกีดขวาง (เรืออ้อมด้านในบ่อ / คนเดินอ้อมด้านนอกคัน; ถ้าด้านนั้นไม่มีที่ ใช้อีกด้าน)
+      for (let guard = 0; guard < 40; guard++) {
+        let i0 = -1, i1 = -1; for (let k = 0; k < out.length; k++) { const inside = Math.hypot(out[k][0] - o[0], out[k][1] - o[1]) < o[2] - 0.05; if (inside && i0 < 0) i0 = k; if (inside) i1 = k; else if (i0 >= 0) break; }
+        if (i0 < 0) break;
+        if (i0 === 0 || i1 === out.length - 1) { for (let k = i0; k <= i1; k++) { const dx = out[k][0] - o[0], dz = out[k][1] - o[1], d = Math.hypot(dx, dz) || 0.01; out[k][0] = o[0] + dx / d * o[2]; out[k][1] = o[1] + dz / d * o[2]; } break; }
+        const en = out[i0 - 1], ex = out[i1 + 1], a0 = Math.atan2(en[1] - o[1], en[0] - o[0]); let a1 = Math.atan2(ex[1] - o[1], ex[0] - o[0]), dA = a1 - a0; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
+        const pref = Math.atan2(hand ? o[1] : -o[1], hand ? o[0] : -o[0]), mid = (d2) => a0 + d2 / 2, score = (d2) => Math.cos(mid(d2) - pref), alt = dA > 0 ? dA - 2 * Math.PI : dA + 2 * Math.PI;
+        const okMid = (d2) => { const m = mid(d2), mx = o[0] + o[2] * Math.cos(m), mz = o[1] + o[2] * Math.sin(m); return hand ? true : inWater(mx, mz); };
+        let use = score(dA) >= score(alt) ? dA : alt; if (!okMid(use) && okMid(use === dA ? alt : dA)) use = use === dA ? alt : dA;
+        const steps = Math.max(2, Math.ceil(Math.abs(use) / 0.35)), arc = []; for (let s3 = 1; s3 < steps; s3++) { const a = a0 + use * s3 / steps; arc.push([o[0] + o[2] * Math.cos(a), o[1] + o[2] * Math.sin(a), out[i0][2]]); }
+        out.splice(i0, i1 - i0 + 1, ...arc);
+      }
+    });
+    out.forEach((q) => { q[0] = +q[0].toFixed(2); q[1] = +q[1].toFixed(2); });
     return out;
   };
   window.__p3BoatCast = (x, z, hd, rad, grams) => {   // หว่านอาหาร grams ที่ (x,z) ทิศหัวเรือ hd เป็นครึ่งวงกลมรัศมี rad: เม็ดจมตามแรงจม+กระแสน้ำ (เหมือนเครื่องหว่าน) ตกบนคันหายไป → คืนสัดส่วนที่ตกน้ำ

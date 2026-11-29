@@ -588,7 +588,7 @@
     if (state.water < 0.05) { toast('บ่อยังไม่มีน้ำ — สูบน้ำเข้าก่อนถึงจะหว่านได้'); return; }
     if (!s.sides.length) { toast('เลือกด้านที่จะหว่านก่อน (A B C D)'); return; }
     if (c.boat && c.boat.active) { boatStop('ผู้เล่นสั่งหยุด'); return; }
-    const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? 0.8 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
+    const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? -1.5 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
     let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { toast('เส้นทางสั้นเกินไป'); return; }
     c.boat = { active: true, mode: s.mode, kg: s.kg, rad: s.mode === 'hand' ? Math.min(s.rad, 10) : s.rad, sides: s.sides.slice(), route, seg: 0, off: 0, x: route[0][0], z: route[0][1], hd: 0, casting: false, acc: 0, thrown: 0, gpm: s.kg * 1000 / Lc, len: Lc };
     log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); if (window.__openPond3d && !$('feedBox').hidden) { /* ปล่อยให้ผู้เล่นปิดกล่องเองเพื่อดูเรือ */ } renderBoat();
