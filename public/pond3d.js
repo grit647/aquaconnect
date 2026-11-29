@@ -49,7 +49,7 @@
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
-  EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 2.4, 0.805];
+  EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 1.5, 0.805];
   const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
@@ -351,7 +351,7 @@
     const key = [e.x.toFixed(1), e.z.toFixed(1), Number(e.rad || 5), cfg.water.toFixed(2), c.feedD, c.feedPellet, c.sal].join('|'), old = F.feedW[e.id];
     if (!force && old && old.key === key && performance.now() - old.rt < 4000) return old;
     const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), rad = Number(e.rad || 5), N = 220;
-    const cnt = new Map(), paths = []; let tot = 0, drift = 0, tsum = 0;
+    const cnt = new Map(), paths = [], pts = []; let tot = 0, drift = 0, tsum = 0;
     for (let i = 0; i < N; i++) {
       const r = rad * Math.sqrt((i + 0.5) / N), a = i * 2.39996; let x = e.x + r * Math.cos(a), z = e.z + r * Math.sin(a); if (nrm(x, z) >= 0.97 * nw) continue;
       const x0 = x, z0 = z; let fallen = 0, t = 0, h = Math.max(0.05, yw - floorY(x, z)); const pth = (paths.length < 12 && i % 9 === 0) ? [[x, yw, z]] : null;
@@ -362,15 +362,18 @@
       }
       if (pth) { pth.push([x, yw - fallen, z]); paths.push(pth); }
       const ci = Math.round((x - F.x0) / F.cs), cj = Math.round((z - F.z0) / F.cs); if (ci < 1 || cj < 1 || ci >= F.nx - 1 || cj >= F.nz - 1) continue;
-      const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++; drift += Math.hypot(x - x0, z - z0); tsum += t;
+      pts.push([x, z]); const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++; drift += Math.hypot(x - x0, z - z0); tsum += t;
     }
     const idx = Int32Array.from(cnt.keys()), w = Float32Array.from(Array.from(cnt.values()).map((v) => v / Math.max(1, tot)));
-    return (F.feedW[e.id] = { key, rt: performance.now(), t: F.simT || 0, idx, w, vt, drift: tot ? drift / tot : 0, sinkT: tot ? tsum / tot : 0, paths });
+    return (F.feedW[e.id] = { key, rt: performance.now(), t: F.simT || 0, pts, nIn: tot, idx, w, vt, drift: tot ? drift / tot : 0, sinkT: tot ? tsum / tot : 0, paths });
   }
   window.__p3FeedInfo = (e) => { const r = feedLanding(e); return r ? { vt: r.vt, sinkT: r.sinkT, drift: r.drift } : null; };
   window.__p3FeedDrop = (id, grams) => {   // อาหารที่ลงน้ำ (กรัม) ตกถึงพื้นตามจุดที่คำนวณจากแรงจม+กระแสน้ำ
     const cfg = getCfg(); const e = (cfg.equip || []).find((q) => q.id === id); if (!e || !(grams > 0)) return; const r = feedLanding(e); if (!r) return; const F = FS;
     for (let k = 0; k < r.idx.length; k++) F.feed[r.idx[k]] += grams * r.w[k]; F.feedTotal += grams;
+    const ppg = (window.__pond3dCfg || {}).feedPPG || 0;   // ยอ (ถาดเช็คอาหาร) ปากกว้าง 0.9 ม.: คาดการณ์จำนวนเม็ดที่ตกเข้าปากยอจากการกระจายของจุดตกพื้น (ความหนาแน่นแบบเกาส์เซียน σ = 0.7 ม. แทนการกระเด็น/คลาดเคลื่อน)
+    if (ppg > 0 && r.nIn > 0) { const per = grams * ppg / r.nIn, sg = 0.7, inv = 1 / (2 * Math.PI * sg * sg), area = Math.PI * 0.45 * 0.45;
+      (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < r.pts.length; i++) { const dx = r.pts[i][0] - t.x, dz = r.pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
   };
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
   let _geomKey = '';
@@ -764,7 +767,7 @@
       const v = EQV[e.type]; if (!v) return;
       const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (fl ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
       if (!ground && !has) return;
-      if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 20), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
+      if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
       wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
       if (LAMP_T[e.type]) {
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);

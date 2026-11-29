@@ -357,3 +357,6 @@ body {
 
 .tankbar { height: 12px; background: #27345c; border-radius: 6px; overflow: hidden; margin: 2px 0 6px; }
 .tankbar i { display: block; height: 100%; width: 0; border-radius: 6px; background: #22d36b; transition: width .3s linear, background .3s; }
+
+.eq-tray canvas { display: block; margin: 6px auto; border-radius: 10px; background: #0f1a36; max-width: 100%; }
+.tray-txt { text-align: center; font-weight: 700; margin: 2px 0 4px; }

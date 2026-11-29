@@ -313,7 +313,7 @@
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
     feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, water: true, max: 6, feeder: true, tank: 75, rate: 4, note: 'วางในน้ำ หว่านอาหารเป็นวงกลมรอบตัวเครื่อง (ตั้งรัศมีที่เครื่อง) ถังจุ 75 กก. อาหารหมดถังจะหยุดเอง' },
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
-    tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
+    tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
@@ -366,11 +366,30 @@
     const fr = Math.min(1, Math.max(0, e.tank / EQ_KINDS.feeder.tank)); $('efTankBar').style.width = (fr * 100) + '%'; $('efTankBar').style.background = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444';
     if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0);
   }, 500);
+  // ===== ยอ (ถาดเช็คอาหาร): ยกดูจำนวนเม็ดอาหารที่ตกลงยอ =====
+  function trayDraw(e) {
+    const cv = $('trayPic'), g = cv.getContext('2d'), W = cv.width, H = cv.height, n = Math.round(e.pel || 0), R = 62, cx = W / 2, cy = H / 2;
+    g.clearRect(0, 0, W, H); g.fillStyle = '#12254a'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#2a323c'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#8b97a8'; g.beginPath(); g.arc(cx, cy, R - 4, 0, 7); g.stroke();
+    let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) >>> 0; const rnd = () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const m = Math.min(n, 700); g.fillStyle = '#f0cf86'; for (let i = 0; i < m; i++) { const a = rnd() * 6.2832, r = (R - 8) * Math.sqrt(rnd()); g.beginPath(); g.arc(cx + r * Math.cos(a), cy + r * Math.sin(a), 2.1, 0, 7); g.fill(); }
+    cv.hidden = false;
+  }
+  function trayUI(e) {
+    $('trayPic').hidden = true; $('trayClear').hidden = true; $('trayTxt').textContent = '';
+    $('trayLift').onclick = () => {
+      const n = Math.round(e.pel || 0), s = feedSz();
+      trayDraw(e); $('trayTxt').textContent = n < 1 ? 'ยกยอดู: ไม่มีเม็ดอาหารตกลงในยอ' : 'ยกยอดู: มีเม็ดอาหารในยอ ' + n.toLocaleString('th-TH') + ' เม็ด (~' + (n / s.ppg).toFixed(1) + ' กรัม, เบอร์ ' + s.k + ')';
+      $('trayClear').hidden = n < 1; log('ยกยอ (' + e.id + ') พบเม็ดอาหาร ' + n + ' เม็ด');
+    };
+    $('trayClear').onclick = () => { e.pel = 0; $('trayPic').hidden = true; $('trayClear').hidden = true; $('trayTxt').textContent = 'เทอาหารทิ้งแล้ว วางยอคืนที่เดิม'; };
+  }
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
   function eqTab(t) { qsa('[data-eqt]', $('eqCard')).forEach((b) => b.classList.toggle('on', b.dataset.eqt === t)); $('eqPaneSet').hidden = t !== 'set'; $('eqPaneMove').hidden = t !== 'move'; }
   qsa('[data-eqt]', $('eqCard')).forEach((b) => b.addEventListener('click', () => eqTab(b.dataset.eqt)));
+  let eqPrev = null;
   function showEqCard(id) {
+    const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
     if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
     ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
@@ -379,7 +398,7 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e);
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
     if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(e.x, e.z) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • จุดที่วางอยู่ เลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.6 ? ' (ควรย้ายไปจุดที่เลนรวมตัว — เปิด 🌊 กระแสน้ำ ดูพื้นที่สีน้ำตาลเข้ม)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
@@ -489,7 +508,7 @@
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(2) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
