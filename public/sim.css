@@ -254,3 +254,10 @@ body {
 .compact .credit { left: 4px; padding: 2px 9px 2px 3px; font-size: .9em; }
 .compact .bio-wrap { right: 4px; } .compact .bio-row2 .btn.small, .compact .bio-btn { padding: 5px 11px; font-size: .95em; }
 .compact .p3-bar { left: 4px; } .compact .p3-bar .btn { padding: 4px 10px; font-size: .92em; }
+
+/* แถบเลื่อนซูมแนวตั้ง (บน = ซูมออก, ล่าง = ซูมเข้า) */
+.zoomsl { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 47; height: min(34%, 230px); min-height: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; background: rgba(13, 19, 38, .72); border: 1px solid var(--line); border-radius: 999px; backdrop-filter: blur(4px); }
+.zoomsl span { color: var(--neon); font-weight: 800; line-height: 1; font-size: 1.1em; }
+.zoomsl input { flex: 1 1 auto; width: 26px; margin: 0; writing-mode: vertical-lr; direction: ltr; accent-color: #4f8cff; touch-action: none; cursor: pointer; }
+.zoomsl span:first-child { order: 0; } .zoomsl span:last-child { order: 2; } .zoomsl input { order: 1; }
+.zoomsl input { min-height: 0; height: 0; } .zoomsl { overflow: hidden; }

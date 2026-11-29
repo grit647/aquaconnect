@@ -449,7 +449,7 @@
 
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame);
-    const c = R.camera, time = t / 1000;
+    const c = R.camera, time = t / 1000; syncZoom();
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
@@ -502,6 +502,14 @@
   let drag = null, walkT = null; const cv = $('pond3dCanvas'); const portraitMq = window.matchMedia('(orientation: portrait)');
   const ptrs = new Map();
   const stopWalk = () => { clearTimeout(walkT); keys.f = 0; };
+  // แถบเลื่อนซูม (แนวตั้ง): บน = ซูมออก, ล่าง = ซูมเข้า — ใช้บนมือถือแทนการบีบนิ้ว (สเกลลอการิทึม)
+  const zMin = 10, zMax = () => Math.max(orb.d0 * 2.2, 650);
+  const zoomBox = document.createElement('div'); zoomBox.className = 'zoomsl';
+  zoomBox.innerHTML = '<span>－</span><input type="range" min="0" max="1000" step="1" value="500" aria-label="ซูม"><span>＋</span>';
+  $('pond3d').appendChild(zoomBox);
+  const zIn = zoomBox.querySelector('input');
+  zIn.addEventListener('input', () => { const v = Number(zIn.value) / 1000; orb.dist = zMax() * Math.pow(zMin / zMax(), v); });
+  const syncZoom = () => { if (document.activeElement === zIn) return; zIn.value = String(Math.round(1000 * Math.log(orb.dist / zMax()) / Math.log(zMin / zMax()))); zoomBox.style.display = mode === 'top' ? '' : 'none'; };
   const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
   cv.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
