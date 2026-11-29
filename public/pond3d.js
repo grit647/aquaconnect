@@ -62,6 +62,10 @@
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.rotation.y = rotY || 0; parent.add(m); return m;
   }
+  function shadowDecal(name, w, h, x, y, z, rotY, parent, op) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(name), color: 0x000000, transparent: true, opacity: op, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.y = rotY || 0; m.renderOrder = 1; parent.add(m); return m;
+  }
   const cylBetween = (p1, p2, r, color) => {
     const dir = new THREE.Vector3().subVectors(p2, p1), len = dir.length();
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mkMat(new THREE.MeshLambertMaterial({ color })));
@@ -78,30 +82,39 @@
     if (S) { disposeObj(S.scene); S = null; }
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), decalSets: [], wprim: null, wdec: null };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), decalSets: [], explSet: null, wprim: null, wdec: null };
     group.add(S.prim, S.decals);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 70, 40); scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xfff3e2, 0.72));
+    const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun);
 
     // ภูมิประเทศ (พื้นบ่อ + ลาดคัน + หลังคัน + พื้นนอก) ใช้สีตามโซน
     const W = L + 2 * (RAMP + TOP + OUT + MARGIN), D = WD + 2 * (RAMP + TOP + OUT + MARGIN);
     const g = new THREE.PlaneGeometry(W, D, Math.min(260, Math.round(W / 0.5)), Math.min(260, Math.round(D / 0.5))); g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position, uv = g.attributes.uv;
+    const pos = g.attributes.position, wAttr = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), zone = zoneOf(x, z);
-      pos.setY(i, terrainY(x, z) + (zone === 0 && !cfg.pe ? Math.sin(x * 1.7) * Math.cos(z * 2.1) * 0.04 : 0));
-      uv.setXY(i, x, z);   // UV ตามพิกัดโลก (เมตร) แล้วใช้ repeat คุมขนาดแผ่นพื้นผิว
+      const x = pos.getX(i), z = pos.getZ(i), n = nrm(x, z), d = (n - 1) * REF();       // d = ระยะจากขอบบ่อ (ม.) ติดลบ = ในบ่อ
+      pos.setY(i, terrainY(x, z) + (n <= 1 && !cfg.pe ? Math.sin(x * 1.7) * Math.cos(z * 2.1) * 0.04 : 0));
+      const toSand = sstep((d + 0.8) / 1.6), toGrass = sstep((d - (RAMP + TOP + 0.5)) / 3.0);
+      wAttr[i * 4] = 1 - toSand; wAttr[i * 4 + 1] = toSand * (1 - toGrass); wAttr[i * 4 + 2] = toGrass;
+      // เงา/ความชื้น: ขอบน้ำในบ่อเข้มขึ้น (ดินเปียก) • ลาดคันไล่แสงจากล่างขึ้นบน • หลังคันสว่าง
+      let sh = 1; if (d < 0) sh = 1 - 0.28 * sstep((d + 6) / 6); else if (d < RAMP) sh = 0.72 + 0.28 * sstep(d / RAMP); else if (d > RAMP + TOP) sh = 1 - 0.08 * sstep((d - RAMP - TOP) / OUT);
+      wAttr[i * 4 + 3] = sh;
     }
-    g.computeVertexNormals();
-    // แบ่งสามเหลี่ยมเป็น 4 โซน (ก้นบ่อ / ลาดคัน / หลังคัน / พื้นนอก) ให้แต่ละโซนใช้พื้นผิวของตัวเอง
-    const idx = g.index.array, buckets = [[], [], [], []];
-    for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b2 = idx[i + 1], c2 = idx[i + 2]; buckets[zoneOf((pos.getX(a) + pos.getX(b2) + pos.getX(c2)) / 3, (pos.getZ(a) + pos.getZ(b2) + pos.getZ(c2)) / 3)].push(a, b2, c2); }
-    const newIdx = []; g.clearGroups();
-    buckets.forEach((bk, zi) => { if (bk.length) { g.addGroup(newIdx.length, bk.length, zi); for (let k = 0; k < bk.length; k++) newIdx.push(bk[k]); } });
-    g.setIndex(newIdx);
-    const lam = (map) => mkMat(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
-    const sandM = lam(tex('tex-dike-sand.jpg', 6));
-    group.add(new THREE.Mesh(g, [lam(cfg.pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud.jpg', 5)), sandM, sandM, lam(tex('tex-ground-grass.jpg', 9))]));
+    g.setAttribute('aW', new THREE.BufferAttribute(wAttr, 4)); g.computeVertexNormals();
+    const tF = cfg.pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud.jpg', 5), tS = tex('tex-dike-sand.jpg', 6), tG = tex('tex-ground-grass.jpg', 9);
+    const tmat = mkMat(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
+    tmat.onBeforeCompile = (sh) => {
+      sh.uniforms.tF = { value: tF }; sh.uniforms.tS = { value: tS }; sh.uniforms.tG = { value: tG }; sh.uniforms.rep = { value: new THREE.Vector3(1 / (cfg.pe ? 6 : 5), 1 / 6, 1 / 9) };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW;\nvarying vec4 vW;\nvarying vec2 vXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vXZ = position.xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW;\nvarying vec2 vXZ;\nuniform sampler2D tF; uniform sampler2D tS; uniform sampler2D tG; uniform vec3 rep;')
+        .replace('#include <map_fragment>', `
+          mat2 R2 = mat2(0.8, -0.6, 0.6, 0.8);
+          vec3 cf = mix(texture2D(tF, vXZ * rep.x).rgb, texture2D(tF, R2 * vXZ * rep.x * 0.21 + vec2(0.37, 0.11)).rgb, 0.5);
+          vec3 cs = mix(texture2D(tS, vXZ * rep.y).rgb, texture2D(tS, R2 * vXZ * rep.y * 0.19 + vec2(0.52, 0.27)).rgb, 0.5);
+          vec3 cg = mix(texture2D(tG, vXZ * rep.z).rgb, texture2D(tG, R2 * vXZ * rep.z * 0.23 + vec2(0.71, 0.43)).rgb, 0.5);
+          diffuseColor.rgb *= (cf * vW.x + cs * vW.y + cg * vW.z) * vW.w;`);
+    };
+    group.add(new THREE.Mesh(g, tmat));
 
     // ท่อระบายกลางบ่อ (ตะแกรงกลม + ท่อยกระดับ)
     const dy = floorY(0, 0);
@@ -120,23 +133,28 @@
     });
 
     // ถังกลมสีฟ้าริมซ้าย + ท่อสั้นต่อลงบ่อ
-    const tx = -dxAt(RAMP + TOP * 0.5);
+    const tx = -dxAt(RAMP + 1.2);
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); S.prim.add(tank);
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.prim.add(lid);
     S.prim.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
     // ท่อน้ำเข้ามุมซ้ายบน (พาดข้ามคัน เทน้ำลงบ่อ)
     const dFar = RAMP + TOP + OUT + 6, E = new THREE.Vector3(-A() * 0.78, 0.9, -B() * 0.78);
-    S.prim.add(cylBetween(new THREE.Vector3(-dxAt(dFar), 2.6, -dzAt(dFar)), E, 0.42, 0xa0a9b2));
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); S.prim.add(mouth);
+    S.prim.add(cylBetween(new THREE.Vector3(-dxAt(dFar), 2.6, -dzAt(dFar)), E, 0.24, 0xa0a9b2));
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); S.prim.add(mouth);
     S.pipeEnd = E;
     decal('eq-drain.png', 3.8, 3.8, 0, dy + 1.0, 0, 0, S.decals);
     decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, S.decals);
     { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
       const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide })); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decals);
-    { const s0x = -dxAt(dFar), s0z = -dzAt(dFar), dx = E.x - s0x, dz = E.z - s0z, dh = Math.hypot(dx, dz), size = dh / (1.414 * 0.9);
-      decal('eq-inlet-pipe.png', size, size, (s0x + E.x) / 2, 2.4, (s0z + E.z) / 2, Math.PI / 4 - Math.atan2(dz, dx), S.decals); }
+    { // ท่อน้ำเข้า: ย่อเหลือ ~55% ของขนาดเดิม ปลายท่อฝั่งบ่อคงที่เดิม (สั้นลงจากด้านนอก) + เงาตกกระทบบนคัน
+      const s0x = -dxAt(dFar), s0z = -dzAt(dFar), dx = E.x - s0x, dz = E.z - s0z, dh = Math.hypot(dx, dz), size = dh / (1.414 * 0.9) * 0.55;
+      const ux = dx / dh, uz = dz / dh, half = size * 1.414 * 0.9 / 2, cx = E.x - ux * half, cz = E.z - uz * half, rot = Math.PI / 4 - Math.atan2(dz, dx);
+      shadowDecal('eq-inlet-pipe.png', size, size, cx - 1.0, 0.46, cz - 0.8, rot, S.decals, 0.3);
+      decal('eq-inlet-pipe.png', size, size, cx, 2.4, cz, rot, S.decals); }
+    shadowDecal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx - 1.4, 0.47, -1.1, 0, S.decals, 0.32);
+    shadowDecal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px - 0.9, platY - 0.05, -0.7, 0, S.decals, 0.28);
 
     // หน้าตัดดิน (โหมดภาพตัด)
     const X = W / 2, prof = []; for (let x = X; x >= -X - 0.01; x -= W / 200) prof.push([x, terrainY(x, 0)]);
@@ -157,6 +175,8 @@
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
         const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids }); };
       const all = Array.from({ length: N }, (_, i) => i);
+      { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512), m2 = new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide });
+        S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explSet.visible = false; group.add(S.explSet); }
       if (cfg.species === 'mix') { mk('vannamei', all.filter((i) => i % 3 !== 0)); mk('prawn', all.filter((i) => i % 3 === 0)); }
       else mk(cfg.species === 'blacktiger' ? 'blacktiger' : 'vannamei', all);
     }
@@ -190,7 +210,7 @@
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z);
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
-        S.wheels.push(wh); wprim.add(g); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
+        S.wheels.push(wh); wprim.add(g); shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
       }
       // ตะกอนลอย
       const cnt = 600, pa = new Float32Array(cnt * 3); let k = 0;
@@ -219,7 +239,7 @@
     S.scene.fog = under ? new THREE.FogExp2(0x0e4a6b, 0.075) : null;
     const top = mode === 'top'; S.prim.visible = !top; S.decals.visible = top;
     if (S.wprim) { S.wprim.visible = !top; S.wdec.visible = top; }
-    if (S.shrimp) { S.shrimp.visible = !top; S.decalSets.forEach((d) => { d.mesh.visible = top; }); }
+    if (S.shrimp) { S.shrimp.visible = mode === 'section'; S.decalSets.forEach((d) => { d.mesh.visible = top; }); if (S.explSet) S.explSet.visible = mode === 'explore'; }
     S.group.scale.y = sec ? Math.max(4, Math.round(L / 12)) : 1;
   }
 
@@ -266,6 +286,7 @@
       }
     }
     if (mode === 'explore') {
+      if (S.explSet) { for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.2, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, view.yaw, 0); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06), 1, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); } S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; }
       if (keys.f) { const sp = 7 / 60; view.x += -Math.sin(view.yaw) * sp; view.z += -Math.cos(view.yaw) * sp; const n = nrm(view.x, view.z); if (n > 0.94) { view.x *= 0.94 / n; view.z *= 0.94 / n; } }
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
