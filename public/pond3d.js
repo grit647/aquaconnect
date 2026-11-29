@@ -437,15 +437,16 @@
       }
       arr.set(tmp);
     };
+    const fB = Math.min(6, (window.__pond3dCfg || {}).bactF || 1);   // จุลินทรีย์ย่อยสลายในบ่อ เร่งการเปลี่ยนสี น้ำตาล→ดำ→เทา
     const vxs = F.tvx || (F.tvx = new Float32Array(N)), vzs = F.tvz || (F.tvz = new Float32Array(N)), spd = F.tsp || (F.tsp = new Float32Array(N));
     for (let s = 0; s < ns; s++) {
       for (let n = 0; n < N; n++) {
         if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
         const [vx, vz, sp] = velAt(n); vxs[n] = vx; vzs[n] = vz; spd[n] = sp;
-        const an = 0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2));
+        const an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fB;
         const df = F.feed[n] * (1 - Math.exp(-h / (6 * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
-        const kg = F.pK[n] * (1 - Math.exp(-h / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
+        const kg = F.pK[n] * (1 - Math.exp(-h * fB / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
       }
       move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs);
     }
@@ -740,6 +741,8 @@
     const tx = -dxAt(RAMP + 1.2);
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); S.primTall.add(tank);
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.primTall.add(lid);
+    const sTank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.3, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); sTank.position.set(tx, 0.4 + 0.65, 7); S.primTall.add(sTank);
+    const sLid = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.18, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); sLid.position.set(tx, 0.4 + 1.38, 7); S.primTall.add(sLid);
     if (SHOW_FIXED) S.primTall.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
     // ท่อส่งน้ำจากบ่อพักน้ำ (ซ้าย) พาดข้ามคันมาเทลงบ่อเลี้ยงที่มุมซ้ายบน — มีแถบน้ำวิ่งตามท่อตอนสูบ
@@ -764,6 +767,7 @@
       const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); FIXD.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decalsTall);
     shadowDecal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx - 1.4, 0.47, -1.1, 0, S.decals, 0.32);
+    decal('eq-tank.png', 2.5, 2.5 * 502 / 482, tx, 1.7, 7, 0, S.decalsTall); shadowDecal('eq-tank.png', 2.5, 2.5 * 502 / 482, tx - 0.7, 0.47, 6.45, 0, S.decals, 0.32);
     shadowDecal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px - 0.9, platY - 0.05, -0.7, 0, FIXD, 0.28);
 
     // หน้าตัดดิน (โหมดภาพตัด)
@@ -839,6 +843,8 @@
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
+      const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
+      const c5 = document.createElement('canvas'); c5.width = 200; c5.height = 56; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(4.2, 1.18, 1); sp5.position.set(tx0, 4.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
       const c3 = document.createElement('canvas'); c3.width = 200; c3.height = 56; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(4.6, 1.29, 1); sp3.position.set(tx0, 6.2, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' }; }
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
@@ -1010,6 +1016,10 @@
         if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.85)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
       }
     });
+    if (S.ptankLbl) {   // ป้ายสถานะถังหมักจุลินทรีย์
+      const pv = (window.__pond3dCfg || {}).ptankView, nn = pv && pv.n >= 1 ? pv.n : 0, ex = nn >= 1 ? Math.floor(Math.log10(nn)) : 0, txt = pv ? Math.round(pv.vol) + ' ล.' + (nn >= 1 ? '  ' + (nn / Math.pow(10, ex)).toFixed(1) + 'e' + ex : '') + (pv.valve ? ' 🚰' : pv.aer ? ' 💨' : pv.pump ? ' ⚙' : '') : '';
+      if (txt !== S.ptankLbl.last) { S.ptankLbl.last = txt; const g5 = S.ptankLbl.c.getContext('2d'); g5.clearRect(0, 0, 200, 56); if (pv && (pv.vol > 1 || pv.pump)) { g5.fillStyle = 'rgba(11,15,30,.88)'; g5.fillRect(4, 6, 192, 44); g5.strokeStyle = '#3b4766'; g5.lineWidth = 2; g5.strokeRect(4, 6, 192, 44); g5.fillStyle = '#9be8a3'; g5.font = 'bold 22px sans-serif'; g5.textAlign = 'center'; g5.fillText(txt, 100, 36); } S.ptankLbl.tx.needsUpdate = true; }
+    }
     if (S.tankLbl) {   // ป้ายสถานะถังผสม
       const tv = (window.__pond3dCfg || {}).tankView, txt = tv ? Math.round(tv.vol) + ' ล.' + (tv.ph ? '  pH ' + tv.ph.toFixed(1) : '') + (tv.valve ? ' 🚰' : tv.pump ? ' ⚙' : '') : '';
       if (txt !== S.tankLbl.last) { S.tankLbl.last = txt; const g4 = S.tankLbl.c.getContext('2d'); g4.clearRect(0, 0, 200, 56); if (tv && (tv.vol > 1 || tv.pump)) { g4.fillStyle = 'rgba(11,15,30,.88)'; g4.fillRect(4, 6, 192, 44); g4.strokeStyle = '#3b4766'; g4.lineWidth = 2; g4.strokeRect(4, 6, 192, 44); g4.fillStyle = tv.ph && tv.ph > 9.5 ? '#ff7a5c' : '#e8eefc'; g4.font = 'bold 22px sans-serif'; g4.textAlign = 'center'; g4.fillText(txt, 100, 36); } S.tankLbl.tx.needsUpdate = true; }

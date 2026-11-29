@@ -224,6 +224,44 @@
   </div>
 </div>
 
+<!-- คลังจุลินทรีย์ -->
+<div id="probioBox" class="modal" hidden style="z-index:53">
+  <div class="card pump-card">
+    <div class="cat-head"><div class="card-t">🧫 จุลินทรีย์/สารปรับน้ำ</div><button class="btn small" id="probioClose" type="button">✕ ปิด</button></div>
+    <div class="muted tiny">ใส่ผ่าน <b>ถังสีฟ้าใบเล็ก</b> (ถังหมักจุลินทรีย์ โดยเฉพาะ) — ใส่หัวเชื้อ + กากน้ำตาล เติมน้ำจากบ่อ เปิดลมให้เชื้อเพิ่มจำนวน แล้วค่อยเปิดวาล์วปล่อยลงบ่อ</div>
+    <div id="probioList"></div>
+    <div class="chem-add muted">➕ เพิ่มจุลินทรีย์/สารปรับน้ำชนิดใหม่ — เร็วๆ นี้</div>
+  </div>
+</div>
+
+<!-- ถังหมักจุลินทรีย์ (ถังสีฟ้าใบเล็ก) -->
+<div id="ptankCard" class="eqcard tankcard" hidden>
+  <div class="eq-h"><div><b>🧫 ถังหมักจุลินทรีย์ (ใบเล็ก)</b><div class="muted" id="pkState"></div></div></div>
+  <div class="tk-sec"><div class="tk-t">① หัวเชื้อ</div>
+    <select id="pkProd"></select>
+    <label>ปริมาณหัวเชื้อ <b id="pkAmtV"></b> กรัม<input type="range" id="pkAmt" min="50" max="2000" step="50" value="500"></label>
+    <div class="row"><button class="btn" id="pkAdd" type="button">➕ ใส่หัวเชื้อ</button></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">② อาหารจุลินทรีย์ (กากน้ำตาล)</div>
+    <label>กากน้ำตาล <b id="pkSugV"></b> กก.<input type="range" id="pkSug" min="0.5" max="10" step="0.5" value="2"></label>
+    <div class="row"><button class="btn ghost" id="pkSugAdd" type="button">➕ ใส่กากน้ำตาล</button></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">③ น้ำ + เติมอากาศ</div>
+    <div class="tankbar"><i id="pkBar"></i></div>
+    <div class="row"><button class="btn" id="pkPump" type="button">🔌 เปิดปั๊ม 1 นิ้ว ดูดน้ำจากบ่อ</button></div>
+    <div class="row"><button class="btn ghost" id="pkAer" type="button">💨 เปิดปั๊มลม (เติมอากาศ)</button></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">④ สถานะการเพิ่มจำนวนเชื้อ</div>
+    <div class="tk-vals" id="pkVals"></div>
+    <div class="tk-warn" id="pkWarn"></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">⑤ วาล์วปล่อยลงบ่อ</div>
+    <label>อัตราปล่อย <b id="pkRateV"></b> ลิตร/นาที<input type="range" id="pkRate" min="1" max="100" step="1" value="20"></label>
+    <div class="row"><button class="btn" id="pkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
+  </div>
+  <div class="row"><button class="btn ghost" id="pkClear" type="button">🧹 เคลียร์ถัง</button><button class="btn ghost" id="pkClose" type="button">ปิด</button></div>
+</div>
+
 <!-- ถังผสมปูน/สารเคมี (ถังกลมสีฟ้า) -->
 <div id="tankCard" class="eqcard tankcard" hidden>
   <div class="eq-h"><div><b>🛢 ถังผสมปูน/สารเคมี</b><div class="muted" id="tkState"></div></div></div>
