@@ -106,6 +106,12 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   const ci = base((s) => { s.cit = 0.0005; }); ci.alk -= 3 * 0.0005; const a0 = ci.alk * 50000, rci = run(ci, 14, { dt: 900, sw: 0 }); const aEnd = rci[rci.length - 1].alk, aMin = Math.min.apply(null, rci.map((x) => x.alk));
   console.log('   กรดมะนาว 96 มก./ล.: ด่าง เริ่ม ' + a0.toFixed(0) + ' ต่ำสุด ' + aMin.toFixed(0) + ' → หลัง 14 วัน ' + aEnd.toFixed(0)); ok(a0 < 150 * 0.6, 'กรดมะนาวลดด่างทันที'); ok(aEnd > aMin + 30, 'จุลินทรีย์ย่อยกรดมะนาว คืนด่างตามเวลา'); }
 
+// 14) ความโปร่งใส (Secchi): ไม่เกินความลึกน้ำ; แพลงก์ตอนมาก → ขุ่น (ช่วง 35–45 ซม. ที่ ~3–4 มก.C/ล.)
+{ const clear = Bio.newWater(5, {}); clear.phy = { dia: 0.05, grn: 0.05, cya: 0.05, din: 0 }; clear.det = 0.1; clear.turb = 3; const v1 = Bio.view(clear, { T: 28, pH: 8, sal: 0, depth: 1.15 });
+  ok(v1.secchi <= 115 && v1.secchiBottom && v1.secchiRaw > 115, 'น้ำใสมาก: ค่าความใสไม่เกินความลึกน้ำ (' + Math.round(v1.secchi) + ' ซม. ที่ลึก 1.15 ม.) และบอกว่าเห็นถึงก้นบ่อ');
+  const bloom = Bio.newWater(5, {}); bloom.phy = { dia: 0.5, grn: 1.5, cya: 1.5, din: 0.1 }; bloom.det = 0.8; bloom.turb = 10; const v2 = Bio.view(bloom, { T: 28, pH: 8, sal: 0, depth: 1.15 });
+  console.log('   Secchi บ่อแพลงก์ตอนบาน (3.6 มก.C/ล.) = ' + Math.round(v2.secchi) + ' ซม.'); ok(v2.secchi > 25 && v2.secchi < 55 && !v2.secchiBottom, 'บ่อแพลงก์ตอนบาน ค่าความใสอยู่แถว 35–45 ซม.'); }
+
 async function net() {
   try { const d = await Bio.wxFetch('สมุทรสาคร'); ok(d.t.length >= 96 && d.t.length % 24 === 0, 'ดึงอากาศจริง Open-Meteo สำเร็จ (' + d.t.length + ' ชม.)'); const mx = Math.max.apply(null, d.t), mn = Math.min.apply(null, d.t); ok(mx < 45 && mn > 10, 'อุณหภูมิจริงอยู่ในช่วงสมเหตุผล (' + mn + '–' + mx + '°C)'); ok(Math.max.apply(null, d.sw) > 300, 'มีรังสีแสงแดดตอนกลางวัน'); }
   catch (e) { console.log('⚠️ ข้ามเทสต์เครือข่ายจริง: ' + e.message); }

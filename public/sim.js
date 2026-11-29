@@ -423,7 +423,7 @@
   function paramSnapshot(pk) {
     const c = state.cfg; if (!c || !window.Bio) return null; const isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio; if (!w || !b || !wet || c.airT == null) return null;
-    const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: c.airT - 3, pH, sal: w.sal });
+    const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: c.airT - 3, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 });
     return { ph: pH, alk: w.alk * 50000, temp: c.airT - 3, ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
   }
   function histSample(c, hrs) {
@@ -478,7 +478,7 @@
     if (!(dt > 0) && !(state.speed > 0)) return; const nS = pop.slices, now = state.simSec; let ran = 0;
     while (ran < 2) {
       const k = pop.cursor % nS, last = pop.lastT[k], dts = Math.min(7200, now - last); if (dts < 120) break;
-      const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(c.bio, { T, pH, sal: bk.sal });
+      const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water });
       const aer = []; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aer.push({ x: e.x, z: e.z }); });
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
@@ -696,12 +696,12 @@
     const c = state.cfg; if (!c) { qsa('.param', $('params')).forEach((d) => { const v = d.querySelector('.val'); if (v && v.textContent !== '–') v.textContent = '–'; }); return; }
     const pk = state.pond, isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
-    let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT); vw = Bio.view(b, { T: Tw, pH, sal: w.sal }); }
+    let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
     qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
       if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : (c.airT - 3).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
-      if (k === 'secchi' && vw) { const sc = vw.secchi; d.title = 'ค่าสูง = น้ำใส ค่าต่ำ = น้ำขุ่น (วัดจากแพลงก์ตอน+สารแขวนลอย) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (sc > 45 ? 'ใสเกินไป (แพลงก์ตอนน้อย แสงลงถึงพื้น)' : sc < 35 ? 'ขุ่นเกินไป (แพลงก์ตอน/ตะกอนมาก)' : 'อยู่ในช่วงเหมาะสม'); }
+      if (k === 'secchi' && vw) { const sc = vw.secchi; d.title = 'ค่าสูง = น้ำใส ค่าต่ำ = น้ำขุ่น (วัดจากแพลงก์ตอน+สารแขวนลอย) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchiBottom ? 'ใสจนมองเห็นถึงก้นบ่อ (วัดได้เท่าความลึกน้ำ ' + Math.round(sc) + ' ซม.)' : '') + (sc > 45 ? ' ใสเกินไป (แพลงก์ตอนน้อย แสงลงถึงพื้น)' : sc < 35 ? ' ขุ่นเกินไป (แพลงก์ตอน/ตะกอนมาก)' : ' อยู่ในช่วงเหมาะสม'); }
       if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
       if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 3';
       if (v.textContent !== String(t)) v.textContent = t; });
@@ -1250,7 +1250,7 @@
   const fmtCell = (x) => (x < 1 ? '0' : x < 1000 ? String(Math.round(x)) : (x / Math.pow(10, Math.floor(Math.log10(x)))).toFixed(1) + '×10^' + Math.floor(Math.log10(x)));
   const logFrac = (x, top) => Math.log10(1 + Math.max(0, x)) / top;
   function bioFill(key, box) {   // แสดงค่าจริงจากแกนจำลองชีวภาพ (สิ่งมีชีวิตในบ่อเลี้ยงตอนนี้) — อัปเดตสดทุก ~1.5 วินาทีขณะเปิดอยู่
-    const c = state.cfg, b = c.bio, bk = wqBulk(), pH = pondPH(), Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(b, { T: Tw, pH, sal: bk.sal }), sec = (t) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = t; box.appendChild(h); };
+    const c = state.cfg, b = c.bio, bk = wqBulk(), pH = pondPH(), Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(b, { T: Tw, pH, sal: bk.sal, depth: state.water }), sec = (t) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = t; box.appendChild(h); };
     let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
     $('bioNote').textContent = 'ค่าจากแกนจำลองชีวภาพ — เปลี่ยนตามเวลาเกม • pH ตอนนี้ ' + pH.toFixed(2) + ' • น้ำ ' + Tw.toFixed(1) + '°C • DO ' + vw.do.toFixed(1) + ' มก./ล. • TAN ' + vw.tan.toFixed(2) + ' มก./ล.';
     if (key === 'plankton') {
@@ -1262,7 +1262,7 @@
       sec('แพลงก์ตอนสัตว์ (กินแพลงก์ตอนพืช/แบคทีเรีย)'); alt = false;
       row('โคพีพอด', fmtCell(vw.zoo.cop) + ' ตัว/ล.', logFrac(vw.zoo.cop, 4), 'ชอบน้ำกร่อย-เค็ม (ความเค็ม 8–30 ppt) • ออกซิเจนต่ำกว่า 1.5 ตาย');
       row('โรติเฟอร์', fmtCell(vw.zoo.rot) + ' ตัว/ล.', logFrac(vw.zoo.rot, 4), 'ชอบน้ำจืด-กร่อยอ่อน (0–8 ppt) โตเร็ว กินแบคทีเรีย/ซากอินทรีย์');
-      row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.', Math.min(1, vw.secchi / 100), 'ค่าสูง = ใส ค่าต่ำ = ขุ่น (แพลงก์ตอน+ซากอินทรีย์+ตะกอนดิน) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchi > 45 ? 'ใสเกินไป' : vw.secchi < 35 ? 'ขุ่นเกินไป' : 'อยู่ในช่วงเหมาะสม'));
+      row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.' + (vw.secchiBottom ? ' (เห็นถึงก้นบ่อ)' : ''), Math.min(1, vw.secchi / 100), 'ค่าสูง = ใส ค่าต่ำ = ขุ่น (แพลงก์ตอน+ซากอินทรีย์+ตะกอนดิน) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchi > 45 ? 'ใสเกินไป' : vw.secchi < 35 ? 'ขุ่นเกินไป' : 'อยู่ในช่วงเหมาะสม'));
     } else if (key === 'benthos') {
       sec('สัตว์หน้าดินในโคลนก้นบ่อ (กินซากอินทรีย์ที่จมสะสม)');
       row('หนอนทะเล (โพลีคีท)', fmtCell(vw.ben.poly) + ' ตัว/ตร.ม.', logFrac(vw.ben.poly, 4), 'ต้องมีความเค็ม ≥ 5 ppt (เหมาะ 12–32) ตัวอ่อนมากับน้ำที่สูบเข้า');

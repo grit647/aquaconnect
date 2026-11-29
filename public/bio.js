@@ -74,7 +74,7 @@
       const T = c.T, pH = c.pH, sat = DOsat(T, sal), fT2 = q10(T, 28, 2);
       let Pt = 0; for (const k in s.phy) Pt += s.phy[k];
       // แสงเฉลี่ยในคอลัมน์น้ำ (กฎเบียร์–แลมเบิร์ต): kd = พื้นฐาน + แพลงก์ตอน + ซากอินทรีย์ + ตะกอนดินขุ่น
-      const kd = 0.3 + 0.7 * Pt + 0.3 * s.det + 0.03 * s.turb, Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
+      const kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb, Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
       const din = s.tan + s.no2 + s.no3, fNraw = din / (0.06 + din), fP = s.po4 / (0.01 + s.po4);
       let respL = 0, photoL = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0;   // dAlk = มิลลิอีควิวาเลนต์/ล./ชม.
       // ----- แพลงก์ตอนสัตว์: อัตรากินต่อหน่วยอาหาร (แพลงก์ตอนพืช + แบคทีเรียฟล็อก + ซากอินทรีย์) -----
@@ -161,7 +161,8 @@
     const out = { do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
     let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
     for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
-    out.secchi = 1.7 / (0.3 + 0.7 * Pt + 0.3 * s.det + 0.03 * s.turb) * 100;
+    out.secchiRaw = 1.7 / (0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb) * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
+    const dep = c && c.depth > 0 ? c.depth * 100 : 1e9; out.secchi = Math.min(out.secchiRaw, dep); out.secchiBottom = out.secchiRaw >= dep;   // เห็นแผ่นวัดได้ไม่เกินความลึกน้ำ: ถ้าใสกว่านั้น = มองเห็นถึงก้นบ่อ
     const T = c && c.T != null ? c.T : 28, pH = c && c.pH != null ? c.pH : 8; out.nh3 = s.tan * nh3Frac(pH, T); out.sat = DOsat(T, c && c.sal || 0); out.Pt = Pt;
     return out;
   }
