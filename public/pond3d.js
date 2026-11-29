@@ -42,8 +42,15 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining }; }
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null }; }
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0].join(':')).join('|') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
+  const _lampTex = {};
+  function lampMat(on) {
+    const k = on ? 'on' : 'off';
+    if (!_lampTex[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = on ? '#22e06b' : '#8a93a8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0f1e'; g.stroke(); g.beginPath(); g.arc(24, 24, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); _lampTex[k] = new THREE.CanvasTexture(c); }
+    return new THREE.SpriteMaterial({ map: _lampTex[k], depthTest: false, transparent: true });
+  }
   function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
   function mkMat(m) { S.clipped.push(m); return m; }
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
@@ -325,7 +332,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -337,14 +344,21 @@
       const wm = new THREE.Mesh(new THREE.ShapeGeometry(wat), new THREE.MeshBasicMaterial({ color: 0x2a8fc8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); wm.position.z = 0.02; wm.visible = false; wg.add(wm); S.waterCut = wm;
       // เครื่องตีน้ำ
       const wprim = new THREE.Group(), wdec = new THREE.Group(); wg.add(wprim, wdec); S.wprim = wprim; S.wdec = wdec;
-      const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2), lim = 0.8 * Math.min(1, nw);
-      for (let i = 0; i < n; i++) {
-        const row = i % 2, col = Math.floor(i / 2), x = ((col + 0.5) / per - 0.5) * (L - 12), z = (row ? 1 : -1) * WD * 0.24; if (nrm(x, z) > lim) continue;
+      const lim = 0.8 * Math.min(1, nw);
+      let eqs = cfg.equip;
+      if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
+      eqs.forEach((e) => {
+        if (e.type !== 'aerator') return; const x = e.x, z = e.z; if (nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z);
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
-        S.wheels.push(wh); wprim.add(g); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
-      }
+        wprim.add(g);
+        if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
+        shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
+        // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
+        const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
+      });
       // ตะกอนลอย
       const cnt = 600, pa = new Float32Array(cnt * 3); let k = 0;
       while (k < cnt) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) > 0.95 * Math.min(1, nw)) continue; pa[k * 3] = x; pa[k * 3 + 1] = -MAXD + Math.random() * cfg.water; pa[k * 3 + 2] = z; k++; }
@@ -453,7 +467,7 @@
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
-      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
+      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== eqSig(S.cfg)) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = time; p.mat.uniforms.uOn.value = (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
@@ -524,7 +538,20 @@
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
     if (mode === 'explore') walkT = setTimeout(() => { keys.f = 1; }, 350);
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; stopWalk(); };
+  // แตะ (ไม่ลาก) ที่อุปกรณ์ → แจ้งหน้าเกมให้เปิดการ์ดสั่งงาน
+  const tapRay = new THREE.Raycaster(); let tapStart = null;
+  cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  function tryTap(e) {
+    if (!tapStart || !S || !S.picks || !S.picks.length) return;
+    if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
+    const r = cv.getBoundingClientRect(); let nx, ny;
+    if (portraitMq.matches) { nx = ((e.clientY - r.top) / cv.clientWidth) * 2 - 1; ny = -(((r.right - e.clientX) / cv.clientHeight) * 2 - 1); }
+    else { nx = ((e.clientX - r.left) / r.width) * 2 - 1; ny = -(((e.clientY - r.top) / r.height) * 2 - 1); }
+    tapRay.setFromCamera({ x: nx, y: ny }, R.camera);
+    const hit = tapRay.intersectObjects(S.picks, false)[0];
+    if (hit && window.__onEquipTap) window.__onEquipTap(hit.object.userData.eqId);
+  }
+  const up = (e) => { if (e.type === 'pointerup') tryTap(e); ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; stopWalk(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointermove', (e) => {
     const prev = ptrs.get(e.pointerId); if (!prev) return;

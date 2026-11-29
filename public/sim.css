@@ -296,3 +296,11 @@ body {
 .compact .hchip, .compact .edge-group .hchip { padding: 3px 9px; font-size: .92em; }
 .edge.l, .compact .edge.l { left: auto; }
 .compact .stage-badge { top: 40px; }
+
+/* การ์ดสั่งงานอุปกรณ์ */
+.eqcard { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--barh, 70px) + 6px); z-index: 52; width: min(340px, 92%); background: rgba(19, 26, 48, .96); border: 1px solid var(--neon); border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+.eqcard .eq-h { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.eqcard img { width: 64px; height: 40px; object-fit: contain; background: #0f1a36; border-radius: 8px; }
+.eqcard .eq-note { font-size: .9em; margin: 4px 0 8px; }
+.eqcard .row { display: flex; gap: 8px; } .eqcard .row .btn { flex: 1; }
+.eqcard .btn.off { background: #3b4766; color: var(--text); }
