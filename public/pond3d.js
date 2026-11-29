@@ -96,10 +96,45 @@
     if (!_gearTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.fillStyle = '#ffd24a'; g.strokeStyle = '#0b0f1e'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 0.5) / 16 * Math.PI * 2, r1 = i % 2 ? 44 : 33; g.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); g.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fillStyle = '#0b0f1e'; g.fill(); _gearTex = new THREE.CanvasTexture(c); }
     const m = new THREE.SpriteMaterial({ map: _gearTex, depthTest: false, transparent: true }); S.gears.push(m); return m;
   }
-  function headArrow(x, y, z, hx, hz, len, color) {   // ลูกศรแบนบนผิวน้ำ/พื้น ชี้ทิศทางการทำงาน
+  function headArrow(x, y, z, hx, hz, len, color) {   // ลูกศรเส้นเล็กๆ ชี้ทิศทางการทำงาน
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
-    const st = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.34), mat); st.position.x = len / 2; const hd = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.3, 3), mat); hd.rotation.z = -Math.PI / 2; hd.rotation.y = 0; hd.position.x = len + 0.4; hd.scale.y = 1; hd.rotation.x = Math.PI / 2;
+    const st = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.07), mat); st.position.x = len / 2;
+    const hd = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.7, 8), mat); hd.rotation.z = -Math.PI / 2; hd.position.x = len + 0.25;
     g.add(st, hd); g.position.set(x, y, z); g.rotation.y = Math.atan2(-hz, hx); g.renderOrder = 20; return g;
+  }
+  // กระแสน้ำจากเครื่องตีน้ำ: เดินตามทิศที่เครื่องดัน ระยะส่งสูงสุด R ม. ชนคัน/ขอบบ่อแล้วไถลไปตามขอบ (เสียกำลังบางส่วน)
+  function currentPaths(x0, z0, hx0, hz0, nw, R) {
+    const lim = nw * 0.97, paths = [], hits = [], ends = [], EPS = 0.4;
+    const norm = (x, z) => { const gx = nrm(x + EPS, z) - nrm(x - EPS, z), gz = nrm(x, z + EPS) - nrm(x, z - EPS), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; };
+    [-0.22, 0, 0.22].forEach((spread, si) => {
+      const ca = Math.cos(spread), sa = Math.sin(spread); let dx = hx0 * ca - hz0 * sa, dz = hx0 * sa + hz0 * ca, x = x0 + hx0 * 1.8, z = z0 + hz0 * 1.8, left = R, hitN = 0;
+      const pts = [{ x, z }];
+      for (let i = 0; i < 70 && left > 0; i++) {
+        let nx = x + dx, nz = z + dz;
+        if (nrm(nx, nz) > lim) {
+          const [gx, gz] = norm(nx, nz), dn = dx * gx + dz * gz; hitN++;
+          if (hitN === 1 && si === 1) hits.push({ x: nx, z: nz });
+          let tx = dx - dn * gx, tz = dz - dn * gz, tl = Math.hypot(tx, tz);
+          if (tl < 0.25) { tx = -gz; tz = gx; tl = 1; }   // ชนตรงๆ → ไถลไปตามขอบ
+          dx = tx / tl; dz = tz / tl; left -= R * 0.18; nx = x + dx * 0.6; nz = z + dz * 0.6; if (nrm(nx, nz) > lim) { nx = x; nz = z; }
+        }
+        x = nx; z = nz; left -= 1; pts.push({ x, z }); if (hitN > 3) break;
+      }
+      paths.push(pts); if (si === 1) ends.push({ x, z });
+    });
+    return { paths, hits, ends };
+  }
+  function addCurrent(wg, yw, cur, color) {
+    cur.paths.forEach((pts, pi) => {
+      const arr = new Float32Array(pts.length * 3); pts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = yw + 0.32; arr[i * 3 + 2] = p.z; });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: pi === 1 ? 0.75 : 0.4, depthTest: false })); ln.renderOrder = 18; wg.add(ln);
+      const n = Math.max(3, Math.floor(pts.length / 3.5)), dp = new Float32Array(n * 3), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+      const dots = new THREE.Points(dg, new THREE.PointsMaterial({ color, size: 0.5, map: dropTex(), transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, alphaTest: 0.05 })); dots.frustumCulled = false; dots.renderOrder = 19; wg.add(dots);
+      S.flows.push({ pts, dots, dp, n, yw: yw + 0.34 });
+    });
+    cur.hits.forEach((h) => { const rg = new THREE.Mesh(new THREE.RingGeometry(0.7, 1.0, 20), new THREE.MeshBasicMaterial({ color: 0xff7a3d, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 })); rg.rotation.x = -Math.PI / 2; rg.position.set(h.x, yw + 0.36, h.z); rg.renderOrder = 21; wg.add(rg); });
+    cur.ends.forEach((h) => { const ds = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0x8a5a2b, transparent: true, opacity: 0.38, depthTest: false, depthWrite: false })); ds.rotation.x = -Math.PI / 2; ds.position.set(h.x, yw + 0.3, h.z); ds.renderOrder = 17; wg.add(ds); });
   }
   let _dropTex = null;
   function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); } return _dropTex; }
@@ -397,7 +432,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -422,7 +457,10 @@
         if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, rot, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, rot, wdec);
         if (e.on) { const sp = makeSpray(x + hx * 1.7, yw + 0.2, z + hz * 1.7, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
-        if (e.on || cfg.selEq === e.id) wg.add(headArrow(x + hx * 2.6, yw + 0.4, z + hz * 2.6, hx, hz, 2.2, 0xffd24a));
+        if (e.on || cfg.selEq === e.id) {
+          wg.add(headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a));
+          addCurrent(wg, yw, currentPaths(x, z, hx, hz, nw, 30), e.on ? 0xfff0a8 : 0xaab4c8);   // กระแสน้ำ + จุดกระทบขอบ + จุดเลนรวมตัว
+        }
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -445,7 +483,7 @@
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
       }
-      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) { const rr = Number(e.rot || 0); wg.add(headArrow(e.x + Math.cos(rr) * 1.6, gy + 0.6, e.z - Math.sin(rr) * 1.6, Math.cos(rr), -Math.sin(rr), 3.0, 0xffd24a)); }
+      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) { const rr = Number(e.rot || 0); wg.add(headArrow(e.x + Math.cos(rr) * 1.6, gy + 0.6, e.z - Math.sin(rr) * 1.6, Math.cos(rr), -Math.sin(rr), 2.4, 0xffd24a)); }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
@@ -571,7 +609,8 @@
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
     { const dtp = Math.min(0.05, Math.max(0, time - (S._lt || time))); S._lt = time;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < sp.y - 0.05) sp.reset(i, Math.random() * 0.5); } sp.pts.geometry.attributes.position.needsUpdate = true; });
-      (S.gears || []).forEach((m) => { m.rotation = -time * 3; }); }
+      (S.gears || []).forEach((m) => { m.rotation = -time * 3; });
+      (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((time * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(time));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
