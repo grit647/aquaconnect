@@ -897,7 +897,7 @@
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
       const gp = new THREE.Sprite(gearMat()); gp.scale.set(2.0, 2.0, 1); gp.position.set(tx0, 8.4, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
-      const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 150; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 3.47, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
+      const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 178; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 4.12, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
       const gt = new THREE.Sprite(gearMat()); gt.scale.set(2.2, 2.2, 1); gt.position.set(tx0, 11.0, 0); gt.renderOrder = 41; gt.visible = false; wg.add(gt); S.tankGear = gt; }
     S.relLbls = [];
     if (cfg.rel && has) {   // จุดปล่อยจากถัง: วงแถบสีฟ้า = ถังผสมปูน/สารเคมี • จุดสีส้ม = ถังจุลินทรีย์ (ย้ายได้) + ท่อจากถังไปจุดปล่อย
@@ -1085,8 +1085,8 @@
         if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.85)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
       }
     });
-    const drawLbl = (lb, lines, warn, bar) => {   // ป้ายหลายบรรทัดเหนือถัง + แถบระดับน้ำ (ย่อตัวอักษรอัตโนมัติไม่ให้ล้นกรอบ)
-      const key = lines.join('|') + (warn ? '!' : '') + (bar ? '|' + Math.round(bar.frac * 200) + bar.text : ''); if (key === lb.last) return; lb.last = key; const g = lb.c.getContext('2d'), W = lb.c.width, H = lb.c.height; g.clearRect(0, 0, W, H);
+    const drawLbl = (lb, lines, warn, bar, bar2) => {   // ป้ายหลายบรรทัดเหนือถัง + แถบระดับน้ำ (ย่อตัวอักษรอัตโนมัติไม่ให้ล้นกรอบ)
+      const key = lines.join('|') + (warn ? '!' : '') + (bar ? '|' + Math.round(bar.frac * 200) + bar.text : '') + (bar2 ? '|' + Math.round(bar2.frac * 200) + bar2.text : ''); if (key === lb.last) return; lb.last = key; const g = lb.c.getContext('2d'), W = lb.c.width, H = lb.c.height; g.clearRect(0, 0, W, H);
       if (!lines.length) { lb.tx.needsUpdate = true; return; }
       g.fillStyle = 'rgba(11,15,30,.9)'; g.fillRect(3, 3, W - 6, H - 6); g.strokeStyle = warn ? '#ff9a3c' : '#3b4766'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
       g.textAlign = 'center';
@@ -1094,6 +1094,10 @@
       if (bar) {   // แถบระดับน้ำในถัง
         const x0 = 14, y0 = H - 31, w0 = W - 28, h0 = 20; g.fillStyle = '#27345c'; g.fillRect(x0, y0, w0, h0); g.fillStyle = bar.color || '#22d3ee'; g.fillRect(x0, y0, w0 * Math.max(0, Math.min(1, bar.frac)), h0); g.strokeStyle = '#3b4766'; g.lineWidth = 2; g.strokeRect(x0, y0, w0, h0);
         g.font = 'bold 16px sans-serif'; g.fillStyle = '#ffffff'; g.fillText(bar.text, W / 2, y0 + 15);
+      }
+      if (bar2) {   // แถบที่ 2 (ตะกอน/เนื้อปูนที่ยังไม่ละลาย) วางเหนือแถบน้ำ
+        const x0 = 14, y0 = H - 58, w0 = W - 28, h0 = 20; g.fillStyle = '#27345c'; g.fillRect(x0, y0, w0, h0); g.fillStyle = bar2.color || '#e8e2d0'; g.fillRect(x0, y0, w0 * Math.max(0, Math.min(1, bar2.frac)), h0); g.strokeStyle = '#3b4766'; g.lineWidth = 2; g.strokeRect(x0, y0, w0, h0);
+        g.font = 'bold 16px sans-serif'; g.fillStyle = '#ffffff'; g.fillText(bar2.text, W / 2, y0 + 15);
       }
       lb.tx.needsUpdate = true;
     };
@@ -1111,7 +1115,7 @@
     }
     if (S.tankLbl) {   // ป้ายถังผสมปูน/สารเคมี + ฟันเฟืองเมื่อปั๊มทำงาน (กันลืมปิดปั๊ม)
       const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status || tv.solid > 0.05));
-      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'เนื้อปูนยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null);
+      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'เนื้อปูนยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
     (S.feedBars || []).forEach((b) => {
