@@ -526,6 +526,14 @@
       move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); const kw = Math.exp(-h / (60 * 86400)); for (let n = 0; n < N; n++) F.pW[n] *= kw;   // ตะกอนปูนละลายช้ามากที่พื้น
     }
   }
+  // ===== สิ่งแวดล้อมของกุ้งรายตัว (ตารางเซลล์เดียวกับกระแสน้ำ/พื้นบ่อ): ออกซิเจนรายเซลล์ + อาหารบนพื้น =====
+  window.__p3ShrimpGrid = () => { const F = FS; return F ? { nx: F.nx, nz: F.nz, x0: F.x0, z0: F.z0, cs: F.cs, N: F.N, mask: F.mask } : null; };
+  window.__p3ShrimpField = (bulkDO, aer) => {   // DO รายเซลล์ = ค่าเฉลี่ยทั้งบ่อ + เติมรอบเครื่องตีน้ำที่เปิด (รัศมี ~10 ม.) − พื้นก้นหลุมที่เลนหนา (ออกซิเจนต่ำที่พื้น)
+    const F = FS; if (!F) return null; const doL = F.doL || (F.doL = new Float32Array(F.N)); let mm = 0, cnt = 0; if (F.mudInit) for (let n = 0; n < F.N; n++) if (F.mask[n]) { mm += F.mud[n]; cnt++; } mm = cnt ? mm / cnt : 1;
+    for (let n = 0; n < F.N; n++) { if (!F.mask[n]) continue; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs; let v = bulkDO; for (let k = 0; k < aer.length; k++) { const d2 = ((x - aer[k].x) * (x - aer[k].x) + (z - aer[k].z) * (z - aer[k].z)) / 100; if (d2 < 4) v += 2.2 * Math.exp(-d2); } if (F.mudInit) v -= 1.3 * Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 2.5)); doL[n] = Math.max(0.1, v); }
+    return { doL, feed: F.feed };
+  };
+  window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
   window.__p3TakeDecomp = () => { const F = FS; if (!F) return 0; const v = F.decomp || 0; F.decomp = 0; return v; };
   window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } let wh = 0; for (let n = 0; n < F.N; n++) wh += F.pW[n] + F.pLm[n]; return { whiteG: wh, brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
 
@@ -914,7 +922,7 @@
         const x = fx * L, z = fz * WD, t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xfbbf24 })));
         t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
-      const N = 420; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
+      const N = 3000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
       while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
@@ -1259,15 +1267,18 @@
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
+    { const pop = window.__shrimpPop, ix = window.__shrimpIdx;   // ตำแหน่ง/ขนาดกุ้งที่วาดมาจากกุ้งรายตัวจริง (สุ่มตัวแทนจากทั้งประชากร)
+      if (pop && ix && S.sp.length) for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; if (i < ix.length && pop.ok[ix[i]]) { const a = ix[i]; s.x = pop.x[a]; s.z = pop.z[a]; s.r = pop.hd[a]; s.ag = 1; s.hide = false; s.sc = Math.max(0.3, Math.min(1.5, 0.3 + 0.5 * Math.sqrt(pop.w[a] / 8))); } else if (pop) { s.hide = true; } } }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
-        set.ids.forEach((id, k) => { const s = S.sp[id], m = mo(id, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.15 + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, m.yaw + Math.PI, 0); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
+        set.ids.forEach((id, k) => { const s = S.sp[id], m = mo(id, time), sc = s.hide ? 0.0001 : (s.sc || 1); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.15 + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
+        S.dummy2.scale.set(1, 1, 1);
         set.mesh.instanceMatrix.needsUpdate = true;
       });
     }
     if (S.explSet && S.explSet.visible) {   // กุ้งภาพมุมข้าง หันหากล้องเสมอ (โหมดสำรวจ และโหมดมองรอบบ่อที่เอียงมาก)
       const face = mode === 'explore' ? view.yaw : orb.az, sz = mode === 'explore' ? 1 : Math.max(1, orb.dist / 45);
-      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = mo(i, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.2 * sz + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, face, 0); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06) * sz, sz, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); }
+      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = mo(i, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.2 * sz + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const hs = s.hide ? 0.0001 : (s.sc || 1); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06) * sz * hs, sz * hs, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); }
       S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true;
     }
     if (mode === 'explore') {

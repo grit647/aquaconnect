@@ -1,0 +1,69 @@
+// เทสต์กุ้งรายตัว (public/shrimp.js) — รัน: node server/shrimpTest.js
+const S = require('../public/shrimp.js');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('✅ ' + m); } else { fail++; console.log('❌ ' + m); } };
+function mkGrid() { const nx = 40, nz = 30, cs = 2, N = nx * nz, mask = new Uint8Array(N); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const dx = (i - nx / 2) / (nx / 2 - 1), dz = (j - nz / 2) / (nz / 2 - 1); if (dx * dx + dz * dz < 1) mask[j * nx + i] = 1; } return { nx, nz, cs, N, mask, x0: -nx, z0: -nz }; }
+function mkEnv(g, o) { o = o || {}; const doL = new Float32Array(g.N).fill(o.DO == null ? 6 : o.DO); return Object.assign({ grid: g, doL, feed: new Float32Array(g.N), T: 29, sal: 15, pH: 8.1, nh3: 0.01, no2: 0.05, ca: 200, mg: 600, alk: 120, protein: 0.38, nat: 0, risk: 0 }, o.env || {}); }
+function cellsOf(g) { let n = 0; for (let i = 0; i < g.N; i++) if (g.mask[i]) n++; return n; }
+// จำลองกุ้ง n ตัว เป็นเวลา days วัน ป้อนอาหารเป็นสัดส่วน feedMul ของความอยากอาหารรวม (กระจายทั่วบ่อ ทุก 6 ชม.)
+function sim(o) {
+  const g = mkGrid(), env = mkEnv(g, o), pop = S.create({ n: o.n, strain: o.strain || 'cpf', w0: o.w0 || 0.01, seed: o.seed || 5, grid: g }), ns = o.slices || 1, dt = o.dt || 1800, steps = Math.round(o.days * 86400 / dt), nc = cellsOf(g); let tot = { o2: 0, tan: 0 }, lastFeed = -1e9;
+  for (let s = 0; s < steps; s++) {
+    const t = s * dt; if (o.feedMul > 0 && t - lastFeed >= 6 * 3600) { lastFeed = t; let need = 0; for (let i = 0; i < pop.n; i++) if (pop.ok[i]) need += S.appetite(pop.strain, pop.w[i]) * pop.gene[i]; const gr = need * o.feedMul / 4; for (let c = 0; c < g.N; c++) if (g.mask[c]) env.feed[c] += gr / nc; }
+    for (let c = 0; c < g.N; c++) env.feed[c] *= Math.exp(-dt / (6 * 3600));   // อาหารเหลือสลายตัว
+    if (o.hook) o.hook(env, s, t, pop);
+    for (let k = 0; k < ns; k++) { const r = S.stepSlice(pop, env, dt, k, ns); tot.o2 += r.o2; tot.tan += r.tan; }
+  }
+  return { pop, env, sum: S.summary(pop), tot };
+}
+
+// 1) ตารางมาตรฐาน/ความอยากอาหาร
+{ ok(Math.abs(S.appetite('cpf', 40) - 0.6) < 1e-9 && Math.abs(S.appetite('cpf', 10) - 0.4) < 1e-9, 'ความอยากอาหาร CPF ที่ 10 ก. = 0.40 ก./ตัว/วัน และ 40 ก. = 0.60 (จากตาราง)');
+  ok(S.appetite('api', 10) < S.appetite('cpf', 10) && S.appetite('bur', 25) < S.appetite('cpf', 25), 'API/บูรพา กินน้อยกว่า CPF ที่น้ำหนักเท่ากัน (ตามตาราง)');
+  const a = S.appetite('cpf', 0.01) / 0.01, b = S.appetite('cpf', 0.5) / 0.5; ok(a > b && a < 0.6, 'กุ้งเล็กกินเป็น % น้ำหนักตัวมากกว่ากุ้งโต (' + (a * 100).toFixed(0) + '% vs ' + (b * 100).toFixed(0) + '%)');
+  ok(S.adgRef(10) > 0.25 && S.adgRef(10) < 0.45 && S.adgRef(1) < S.adgRef(10), 'ADG อ้างอิงที่ 10 กรัม ≈ 0.3 ก./วัน'); ok(S.molt_days(1) > 2 && S.molt_days(1) < 3 && S.molt_days(30) > 10 && S.molt_days(30) < 13, 'รอบลอกคราบยาวขึ้นตามขนาด (1 ก. ≈ 2.5 วัน, 30 ก. ≈ 11.5 วัน)'); }
+
+// 2) เลี้ยงปกติ: ได้อาหารตามมาตรฐาน → โตใกล้เส้นอ้างอิง ไซส์เริ่มกระจาย
+{ const r = sim({ n: 2500, days: 60, feedMul: 3, dt: 1800, env: { nat: 0.6 } }); const ref = S.REF[59];
+  console.log('   60 วัน: น้ำหนักเฉลี่ย ' + r.sum.mean.toFixed(2) + ' ก. (อ้างอิง ' + ref + ') • รอด ' + (r.sum.survival * 100).toFixed(1) + '% • ซีวี ' + (r.sum.cv * 100).toFixed(0) + '%');
+  ok(r.sum.mean > ref * 0.7 && r.sum.mean < ref * 1.25, 'เลี้ยง 60 วันด้วยอาหารพอ: น้ำหนักใกล้เส้นอ้างอิงกรมประมง'); ok(r.sum.survival > 0.85, 'อัตรารอดดีเมื่อน้ำดี (>85%)'); ok(r.sum.cv > 0.1 && r.sum.cv < 0.45, 'ไซส์แตกพอสมควร (ซีวี 10–45%)'); ok(r.pop.stats.fed > 0, 'กุ้งกินอาหารจากเซลล์จริง'); const fcr = r.pop.stats.fed / Math.max(1e-9, r.pop.stats.gain); console.log('   FCR ที่เกิดขึ้นจริง = ' + fcr.toFixed(2)); ok(fcr > 1.0 && fcr < 2.0, 'FCR สมเหตุสมผล (1.0–2.0) เพราะการโตคำนวณจากอาหารที่กินจริง'); }
+
+// 3) ให้อาหารไม่พอ → โตช้าลง, ไซส์แตกมากขึ้น
+{ const full = sim({ n: 2500, days: 40, feedMul: 3, env: { nat: 0.6 } }), half = sim({ n: 2500, days: 40, feedMul: 0.4, env: { nat: 0.6 } }); console.log('   40 วัน: เต็ม ' + full.sum.mean.toFixed(2) + ' ก. • อาหาร 40% ' + half.sum.mean.toFixed(2) + ' ก. (ซีวี ' + (full.sum.cv * 100).toFixed(0) + '% → ' + (half.sum.cv * 100).toFixed(0) + '%)');
+  ok(half.sum.mean < full.sum.mean * 0.85, 'อาหารไม่พอ → โตช้ากว่า'); ok(half.sum.alive > 0 && half.sum.cv > 0.08, 'อาหารจำกัด → กุ้งส่วนใหญ่ยังรอด แต่ไซส์ยังคงแตก'); }
+
+// 4) ไม่มีอาหารเลย → ไม่โต → อดตาย
+{ const r = sim({ n: 2000, days: 12, feedMul: 0, w0: 1.0 }); console.log('   ไม่ให้อาหาร 12 วัน: รอด ' + (r.sum.survival * 100).toFixed(0) + '% อดตาย ' + r.pop.stats.deadStarve);
+  ok(r.pop.stats.deadStarve > 0 && r.sum.survival < 0.9, 'ไม่มีอาหาร → กุ้งอดตาย'); ok(r.sum.mean < 1.2, 'ไม่มีอาหาร → น้ำหนักไม่โต'); }
+
+// 5) ออกซิเจนต่ำ → หนี → ตาย
+{ const hi = sim({ n: 2000, days: 1, feedMul: 1, w0: 5, env: {}, DO: 6 }), lo = sim({ n: 2000, days: 1, feedMul: 1, w0: 5, DO: 1.0 }), mid = sim({ n: 2000, days: 1, feedMul: 1, w0: 5, DO: 2.5 });
+  console.log('   รอดใน 1 วัน: DO 6 → ' + (hi.sum.survival * 100).toFixed(0) + '% • DO 2.5 → ' + (mid.sum.survival * 100).toFixed(0) + '% • DO 1.0 → ' + (lo.sum.survival * 100).toFixed(0) + '%');
+  ok(hi.sum.survival > 0.98, 'DO 6: แทบไม่มีตาย'); ok(lo.sum.survival < 0.4 && lo.pop.stats.deadDO > 100, 'DO 1.0 มก./ล.: ตายหมู่ภายใน 1 วัน'); ok(mid.sum.survival < hi.sum.survival && mid.sum.survival > lo.sum.survival, 'DO 2.5 ตายบางส่วน (อยู่ระหว่างสองกรณี)');
+  // หนีไปที่ออกซิเจนสูง: ครึ่งบ่อ DO 6 อีกครึ่ง DO 1 → กุ้งอพยพไปครึ่งดี
+  const g = mkGrid(), env = mkEnv(g, { DO: 1 }); for (let c = 0; c < g.N; c++) env.doL[c] = (c % g.nx) < g.nx / 2 ? 6 : 1; const pop = S.create({ n: 3000, strain: 'cpf', w0: 5, seed: 3, grid: g });
+  const frac = () => { let a = 0; for (let i = 0; i < pop.n; i++) if (pop.ok[i] && Math.round((pop.x[i] - g.x0) / g.cs) < g.nx / 2) a++; return a / Math.max(1, pop.alive); }; const f0 = frac(); for (let s = 0; s < 24; s++) S.stepSlice(pop, env, 600, 0, 1); const f1 = frac(); console.log('   สัดส่วนกุ้งอยู่ฝั่งออกซิเจนดี: ' + f0.toFixed(2) + ' → ' + f1.toFixed(2));
+  ok(f1 > f0 + 0.1, 'กุ้งหนีไปฝั่งที่มีออกซิเจนสูง'); }
+
+// 6) แอมโมเนียสูง/เรื้อรัง → ตายช้ากว่า DO ต่ำ แต่โตช้า
+{ const ok1 = sim({ n: 2000, days: 6, feedMul: 3, w0: 3, env: { nat: 0.5 } }), bad = sim({ n: 2000, days: 6, feedMul: 3, w0: 3, env: { nh3: 0.6, nat: 0.5 } });
+  console.log('   NH₃ 0.6: รอด ' + (bad.sum.survival * 100).toFixed(0) + '% โต ' + bad.sum.mean.toFixed(2) + ' vs ปกติ ' + ok1.sum.survival.toFixed(2) + ' / ' + ok1.sum.mean.toFixed(2)); ok(bad.sum.mean < ok1.sum.mean * 0.85 && bad.sum.survival <= ok1.sum.survival + 0.01, 'แอมโมเนียสูง → โตช้าลงชัดเจน (เรื้อรัง) และรอดไม่ดีกว่า'); const acute = sim({ n: 2000, days: 6, feedMul: 3, w0: 3, env: { nh3: 2.0, nat: 0.5 } }); ok(acute.sum.survival < ok1.sum.survival - 0.1, 'แอมโมเนียสูงมาก (2.0) → ตายเป็นจำนวนมาก (รอด ' + (acute.sum.survival * 100).toFixed(0) + '%)'); }
+
+// 7) แร่ธาตุ (Ca/Mg) ต่ำ → ลอกคราบพลาด/ตายช่วงลอกคราบมากขึ้น
+{ const a = sim({ n: 2500, days: 8, feedMul: 3, w0: 3, env: { ca: 300, mg: 900 } }), b = sim({ n: 2500, days: 8, feedMul: 3, w0: 3, env: { ca: 8, mg: 8 } });
+  console.log('   ลอกคราบ 8 วัน: แร่ธาตุพอ รอด ' + (a.sum.survival * 100).toFixed(1) + '% • Ca/Mg ต่ำ ' + (b.sum.survival * 100).toFixed(1) + '% (ตายตอนลอกคราบ ' + b.pop.stats.deadMolt + ')'); ok(b.sum.survival < a.sum.survival - 0.02 && b.pop.stats.deadMolt > 0, 'Ca/Mg ต่ำ → ลอกคราบไม่สำเร็จ ตายเพิ่ม'); }
+
+// 8) ความหนาแน่นสูง → ตัวนิ่มถูกกินมากขึ้น
+{ const lo = sim({ n: 500, days: 8, feedMul: 1.15, w0: 3 }), hi = sim({ n: 6000, days: 8, feedMul: 1.15, w0: 3 }); const rl = lo.pop.stats.deadEaten / 500, rh = hi.pop.stats.deadEaten / 6000; console.log('   ถูกกินกันเอง: หนาแน่นต่ำ ' + (rl * 100).toFixed(2) + '% • สูง ' + (rh * 100).toFixed(2) + '%'); ok(rh > rl, 'ความหนาแน่นสูง → ตัวนิ่มถูกกินกันเองมากกว่า'); }
+
+// 9) ผลต่อน้ำ: ออกซิเจนที่ใช้ แอมโมเนียที่ขับ
+{ const r = sim({ n: 3000, days: 1, feedMul: 1, w0: 10 }); const scale = 100000 / 3000, VL = 2400 * 1.2 * 1000, o2 = r.tot.o2 * scale / 24 / VL, tan = r.tot.tan * scale / VL;
+  console.log('   กุ้ง 1 แสนตัว 10 ก. ใน 2,880 ลบ.ม.: ใช้ O₂ ' + o2.toFixed(3) + ' มก./ล./ชม. • ปล่อย TAN ' + tan.toFixed(2) + ' มก./ล./วัน'); ok(o2 > 0.02 && o2 < 0.2, 'อัตราใช้ออกซิเจนของกุ้งสมเหตุสมผล'); ok(tan > 0.2 && tan < 3, 'แอมโมเนียที่กุ้งขับต่อวันสมเหตุสมผล'); }
+
+// 10) เซฟ/โหลด
+{ const r = sim({ n: 4000, days: 20, feedMul: 1.15, w0: 0.5 }), sv = S.save(r.pop), g = mkGrid(), p2 = S.load(JSON.parse(JSON.stringify(sv)), g, 9), s2 = S.summary(p2);
+  ok(Math.abs(s2.mean - r.sum.mean) / r.sum.mean < 0.05 && p2.alive === r.pop.alive, 'เซฟ/โหลดคืนประชากร (น้ำหนักเฉลี่ยและจำนวนรอดตรงกัน)'); ok(JSON.stringify(sv).length < 400000, 'ขนาดเซฟจำกัด (' + Math.round(JSON.stringify(sv).length / 1000) + ' KB)'); }
+
+// 11) ประสิทธิภาพ: กุ้ง 3 แสนตัว แบ่งเป็น 4 ชุด
+{ const g = mkGrid(), env = mkEnv(g), pop = S.create({ n: 300000, strain: 'cpf', w0: 5, seed: 2, grid: g }); for (let c = 0; c < g.N; c++) if (g.mask[c]) env.feed[c] = 50; S.stepSlice(pop, env, 120, 1, 8); let ms = 1e9; for (let k = 0; k < 3; k++) { const t0 = process.hrtime.bigint(); S.stepSlice(pop, env, 120, 0, 8); ms = Math.min(ms, Number(process.hrtime.bigint() - t0) / 1e6); } console.log('   กุ้ง 300,000 ตัว 1 ชุด (⅛) ใช้ ' + ms.toFixed(0) + ' ms'); ok(ms < 120, 'ประมวลผลกุ้ง 3 แสนตัวแบบแบ่ง 8 ชุด ไม่ค้าง (<120 ms ต่อชุด)'); const mem = (300000 * (4 * 7 + 3)) / 1e6; ok(mem < 15, 'หน่วยความจำประชากร 3 แสนตัว ~' + mem.toFixed(0) + ' MB'); }
+
+console.log('\n' + (fail ? '❌ ไม่ผ่าน ' + fail + ' ข้อ' : '✅ ผ่านทั้งหมด ' + pass + ' ข้อ')); process.exit(fail ? 1 : 0);

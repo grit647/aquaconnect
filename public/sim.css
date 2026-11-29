@@ -418,3 +418,5 @@ body {
 .pc-now { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
 .pc-now div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; font-size: .86em; color: var(--muted); } .pc-now b { color: var(--neon); font-size: 1.15em; }
 #pcCanvas { width: 100%; height: auto; background: #0e1a30; border: 1px solid var(--line); border-radius: 10px; }
+
+.rel-shrimp { display: grid; gap: 8px; margin: 6px 0; } .rel-shrimp .blab { display: block; font-weight: 700; } .rel-shrimp select, .rel-shrimp input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 1em; }

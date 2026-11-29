@@ -135,8 +135,8 @@
       s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
       // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
       const reaer = 0.03 / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
-      const o2use = respL + benResp / z + botResp / z + dcO2 + nitO2;
-      dTan += botTan / z + benTan / z + dcTan; dPo4 += dcPo4; dAlk += dcTan / 14;
+      const shO2 = c.shrimpO2 || 0, o2use = respL + benResp / z + botResp / z + dcO2 + nitO2 + shO2;   // + กุ้ง (หายใจ+ย่อยอาหาร) มก./ล./ชม.
+      dTan += botTan / z + benTan / z + dcTan; dPo4 += dcPo4; dAlk += dcTan / 14; dTan += c.shrimpTan || 0; dDet += c.shrimpDet || 0; dPo4 += c.shrimpPo4 || 0;   // แอมโมเนีย/ขี้กุ้ง/ฟอสเฟตที่กุ้งขับ
       const vol = 0.03 * nh3Frac(pH, T) / z * s.tan; dTan -= vol; dAlk -= vol / 14;   // แอมโมเนียระเหยเป็น NH₃ (มากเมื่อ pH สูง)
       for (const k in PHY) s.phy[k] = Math.max(1e-6, s.phy[k] + dPhy[k] * h); for (const k in ZOO) s.zoo[k] = Math.max(1e-6, s.zoo[k] + dZoo[k] * h);
       s.bw = Math.max(1e-4, s.bw + dBw * h); s.aob = Math.max(1e-5, s.aob + dAob * h); s.nob = Math.max(1e-5, s.nob + dNob * h);
@@ -144,7 +144,7 @@
       s.po4 = Math.max(0, (s.po4 + dPo4 * h) * (1 - 0.003 * h));   // ฟอสเฟตจับกับตะกอนดิน
       s.do = clamp(s.do + (photoL - o2use + reaer + aer) * h, 0, sat * 1.6);
       // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)
-      sumDCt += (respL + benResp / z + botResp / z + dcO2 - photoL) / 32000 * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += o2use * h;
+      sumDCt += (respL + benResp / z + botResp / z + dcO2 + shO2 - photoL) / 32000 * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += o2use * h;
     }
     return { dCt: sumDCt, dAlk: sumDAlk, aerO2, photoO2, respO2 };
   }
