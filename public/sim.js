@@ -789,7 +789,7 @@
   // ===== หว่านอาหารด้วยเรือ / มือ (เทอาหารใส่เรือ → เรือวิ่งตามขอบบ่อด้านที่เลือก หว่านครึ่งวงกลมหน้าเรือ; ไม่มีตั้งเวลา ผู้เลี้ยงสั่งเอง) =====
   const BOAT_SIDES = ['A', 'B', 'C', 'D'];
   function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 10, rad: 8, sides: ['A'] }; return c.boatSet; }
-  function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
+  function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; if (window.__p3FeedFinish) window.__p3FeedFinish(); b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
   function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
     if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
     state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; b.thrown = (b.thrown || 0) + g / 1000;

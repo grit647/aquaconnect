@@ -221,7 +221,7 @@
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
-    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pLm: mk(), pW: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), mud: mk(), mudInit: false, gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
+    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pLm: mk(), pW: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), fT: mk(), fTTL: mk(), mud: mk(), mudInit: false, gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
     if (window.__p3Pending) applyPending();
     FS.atW = (x, z) => { const i = Math.round((x - FS.x0) / FS.cs), j = Math.round((z - FS.z0) / FS.cs); return i < 0 || j < 0 || i >= FS.nx || j >= FS.nz ? 0 : FS.w[j * FS.nx + i]; };
     return FS;
@@ -325,7 +325,7 @@
             const Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, dA = F.pAlk[n] / Vc * 50000, dM = F.pMic[n] / (Vc * 1000);
             if (dA > 0.5 || dM > 5) { if (dA / 60 >= dM / 1500) { r = 58; gg = 184; bb = 255; al = Math.min(0.8, dA / 120); } else { r = 255; gg = 140; bb = 40; al = Math.min(0.8, dM / 3000); } }
           }
-          else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs); r = 255; gg = 190; bb = 60; al = gm2 <= 0 ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }
+          else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs), fresh = (F.simT - F.fT[n]) < F.fTTL[n]; r = 255; gg = 190; bb = 60; al = gm2 <= 0 || !fresh ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }   // อาหารที่เหลือไปอยู่ในภาพรวมพื้นบ่อ/เลนแล้ว จึงซ่อนจุดอาหารเมื่อพ้นเวลา
           else {
             const sp = Math.hypot(F.u[n], F.v[n]), edge = i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && (!F.mask[n - 1] || !F.mask[n + 1] || !F.mask[n - F.nx] || !F.mask[n + F.nx]);
             if (edge && sp > 0.06) { r = 255; gg = 122; bb = 61; al = Math.min(0.85, sp * 5); } else { r = 90; gg = 200; bb = 255; al = Math.max(0, Math.min(0.5, (sp - 0.025) * 3.2)); }
@@ -446,6 +446,7 @@
     out.forEach((q) => { q[0] = +q[0].toFixed(2); q[1] = +q[1].toFixed(2); });
     return out;
   };
+  window.__p3FeedFinish = () => { const F = FS; if (!F) return; for (let n = 0; n < F.N; n++) if (F.fT[n] === Infinity) F.fT[n] = F.simT; };   // หว่านด้วยเรือ/มือเสร็จ → เริ่มนับ 5 นาทีก่อนกราฟิกจุดอาหารหายไป
   window.__p3BoatCast = (x, z, hd, rad, grams) => {   // หว่านอาหาร grams ที่ (x,z) ทิศหัวเรือ hd เป็นครึ่งวงกลมรัศมี rad: เม็ดจมตามแรงจม+กระแสน้ำ (เหมือนเครื่องหว่าน) ตกบนคันหายไป → คืนสัดส่วนที่ตกน้ำ
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05 || !(grams > 0)) return 0; geomEnsure(cfg); const F = fsEnsure();
     const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), N = 90, cnt = new Map(), pts = [], off = Math.random(); let tot = 0;
@@ -459,7 +460,7 @@
       const ci = Math.round((x1 - F.x0) / F.cs), cj = Math.round((z1 - F.z0) / F.cs); if (ci < 1 || cj < 1 || ci >= F.nx - 1 || cj >= F.nz - 1) continue;
       pts.push([x1, z1]); const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++;
     }
-    if (!tot) return 0; const fr = tot / N; cnt.forEach((v, k2) => { F.feed[k2] += grams * v / N; }); F.feedTotal += grams * fr;
+    if (!tot) return 0; const fr = tot / N; cnt.forEach((v, k2) => { F.feed[k2] += grams * v / N; F.fT[k2] = Infinity; F.fTTL[k2] = 300; });   // เรือ/มือ: แสดงตลอดที่หว่าน และอีก 5 นาทีหลังหว่านเสร็จ (__p3FeedFinish) F.feedTotal += grams * fr;
     const ppg = c.feedPPG || 0;   // ยอ (ถาดเช็คอาหาร) รับเม็ดที่ตกใกล้ๆ เหมือนกับเครื่องหว่าน
     if (ppg > 0) { const per = grams * fr * ppg / tot, sg = 0.7, inv = 1 / (2 * Math.PI * sg * sg), area = Math.PI * 0.45 * 0.45;
       (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < pts.length; i++) { const dx = pts[i][0] - t.x, dz = pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
@@ -468,7 +469,7 @@
   window.__p3FeedInfo = (e) => { const r = feedLanding(e); return r ? { vt: r.vt, sinkT: r.sinkT, drift: r.drift } : null; };
   window.__p3FeedDrop = (id, grams) => {   // อาหารที่ลงน้ำ (กรัม) ตกถึงพื้นตามจุดที่คำนวณจากแรงจม+กระแสน้ำ
     const cfg = getCfg(); const e = (cfg.equip || []).find((q) => q.id === id); if (!e || !(grams > 0)) return; const r = feedLanding(e); if (!r) return; const F = FS;
-    for (let k = 0; k < r.idx.length; k++) F.feed[r.idx[k]] += grams * r.w[k]; F.feedTotal += grams;
+    for (let k = 0; k < r.idx.length; k++) { F.feed[r.idx[k]] += grams * r.w[k]; if (F.fT[r.idx[k]] !== Infinity) { F.fT[r.idx[k]] = F.simT; F.fTTL[r.idx[k]] = 5; } } F.feedTotal += grams;   // เครื่องหว่านอัตโนมัติ: จุดอาหารตกพื้นแสดงแค่ 5 วินาที (เวลาเกม) หลังหว่านแต่ละรอบ
     const ppg = (window.__pond3dCfg || {}).feedPPG || 0;   // ยอ (ถาดเช็คอาหาร) ปากกว้าง 0.9 ม.: คาดการณ์จำนวนเม็ดที่ตกเข้าปากยอจากการกระจายของจุดตกพื้น (ความหนาแน่นแบบเกาส์เซียน σ = 0.7 ม. แทนการกระเด็น/คลาดเคลื่อน)
     if (ppg > 0 && r.nIn > 0) { const per = grams * ppg / r.nIn, sg = 0.7, inv = 1 / (2 * Math.PI * sg * sg), area = Math.PI * 0.45 * 0.45;
       (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < r.pts.length; i++) { const dx = r.pts[i][0] - t.x, dz = r.pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
@@ -1200,7 +1201,7 @@
   }
 
   function fitDist() { const asp = R.camera.aspect || 2, k = 0.933; return Math.max((L + 36) / (k * asp), (WD + 36) / k) * 0.92; }
-  window.__p3Dbg = () => S;   // (ทดสอบ)
+  window.__p3Dbg = () => S; window.__p3FSDbg = () => FS;   // (ทดสอบ)
   window.__p3Cam = (tx, tz, dist, pol) => { orb.tx = tx; orb.tz = tz; if (dist) orb.dist = dist; if (pol) orb.pol = pol; orb.set = true; };   // (ทดสอบ) ย้ายกล้องไปที่จุดที่ต้องการ
   function placeOrbit() {
     const c = R.camera, sp = Math.sin(orb.pol), ty = -1.2; c.up.set(0, 1, 0);
