@@ -179,6 +179,7 @@
 
   $('startBtn').addEventListener('click', () => {
     window.__autoFs && window.__autoFs();
+    if (window.__p3Import) window.__p3Import(null);
     const sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
     const i = stockInfo();
     if (!(i.v >= 50000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 50,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
@@ -547,7 +548,7 @@
     $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); stockInfo();
   }
   function saveGame(silent) {
-    const data = { v: 1, savedAt: Date.now(), form: readForm(), game: state.started ? { cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps } : null };
+    const data = { v: 1, savedAt: Date.now(), form: readForm(), game: state.started ? { cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: window.__p3Export ? window.__p3Export() : null } : null };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (silent === true) { $('hSave').title = 'บันทึกล่าสุด ' + new Date().toLocaleTimeString('th-TH'); return; } toast(state.started ? '💾 บันทึกเกมแล้ว (' + clockText().hhmm + ' ระดับน้ำบ่อเลี้ยง ' + state.water.toFixed(2) + ' ม.)' : '💾 บันทึกค่าที่ตั้งไว้แล้ว'); }
     catch (e) { toast('บันทึกไม่ได้ — เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล'); }
   }
@@ -578,6 +579,7 @@
       window.__autoFs && window.__autoFs();
       applyForm(d.form || {});
       Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: 0 });
+      if (window.__p3Import) window.__p3Import(g.floor || null);
       paintGame(); $('resumeBox').hidden = true;
       log('โหลดเกมที่บันทึกไว้ (บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ') • เวลาหยุดอยู่ กด ▶ เพื่อเดินต่อ');
       toast('เล่นต่อจากที่บันทึกไว้');
