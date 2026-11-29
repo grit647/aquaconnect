@@ -42,8 +42,8 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowOn }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowOn ? 1 : 0) : '');
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '' }; }
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowMode || '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -90,9 +90,14 @@
     return { ok: true, ps: { x: s0.x, z: s0.z, y: s0.y + 0.15 }, pm: { x: e.x, z: e.z, y: y0 }, pd: { x: d0.x, z: d0.z, y: d0.y + 0.15 }, dSrc: s0.d, dDst: d0.d };
   }
   window.__p3Az = () => orb.az;
-  window.__p3FlowOn = false;
-  document.addEventListener('DOMContentLoaded', () => {});
-  (() => { const b = document.getElementById('p3Flow'); if (b) b.addEventListener('click', () => { window.__p3FlowOn = !window.__p3FlowOn; b.classList.toggle('on', window.__p3FlowOn); if (open && S) buildWater(getCfg()); }); })();
+  window.__p3FlowMode = '';
+  (() => {
+    const main = document.getElementById('p3Flow'), sub = document.getElementById('p3FlowSub'), leg = document.getElementById('p3FlowLeg'); if (!main) return;
+    const bs = Array.prototype.slice.call(sub.querySelectorAll('[data-fm]'));
+    const apply = (m) => { window.__p3FlowMode = m; main.classList.toggle('on', !!m); sub.hidden = !m; leg.hidden = m !== 'all'; bs.forEach((b) => b.classList.toggle('on', b.dataset.fm === m)); if (open && S) buildWater(getCfg()); };
+    main.addEventListener('click', () => apply(window.__p3FlowMode ? '' : 'aer'));
+    bs.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
+  })();
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   const _lampTex = {}; let _gearTex = null;
   function gearMat() {
@@ -155,7 +160,7 @@
       w[n] = base * focus * conv; sum += w[n]; cnt++;
     }
     const mean = sum / Math.max(1, cnt); for (let n = 0; n < N; n++) w[n] /= mean || 1;
-    const F2 = { nx, nz, cs, x0, z0, w, bx, bz, paths };
+    const F2 = { nx, nz, cs, x0, z0, w, bx, bz, vx, vz, paths, inside, nw };
     F2.at = (x, z) => { const i = Math.round((x - x0) / cs), j = Math.round((z - z0) / cs); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]; };
     return F2;
   }
@@ -164,6 +169,39 @@
     for (let n = 0; n < fl.w.length; n++) { const v = fl.w[n], a = v <= 0 ? 0 : Math.max(0, Math.min(0.72, (v - 0.5) * 0.55)); im.data[n * 4] = 92; im.data[n * 4 + 1] = 58; im.data[n * 4 + 2] = 26; im.data[n * 4 + 3] = Math.round(a * 255); }
     g.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(fl.nx * fl.cs, fl.nz * fl.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); m.position.set(fl.x0 + (fl.nx - 1) * fl.cs / 2, yw + 0.08, fl.z0 + (fl.nz - 1) * fl.cs / 2); m.renderOrder = 6; return m;
+  }
+  // ภาพรวมกระแสน้ำที่หมุนวนในบ่อ: รวมกระแสของทุกเครื่อง เกลี่ยให้ต่อเนื่อง บังคับให้ไหลไถลไปตามคัน แล้วลากเส้นกระแสจากหลายจุด
+  function overviewLines(fl) {
+    const { nx, nz, cs, x0, z0, nw } = fl, N = nx * nz;
+    const blur = (a, passes) => { let cur = a; for (let p = 0; p < passes; p++) { const nxt = new Float32Array(N); for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i; nxt[n] = (4 * cur[n] + cur[n - 1] + cur[n + 1] + cur[n - nx] + cur[n + nx]) / 8; } cur = nxt; } return cur; };
+    const slide = (ux, uz) => {   // ตัดส่วนที่พุ่งเข้าหาคัน ให้ไหลไถลตามขอบ
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const n = j * nx + i, x = x0 + i * cs, z = z0 + j * cs, r = nrm(x, z) / nw; if (r < 0.65) continue; const gx = nrm(x + 0.4, z) - nrm(x - 0.4, z), gz = nrm(x, z + 0.4) - nrm(x, z - 0.4), gl = Math.hypot(gx, gz) || 1, nxn = gx / gl, nzn = gz / gl, dn = ux[n] * nxn + uz[n] * nzn, wgt = sstep((r - 0.65) / 0.3); ux[n] -= dn * nxn * wgt; uz[n] -= dn * nzn * wgt; }
+    };
+    const S1x = blur(fl.vx, 4), S1z = blur(fl.vz, 4), B1x = blur(fl.bx, 4), B1z = blur(fl.bz, 4); slide(S1x, S1z); slide(B1x, B1z);
+    const samp = (ux, uz, x, z) => { const i = Math.round((x - x0) / cs), j = Math.round((z - z0) / cs); if (i < 0 || j < 0 || i >= nx || j >= nz) return [0, 0]; return [ux[j * nx + i], uz[j * nx + i]]; };
+    const trace = (ux, uz, minV) => {
+      const lines = [], seen = new Set();
+      for (let z = z0 + 3; z < -z0; z += 5) for (let x = x0 + 3; x < -x0; x += 5) {
+        if (nrm(x, z) > 0.9 * nw) continue; const [sx, sz] = samp(ux, uz, x, z); if (Math.hypot(sx, sz) < minV) continue;
+        const key = Math.round(x / 5) + ',' + Math.round(z / 5); if (seen.has(key)) continue;
+        const pts = [{ x, z }]; let px = x, pz = z;
+        for (let k = 0; k < 55; k++) { const [vx2, vz2] = samp(ux, uz, px, pz), sp = Math.hypot(vx2, vz2); if (sp < minV * 0.5) break; const nxp = px + vx2 / sp * 1.2, nzp = pz + vz2 / sp * 1.2; if (nrm(nxp, nzp) > 0.96 * nw) break; px = nxp; pz = nzp; pts.push({ x: px, z: pz }); seen.add(Math.round(px / 5) + ',' + Math.round(pz / 5)); }
+        if (pts.length > 6) lines.push(pts);
+        if (lines.length >= 22) return lines;
+      }
+      return lines;
+    };
+    return { surface: trace(S1x, S1z, 0.012), bottom: trace(B1x, B1z, 0.009) };
+  }
+  function addLines(wg, y, lines, color, op, dotsOn) {
+    lines.forEach((pts) => {
+      const arr = new Float32Array(pts.length * 3); pts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = p.z; });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: op, depthTest: false })); ln.renderOrder = 18; wg.add(ln);
+      const n = Math.max(2, Math.floor(pts.length / 4)), dp = new Float32Array(n * 3), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+      const dots = new THREE.Points(dg, new THREE.PointsMaterial({ color, size: 0.55, map: dropTex(), transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, alphaTest: 0.05 })); dots.frustumCulled = false; dots.renderOrder = 19; wg.add(dots);
+      S.flows.push({ pts, dots, dp, n, yw: y + 0.02 });
+      const l = pts[pts.length - 1], p = pts[pts.length - 2], hd = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 8), new THREE.MeshBasicMaterial({ color, depthTest: false })); hd.position.set(l.x, y, l.z); hd.rotation.set(0, Math.atan2(-(l.z - p.z), l.x - p.x), -Math.PI / 2); hd.renderOrder = 20; wg.add(hd);
+    });
   }
   window.__p3SludgeAt = (x, z) => (S && S.flowW ? S.flowW.at(x, z) : 1);
   function addCurrent(wg, yw, cur, color) {
@@ -544,7 +582,8 @@
     if (has) {
       const fl = computeFlow(cfg, waterN(yw), yw); S.flowW = fl;
       if (cfg.flowOn) {
-        fl.paths.forEach((p) => addCurrent(wg, yw, p.cur, 0xfff0a8));   // เส้นกระแสน้ำผิวหน้า + จุดกระทบคัน + จุดเลนรวมตัวปลายกระแส
+        if (cfg.flowMode === 'all') { const ov = overviewLines(fl); addLines(wg, yw + 0.34, ov.surface, 0x7fe3ff, 0.75); addLines(wg, yw + 0.2, ov.bottom, 0xffa04a, 0.7); }
+        else fl.paths.forEach((p) => addCurrent(wg, yw, p.cur, 0xfff0a8));   // เส้นกระแสน้ำผิวหน้า + จุดกระทบคัน + จุดเลนรวมตัวปลายกระแส
         wg.add(sludgeMesh(fl, yw, waterN(yw)));
       }
     }
