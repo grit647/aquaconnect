@@ -306,9 +306,15 @@
     pump_e: { name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 4, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~50 ลบ.ม./ชม. • 2.6 kW' },
     pump_d: { name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', img: 'eq-pump-engine.png', lph: 20, q: 340, max: 3, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~340 ลบ.ม./ชม. • น้ำมัน ~20 ล./ชม.' }
   };
+  Object.assign(EQ_KINDS, {
+    blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
+    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
+    sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
+    tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
+  });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
-    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6;
+    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15;
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
     for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
@@ -320,9 +326,17 @@
     $('eqImg').src = '/sim-assets/' + k.img; $('eqName').textContent = k.name + ' #' + idx;
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
-    const rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !k.pump;
+    const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = !k.feeder;
+    if (k.feeder) { if (e.tank == null) e.tank = k.tank; $('eqFill').textContent = '🍤 เติมอาหารเต็มถัง (ตอนนี้ ' + Math.round(e.tank) + '/' + k.tank + ' กก.)'; }
+    if (k.sludge) $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อตอนนี้ ~' + Math.round(state.cfg.sludge) + '%';
+    if (nl && !k.pump) {
+      e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
+      lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
+      lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ อยู่ใกล้ขอบบ่อ — สาดอาหารลงบ่อได้' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
+    }
     if (k.pump) {
-      e.src = e.src || k.fixedSrc || 'canal'; e.dst = e.dst || (e.type === 'subpump' ? 'waste' : 'reservoir');
+      e.src = e.src || k.fixedSrc || 'canal'; e.dst = e.dst || (k.fixedSrc ? 'waste' : 'reservoir');
       $('eqSrcL').style.display = k.fixedSrc ? 'none' : ''; $('eqSrc').value = e.src; $('eqDst').value = e.dst;
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจท่อ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad'); lk.textContent = e.link.ok ? '✅ ต่อท่อครบ — น้ำไหล ' + SRCN[e.src] + ' ➜ ' + SRCN[e.dst] : '⚠️ ' + e.link.reason;
@@ -330,7 +344,8 @@
     $('eqCard').hidden = false;
   }
   window.__onEquipTap = showEqCard;
-  window.__onEquipMove = (id, x, z) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (EQ_KINDS[e.type].pump && window.__p3Link) e.link = window.__p3Link(e); } };
+  window.__onEquipMove = (id, x, z) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); } };
+  $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   function startMove(id) { $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id); }
@@ -343,16 +358,16 @@
   function addEquip(type) {
     ensureEquip(); const c = state.cfg, k = EQ_KINDS[type];
     if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
-    if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' เครื่อง'); return; }
+    if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); c.equip.push({ id, type, on: false, x: 0, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : 0 }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
   $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; });
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
-    if (!e.on && EQ_KINDS[e.type].pump) {
+    if (!e.on && e.type !== 'aerator') {
       e.link = window.__p3Link ? window.__p3Link(e) : e.link;
       if (!e.link || !e.link.ok) { toast('เปิดไม่ได้: ' + (e.link ? e.link.reason : 'ยังไม่ได้ต่อท่อ')); showEqCard(eqSel); return; }
     }
@@ -368,8 +383,16 @@
     };
     c.equip.forEach((e) => {
       const k = EQ_KINDS[e.type]; if (!e.on || !k) return;
-      if (!k.pump) { if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return; }
       const stop = (why) => { e.on = false; log('หยุด ' + k.name + ' (' + e.id + '): ' + why); toast(k.name + ' หยุด: ' + why); };
+      if (!k.pump) {
+        if (k.air) { if (!e.link || !e.link.ok) { stop('ท่อลมไม่ถึงบ่อ'); return; } state.cost.kwh += k.kw * dt / 3600; return; }
+        if (k.feeder) {
+          if (!e.link || !e.link.ok) { stop('อยู่ไกลขอบบ่อเกินไป'); return; }
+          if (e.tank == null) e.tank = k.tank; const use = Math.min(e.tank, k.rate * dt / 3600); e.tank -= use; state.cost.feedKg = (state.cost.feedKg || 0) + use; state.cost.kwh += k.kw * dt / 3600;
+          if (e.tank <= 0.01) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
+        }
+        if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
+      }
       if (!e.link || !e.link.ok) { stop('ท่อไม่ครบ/ตำแหน่งไม่ถูก'); return; }
       const s0 = LV[e.src || k.fixedSrc || 'canal'], d0 = LV[e.dst]; if (!s0 || !d0) { stop('ยังไม่ได้เลือกแหล่งน้ำ'); return; }
       const qs = k.q / 3600; let vol = qs * dt, why = '';
@@ -377,8 +400,10 @@
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
       if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area);
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
+      if (k.sludge) { c.sludge = Math.max(0, c.sludge - 8 * sec / 3600); if (c.sludge <= 0 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว'; }
       if (why) stop(why);
     });
+    if (state.water > 0.1) c.sludge = Math.min(100, (c.sludge == null ? 15 : c.sludge) + 0.4 * dt / 86400);
   }
 
   function refreshSim() {
@@ -531,13 +556,13 @@
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
     { cat: 'air', add: 'aerator', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
-    { cat: 'air', img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
+    { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
-    { cat: 'pump', add: 'subpump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ยังไม่เปิดใช้ในเกม (ระบบถ่ายน้ำออกอยู่ในแผน)', on: false },
-    { cat: 'pump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ยังไม่เปิดใช้ในเกม', on: false },
-    { cat: 'feed', img: 'eq-autofeeder.png', name: 'เครื่องให้อาหารอัตโนมัติ', d: 'ถังอาหารพร้อมจานสาดอาหาร ตั้งเวลาให้อาหารเองได้', s: 'ยังไม่เปิดใช้ในเกม', on: false },
-    { cat: 'feed', img: 'eq-feedtray.png', name: 'ถาดเช็คอาหาร (ยอ)', d: 'วางก้นบ่อ ดูว่ากุ้งกินอาหารหมดไหม ใช้ปรับปริมาณอาหาร', s: 'แสดงในบ่อ 4 จุด เมื่อปล่อยกุ้งแล้ว', on: true },
+    { cat: 'pump', add: 'subpump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ส่งน้ำไปบ่อน้ำทิ้ง', on: true },
+    { cat: 'pump', add: 'sludgepump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ลดตะกอนก้นบ่อ', on: true },
+    { cat: 'feed', add: 'feeder', img: 'eq-autofeeder.png', name: 'เครื่องให้อาหารอัตโนมัติ', d: 'ถังอาหารพร้อมจานสาดอาหาร ตั้งเวลาให้อาหารเองได้', s: 'ใช้ในเกมแล้ว — วางบนคันบ่อ เติมอาหารเอง', on: true },
+    { cat: 'feed', add: 'tray', img: 'eq-feedtray.png', name: 'ถาดเช็คอาหาร (ยอ)', d: 'วางก้นบ่อ ดูว่ากุ้งกินอาหารหมดไหม ใช้ปรับปริมาณอาหาร', s: 'วางเองได้ในบ่อเลี้ยง (ใช้งานจริงเมื่อปล่อยกุ้ง)', on: true },
     { cat: 'feed', img: 'eq-platform.png', name: 'แท่นให้อาหาร + สะพาน', d: 'แท่นยื่นจากคันบ่อ ใช้เดินไปให้อาหาร/เก็บตัวอย่าง', s: 'แสดงในบ่อฝั่งขวา', on: true },
     { cat: 'feed', img: 'eq-bridge.png', name: 'สะพานให้อาหารแบบยาว', d: 'สะพานเหล็กตะแกรงพาดยาวกลางบ่อ', s: 'สะพานเหล็กตะแกรงพาดยาว • ยังไม่เปิดใช้ในเกม (ตอนนี้ใช้สะพานของแท่นให้อาหาร)', on: false },
     { cat: 'pond', img: 'eq-drain.png', name: 'ท่อระบายกลางบ่อ', d: 'ท่อระบายน้ำ/เลนที่จุดลึกสุดกลางบ่อ', s: 'แสดงกลางบ่อ', on: true },

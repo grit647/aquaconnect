@@ -47,7 +47,8 @@
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
-  const isPump = (t) => !!EQV[t];
+  EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 2.4, 0.805];
+  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1, feeder: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, feeder: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -65,7 +66,16 @@
   function linkGeom(e) {
     if (!S) return { ok: false, reason: 'เปิดหน้า 3 มิติก่อน' };
     const cn = { canal: 'คลอง', reservoir: 'บ่อพัก', culture: 'บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
-    if (e.type === 'subpump') {
+    if (e.type === 'tray') { const c = edgeOf('culture', e.x, e.z); return c.inside ? { ok: true } : { ok: false, reason: 'ถาดเช็คอาหารต้องวางในน้ำของบ่อเลี้ยง (ที่ก้นบ่อ)' }; }
+    if (e.type === 'blower' || e.type === 'feeder') {
+      const c = edgeOf('culture', e.x, e.z), lim = e.type === 'blower' ? 15 : 10;
+      if (c.inside || ['canal', 'reservoir', 'waste'].some((k) => edgeOf(k, e.x, e.z).inside)) return { ok: false, reason: 'เครื่องนี้ห้ามวางในน้ำ ให้วางบนคันบ่อ' };
+      if (c.d > lim) return { ok: false, reason: (e.type === 'blower' ? 'ท่อลมไม่ถึง' : 'สาดอาหารไม่ถึงบ่อ') + ': เครื่องอยู่ห่างขอบบ่อเลี้ยง ' + Math.round(c.d) + ' ม. (ต้องไม่เกิน ' + lim + ' ม.)' };
+      const y0 = groundY(e.x, e.z) + 0.6, gm = { ok: true, pm: { x: e.x, z: e.z, y: y0 }, pd: { x: c.x, z: c.z, y: c.y + 0.2 } };
+      if (e.type === 'blower') { const dx = -c.x, dz = -c.z, dl = Math.hypot(dx, dz) || 1; gm.diff = []; for (let t = 1.5; t < 30; t += 5) gm.diff.push({ x: c.x + dx / dl * t, z: c.z + dz / dl * t }); }
+      return gm;
+    }
+    if (e.type === 'subpump' || e.type === 'sludgepump') {
       const dst = e.dst || 'waste', c = edgeOf('culture', e.x, e.z), d = edgeOf(dst, e.x, e.z);
       if (!c.inside) return { ok: false, reason: 'ปั๊มแช่ต้องอยู่ในน้ำของบ่อเลี้ยงถึงจะทำงานได้' };
       if (d.d > 70) return { ok: false, reason: 'สายส่งไป' + cn[dst] + ' ไม่ถึง (ห่าง ' + Math.round(d.d) + ' ม. เกิน 70 ม.)' };
@@ -198,12 +208,12 @@
     const m = new THREE.Mesh(eg, newWaterMat()); m.position.set(bs.cx, -MAXD, bs.cz); return m;
   }
   // ท่อที่เห็นน้ำไหล: ปกติเป็นโลหะเทา ตอนมีการสูบ/ระบาย จะมีแถบน้ำสีฟ้าวิ่งตามท่อ
-  function flowPipe(p1, p2, r, key) {
+  function flowPipe(p1, p2, r, key, tint) {
     const dir = new THREE.Vector3().subVectors(p2, p1), len = dir.length();
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uOn: { value: 0 }, uLen: { value: len }, uDim: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uOn: { value: 0 }, uLen: { value: len }, uDim: { value: 1 }, uTint: { value: tint || new THREE.Vector3(0.30, 0.78, 1.0) } },
       vertexShader: 'varying vec2 vUv; varying vec3 vN; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float uTime; uniform float uOn; uniform float uLen; uniform float uDim; varying vec2 vUv; varying vec3 vN; void main() { float sh = 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.4, 0.8, 0.5))), 0.0); vec3 base = vec3(0.60, 0.65, 0.70) * sh; float band = smoothstep(0.55, 1.0, sin(vUv.y * uLen * 0.9 - uTime * 7.0) * 0.5 + 0.5); vec3 col = mix(base, vec3(0.30, 0.78, 1.0), band * 0.6 * uOn); gl_FragColor = vec4(col * uDim, 1.0); }' });
+      fragmentShader: 'uniform float uTime; uniform float uOn; uniform float uLen; uniform float uDim; uniform vec3 uTint; varying vec2 vUv; varying vec3 vN; void main() { float sh = 0.55 + 0.45 * max(dot(normalize(vN), normalize(vec3(0.4, 0.8, 0.5))), 0.0); vec3 base = vec3(0.60, 0.65, 0.70) * sh; float band = smoothstep(0.55, 1.0, sin(vUv.y * uLen * 0.9 - uTime * 7.0) * 0.5 + 0.5); vec3 col = mix(base, uTint, band * 0.6 * uOn); gl_FragColor = vec4(col * uDim, 1.0); }' });
     S.pipeMats.push({ mat, key });
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat);
     mesh.position.copy(p1).addScaledVector(dir, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); return mesh;
@@ -404,18 +414,25 @@
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
       const v = EQV[e.type]; if (!v) return;
-      const ground = e.type !== 'subpump', gy = ground ? groundY(e.x, e.z) : yw + 0.05;
+      const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (fl ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
       if (!ground && !has) return;
-      wg.add(pumpSprite(v[0], e.x, gy, e.z, v[1], v[2]));
-      const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
+      if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 20), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
+      wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
+      if (LAMP_T[e.type]) { const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp); }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
-      const gm = linkGeom(e); if (!gm.ok) return;
-      const mk = (a, b, key) => {
-        const pa = new THREE.Vector3(a.x, a.y, a.z), pb = new THREE.Vector3(b.x, b.y, b.z); wg.add(flowPipe(pa, pb, 0.28, 'eq:' + e.id));
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.7, 10), new THREE.MeshBasicMaterial({ color: 0x2ad4ff })); const mid = pa.clone().add(pb).multiplyScalar(0.5); cone.position.copy(mid);
+      const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
+      const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
+      const mk = (a2, b2) => {
+        const pa = new THREE.Vector3(a2.x, a2.y, a2.z), pb = new THREE.Vector3(b2.x, b2.y, b2.z); wg.add(flowPipe(pa, pb, air ? 0.2 : 0.28, 'eq:' + e.id, tint));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.7, 10), new THREE.MeshBasicMaterial({ color: air ? 0xffffff : 0x2ad4ff })); const mid = pa.clone().add(pb).multiplyScalar(0.5); cone.position.copy(mid);
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
       };
-      if (e.type === 'subpump') mk(gm.pm, gm.pd); else { mk(gm.ps, gm.pm); mk(gm.pm, gm.pd); }
+      if (e.type === 'subpump' || e.type === 'sludgepump' || air) mk(gm.pm, gm.pd); else { mk(gm.ps, gm.pm); mk(gm.pm, gm.pd); }
+      if (air && has && gm.diff && gm.diff.length) {   // ท่อกระจายอากาศก้นบ่อ + ฟองอากาศตามแนวท่อ
+        const last = gm.diff[gm.diff.length - 1], fy = (x, z) => Math.max(floorY(x, z), yw - 3) + 0.12, A0 = new THREE.Vector3(gm.pd.x, fy(gm.pd.x, gm.pd.z), gm.pd.z), B0 = new THREE.Vector3(last.x, fy(last.x, last.z), last.z);
+        const dl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, A0.distanceTo(B0), 8), new THREE.MeshBasicMaterial({ color: 0x1b2230 })); dl.position.copy(A0).add(B0).multiplyScalar(0.5); dl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B0.clone().sub(A0).normalize()); wg.add(dl);
+        if (e.on && window.PondFX) gm.diff.forEach((p) => addFx(PondFX.createBubbles({ count: 70, center: { x: p.x, z: p.z }, radius: 1.1, floorY: fy(p.x, p.z), surfaceY: yw, size: 0.09 }), wg));
+      }
     });
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
     if (cfg.pumping && window.PondFX) {
@@ -600,7 +617,7 @@
   window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; };
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
-    tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && (me.type === 'pump_e' || me.type === 'pump_d');
+    tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && !!GROUND_T[me.type];
     const yw = ground ? 0.4 : -MAXD + S.cfg.water, pt = new THREE.Vector3();
     if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
     let x = pt.x, z = pt.z;

@@ -211,7 +211,7 @@
     <div class="cat-head"><div class="card-t">🧰 คลังอุปกรณ์ฟาร์ม</div><button class="btn small" id="catClose" type="button">✕ ปิด</button></div>
     <div class="cat-tabs" id="catTabs"></div>
     <div class="cat-grid" id="catGrid"></div>
-    <div class="muted tiny">ตัวเลขกำลัง/อัตราสูบ/น้ำมัน เป็นค่าประมาณจากข้อมูลทั่วไป • ราคาซื้อ/เช่าและระบบวางอุปกรณ์เอง จะกำหนดภายหลัง • ภาพสร้างด้วย Gemini</div>
+    <div class="muted tiny">ตัวเลขกำลัง/อัตราสูบ/น้ำมัน เป็นค่าประมาณจากข้อมูลทั่วไป • อุปกรณ์ไม่มีราคาซื้อ — ต้นทุนมาจากพลังงานที่ใช้จริง (ค่าไฟ/น้ำมัน) และอาหาร • ภาพสร้างด้วย Gemini</div>
   </div>
 </div>
 
@@ -231,6 +231,7 @@
   <div class="eq-note muted" id="eqNote"></div>
   <div class="eq-route" id="eqRoute" hidden><label id="eqSrcL">ดูดจาก <select id="eqSrc"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label><label>ส่งไป <select id="eqDst"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label></div>
   <div class="eq-link" id="eqLink"></div>
+  <div class="row"><button class="btn ghost" id="eqFill" type="button" hidden>🍤 เติมอาหาร</button></div>
   <div class="row"><button class="btn ghost" id="eqMove" type="button">✋ ย้าย</button><button class="btn ghost" id="eqRemove" type="button">📦 เก็บ</button></div>
   <div class="row"><button class="btn" id="eqToggle" type="button">🔌 เปิด</button><button class="btn ghost" id="eqClose" type="button">ปิด</button></div>
 </div>
