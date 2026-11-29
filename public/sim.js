@@ -524,6 +524,7 @@
       if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : (c.airT - 3).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
+      if (k === 'secchi' && vw) { const sc = vw.secchi; d.title = 'ค่าสูง = น้ำใส ค่าต่ำ = น้ำขุ่น (วัดจากแพลงก์ตอน+สารแขวนลอย) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (sc > 45 ? 'ใสเกินไป (แพลงก์ตอนน้อย แสงลงถึงพื้น)' : sc < 35 ? 'ขุ่นเกินไป (แพลงก์ตอน/ตะกอนมาก)' : 'อยู่ในช่วงเหมาะสม'); }
       if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
       if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 3';
       if (v.textContent !== String(t)) v.textContent = t; });
@@ -1088,7 +1089,7 @@
       sec('แพลงก์ตอนสัตว์ (กินแพลงก์ตอนพืช/แบคทีเรีย)'); alt = false;
       row('โคพีพอด', fmtCell(vw.zoo.cop) + ' ตัว/ล.', logFrac(vw.zoo.cop, 4), 'ชอบน้ำกร่อย-เค็ม (ความเค็ม 8–30 ppt) • ออกซิเจนต่ำกว่า 1.5 ตาย');
       row('โรติเฟอร์', fmtCell(vw.zoo.rot) + ' ตัว/ล.', logFrac(vw.zoo.rot, 4), 'ชอบน้ำจืด-กร่อยอ่อน (0–8 ppt) โตเร็ว กินแบคทีเรีย/ซากอินทรีย์');
-      row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.', Math.min(1, vw.secchi / 100), 'ยิ่งมีแพลงก์ตอน/ซากอินทรีย์/ตะกอนดินมาก ยิ่งขุ่น');
+      row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.', Math.min(1, vw.secchi / 100), 'ค่าสูง = ใส ค่าต่ำ = ขุ่น (แพลงก์ตอน+ซากอินทรีย์+ตะกอนดิน) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchi > 45 ? 'ใสเกินไป' : vw.secchi < 35 ? 'ขุ่นเกินไป' : 'อยู่ในช่วงเหมาะสม'));
     } else if (key === 'benthos') {
       sec('สัตว์หน้าดินในโคลนก้นบ่อ (กินซากอินทรีย์ที่จมสะสม)');
       row('หนอนทะเล (โพลีคีท)', fmtCell(vw.ben.poly) + ' ตัว/ตร.ม.', logFrac(vw.ben.poly, 4), 'ต้องมีความเค็ม ≥ 5 ppt (เหมาะ 12–32) ตัวอ่อนมากับน้ำที่สูบเข้า');
