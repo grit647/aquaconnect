@@ -27,6 +27,8 @@
     'uniform float uOpacity;',
     'uniform float uRippleScale;',
     'uniform float uSpeed;',
+    'uniform float uDim;',
+    'uniform float uSun;',
     'varying vec3 vWorldPos;',
     'varying vec3 vWorldNormal;',
 
@@ -113,7 +115,7 @@
     '  float crispGlint = pow(NdotH, 160.0) * 0.52;',
     '  float glintMask = underwater ? 0.15 : 1.0;',
     '  vec3 sunGlint = vec3(1.0, 0.98, 0.92) * (broadGlint + crispGlint) * glintMask;',
-    '  vec3 finalColor = waterColor + sunGlint;',
+    '  vec3 finalColor = waterColor * uDim + sunGlint * uSun;',
 
     // alpha ~uOpacity มองตรงลง (เห็นพื้นบ่อ) เพิ่มเล็กน้อยตอนมองเฉียง
     '  float topDownFactor = clamp(NdotV, 0.0, 1.0);',
@@ -133,7 +135,9 @@
         uColor: { value: new THREE.Color(o.color !== undefined ? o.color : 0x2aa0d8) },
         uOpacity: { value: o.opacity !== undefined ? o.opacity : 0.55 },
         uRippleScale: { value: o.rippleScale !== undefined ? o.rippleScale : 1.0 },
-        uSpeed: { value: o.speed !== undefined ? o.speed : 1.0 }
+        uSpeed: { value: o.speed !== undefined ? o.speed : 1.0 },
+        uDim: { value: 1.0 },
+        uSun: { value: 1.0 }
       }
     ]);
     return new THREE.ShaderMaterial({

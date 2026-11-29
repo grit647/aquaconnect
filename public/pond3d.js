@@ -37,7 +37,7 @@
     top: 'มองรอบบ่อ — ลากนิ้วเพื่อหมุน/เอียงมุม (เริ่มต้นเอียง 45°) • บีบสองนิ้ว/เลื่อนล้อเมาส์เพื่อซูม • เอียงลงมามากๆ จะเห็นอุปกรณ์เป็น 3 มิติ',
     explore: 'สำรวจพื้นบ่อ — ลากนิ้วเพื่อมอง • แตะค้างบนภาพเพื่อเดินไปข้างหน้า',
   };
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0;
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0;
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -58,7 +58,8 @@
     return R.img[name];
   }
   function decal(name, w, h, x, y, z, rotY, parent) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }));
+    const mat = new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(mat);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), mat);
     m.position.set(x, y, z); m.rotation.y = rotY || 0; parent.add(m); return m;
   }
   function shadowDecal(name, w, h, x, y, z, rotY, parent, op) {
@@ -87,10 +88,10 @@
     if (S) { disposeObj(S.scene); S = null; }
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], wprim: null, wdec: null };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], dimMats: [], env: null, sky: null, amb: null, sun: null, dim: 1, wprim: null, wdec: null };
     group.add(S.prim, S.decals, S.primTall, S.decalsTall);
-    scene.add(new THREE.AmbientLight(0xfff3e2, 0.72));
-    const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun);
+    S.amb = new THREE.AmbientLight(0xfff3e2, 0.72); scene.add(S.amb);
+    const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun); S.sun = sun;
 
     // ภูมิประเทศ (พื้นบ่อ + ลาดคัน + หลังคัน + พื้นนอก) ใช้สีตามโซน
     const W = L + 2 * (RAMP + TOP + OUT + MARGIN), D = WD + 2 * (RAMP + TOP + OUT + MARGIN);
@@ -120,6 +121,20 @@
           diffuseColor.rgb *= (cf * vW.x + cs * vW.y + cg * vW.z) * vW.w;`);
     };
     group.add(new THREE.Mesh(g, tmat));
+
+    // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
+    S.env = new THREE.Group(); scene.add(S.env);
+    { const gt = new THREE.TextureLoader().load('/sim-assets/tex-ground-grass2.jpg'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9); gt.anisotropy = 4;
+      const hx = L / 2 + RAMP + TOP + OUT + MARGIN - 2, hz = WD / 2 + RAMP + TOP + OUT + MARGIN - 2, ring = new THREE.Shape();   // พื้นไกล = ห่วงสี่เหลี่ยมเจาะรูตรงบริเวณภูมิประเทศหลัก (ไม่งั้นบังตัวบ่อ)
+      ring.moveTo(-800, -800); ring.lineTo(800, -800); ring.lineTo(800, 800); ring.lineTo(-800, 800); ring.closePath();
+      const hole = new THREE.Path(); hole.moveTo(-hx, -hz); hole.lineTo(-hx, hz); hole.lineTo(hx, hz); hole.lineTo(hx, -hz); hole.closePath(); ring.holes.push(hole);
+      const far = new THREE.Mesh(new THREE.ShapeGeometry(ring).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gt, side: THREE.DoubleSide })); far.position.y = -0.62; S.env.add(far);
+      const sky = new THREE.Mesh(new THREE.CylinderGeometry(420, 420, 260, 72, 1, true), new THREE.ShaderMaterial({
+        uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, rA: { value: 5 }, rB: { value: 5 } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D tA; uniform sampler2D tB; uniform float uMix; uniform float rA; uniform float rB; varying vec2 vUv; void main() { vec3 a = texture2D(tA, vec2(vUv.x * rA, vUv.y)).rgb; vec3 b = texture2D(tB, vec2(vUv.x * rB, vUv.y)).rgb; gl_FragColor = vec4(mix(a, b, uMix), 1.0); }',
+        side: THREE.BackSide, depthWrite: false, fog: false }));
+      sky.position.y = -0.6 + 130; sky.frustumCulled = false; sky.renderOrder = -10; S.env.add(sky); S.sky = sky; }
 
     // ท่อระบายกลางบ่อ (ตะแกรงกลม + ท่อยกระดับ)
     const dy = floorY(0, 0);
@@ -151,7 +166,7 @@
     decal('eq-drain.png', 3.8, 3.8, 0, dy + 1.0, 0, 0, S.decals);
     decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, S.decals);
     { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
-      const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide })); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
+      const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decalsTall);
     { // ท่อน้ำเข้า: ย่อเหลือ ~55% ของขนาดเดิม ปลายท่อฝั่งบ่อคงที่เดิม (สั้นลงจากด้านนอก) + เงาตกกระทบบนคัน
       const s0x = -dxAt(dFar), s0z = -dzAt(dFar), dx = E.x - s0x, dz = E.z - s0z, dh = Math.hypot(dx, dz), size = dh / (1.414 * 0.9) * 0.55;
@@ -178,10 +193,10 @@
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
-        const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids }); };
+        const dm = new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(dm); const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), dm, Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids }); };
       const all = Array.from({ length: N }, (_, i) => i);
       { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512), m2 = new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide });
-        S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explSet.visible = false; group.add(S.explSet); }
+        S.dimMats.push(m2); S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explSet.visible = false; group.add(S.explSet); }
       if (cfg.species === 'mix') { mk('vannamei', all.filter((i) => i % 3 !== 0)); mk('prawn', all.filter((i) => i % 3 === 0)); }
       else mk(cfg.species === 'blacktiger' ? 'blacktiger' : 'vannamei', all);
     }
@@ -231,6 +246,40 @@
     S.water = wg; S.group.add(wg); applyVisuals();
   }
 
+  // ===== เวลาในเกม → ท้องฟ้า + แสง + หมอก (เกมเรียลไทม์ ภาพเปลี่ยนตามนาฬิกาเกม) =====
+  const SKY_SEG = [   // [ชม.เริ่ม, ชม.จบ, ภาพเริ่ม, ภาพจบ] — ช่วงที่ภาพต่างกันจะค่อยๆ เฟดต่อกัน
+    [0, 5, 'night', 'night'], [5, 6.6, 'night', 'morning'], [6.6, 9.5, 'morning', 'morning'], [9.5, 11, 'morning', 'noon'], [11, 14, 'noon', 'noon'],
+    [14, 15.5, 'noon', 'afternoon'], [15.5, 17, 'afternoon', 'afternoon'], [17, 18.2, 'afternoon', 'evening'], [18.2, 19, 'evening', 'evening'], [19, 20.2, 'evening', 'night'], [20.2, 24.01, 'night', 'night']];
+  const LIGHT = [     // [ชม., สีแสงรอบทิศ, ความแรง, สีแดด/จันทร์, ความแรง, สีหมอก, ความสว่างภาพ/น้ำ]
+    [0, 0x3a4a80, 0.42, 0x8fa8ff, 0.14, 0x0a1226, 0.48], [5, 0x3a4a80, 0.42, 0x8fa8ff, 0.14, 0x0a1226, 0.48], [6.6, 0xffd9c8, 0.62, 0xffc0a0, 0.40, 0xe9c4b8, 0.85],
+    [9.5, 0xfff0e0, 0.72, 0xffecd0, 0.58, 0xcfe0ee, 0.98], [12, 0xffffff, 0.76, 0xfff4e0, 0.70, 0xc9e1f5, 1.0], [15.5, 0xfff0dc, 0.72, 0xffe2b0, 0.62, 0xd6dcc8, 1.0],
+    [18.2, 0xffc59a, 0.52, 0xff9a60, 0.40, 0x9a6a62, 0.72], [20.2, 0x3a4a80, 0.42, 0x8fa8ff, 0.14, 0x0a1226, 0.48], [24, 0x3a4a80, 0.42, 0x8fa8ff, 0.14, 0x0a1226, 0.48]];
+  const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+  const hourNow = () => { const h = window.__pond3dCfg && window.__pond3dCfg.hour; return typeof h === 'number' ? ((h % 24) + 24) % 24 : 12; };
+  function skyTex(key) {
+    R.sky = R.sky || {};
+    if (!R.sky[key]) { const t = new THREE.TextureLoader().load('/sim-assets/sky-' + key + '.jpg', (tx) => { tx.userData.asp = tx.image.width / tx.image.height; }); t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.userData.asp = 2.2; R.sky[key] = t; }
+    return R.sky[key];
+  }
+  function todApply(h) {
+    if (!S || !S.env) return;
+    let i = 0; while (i < LIGHT.length - 2 && h >= LIGHT[i + 1][0]) i++;
+    const a = LIGHT[i], b = LIGHT[i + 1], f = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
+    const L2 = (x, y) => x + (y - x) * f, col = (x, y) => _c1.setHex(x).lerp(_c2.setHex(y), f);
+    S.amb.color.copy(col(a[1], b[1])); S.amb.intensity = L2(a[2], b[2]);
+    S.sun.color.copy(col(a[3], b[3])); S.sun.intensity = L2(a[4], b[4]);
+    const ang = (h - 6) / 12 * Math.PI, up = Math.sin(ang); S.sun.position.set(-Math.cos(ang) * 60, up > 0.12 ? up * 70 : 40, 25);   // กลางวัน: แดดเคลื่อนตะวันออก→ตะวันตก • กลางคืน: แสงจันทร์นิ่ง
+    const fog = new THREE.Color().copy(col(a[5], b[5])), dim = L2(a[6], b[6]); S.dim = dim;
+    S.dimMats.forEach((m) => m.color.setScalar(dim));
+    if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uDim) { S.waterMat.uniforms.uDim.value = dim; S.waterMat.uniforms.uSun.value = Math.min(1.3, L2(a[4], b[4]) / 0.7); }
+    const seg = SKY_SEG.find((s) => h >= s[0] && h < s[1]) || SKY_SEG[0], t = (h - seg[0]) / (seg[1] - seg[0]);
+    const u = S.sky.material.uniforms, ta = skyTex(seg[2]), tb = skyTex(seg[3]), cyc = (2 * Math.PI * 420) / 260;
+    u.tA.value = ta; u.tB.value = tb; u.rA.value = cyc / (ta.userData.asp || 2.2); u.rB.value = cyc / (tb.userData.asp || 2.2);
+    u.uMix.value = seg[2] === seg[3] ? 0 : (t * t * (3 - 2 * t));
+    if (mode === 'top') {
+      S.scene.background = fog; if (!S.fogTop) S.fogTop = new THREE.FogExp2(0xffffff, 0.0011); S.fogTop.color.copy(fog); S.scene.fog = S.fogTop;
+    }
+  }
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
   const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false };
   function applyVisuals() {
@@ -238,14 +287,17 @@
     S.clipped.forEach((x) => { x.clippingPlanes = []; });
     if (S.dust) S.dust.visible = mode === 'explore';
     const under = mode === 'explore' && S.hasWater && S.cfg.water > 0.6;
-    S.scene.background = new THREE.Color(under ? 0x0e4a6b : (mode === 'explore' ? 0x8fb8d8 : 0x0b0f1e));
-    S.scene.fog = under ? new THREE.FogExp2(0x0e4a6b, 0.075) : null;
+    const dimK = 0.3 + 0.7 * (S.dim || 1);
+    S.scene.background = new THREE.Color(under ? 0x0e4a6b : (mode === 'explore' ? 0x8fb8d8 : 0x0b0f1e)).multiplyScalar(dimK);
+    S.scene.fog = under ? new THREE.FogExp2(new THREE.Color(0x0e4a6b).multiplyScalar(dimK), 0.075) : null;
+    S.env.visible = mode === 'top';
     // โหมดมองรอบบ่อ: เอียงน้อย (เกือบตรงลง) = ภาพวางแบนทั้งหมด • เอียงมาก = ของแบนใช้ภาพวางแบน แต่ของสูง (ถัง/ท่อ) ใช้รูปทรง 3 มิติ • โหมดสำรวจ = รูปทรง 3 มิติทั้งหมด
     const explore = mode === 'explore', flat = mode === 'top' && orb.pol < FLAT_POL, tilt = mode === 'top' && !flat; S.flat = flat;
     S.prim.visible = explore; S.primTall.visible = explore || tilt; S.decals.visible = !explore; S.decalsTall.visible = flat;
     if (S.wprim) { S.wprim.visible = explore; S.wdec.visible = !explore; }
     S.decalSets.forEach((d) => { d.mesh.visible = flat; }); if (S.explSet) S.explSet.visible = !flat;
     if (S.shrimp) S.shrimp.visible = false;
+    todApply(hourNow());
     S.group.scale.y = 1;
   }
 
@@ -282,6 +334,7 @@
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
     S.fx.forEach((f) => f.update(time));
+    if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
