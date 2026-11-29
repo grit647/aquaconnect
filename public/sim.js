@@ -331,7 +331,7 @@
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
     $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = !k.feeder;
     if (k.feeder) { if (e.tank == null) e.tank = k.tank; $('eqFill').textContent = '🍤 เติมอาหารเต็มถัง (ตอนนี้ ' + Math.round(e.tank) + '/' + k.tank + ' กก.)'; }
-    if (k.sludge) $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อตอนนี้ ~' + Math.round(state.cfg.sludge) + '%';
+    if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(e.x, e.z) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • จุดที่วางอยู่ เลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.6 ? ' (ควรย้ายไปจุดที่เลนรวมตัว — เปิด 🌊 กระแสน้ำ ดูพื้นที่สีน้ำตาลเข้ม)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
@@ -422,7 +422,7 @@
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
       if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area);
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
-      if (k.sludge) { c.sludge = Math.max(0, c.sludge - 8 * sec / 3600); if (c.sludge <= 0 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว'; }
+      if (k.sludge) { const dens = Math.max(0.25, Math.min(3, window.__p3SludgeAt ? (window.__p3SludgeAt(e.x, e.z) || 0.25) : 1)); c.sludge = Math.max(0, c.sludge - 8 * dens * sec / 3600); if (c.sludge <= 0 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว'; }
       if (why) stop(why);
     });
     if (state.water > 0.1) c.sludge = Math.min(100, (c.sludge == null ? 15 : c.sludge) + 0.4 * dt / 86400);

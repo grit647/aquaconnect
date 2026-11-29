@@ -42,8 +42,8 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') : '');
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowOn }; }
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowOn ? 1 : 0) : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -90,6 +90,9 @@
     return { ok: true, ps: { x: s0.x, z: s0.z, y: s0.y + 0.15 }, pm: { x: e.x, z: e.z, y: y0 }, pd: { x: d0.x, z: d0.z, y: d0.y + 0.15 }, dSrc: s0.d, dDst: d0.d };
   }
   window.__p3Az = () => orb.az;
+  window.__p3FlowOn = false;
+  document.addEventListener('DOMContentLoaded', () => {});
+  (() => { const b = document.getElementById('p3Flow'); if (b) b.addEventListener('click', () => { window.__p3FlowOn = !window.__p3FlowOn; b.classList.toggle('on', window.__p3FlowOn); if (open && S) buildWater(getCfg()); }); })();
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   const _lampTex = {}; let _gearTex = null;
   function gearMat() {
@@ -124,11 +127,51 @@
     });
     return { paths, hits, ends };
   }
+  // ===== แบบจำลองกระแสน้ำก้นบ่อ → แผนที่เลนสะสม =====
+  // กระแสผิวน้ำจากเครื่องตีน้ำ (เจ็ตตามทิศหัน อ่อนลงตามระยะ ไถลตามคัน) → น้ำไหลย้อนกลับที่ก้นบ่อสวนทาง (ยิ่งลึกยิ่งอ่อน)
+  // โบลเวอร์: ฟองอากาศยกน้ำขึ้นตามแนวท่อ ก้นบ่อไหลเข้าหาแนวท่อ • เลนตกตะกอนมากที่จุดกระแสก้นบ่อนิ่ง/รวมกัน และจุดลึกกลางบ่อ
+  function computeFlow(cfg, nw, yw) {
+    const A0 = A() * nw, B0 = B() * nw, cs = 2, nx = Math.ceil(2 * A0 / cs) + 1, nz = Math.ceil(2 * B0 / cs) + 1, x0 = -A0, z0 = -B0, N = nx * nz;
+    const vx = new Float32Array(N), vz = new Float32Array(N), paths = [], hitsAll = [], endsAll = [], eqs = cfg.equip || [];
+    const inside = (x, z) => nrm(x, z) < 0.97 * nw, R = 3.5;
+    const splat = (x, z, ax, az) => { const i0 = Math.max(0, Math.floor((x - R - x0) / cs)), i1 = Math.min(nx - 1, Math.ceil((x + R - x0) / cs)), j0 = Math.max(0, Math.floor((z - R - z0) / cs)), j1 = Math.min(nz - 1, Math.ceil((z + R - z0) / cs)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + i * cs - x, z0 + j * cs - z); if (d < R) { const w = 1 - d / R; vx[j * nx + i] += ax * w; vz[j * nx + i] += az * w; } } };
+    eqs.forEach((e) => {
+      if (e.type !== 'aerator' || !e.on || nrm(e.x, e.z) > 0.97 * nw) return;
+      const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), cur = currentPaths(e.x, e.z, hx, hz, nw, 30); paths.push({ id: e.id, cur });
+      cur.paths.forEach((pts, si) => { for (let k = 0; k < pts.length - 1; k++) { const dx = pts[k + 1].x - pts[k].x, dz = pts[k + 1].z - pts[k].z, l = Math.hypot(dx, dz) || 1, v = 0.35 * Math.exp(-k / 18) * (si === 1 ? 1 : 0.55); splat(pts[k].x, pts[k].z, dx / l * v, dz / l * v); } });
+    });
+    const kd = 0.7 / (1 + 0.6 * cfg.water), bx = new Float32Array(N), bz = new Float32Array(N);
+    for (let n = 0; n < N; n++) { bx[n] = -kd * vx[n]; bz[n] = -kd * vz[n]; }
+    eqs.forEach((e) => {   // โบลเวอร์: ก้นบ่อไหลเข้าหาแนวท่อกระจายอากาศ
+      if (e.type !== 'blower' || !e.on) return; const gm = linkGeom(e); if (!gm.ok || !gm.diff) return;
+      gm.diff.concat([{ x: gm.pd.x, z: gm.pd.z }]).forEach((p) => { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const dx = p.x - (x0 + i * cs), dz = p.z - (z0 + j * cs), d = Math.hypot(dx, dz); if (d < 9 && d > 0.3) { const v = 0.12 * (1 - d / 9) / (1 + 0.6 * cfg.water); bx[j * nx + i] += dx / d * v; bz[j * nx + i] += dz / d * v; } } });
+    });
+    const w = new Float32Array(N); let sum = 0, cnt = 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + i * cs, z = z0 + j * cs, n = j * nx + i; if (!inside(x, z)) { w[n] = 0; continue; }
+      const sp = Math.hypot(bx[n], bz[n]);
+      const dv = (i > 0 && i < nx - 1 && j > 0 && j < nz - 1) ? ((bx[n + 1] - bx[n - 1]) + (bz[n + nx] - bz[n - nx])) / (2 * cs) : 0;   // ค่าลบ = กระแสก้นบ่อไหลมารวมกัน
+      const base = Math.exp(-Math.pow(sp / 0.06, 2)), focus = 1 + 0.9 * Math.pow(1 - Math.min(1, nrm(x, z) / nw), 1.5), conv = 1 + 35 * Math.max(0, -dv);
+      w[n] = base * focus * conv; sum += w[n]; cnt++;
+    }
+    const mean = sum / Math.max(1, cnt); for (let n = 0; n < N; n++) w[n] /= mean || 1;
+    const F2 = { nx, nz, cs, x0, z0, w, bx, bz, paths };
+    F2.at = (x, z) => { const i = Math.round((x - x0) / cs), j = Math.round((z - z0) / cs); return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]; };
+    return F2;
+  }
+  function sludgeMesh(fl, yw, nw) {   // แผนที่ความหนาของเลน (สีน้ำตาลเข้ม = เลนสะสมมาก)
+    const c = document.createElement('canvas'); c.width = fl.nx; c.height = fl.nz; const g = c.getContext('2d'), im = g.createImageData(fl.nx, fl.nz);
+    for (let n = 0; n < fl.w.length; n++) { const v = fl.w[n], a = v <= 0 ? 0 : Math.max(0, Math.min(0.72, (v - 0.5) * 0.55)); im.data[n * 4] = 92; im.data[n * 4 + 1] = 58; im.data[n * 4 + 2] = 26; im.data[n * 4 + 3] = Math.round(a * 255); }
+    g.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(fl.nx * fl.cs, fl.nz * fl.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); m.position.set(fl.x0 + (fl.nx - 1) * fl.cs / 2, yw + 0.08, fl.z0 + (fl.nz - 1) * fl.cs / 2); m.renderOrder = 6; return m;
+  }
+  window.__p3SludgeAt = (x, z) => (S && S.flowW ? S.flowW.at(x, z) : 1);
   function addCurrent(wg, yw, cur, color) {
     cur.paths.forEach((pts, pi) => {
       const arr = new Float32Array(pts.length * 3); pts.forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = yw + 0.32; arr[i * 3 + 2] = p.z; });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-      const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: pi === 1 ? 0.75 : 0.4, depthTest: false })); ln.renderOrder = 18; wg.add(ln);
+      const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: pi === 1 ? 0.8 : 0.16, depthTest: false })); ln.renderOrder = 18; wg.add(ln);
+      if (pi !== 1) return;   // เส้นข้างแสดงจางๆ ไม่ใส่จุด ลดความรก
       const n = Math.max(3, Math.floor(pts.length / 3.5)), dp = new Float32Array(n * 3), dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3));
       const dots = new THREE.Points(dg, new THREE.PointsMaterial({ color, size: 0.5, map: dropTex(), transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, alphaTest: 0.05 })); dots.frustumCulled = false; dots.renderOrder = 19; wg.add(dots);
       S.flows.push({ pts, dots, dp, n, yw: yw + 0.34 });
@@ -457,10 +500,8 @@
         if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, rot, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, rot, wdec);
         if (e.on) { const sp = makeSpray(x + hx * 1.7, yw + 0.2, z + hz * 1.7, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
-        if (e.on || cfg.selEq === e.id) {
-          wg.add(headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a));
-          addCurrent(wg, yw, currentPaths(x, z, hx, hz, nw, 30), e.on ? 0xfff0a8 : 0xaab4c8);   // กระแสน้ำ + จุดกระทบขอบ + จุดเลนรวมตัว
-        }
+        if (cfg.selEq === e.id || (cfg.flowOn && e.on)) wg.add(headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a));
+        if (cfg.flowOn && cfg.selEq === e.id && !e.on) addCurrent(wg, yw, currentPaths(x, z, hx, hz, nw, 30), 0xaab4c8);   // ดูตัวอย่างกระแสของเครื่องที่ยังปิดอยู่
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -499,6 +540,14 @@
         if (e.on && window.PondFX) gm.diff.forEach((p) => addFx(PondFX.createBubbles({ count: 70, center: { x: p.x, z: p.z }, radius: 1.1, floorY: fy(p.x, p.z), surfaceY: yw, size: 0.09 }), wg));
       }
     });
+    S.flowW = null;
+    if (has) {
+      const fl = computeFlow(cfg, waterN(yw), yw); S.flowW = fl;
+      if (cfg.flowOn) {
+        fl.paths.forEach((p) => addCurrent(wg, yw, p.cur, 0xfff0a8));   // เส้นกระแสน้ำผิวหน้า + จุดกระทบคัน + จุดเลนรวมตัวปลายกระแส
+        wg.add(sludgeMesh(fl, yw, waterN(yw)));
+      }
+    }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
     if (cfg.pumping && window.PondFX) {
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
