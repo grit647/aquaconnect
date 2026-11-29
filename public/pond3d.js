@@ -1068,11 +1068,11 @@
       if (e.type === 'feeder') {   // ตัวบอกสถานะ: ปิด = ไฟเทา • เปิดรอหว่านตามเวลา = ฟันเฟืองหมุน • กำลังหว่าน = ไฟเขียวกระพริบ
         const iy = gy + v[1] * v[2] + 2.0, lOff = new THREE.Sprite(lampMat(false)), lOn = new THREE.Sprite(lampMat(true)), gr = new THREE.Sprite(gearMat());
         [lOff, lOn].forEach((q) => { q.scale.set(1.6, 1.6, 1); q.position.set(e.x, iy, e.z); q.renderOrder = 30; wg.add(q); }); gr.scale.set(1.8, 1.8, 1); gr.position.set(e.x, iy, e.z); gr.renderOrder = 30; wg.add(gr);
-        const cc = document.createElement('canvas'); cc.width = 320; cc.height = 88; const ctx2 = new THREE.CanvasTexture(cc), cd = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctx2, depthTest: false, transparent: true })); cd.center.set(0, 0.5); cd.scale.set(8.0, 2.2, 1); cd.position.set(e.x, iy, e.z); cd.renderOrder = 31; wg.add(cd);
+        const cc = document.createElement('canvas'); cc.width = 320; cc.height = 88; const ctx2 = new THREE.CanvasTexture(cc), cd = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctx2, depthTest: false, transparent: true })); cd.center.set(0, 0.5); cd.scale.set(4.0, 1.1, 1); cd.position.set(e.x, iy, e.z); cd.renderOrder = 31; wg.add(cd);
         S.feedInd.push({ e, lOff, lOn, gr, cd, cc, ctx2, last: '' });
       }
       if (e.type === 'feeder') {   // แถบอาหารเหลือในถัง (อัปเดตสด)
-        const c2 = document.createElement('canvas'); c2.width = 360; c2.height = 100; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(8.2, 2.28, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 3.6, e.z); sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
+        const c2 = document.createElement('canvas'); c2.width = 360; c2.height = 100; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z);   // ขนาดป้ายเดิม (ความละเอียดภาพ ×2 ให้คม) sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
       }
       if (e.type === 'feeder') {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
         const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: false }; S.selObjs.push(rg); wg.add(rg);
