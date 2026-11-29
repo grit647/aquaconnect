@@ -15,10 +15,10 @@
 
 <div id="app">
   <header class="top">
-    <a class="btn ghost small" href="/" id="backBtn">← กลับ</a>
+    <a class="btn ghost small" href="/" id="backBtn">← <span class="lbl">กลับ</span></a>
     <div class="chips">
-      <span class="chip">อากาศ <b id="chipWx">–</b></span>
-      <span class="chip cash">เงินสด <b id="chipCash">–</b></span>
+      <span class="chip"><span class="lbl">อากาศ </span>🌤 <b id="chipWx">–</b></span>
+      <span class="chip cash"><span class="lbl">เงินสด </span>💰 <b id="chipCash">–</b></span>
     </div>
     <div class="speed" role="group" aria-label="ความเร็วเวลา">
       <button class="sp on" data-sp="0" title="หยุด">⏸</button>
@@ -26,20 +26,18 @@
       <button class="sp" data-sp="60" title="เร็ว 60 เท่า (1 วินาที = 1 นาที)">▶▶</button>
       <button class="sp" data-sp="600" title="เร็ว 600 เท่า (1 วินาที = 10 นาที)">▶▶▶</button>
     </div>
-    <span class="chip">🕒 เวลา <b id="chipTime">–</b></span>
-    <button class="btn ghost small" id="logBtn" title="บันทึก / เหตุการณ์" type="button">📜 บันทึก</button>
-    <button class="btn ghost small" id="pipBtn" title="ย่อเป็นหน้าต่างลอย (เล่นต่อเนื่องขณะใช้แอปอื่น)" type="button">📺 ย่อ</button>
+    <button class="btn ghost small" id="logBtn" title="บันทึก / เหตุการณ์" type="button">📜 <span class="lbl">บันทึก</span></button>
+    <button class="btn ghost small" id="pipBtn" title="ย่อเป็นหน้าต่างลอย (เล่นต่อเนื่องขณะใช้แอปอื่น)" type="button">📺 <span class="lbl">ย่อ</span></button>
     <button class="btn ghost small" id="musicBtn" title="เพลงประกอบ" type="button">🎵</button>
     <button class="btn ghost small" id="fsBtn" title="เต็มจอ/ล็อกแนวนอน">⛶</button>
   </header>
 
   <main class="grid">
-    <button class="edge l" id="edgeL" type="button">☰ จัดการ</button>
-    <div class="edge-group"><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button">📊 ค่า/ต้นทุน</button></div>
+    <div class="edge-lgroup"><button class="edge l" id="edgeL" type="button">☰ จัดการ</button><span class="chip hchip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
+    <div class="edge-group"><span class="chip hchip">🕒 เวลา <b id="chipTime">–</b></span><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button">📊 ค่า/ต้นทุน</button></div>
     <!-- ซ้าย: เลือกบ่อ + ปุ่มจัดการ -->
     <aside class="left">
       <div class="title side-title">🦐 <span id="farmName">ฟาร์มกุ้งจำลอง</span> <span class="proto">ต้นแบบหน้าจอ</span></div>
-      <div class="side-day"><span class="chip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
       <nav class="ponds" id="pondTabs">
         <button class="pond" data-pond="canal">① คลอง<small>แหล่งน้ำธรรมชาติ</small></button>
         <div class="pondrow"><button class="pond" data-pond="reservoir">② บ่อพัก<small>เตรียมน้ำ/เติมน้ำ</small></button><button class="pump-btn" data-pump="reservoir" type="button">🚰 สูบน้ำ</button></div>

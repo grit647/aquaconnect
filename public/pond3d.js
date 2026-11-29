@@ -487,7 +487,7 @@
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
     resize(); setMode(btnKey); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
-  function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.textContent = on ? '← กลับหน้าเดิม' : '← กลับ'; }
+  function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
   function closePond() { setBack(false); clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
