@@ -397,7 +397,7 @@
   }
   function tankStatus(c) {
     const t = c.tank, ids = Object.keys(t.solids); let S = 0, D = 0;
-    if ((t.pump || t.valve) && !state.speed) return '⏸ เวลาหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน'; ids.forEach((id) => { S += t.solids[id] || 0; }); Object.keys(t.dis).forEach((id) => { D += t.dis[id] || 0; });
+    if ((t.pump || t.valve) && !state.speed) return '⏸ เวลาหยุด — กดเล่นเวลาก่อน'; ids.forEach((id) => { S += t.solids[id] || 0; }); Object.keys(t.dis).forEach((id) => { D += t.dis[id] || 0; });
     if (t.valve && t.vol > 0.5) return 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที';
     if (S < 0.05 && D < 0.05) return t.pump ? '⚠ ปั๊มเดินเปล่า ไม่มีวัสดุ' : '';
     if (t.vol < 1) return 'ใส่วัสดุแล้ว รอเปิดปั๊มน้ำ';
@@ -476,7 +476,7 @@
     Object.keys(w.mic).forEach((k) => { w.mic[k] *= Math.exp(-dt / (3 * 86400)); if (w.mic[k] < 1e-3) w.mic[k] = 0; });   // เชื้อในบ่อลดลงเอง (ครึ่งชีวิตประมาณ 2 วัน)
   }
   const ptankView = () => { const c = state.cfg; if (!c || !c.ptank) return null; const t = c.ptank; const m = t.prod ? PROBIO_BY[t.prod] : null, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
-    let st = ''; if ((t.pump || t.aer || t.valve) && !state.speed) st = '⏸ เวลาหยุดอยู่ — กดเล่นเวลา เครื่องถึงจะทำงาน'; else if (t.valve && t.vol > 0.5) st = 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที'; else if (!t.prod) st = (t.pump || t.aer) ? '⚠ เดินเปล่า ยังไม่มีหัวเชื้อ' : ''; else if (t.vol < 5) st = 'ใส่หัวเชื้อแล้ว รอเติมน้ำ'; else if (t.sugar < 0.01 * t.vol) st = (t.pump || t.aer ? '⚠ ' : '') + 'น้ำตาลหมด เชื้อหยุดโต' + (t.pump || t.aer ? ' ปิดเครื่องได้' : ''); else st = (m.aerob && !t.aer) ? '⚠ รอลม เชื้อโตช้า' : 'กำลังเพิ่มจำนวนเชื้อ';
+    let st = ''; if ((t.pump || t.aer || t.valve) && !state.speed) st = '⏸ เวลาหยุด — กดเล่นเวลาก่อน'; else if (t.valve && t.vol > 0.5) st = 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที'; else if (!t.prod) st = (t.pump || t.aer) ? '⚠ เดินเปล่า ยังไม่มีหัวเชื้อ' : ''; else if (t.vol < 5) st = 'ใส่หัวเชื้อแล้ว รอเติมน้ำ'; else if (t.sugar < 0.01 * t.vol) st = (t.pump || t.aer ? '⚠ ' : '') + 'น้ำตาลหมด เชื้อหยุดโต' + (t.pump || t.aer ? ' ปิดเครื่องได้' : ''); else st = (m.aerob && !t.aer) ? '⚠ รอลม เชื้อโตช้า' : 'กำลังเพิ่มจำนวนเชื้อ';
     return { vol: t.vol, n, prod: t.prod, aer: !!t.aer, pump: !!t.pump, valve: !!t.valve, sugar: t.vol > 1 ? t.sugar / t.vol : 0, status: st, kwh: t.kwh || 0, baht: (t.kwh || 0) * PRICE.kwh }; };
   const fmtN = (n) => (n < 1 ? '0' : n >= 1e3 ? (n / Math.pow(10, Math.floor(Math.log10(n)))).toFixed(1) + '×10^' + Math.floor(Math.log10(n)) : Math.round(n));
   function renderProbioBox() {
