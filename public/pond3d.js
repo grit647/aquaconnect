@@ -897,7 +897,7 @@
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
       const gp = new THREE.Sprite(gearMat()); gp.scale.set(2.0, 2.0, 1); gp.position.set(tx0, 8.4, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
-      const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 118; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 2.73, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
+      const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 150; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 3.47, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
       const gt = new THREE.Sprite(gearMat()); gt.scale.set(2.2, 2.2, 1); gt.position.set(tx0, 11.0, 0); gt.renderOrder = 41; gt.visible = false; wg.add(gt); S.tankGear = gt; }
     S.relLbls = [];
     if (cfg.rel && has) {   // จุดปล่อยจากถัง: วงแถบสีฟ้า = ถังผสมปูน/สารเคมี • จุดสีส้ม = ถังจุลินทรีย์ (ย้ายได้) + ท่อจากถังไปจุดปล่อย
@@ -1110,8 +1110,8 @@
       if (S.ptankGear) S.ptankGear.visible = run;
     }
     if (S.tankLbl) {   // ป้ายถังผสมปูน/สารเคมี + ฟันเฟืองเมื่อปั๊มทำงาน (กันลืมปิดปั๊ม)
-      const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status));
-      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null);
+      const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status || tv.solid > 0.05));
+      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'เนื้อปูนยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
     (S.feedBars || []).forEach((b) => {

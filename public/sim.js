@@ -396,7 +396,7 @@
     if (t.valve && t.vol > 0.5) {   // เปิดวาล์วค่อยๆ ปล่อยน้ำที่ละลายแล้วลงบ่อ (ตะกอนค้างในถัง)
       const dv = Math.min(t.vol, t.rate * dt / 60), fr = dv / t.vol, Vp = pondVolL(c); if (Vp > 1) {
         const wb = c.wq;   // ปล่อยที่จุดปล่อย (วงสีฟ้า) เป็นก้อนสารที่ไหลตามกระแสน้ำและกระจายตัว — ถ้ายังไม่มีฉากให้ผสมทั้งบ่อทันที
-        const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.12 : 0.02; let limeG = 0;
+        const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.8 : 0.05; let limeG = 0;   // น้ำที่ถูกปั๊มกวนเป็นสารละลายข้น (slurry) ผงปูนที่ยังไม่ละลายแขวนลอยอยู่ในน้ำ ปล่อยวาล์วแล้วหลุดลงบ่อไปด้วยมาก; ถ้าไม่กวน ผงจะนอนก้นถัง
         Object.keys(t.solids).forEach((id) => {   // ผงละเอียดที่ยังไม่ละลายถูกพาออกไปกับน้ำ (ยิ่งกวนยิ่งหลุดมาก): ปูนไฮดรอกไซด์/ยิปซัมละลายต่อในบ่อทันที ส่วนปูนคาร์บอเนต/โดโลไมท์ละลายยากกลายเป็นตะกอนขาว
           const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr;
           if (id === 'caco3' || id === 'dolo') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; }
@@ -420,7 +420,7 @@
     if (sat) return (t.pump ? '⚠ ' : '') + 'อิ่มตัว เหลือตะกอน ' + S.toFixed(1) + ' กก.' + (t.pump ? ' ปิดปั๊มได้' : '');
     return 'กำลังละลาย ' + Math.round(D / (S + D) * 100) + '%';
   }
-  const tankView = () => { const c = state.cfg; if (!c || !c.tank) return null; const sl = tankSol(); return { vol: c.tank.vol, ph: sl ? sl.ph : null, alk: sl ? sl.alk : null, ca: sl ? sl.ca : null, mg: sl ? sl.mg : null, sal: sl ? sl.sal : null, pump: !!c.tank.pump, valve: !!c.tank.valve, status: tankStatus(c), kwh: c.tank.kwh || 0, baht: (c.tank.kwh || 0) * PRICE.kwh }; };
+  const tankView = () => { const c = state.cfg; if (!c || !c.tank) return null; const sl = tankSol(); return { solid: Object.keys(c.tank.solids).reduce((a, k2) => a + (c.tank.solids[k2] || 0), 0), diss: Object.keys(c.tank.dis).reduce((a, k2) => a + (c.tank.dis[k2] || 0), 0), vol: c.tank.vol, ph: sl ? sl.ph : null, alk: sl ? sl.alk : null, ca: sl ? sl.ca : null, mg: sl ? sl.mg : null, sal: sl ? sl.sal : null, pump: !!c.tank.pump, valve: !!c.tank.valve, status: tankStatus(c), kwh: c.tank.kwh || 0, baht: (c.tank.kwh || 0) * PRICE.kwh }; };
   function renderChemBox() {
     const box = $('chemList'); box.textContent = '';
     CHEM.forEach((m) => {
@@ -437,7 +437,7 @@
     const w = wqBulk(); const rows = [['pH', sl ? sl.ph.toFixed(2) : '—'], ['ด่าง (มก./ล.)', sl ? Math.round(sl.alk).toLocaleString('th-TH') : '—'], ['แคลเซียม (มก./ล.)', sl ? Math.round(sl.ca).toLocaleString('th-TH') : '—'], ['แมกนีเซียม (มก./ล.)', sl ? Math.round(sl.mg).toLocaleString('th-TH') : '—'], ['ความเค็ม (ppt)', sl ? sl.sal.toFixed(1) : '—'], ['บ่อเลี้ยงตอนนี้ pH', w ? pondPH().toFixed(2) : '—']];
     $('tkVals').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     $('tkWarn').textContent = (t.pump || t.valve) && !state.speed ? '⏸ ตั้งปั๊ม/วาล์วไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน' : sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
-    const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': ตะกอน ' + s.toFixed(1) + ' กก. • ละลาย ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
+    const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': เนื้อปูนยังไม่ละลาย ' + s.toFixed(1) + ' กก. • ละลายแล้ว ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
     $('tkSolids').innerHTML = lines.length ? lines.join('<br>') : 'ยังไม่มีวัสดุในถัง';
   }
   function openTank(preId) {
