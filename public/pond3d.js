@@ -66,6 +66,12 @@
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(name), color: 0x000000, transparent: true, opacity: op, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.rotation.y = rotY || 0; m.renderOrder = 1; parent.add(m); return m;
   }
+  const MO = { dx: 0, dz: 0, dy: 0, yaw: 0, pitch: 0 };
+  function mo(i, time) {   // การเคลื่อนไหวของกุ้งตัวที่ i (จาก pond-fx.js ที่ Gemini เขียน; ไม่มีไฟล์ก็ใช้แบบส่ายเบาๆ)
+    if (window.PondFX) { PondFX.shrimpMotion(i, time, MO); MO.dx *= 0.7; MO.dz *= 0.7; return MO; }
+    const s = S.sp[i]; MO.dx = Math.sin(time * 0.3 + s.ph) * 0.3; MO.dz = Math.cos(time * 0.25 + s.ph) * 0.3; MO.dy = 0; MO.yaw = s.r + Math.sin(time * 0.4 + s.ph) * 0.4; MO.pitch = 0; return MO;
+  }
+  function addFx(fx, parent) { S.fx.push(fx); parent.add(fx.object); fx.object.traverse((m) => { if (m.material) S.clipped.push(m.material); }); }
   const cylBetween = (p1, p2, r, color) => {
     const dir = new THREE.Vector3().subVectors(p2, p1), len = dir.length();
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mkMat(new THREE.MeshLambertMaterial({ color })));
@@ -82,7 +88,7 @@
     if (S) { disposeObj(S.scene); S = null; }
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), decalSets: [], explSet: null, wprim: null, wdec: null };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), decalSets: [], explSet: null, fx: [], wprim: null, wdec: null };
     group.add(S.prim, S.decals);
     scene.add(new THREE.AmbientLight(0xfff3e2, 0.72));
     const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun);
@@ -169,7 +175,7 @@
         t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
       const N = 420; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
-      while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.93) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
+      while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
@@ -192,7 +198,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.stream = null; S.splash = null; S.waterCut = null;
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.fx = []; S.waterCut = null;
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -210,7 +216,7 @@
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z);
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
-        S.wheels.push(wh); wprim.add(g); shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
+        S.wheels.push(wh); wprim.add(g); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, 0, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
       }
       // ตะกอนลอย
       const cnt = 600, pa = new Float32Array(cnt * 3); let k = 0;
@@ -219,12 +225,9 @@
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
-    if (cfg.pumping) {
-      const E = S.pipeEnd, tgt = has ? yw : -MAXD, h = Math.max(0.2, E.y - tgt);
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, h, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xaee3ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
-      st.position.set(E.x + 0.5, tgt + h / 2, E.z + 0.5); wg.add(st); S.stream = st;
-      const sc = 80, sa = new Float32Array(sc * 3), sp = new THREE.BufferGeometry(); sp.setAttribute('position', new THREE.BufferAttribute(sa, 3));
-      S.splash = new THREE.Points(sp, new THREE.PointsMaterial({ color: 0xffffff, size: 0.28, transparent: true, opacity: 0.8 })); S.splash.userData = { x: E.x + 0.5, y: tgt, z: E.z + 0.5 }; wg.add(S.splash);
+    if (cfg.pumping && window.PondFX) {
+      const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
+      addFx(PondFX.createInletFlow({ mouth: new THREE.Vector3(mx, E.y, mz), surfaceY: has ? yw : floorY(mx, mz), width: 0.5 }), wg);
     }
     S.water = wg; S.group.add(wg); applyVisuals();
   }
@@ -271,23 +274,24 @@
     if (window.PondWater && S.waterMat && S.waterMat.uniforms) PondWater.update(S.waterMat, time);
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = time * 6; });
-    if (S.stream) { S.stream.material.opacity = 0.45 + 0.2 * Math.sin(time * 18); }
-    if (S.splash) { const a = S.splash.geometry.attributes.position, u = S.splash.userData; for (let i = 0; i < a.count; i++) { const ph = time * 3 + i * 0.7, r = 0.3 + (ph % 1) * 1.6; a.setXYZ(i, u.x + Math.cos(i * 2.4) * r, u.y + 0.15 + Math.abs(Math.sin(ph * 3.1)) * 0.5, u.z + Math.sin(i * 2.4) * r); } a.needsUpdate = true; }
+    S.fx.forEach((f) => f.update(time));
     if (S.shrimp) {
-      for (let i = 0; i < S.sp.length; i++) {
-        const s = S.sp[i]; S.dummy.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.1, s.z + Math.cos(time * 0.25 + s.ph) * 0.3);
-        S.dummy.scale.setScalar(mode === 'explore' ? 0.25 : 1); S.dummy.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy.updateMatrix(); S.shrimp.setMatrixAt(i, S.dummy.matrix);
+      if (mode === 'section') {
+        for (let i = 0; i < S.sp.length; i++) {
+          const s = S.sp[i], m = mo(i, time); S.dummy.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.1 + m.dy, s.z + m.dz);
+          S.dummy.scale.setScalar(1); S.dummy.rotation.set(0, m.yaw - Math.PI / 2, m.pitch); S.dummy.updateMatrix(); S.shrimp.setMatrixAt(i, S.dummy.matrix);
+        }
+        S.shrimp.instanceMatrix.needsUpdate = true;
       }
-      S.shrimp.instanceMatrix.needsUpdate = true;
       if (mode === 'top' && S.decalSets.length) {
         S.decalSets.forEach((set) => {
-          set.ids.forEach((id, k) => { const s = S.sp[id]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.15, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
+          set.ids.forEach((id, k) => { const s = S.sp[id], m = mo(id, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.15 + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, m.yaw + Math.PI, 0); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
           set.mesh.instanceMatrix.needsUpdate = true;
         });
       }
     }
     if (mode === 'explore') {
-      if (S.explSet) { for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.2, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, view.yaw, 0); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06), 1, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); } S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; }
+      if (S.explSet) { for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = mo(i, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.2 + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, view.yaw, 0); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06), 1, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); } S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; }
       if (keys.f) { const sp = 7 / 60; view.x += -Math.sin(view.yaw) * sp; view.z += -Math.cos(view.yaw) * sp; const n = nrm(view.x, view.z); if (n > 0.94) { view.x *= 0.94 / n; view.z *= 0.94 / n; } }
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
