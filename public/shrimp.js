@@ -119,7 +119,7 @@
       // === 4) อัตรารอด: พลังชีวิตลดตามความเครียด; ตัวนิ่มถูกกิน; อดตาย; ลอกคราบแร่ธาตุไม่พอ; โรค; ตายธรรมชาติ ===
       if (starving) stressB += 1.0; hp -= (stress * 0.25 + stressB * 0.01) * dth; if (stress <= 0.05 && stressB <= 0.05 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
       let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : 'water';
-      if (!die && st === 2) { const dens = cellN[c] / area, lam = 0.012 * (dens / 30) * (gut < 0.3 ? 2 : 1); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
+      if (!die && st === 2) { const dens = cellN[c] / area, lam = 0.004 * (dens / 30) * (gut < 0.3 ? 2 : 1); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
       if (!die && env.risk > 0 && rnd(p) < 1 - Math.exp(-env.risk * dtd)) { die = true; cause = 'disease'; }
       if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) die = true;   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน

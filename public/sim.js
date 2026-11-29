@@ -475,7 +475,8 @@
   function shrimpTick(dt) {
     const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) return; const pop = state.pop; if (!pop) return; window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
     if (state.water < 0.05 || !c.bio) return;
-    if (!(dt > 0) && !(state.speed > 0)) return; const nS = pop.slices, now = state.simSec; let ran = 0;
+    if (!(dt > 0) && !(state.speed > 0)) return; if (dt > 0) (c.equip || []).forEach((e) => { if (e.type === 'tray' && e.pel > 0) e.pel *= Math.exp(-dt / 21600); });   // เม็ดในยอเปื่อยยุ่ยตามเวลา (τ 6 ชม. เหมือนอาหารบนพื้น)
+    const nS = pop.slices, now = state.simSec; let ran = 0;
     while (ran < 2) {
       const k = pop.cursor % nS, last = pop.lastT[k], dts = Math.min(7200, now - last); if (dts < 120) break;
       const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = Bio.waterTemp(c.airT == null ? 28.5 : c.airT), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water });
@@ -484,7 +485,9 @@
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 0.35 * Math.min(1, vw.Pt / 2.5) + 0.35 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.15) + 0.3 * Math.min(1, bio / 5));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
       const fs = feedSz(), env = { grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
-      const r = Shrimp.stepSlice(pop, env, dts, k, nS); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
+      const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
+      const r = Shrimp.stepSlice(pop, env, dts, k, nS);
+      trays.forEach((q) => { if (q.f0 > 1e-9) q.e.pel = (q.e.pel || 0) * Math.max(0, Math.min(1, f.feed[q.cc] / q.f0)); }); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
       if (r.deadOrg && window.__p3AddOrganic) for (let i = 0; i < r.deadOrg.length; i += 2) window.__p3AddOrganic(r.deadOrg[i], r.deadOrg[i + 1]);
       const sh = c.shr || (c.shr = { o2: 0, tan: 0, det: 0 }), a = 0.5; sh.o2 += (r.o2 / dts - sh.o2) * a; sh.tan += (r.tan / dts - sh.tan) * a; sh.det += (r.det / dts - sh.det) * a; sh.alive = pop.alive;   // มก./วินาที, มก./วินาที, กรัม/วินาที (ทั้งประชากร)
       state.cost.shrimpFeedKg = (state.cost.shrimpFeedKg || 0); c.stockAlive = pop.alive;
