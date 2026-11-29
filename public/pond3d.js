@@ -838,6 +838,8 @@
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
+    { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
+      const c3 = document.createElement('canvas'); c3.width = 200; c3.height = 56; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(4.6, 1.29, 1); sp3.position.set(tx0, 6.2, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' }; }
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
@@ -1008,6 +1010,10 @@
         if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.85)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
       }
     });
+    if (S.tankLbl) {   // ป้ายสถานะถังผสม
+      const tv = (window.__pond3dCfg || {}).tankView, txt = tv ? Math.round(tv.vol) + ' ล.' + (tv.ph ? '  pH ' + tv.ph.toFixed(1) : '') + (tv.valve ? ' 🚰' : tv.pump ? ' ⚙' : '') : '';
+      if (txt !== S.tankLbl.last) { S.tankLbl.last = txt; const g4 = S.tankLbl.c.getContext('2d'); g4.clearRect(0, 0, 200, 56); if (tv && (tv.vol > 1 || tv.pump)) { g4.fillStyle = 'rgba(11,15,30,.88)'; g4.fillRect(4, 6, 192, 44); g4.strokeStyle = '#3b4766'; g4.lineWidth = 2; g4.strokeRect(4, 6, 192, 44); g4.fillStyle = tv.ph && tv.ph > 9.5 ? '#ff7a5c' : '#e8eefc'; g4.font = 'bold 22px sans-serif'; g4.textAlign = 'center'; g4.fillText(txt, 100, 36); } S.tankLbl.tx.needsUpdate = true; }
+    }
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width, H = b.c.height, fr = Math.min(1, lv / 75);
       g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.88)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();

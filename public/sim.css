@@ -364,3 +364,18 @@ body {
 .floor-leg { display: flex; flex-direction: column; gap: 3px; background: rgba(19, 26, 48, .94); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: .88em; }
 .floor-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
 .floor-leg small { color: var(--muted); }
+
+/* คลังปูน/แร่ธาตุ + ถังผสม */
+.chem-item { display: flex; gap: 8px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; margin: 6px 0; }
+.chem-item .ci-main { flex: 1; min-width: 0; } .chem-item b { display: block; } .chem-item small { color: var(--muted); display: block; }
+.chem-add { text-align: center; border: 1px dashed var(--line); border-radius: 10px; padding: 8px; margin-top: 8px; }
+.tankcard { width: min(380px, 94%); max-height: 78vh; overflow-y: auto; }
+.tk-sec { border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 6px; }
+.tk-t { font-weight: 800; color: var(--neon); font-size: .95em; margin-bottom: 3px; }
+.tankcard select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px; font-family: inherit; }
+.tankcard label { display: block; font-size: .9em; color: var(--muted); margin: 4px 0; } .tankcard label b { color: var(--text); }
+.tankcard input[type=range] { width: 100%; accent-color: #4f8cff; }
+.tk-list { font-size: .88em; color: var(--muted); margin-top: 4px; }
+.tk-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: .95em; }
+.tk-vals div { display: flex; justify-content: space-between; background: var(--panel2); border-radius: 8px; padding: 4px 8px; } .tk-vals b { color: var(--text); }
+.tk-warn { font-size: .9em; color: var(--warn); font-weight: 700; margin-top: 4px; }

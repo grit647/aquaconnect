@@ -214,6 +214,40 @@
   </div>
 </div>
 
+<!-- คลังปูน/แร่ธาตุ (ชุดข้อมูลวัสดุ — เพิ่มรายการได้ภายหลัง) -->
+<div id="chemBox" class="modal" hidden style="z-index:53">
+  <div class="card pump-card">
+    <div class="cat-head"><div class="card-t">🧂 ปูน/แร่ธาตุ</div><button class="btn small" id="chemClose" type="button">✕ ปิด</button></div>
+    <div class="muted tiny">ใส่ลงบ่อผ่าน <b>ถังกลมสีฟ้า</b> ข้างบ่อ (แตะที่ถังในฉาก 3 มิติ หรือกด "➕ ใส่ถัง" ที่วัสดุ) — ปั๊ม 2 นิ้วดูดน้ำบ่อมาละลายในถัง จนละลายไม่ได้ก็เหลือเป็นตะกอน แล้วค่อยเปิดวาล์วปล่อยลงบ่อ</div>
+    <div id="chemList"></div>
+    <div class="chem-add muted">➕ เพิ่มวัสดุใหม่ — เร็วๆ นี้ (เพิ่มรายการเข้าชุดข้อมูลได้ภายหลัง)</div>
+  </div>
+</div>
+
+<!-- ถังผสมปูน/สารเคมี (ถังกลมสีฟ้า) -->
+<div id="tankCard" class="eqcard tankcard" hidden>
+  <div class="eq-h"><div><b>🛢 ถังผสมปูน/สารเคมี</b><div class="muted" id="tkState"></div></div></div>
+  <div class="tk-sec"><div class="tk-t">① ใส่วัสดุลงถัง</div>
+    <select id="tkMat"></select>
+    <label>ปริมาณ <b id="tkAmtV"></b> กก.<input type="range" id="tkAmt" min="1" max="200" step="1" value="20"></label>
+    <div class="row"><button class="btn" id="tkAdd" type="button">➕ ใส่ลงถัง</button></div>
+    <div class="tk-list" id="tkSolids"></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">② ปั๊ม 2 นิ้ว ดูดน้ำจากบ่อมาละลาย</div>
+    <div class="tankbar"><i id="tkBar"></i></div>
+    <div class="row"><button class="btn" id="tkPump" type="button">🔌 เปิดปั๊ม</button></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">③ ค่าน้ำละลายในถัง</div>
+    <div class="tk-vals" id="tkVals"></div>
+    <div class="tk-warn" id="tkWarn"></div>
+  </div>
+  <div class="tk-sec"><div class="tk-t">④ วาล์วปล่อยลงบ่อ</div>
+    <label>อัตราปล่อย <b id="tkRateV"></b> ลิตร/นาที<input type="range" id="tkRate" min="5" max="333" step="1" value="60"></label>
+    <div class="row"><button class="btn" id="tkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
+  </div>
+  <div class="row"><button class="btn ghost" id="tkClear" type="button">🧹 เคลียร์ถัง (ทิ้งตะกอน)</button><button class="btn ghost" id="tkClose" type="button">ปิด</button></div>
+</div>
+
 <!-- อาหารกุ้ง: โปรตีน + เบอร์เม็ด -->
 <div id="feedBox" class="modal" hidden style="z-index:53">
   <div class="card pump-card">
