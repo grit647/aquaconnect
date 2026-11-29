@@ -363,7 +363,10 @@
   })();
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
+  function eqTab(t) { qsa('[data-eqt]', $('eqCard')).forEach((b) => b.classList.toggle('on', b.dataset.eqt === t)); $('eqPaneSet').hidden = t !== 'set'; $('eqPaneMove').hidden = t !== 'move'; }
+  qsa('[data-eqt]', $('eqCard')).forEach((b) => b.addEventListener('click', () => eqTab(b.dataset.eqt)));
   function showEqCard(id) {
+    if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
     if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
     ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
     const idx = state.cfg.equip.filter((q) => q.type === e.type).indexOf(e) + 1;

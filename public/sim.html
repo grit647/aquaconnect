@@ -245,6 +245,8 @@
 <!-- การ์ดสั่งงานอุปกรณ์ (แตะที่อุปกรณ์ในฉาก 3 มิติ) -->
 <div id="eqCard" class="eqcard" hidden>
   <div class="eq-h"><img id="eqImg" alt=""><div><b id="eqName">อุปกรณ์</b><div class="muted" id="eqState"></div></div></div>
+  <div class="eq-tabs"><button type="button" data-eqt="set" class="on">⚙️ ตั้งค่า</button><button type="button" data-eqt="move">✋ ย้าย</button></div>
+  <div id="eqPaneSet">
   <div class="eq-note muted" id="eqNote"></div>
   <div class="eq-route" id="eqRoute" hidden><label id="eqSrcL">ดูดจาก <select id="eqSrc"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label><label>ส่งไป <select id="eqDst"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label></div>
   <div class="eq-link" id="eqLink"></div>
@@ -258,9 +260,14 @@
     <label>อาหารในถัง <b id="efTankV"></b> กก. (สูงสุด 75)<input type="range" id="efTank" min="0" max="75" step="1"></label>
     <div class="eq-note muted" id="efInfo"></div>
   </div>
-  <div class="row"><button class="btn ghost" id="eqFill" type="button" hidden>🍤 เติมอาหาร</button></div>
-  <div class="row"><button class="btn ghost" id="eqMove" type="button">✋ ย้าย</button><button class="btn ghost" id="eqRemove" type="button">📦 เก็บ</button></div>
-  <div class="row"><button class="btn" id="eqToggle" type="button">🔌 เปิด</button><button class="btn ghost" id="eqClose" type="button">ปิด</button></div>
+    <div class="row"><button class="btn ghost" id="eqFill" type="button" hidden>🍤 เติมอาหาร</button></div>
+    <div class="row"><button class="btn" id="eqToggle" type="button">🔌 เปิด</button></div>
+  </div>
+  <div id="eqPaneMove" hidden>
+    <div class="row"><button class="btn ghost" id="eqMove" type="button">✋ ย้ายตำแหน่ง</button></div>
+    <div class="row"><button class="btn ghost" id="eqRemove" type="button">📦 เก็บเข้าคลัง</button></div>
+  </div>
+  <div class="row"><button class="btn ghost" id="eqClose" type="button">ปิด</button></div>
 </div>
 
 <div id="eqBanner" class="eqbanner" hidden><div class="dial" id="eqDial" hidden title="ลากลูกบอลเพื่อหมุนทิศทางอุปกรณ์ 360°"><i id="eqDialBall"></i></div><span id="eqBannerTxt">✋ ลากในฉากเพื่อย้ายอุปกรณ์</span><button class="btn small" id="eqDone" type="button">✔ เสร็จ</button></div>
