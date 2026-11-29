@@ -45,7 +45,7 @@
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
   function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '' }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1)].join(':')).join('|') + '|' + (c.selEq || '') + '|' + (c.flowMode || '') : '');
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1)].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -251,7 +251,7 @@
     a.set(u); b.set(v); const k = dt / cs;   // พาความเร็วไปกับน้ำเอง (semi-Lagrangian)
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i; if (!mask[n]) continue; const gi = i - k * a[n], gj = j - k * b[n]; u[n] = fsBil(a, gi, gj); v[n] = fsBil(b, gi, gj); }
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i; if (!mask[n]) { dv[n] = 0; p[n] = 0; continue; } dv[n] = -0.5 * cs * ((u[n + 1] - u[n - 1]) + (v[n + nx] - v[n - nx])); p[n] = 0; }
-    for (let it = 0; it < 30; it++) for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    for (let it = 0; it < 20; it++) for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
       const n = j * nx + i; if (!mask[n]) continue; const pc = p[n], pl = mask[n - 1] ? p[n - 1] : pc, pr = mask[n + 1] ? p[n + 1] : pc, pu = mask[n - nx] ? p[n - nx] : pc, pd = mask[n + nx] ? p[n + nx] : pc; p[n] = (dv[n] + pl + pr + pu + pd) / 4;
     }
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
@@ -348,7 +348,7 @@
   function feedLanding(e, force) {
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05) return null; geomEnsure(cfg); const F = fsEnsure(); F.feedW = F.feedW || {};
     const key = [e.x.toFixed(1), e.z.toFixed(1), Number(e.rad || 5), cfg.water.toFixed(2), c.feedD, c.feedPellet, c.sal].join('|'), old = F.feedW[e.id];
-    if (!force && old && old.key === key && (F.simT || 0) - old.t < 60) return old;
+    if (!force && old && old.key === key && performance.now() - old.rt < 4000) return old;
     const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), rad = Number(e.rad || 5), N = 220;
     const cnt = new Map(), paths = []; let tot = 0, drift = 0, tsum = 0;
     for (let i = 0; i < N; i++) {
@@ -364,7 +364,7 @@
       const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++; drift += Math.hypot(x - x0, z - z0); tsum += t;
     }
     const idx = Int32Array.from(cnt.keys()), w = Float32Array.from(Array.from(cnt.values()).map((v) => v / Math.max(1, tot)));
-    return (F.feedW[e.id] = { key, t: F.simT || 0, idx, w, vt, drift: tot ? drift / tot : 0, sinkT: tot ? tsum / tot : 0, paths });
+    return (F.feedW[e.id] = { key, rt: performance.now(), t: F.simT || 0, idx, w, vt, drift: tot ? drift / tot : 0, sinkT: tot ? tsum / tot : 0, paths });
   }
   window.__p3FeedInfo = (e) => { const r = feedLanding(e); return r ? { vt: r.vt, sinkT: r.sinkT, drift: r.drift } : null; };
   window.__p3FeedDrop = (id, grams) => {   // อาหารที่ลงน้ำ (กรัม) ตกถึงพื้นตามจุดที่คำนวณจากแรงจม+กระแสน้ำ
@@ -380,7 +380,7 @@
     if (F.sig !== sg) { F.sig = sg; F.depth = cfg.water; F.nw = waterN(-MAXD + cfg.water); fsMask(F.nw); fsForces(cfg, F.nw); }
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
-    if (F.hasForce || en > 1e-8) { const ns = Math.min(40, Math.max(1, Math.ceil(dtG / 3))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
+    if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
@@ -721,7 +721,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -746,7 +746,7 @@
         if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x - 0.6, yw + 0.1, z - 0.5, rot, wdec, 0.3); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, rot, wdec);
         if (e.on) { const sp = makeSpray(x + hx * 1.7, yw + 0.2, z + hz * 1.7, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
-        if (cfg.selEq === e.id || (cfg.flowOn && e.on)) wg.add(headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a));
+        { const ar = headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a); ar.userData = { id: e.id, always: !!(cfg.flowOn && e.on) }; S.selObjs.push(ar); wg.add(ar); }
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -769,8 +769,8 @@
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
       }
-      if (e.type === 'feeder' && (e.on || cfg.selEq === e.id)) {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
-        const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; wg.add(rg);
+      if (e.type === 'feeder') {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
+        const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: !!e.on }; S.selObjs.push(rg); wg.add(rg);
         if (e.on) { const fs = makeFeedCast(e, gy + v[1] * v[2] * 0.7, Math.max(gy, yw) + 0.25, rr); S.feeds.push(fs); wg.add(fs.pts); }
       }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(3, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + 1, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -899,6 +899,7 @@
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = ptime * 6; });
+    { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
     fsFrame(dtRun);
     { const dtp = dtRun;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < sp.y - 0.05) sp.reset(i, Math.random() * 0.5); } sp.pts.geometry.attributes.position.needsUpdate = true; });
