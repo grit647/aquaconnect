@@ -433,7 +433,7 @@
     c.position.set(orb.tx + orb.dist * sp * Math.sin(orb.az), ty + orb.dist * Math.cos(orb.pol), orb.tz + orb.dist * sp * Math.cos(orb.az)); c.lookAt(orb.tx, ty, orb.tz);
   }
   function setMode(m) {
-    btnKey = m; mode = m === 'explore' ? 'explore' : 'top';
+    btnKey = m; mode = m === 'explore' ? 'explore' : 'top'; { const pb = $('p3Pan'); if (pb) pb.style.display = mode === 'top' ? '' : 'none'; }
     Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.classList.toggle('on', b.dataset.p3 === m));
     $('p3Note').textContent = NOTES[m] + (S.hasWater || m === 'farm' ? '' : ' • (บ่อเลี้ยงยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)');
     applyVisuals();
@@ -492,7 +492,7 @@
   function closePond() { setBack(false); clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
   // ----- ปุ่ม/การควบคุม -----
-  Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => S && setMode(b.dataset.p3)));
+  Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => { if (!S) return; if (b.dataset.p3 === btnKey) orb.preset = null; setMode(b.dataset.p3); }));
   $('p3Back').addEventListener('click', closePond);
   window.__openPond3d = openPond;
 
@@ -510,6 +510,15 @@
   const zIn = zoomBox.querySelector('input');
   zIn.addEventListener('input', () => { const v = Number(zIn.value) / 1000; orb.dist = zMax() * Math.pow(zMin / zMax(), v); });
   const syncZoom = () => { if (document.activeElement === zIn) return; zIn.value = String(Math.round(1000 * Math.log(orb.dist / zMax()) / Math.log(zMin / zMax()))); zoomBox.style.display = mode === 'top' ? '' : 'none'; };
+  // เลื่อนมุมมองซ้าย-ขวา-หน้า-หลัง (เลื่อนจุดที่กล้องมอง) — ปุ่ม ✋ เลื่อนภาพ / คลิกขวาลาก / ใช้สองนิ้วลาก
+  let panMode = false;
+  const panBy = (dx, dy) => {
+    const k = 2 * Math.tan(R.camera.fov * Math.PI / 360) * orb.dist / Math.max(200, R.renderer.domElement.clientHeight), sa = Math.sin(orb.az), ca = Math.cos(orb.az);
+    orb.tx += (-ca * dx * k) + (-sa * dy * k); orb.tz += (sa * dx * k) + (-ca * dy * k);
+    orb.tx = Math.max(F.x0, Math.min(F.x1, orb.tx)); orb.tz = Math.max(F.z0, Math.min(F.z1, orb.tz));
+  };
+  const panBtn = $('p3Pan'); if (panBtn) panBtn.addEventListener('click', () => { panMode = !panMode; panBtn.classList.toggle('on', panMode); });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
   const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
   cv.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
@@ -524,9 +533,11 @@
         const other = Array.from(ptrs.entries()).find(([id]) => id !== e.pointerId)[1];
         const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y);
         if (d0 > 5 && d1 > 5) { orb.dist *= d0 / d1; clampDist(); }
+        { let mx = (e.clientX - prev.x) / 2, my = (e.clientY - prev.y) / 2; if (portraitMq.matches) { const t = mx; mx = my; my = -t; } panBy(mx, my); }
       } else {
         let dx = e.clientX - prev.x, dy = e.clientY - prev.y;
         if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; }
+        if (panMode || e.buttons & 6 || e.shiftKey) { panBy(dx, dy); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
         orb.az -= dx * 0.006; orb.pol = Math.max(0.12, Math.min(1.45, orb.pol - dy * 0.005));
       }
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return;
