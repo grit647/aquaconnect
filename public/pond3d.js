@@ -1001,7 +1001,7 @@
     if (cfg.wasteLevel > 0.02) wg.add(basinWater(F.waste, cfg.wasteLevel));
     { const cm = new THREE.Mesh(ribbon(F.canalPts, F.cw + 3.2, -0.9, 20), newWaterMat()); wg.add(cm); }
     if (SHOW_FIXED && cfg.pumpingRes && window.PondFX && S.intakeMouth) addFx(PondFX.createInletFlow({ mouth: S.intakeMouth.clone(), surfaceY: cfg.resLevel > 0.02 ? -MAXD + cfg.resLevel : -2.6, width: 0.6 }), wg);
-    S.water = wg; S.group.add(wg); applyVisuals();
+    S.water = wg; S.eqSigStr = eqSig(cfg); S.group.add(wg); applyVisuals();   // เก็บลายเซ็นอุปกรณ์ตอนสร้าง (cfg.equip เป็นอาร์เรย์เดียวกับของจริง เทียบกับตัวเองไม่ได้ → ปิด/เปิดเครื่องต้องสร้างฉากใหม่ทันที)
   }
 
   // ===== เวลาในเกม → ท้องฟ้า + แสง + หมอก (เกมเรียลไทม์ ภาพเปลี่ยนตามนาฬิกาเกม) =====
@@ -1106,7 +1106,7 @@
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
-      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== eqSig(S.cfg)) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
+      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== S.eqSigStr) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = p.key === 'rel:C' ? ((((window.__pond3dCfg || {}).tankView || {}).valve) ? 1 : 0) : p.key === 'rel:M' ? ((((window.__pond3dCfg || {}).ptankView || {}).valve) ? 1 : 0) : String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
