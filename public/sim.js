@@ -455,7 +455,7 @@
   function popGrid() { if (window.__p3Tick && !window.__p3ShrimpGrid()) window.__p3Tick(0); return window.__p3ShrimpGrid ? window.__p3ShrimpGrid() : null; }
   function ensurePop() {   // โหลดเกมที่มีกุ้ง: สร้างประชากรกลับจากตัวอย่างที่เซฟไว้เมื่อตารางพื้นบ่อพร้อม
     if (state.pop || !state.popSaved || !window.Shrimp || state.water < 0.05) return !!state.pop; const g = popGrid(); if (!g) return false;
-    state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(8, Math.ceil(state.pop.n / 40000))); state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; return true;
+    state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(8, Math.ceil(state.pop.n / 40000))); state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
   }
   function releaseShrimp(strain, n) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; }
@@ -1003,7 +1003,7 @@
   function refreshSim() {
     if (!state.cfg) return;
     ensureEquip();
-    const c = clockText(); $('chipTime').textContent = c.hhmm; $('chipDay').textContent = 'ก่อนปล่อยกุ้ง' + (c.day ? ' (+' + c.day + ' วัน)' : '');
+    const c = clockText(); $('chipTime').textContent = c.hhmm; { const pop = state.pop; if (pop) { const age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), prep = Math.floor((6 * 3600 + (pop.t0 || 0)) / 86400); $('chipDay').textContent = 'อายุกุ้ง ' + age + ' วัน (เตรียมน้ำ ' + prep + ' วัน)'; } else if (state.stocked) $('chipDay').textContent = 'เลี้ยงกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; else $('chipDay').textContent = 'ก่อนปล่อยกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; }   // หลังปล่อยกุ้ง: บอกอายุกุ้งเป็นหลัก วันเตรียมน้ำไว้ในวงเล็บด้านหลัง
     updateBars(); updateParams();
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
