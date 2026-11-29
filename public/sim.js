@@ -624,7 +624,7 @@
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
     $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
-    if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(e.x, e.z) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • จุดที่วางอยู่ เลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.6 ? ' (ควรย้ายไปจุดที่เลนรวมตัว — เปิด 🌊 กระแสน้ำ ดูพื้นที่สีน้ำตาลเข้ม)' : ''); }
+    if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(0, 0) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • ดูดเฉพาะหลุมกลางบ่อ (จุดที่เลนรวมตัว) ตอนนี้หลุมกลางเลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.3 ? ' — เลนในหลุมหมดแล้ว (ดูดได้แต่น้ำใส)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
@@ -720,7 +720,7 @@
       if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area);
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
       if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนรอบตัวเครื่องลดลงเฉพาะที่ (กลางบ่อลดลงเรื่อยๆ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
-        const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(e.x, e.z, vol) : null;
+        const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(0, 0, vol) : null;
         if (sk) { const conc = vol > 0 ? sk.kg / vol : 0, al = 1 - Math.exp(-conc / 6), W0 = [70, 125, 130]; e.disch = { r: W0[0] + (sk.r - W0[0]) * al, g: W0[1] + (sk.g - W0[1]) * al, b: W0[2] + (sk.b - W0[2]) * al, conc: conc }; c.sludgeOutKg = (c.sludgeOutKg || 0) + sk.kg; const mm = window.__p3MudMean ? window.__p3MudMean() : null; if (mm != null) c.sludge = Math.max(0, Math.min(100, mm)); }
         else { const dens = Math.max(0.25, Math.min(3, window.__p3SludgeAt ? (window.__p3SludgeAt(e.x, e.z) || 0.25) : 1)); c.sludge = Math.max(0, c.sludge - 8 * dens * sec / 3600); }
         if (c.sludge <= 0.05 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว';

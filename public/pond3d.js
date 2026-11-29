@@ -284,7 +284,7 @@
     for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
       const n = j * nx + i; if (!F.mask[n]) { F.w[n] = 0; continue; } const x = F.x0 + i * cs, z = F.z0 + j * cs;
       const dvg = F.mask[n - 1] && F.mask[n + 1] && F.mask[n - nx] && F.mask[n + nx] ? ((bx[n + 1] - bx[n - 1]) + (bz[n + nx] - bz[n - nx])) / (2 * cs) : 0;
-      const base = Math.exp(-Math.pow(F.avg[n] / 0.035, 2)), focus = 1 + 0.9 * Math.pow(1 - Math.min(1, nrm(x, z) / F.nw), 1.5), conv = 1 + 35 * Math.max(0, -dvg);
+      const base = Math.exp(-Math.pow(F.avg[n] / 0.035, 2)), focus = 1 + 2.2 * Math.pow(1 - Math.min(1, nrm(x, z) / F.nw), 1.5), conv = 1 + 35 * Math.max(0, -dvg);
       F.w[n] = base * focus * conv; sum += F.w[n]; cnt++;
     }
     const mean = sum / Math.max(1, cnt) || 1; for (let n = 0; n < F.N; n++) F.w[n] /= mean;
@@ -292,7 +292,7 @@
   }
   window.__p3MudMean = () => { const F = FS; if (!F || !F.mudInit) return null; let s = 0, c = 0; for (let n = 0; n < F.N; n++) if (F.mask[n]) { s += F.mud[n]; c++; } return c ? s / c : 0; };
   window.__p3SludgeSuck = (x, z, vol) => {   // ปั๊มดูดเลนที่ (x,z) ดูดน้ำ vol ม.³: ดึงเลนรอบตัวเครื่อง (ยิ่งใกล้ยิ่งมาก) ได้เข้มข้นไม่เกินกำลังปั๊ม ~60 กก./ม.³ → คืนมวลเลน (กก.) + สีเฉลี่ย
-    const F = FS; if (!F || !F.mudInit || !(vol > 0)) return null; const R = 7, cs = F.cs, cap = vol * 60, rc = Math.ceil(2 * R / cs), i0 = Math.round((x - F.x0) / cs), j0 = Math.round((z - F.z0) / cs), cells = []; let Wt = 0;
+    const F = FS; if (!F || !F.mudInit || !(vol > 0)) return null; const R = 5, cs = F.cs, cap = vol * 60, rc = Math.ceil(2 * R / cs), i0 = Math.round((x - F.x0) / cs), j0 = Math.round((z - F.z0) / cs), cells = []; let Wt = 0;
     for (let j = j0 - rc; j <= j0 + rc; j++) for (let i = i0 - rc; i <= i0 + rc; i++) {
       if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) continue; const n = j * F.nx + i; if (!F.mask[n]) continue; const d2 = (Math.pow(F.x0 + i * cs - x, 2) + Math.pow(F.z0 + j * cs - z, 2)) / (R * R); if (d2 > 4) continue;
       const g = Math.exp(-d2), m = F.mud[n] * 0.5 * cs * cs; if (m <= 0.001) continue; cells.push([n, g, m]); Wt += g * m;   // 1 หน่วยเลน = 0.5 กก./ม.² (ค่าประมาณ)
