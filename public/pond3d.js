@@ -52,6 +52,16 @@
     if (!R.tex[name]) { const t = new THREE.TextureLoader().load('/sim-assets/' + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.tex[name] = t; }
     const t = R.tex[name]; t.repeat.set(1 / tileM, 1 / tileM); return t;
   }
+  // ภาพอุปกรณ์มุมบน (PNG โปร่งใส) วางแบนบนพื้น — ใช้แทนรูปทรงเรขาคณิตเฉพาะ "ท็อปวิว" (โหมดภาพตัด/สำรวจยังใช้รูปทรง 3 มิติ)
+  function img(name) {
+    R.img = R.img || {};
+    if (!R.img[name]) { const t = new THREE.TextureLoader().load('/sim-assets/' + name); t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.img[name] = t; }
+    return R.img[name];
+  }
+  function decal(name, w, h, x, y, z, rotY, parent) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.y = rotY || 0; parent.add(m); return m;
+  }
   const cylBetween = (p1, p2, r, color) => {
     const dir = new THREE.Vector3().subVectors(p2, p1), len = dir.length();
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mkMat(new THREE.MeshLambertMaterial({ color })));
@@ -68,7 +78,8 @@
     if (S) { disposeObj(S.scene); S = null; }
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5;
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
-    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D() };
+    S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), shrimpDecal: null, wprim: null, wdec: null };
+    group.add(S.prim, S.decals);
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(30, 70, 40); scene.add(sun);
 
@@ -94,31 +105,38 @@
 
     // ท่อระบายกลางบ่อ (ตะแกรงกลม + ท่อยกระดับ)
     const dy = floorY(0, 0);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.14, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x2c3237 }))); ring.position.set(0, dy + 0.06, 0); group.add(ring);
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xc7ced3 }))); bell.position.set(0, dy + 0.5, 0); group.add(bell);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.14, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x2c3237 }))); ring.position.set(0, dy + 0.06, 0); S.prim.add(ring);
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xc7ced3 }))); bell.position.set(0, dy + 0.5, 0); S.prim.add(bell);
 
     // แท่นให้อาหาร + สะพานทางเดินฝั่งขวา
     const px = 0.33 * L, platY = 0.6;
-    const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.18, 20), mkMat(new THREE.MeshLambertMaterial({ color: 0xb9c0c6 }))); plat.position.set(px, platY, 0); group.add(plat);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x8f989f }))); hub.position.set(px, platY + 0.3, 0); group.add(hub);
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.18, 20), mkMat(new THREE.MeshLambertMaterial({ color: 0xb9c0c6 }))); plat.position.set(px, platY, 0); S.prim.add(plat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x8f989f }))); hub.position.set(px, platY + 0.3, 0); S.prim.add(hub);
     const bx1 = dxAt(RAMP + 1.5), bLen = bx1 - px, bridge = new THREE.Mesh(new THREE.BoxGeometry(bLen, 0.14, 1.7), mkMat(new THREE.MeshLambertMaterial({ color: 0xaeb6bc })));
-    bridge.position.set(px + bLen / 2, platY - 0.02, 0); group.add(bridge);
+    bridge.position.set(px + bLen / 2, platY - 0.02, 0); S.prim.add(bridge);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {   // ขายึดแท่นถึงก้นบ่อ
       const lx = px + sx * 1.0, lz = sz * 1.0, h = platY - floorY(lx, lz);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h, 6), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); leg.position.set(lx, floorY(lx, lz) + h / 2, lz); group.add(leg);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h, 6), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); leg.position.set(lx, floorY(lx, lz) + h / 2, lz); S.prim.add(leg);
     });
 
     // ถังกลมสีฟ้าริมซ้าย + ท่อสั้นต่อลงบ่อ
     const tx = -dxAt(RAMP + TOP * 0.5);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); group.add(tank);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); group.add(lid);
-    group.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); S.prim.add(tank);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.prim.add(lid);
+    S.prim.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
     // ท่อน้ำเข้ามุมซ้ายบน (พาดข้ามคัน เทน้ำลงบ่อ)
     const dFar = RAMP + TOP + OUT + 6, E = new THREE.Vector3(-A() * 0.78, 0.9, -B() * 0.78);
-    group.add(cylBetween(new THREE.Vector3(-dxAt(dFar), 2.6, -dzAt(dFar)), E, 0.42, 0xa0a9b2));
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); group.add(mouth);
+    S.prim.add(cylBetween(new THREE.Vector3(-dxAt(dFar), 2.6, -dzAt(dFar)), E, 0.42, 0xa0a9b2));
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); S.prim.add(mouth);
     S.pipeEnd = E;
+    decal('eq-drain.png', 3.8, 3.8, 0, dy + 1.0, 0, 0, S.decals);
+    decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, S.decals);
+    { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide })); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
+    decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decals);
+    { const s0x = -dxAt(dFar), s0z = -dzAt(dFar), dx = E.x - s0x, dz = E.z - s0z, dh = Math.hypot(dx, dz), size = dh / (1.414 * 0.9);
+      decal('eq-inlet-pipe.png', size, size, (s0x + E.x) / 2, 2.4, (s0z + E.z) / 2, Math.PI / 4 - Math.atan2(dz, dx), S.decals); }
 
     // หน้าตัดดิน (โหมดภาพตัด)
     const X = W / 2, prof = []; for (let x = X; x >= -X - 0.01; x -= W / 200) prof.push([x, terrainY(x, 0)]);
@@ -130,11 +148,12 @@
     if (cfg.shrimp > 0) {
       [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].forEach(([fx, fz]) => {
         const x = fx * L, z = fz * WD, t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xfbbf24 })));
-        t.position.set(x, floorY(x, z) + 0.06, z); group.add(t);
+        t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
       const N = 420; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
       while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.93) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
+      S.shrimpDecal = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 1.5 * 479 / 512).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: img('shrimp-top.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), N); group.add(S.shrimpDecal);
     }
     staticKey = keyOf(cfg);
     view.x = -L / 6; view.z = 0; view.yaw = Math.PI / 2; view.pitch = -0.15;
@@ -147,6 +166,7 @@
       S.group.remove(S.water); const mats = new Set(); S.water.traverse((m) => { if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x)); });
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
+    S.wprim = null; S.wdec = null;
     const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.dust = null; S.stream = null; S.splash = null; S.waterCut = null;
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
@@ -158,13 +178,14 @@
       const wat = new THREE.Shape(); prof.forEach(([x, y], i) => (i ? wat.lineTo(x, y) : wat.moveTo(x, y))); wat.lineTo(-A() * nw, yw); wat.lineTo(A() * nw, yw); wat.closePath();
       const wm = new THREE.Mesh(new THREE.ShapeGeometry(wat), new THREE.MeshBasicMaterial({ color: 0x2a8fc8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); wm.position.z = 0.02; wm.visible = false; wg.add(wm); S.waterCut = wm;
       // เครื่องตีน้ำ
+      const wprim = new THREE.Group(), wdec = new THREE.Group(); wg.add(wprim, wdec); S.wprim = wprim; S.wdec = wdec;
       const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2), lim = 0.8 * Math.min(1, nw);
       for (let i = 0; i < n; i++) {
         const row = i % 2, col = Math.floor(i / 2), x = ((col + 0.5) / per - 0.5) * (L - 12), z = (row ? 1 : -1) * WD * 0.24; if (nrm(x, z) > lim) continue;
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z);
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
-        S.wheels.push(wh); wg.add(g);
+        S.wheels.push(wh); wprim.add(g); decal('eq-aerator.png', 4.6, 4.6 * 278 / 512, x, yw + 0.12, z, 0, wdec);
       }
       // ตะกอนลอย
       const cnt = 600, pa = new Float32Array(cnt * 3); let k = 0;
@@ -191,6 +212,9 @@
     const under = mode === 'explore' && S.hasWater && S.cfg.water > 0.6;
     S.scene.background = new THREE.Color(under ? 0x0e4a6b : (mode === 'explore' ? 0x8fb8d8 : 0x0b0f1e));
     S.scene.fog = under ? new THREE.FogExp2(0x0e4a6b, 0.075) : null;
+    const top = mode === 'top'; S.prim.visible = !top; S.decals.visible = top;
+    if (S.wprim) { S.wprim.visible = !top; S.wdec.visible = top; }
+    if (S.shrimp) { S.shrimp.visible = !top; S.shrimpDecal.visible = top; }
     S.group.scale.y = sec ? Math.max(4, Math.round(L / 12)) : 1;
   }
 
@@ -229,6 +253,10 @@
         S.dummy.scale.setScalar(mode === 'explore' ? 0.25 : 1); S.dummy.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy.updateMatrix(); S.shrimp.setMatrixAt(i, S.dummy.matrix);
       }
       S.shrimp.instanceMatrix.needsUpdate = true;
+      if (mode === 'top' && S.shrimpDecal) {
+        for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; S.dummy2.position.set(s.x + Math.sin(time * 0.3 + s.ph) * 0.3, floorY(s.x, s.z) + 0.15, s.z + Math.cos(time * 0.25 + s.ph) * 0.3); S.dummy2.rotation.set(0, s.r + Math.sin(time * 0.4 + s.ph) * 0.4, 0); S.dummy2.updateMatrix(); S.shrimpDecal.setMatrixAt(i, S.dummy2.matrix); }
+        S.shrimpDecal.instanceMatrix.needsUpdate = true;
+      }
     }
     if (mode === 'explore') {
       if (keys.f) { const sp = 7 / 60; view.x += -Math.sin(view.yaw) * sp; view.z += -Math.cos(view.yaw) * sp; const n = nrm(view.x, view.z); if (n > 0.94) { view.x *= 0.94 / n; view.z *= 0.94 / n; } }

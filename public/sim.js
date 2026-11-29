@@ -428,6 +428,48 @@
   }
   $('pipBtn').addEventListener('click', togglePip);
 
+  // ===== คลังอุปกรณ์ฟาร์ม (ภาพจาก public/sim-assets • ตัวเลขอ้างอิงตาราง PUMPS) =====
+  const CATS = { all: 'ทั้งหมด', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง' };
+  const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
+  const ITEMS = [
+    { cat: 'air', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
+    { cat: 'air', img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ', on: false },
+    { cat: 'pump', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
+    { cat: 'pump', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
+    { cat: 'pump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ยังไม่เปิดใช้ในเกม (ระบบถ่ายน้ำออกอยู่ในแผน)', on: false },
+    { cat: 'pump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ยังไม่เปิดใช้ในเกม', on: false },
+    { cat: 'feed', img: 'eq-autofeeder.png', name: 'เครื่องให้อาหารอัตโนมัติ', d: 'ถังอาหารพร้อมจานสาดอาหาร ตั้งเวลาให้อาหารเองได้', s: 'ยังไม่เปิดใช้ในเกม', on: false },
+    { cat: 'feed', img: 'eq-feedtray.png', name: 'ถาดเช็คอาหาร (ยอ)', d: 'วางก้นบ่อ ดูว่ากุ้งกินอาหารหมดไหม ใช้ปรับปริมาณอาหาร', s: 'แสดงในบ่อ 4 จุด เมื่อปล่อยกุ้งแล้ว', on: true },
+    { cat: 'feed', img: 'eq-platform.png', name: 'แท่นให้อาหาร + สะพาน', d: 'แท่นยื่นจากคันบ่อ ใช้เดินไปให้อาหาร/เก็บตัวอย่าง', s: 'แสดงในบ่อฝั่งขวา', on: true },
+    { cat: 'feed', img: 'eq-bridge.png', name: 'สะพานให้อาหารแบบยาว', d: 'สะพานเหล็กตะแกรงพาดยาวกลางบ่อ', s: 'ภาพกำลังสร้าง', on: false },
+    { cat: 'pond', img: 'eq-drain.png', name: 'ท่อระบายกลางบ่อ', d: 'ท่อระบายน้ำ/เลนที่จุดลึกสุดกลางบ่อ', s: 'แสดงกลางบ่อ', on: true },
+    { cat: 'pond', img: 'eq-inlet-pipe.png', name: 'ท่อน้ำเข้า', d: 'ท่อเหล็กพาดข้ามคันเทน้ำลงบ่อ น้ำไหลลงเมื่อกำลังสูบเข้าบ่อเลี้ยง', s: 'แสดงมุมซ้ายบน', on: true },
+    { cat: 'pond', img: 'eq-tank.png', name: 'ถังกลมสีฟ้า', d: 'ถังพักน้ำ/ถังเก็บ ริมคันบ่อ', s: 'ตกแต่ง (ยังไม่มีหน้าที่ในเกม)', on: true },
+    { cat: 'shrimp', img: 'shrimp-top.png', name: 'กุ้งขาวแวนนาไม', d: 'กุ้งหลักของเกม เลี้ยงบ่อดิน/ผ้า PE ความเค็ม 0–30 ppt', s: 'แสดงในบ่อเมื่อปล่อยกุ้ง', on: true },
+    { cat: 'shrimp', img: 'shrimp-tiger-top.png', name: 'กุ้งกุลาดำ', d: 'ตัวเลือกรูปแบบการเลี้ยง', s: 'ภาพกำลังสร้าง', on: false },
+    { cat: 'shrimp', img: 'shrimp-giant-prawn-top.png', name: 'กุ้งก้ามกราม', d: 'เลี้ยงผสมกับกุ้งขาวในบ่อดิน ความเค็ม 0 ขนาด 3–5 ไร่', s: 'ภาพกำลังสร้าง', on: false },
+  ];
+  let catSel = 'all';
+  function renderCatalog() {
+    const tabs = $('catTabs'); tabs.textContent = '';
+    Object.keys(CATS).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
+    const grid = $('catGrid'); grid.textContent = '';
+    ITEMS.filter((it) => catSel === 'all' || it.cat === catSel).forEach((it) => {
+      const c = document.createElement('div'); c.className = 'cat-item';
+      const im = document.createElement('div'); im.className = 'ci-img';
+      const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = '/sim-assets/' + it.img;
+      i.onerror = () => { im.textContent = '🖼️ ภาพกำลังมา'; }; im.appendChild(i);
+      const t = document.createElement('b'); t.textContent = it.name;
+      const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
+      const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;
+      const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
+      c.append(im, t, d, sp, tag); grid.appendChild(c);
+    });
+  }
+  $('catBtn').addEventListener('click', () => { renderCatalog(); $('catalogBox').hidden = false; });
+  $('catClose').addEventListener('click', () => { $('catalogBox').hidden = true; });
+  $('catalogBox').addEventListener('click', (e) => { if (e.target === $('catalogBox')) $('catalogBox').hidden = true; });
+
   // รูปโปรไฟล์ไลน์ของผู้เล่น แทนรูปกุ้งบนหัวหน้าตั้งค่า (ไม่มีรูป/ยังไม่ล็อกอิน = คงรูปกุ้งไว้)
   (async function () {
     try {

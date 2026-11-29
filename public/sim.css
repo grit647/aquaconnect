@@ -166,5 +166,19 @@ body {
 .row-mid { display: flex; gap: 6px; }
 .btn.danger { color: var(--danger); border-color: var(--danger); }
 .btn.danger:not(.ghost) { background: var(--panel2); }
+.cat-card { width: min(920px, 98%); height: 96%; display: flex; flex-direction: column; }
+.cat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cat-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0; }
+.cat-tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-family: inherit; cursor: pointer; }
+.cat-tabs button.on { color: var(--neon); border-color: var(--neon); }
+.cat-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5em, 1fr)); gap: 8px; align-content: start; padding: 2px; }
+.cat-item { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+.cat-item .ci-img { height: 7.5em; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #243a66, #101a33); border-radius: 8px; overflow: hidden; color: var(--muted); font-size: .9em; text-align: center; }
+.cat-item .ci-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cat-item b { color: var(--text); }
+.cat-item .ci-d { color: var(--muted); font-size: .85em; }
+.cat-item .ci-s { font-size: .82em; color: #cfd7f5; }
+.cat-item .ci-tag { align-self: flex-start; font-size: .75em; border-radius: 999px; padding: 0 8px; border: 1px solid var(--ok); color: var(--ok); }
+.cat-item .ci-tag.soon { border-color: var(--warn); color: var(--warn); }
 .row { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
 .toast { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--neon); color: var(--text); border-radius: 12px; padding: 7px 14px; z-index: 60; max-width: 80%; text-align: center; }
