@@ -773,13 +773,14 @@
       if (e.type === 'feeder') {   // ตัวบอกสถานะ: ปิด = ไฟเทา • เปิดรอหว่านตามเวลา = ฟันเฟืองหมุน • กำลังหว่าน = ไฟเขียวกระพริบ
         const iy = gy + v[1] * v[2] + 2.0, lOff = new THREE.Sprite(lampMat(false)), lOn = new THREE.Sprite(lampMat(true)), gr = new THREE.Sprite(gearMat());
         [lOff, lOn].forEach((q) => { q.scale.set(1.6, 1.6, 1); q.position.set(e.x, iy, e.z); q.renderOrder = 30; wg.add(q); }); gr.scale.set(1.8, 1.8, 1); gr.position.set(e.x, iy, e.z); gr.renderOrder = 30; wg.add(gr);
-        S.feedInd.push({ e, lOff, lOn, gr });
+        const cc = document.createElement('canvas'); cc.width = 160; cc.height = 44; const ctx2 = new THREE.CanvasTexture(cc), cd = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctx2, depthTest: false, transparent: true })); cd.center.set(0, 0.5); cd.scale.set(4.0, 1.1, 1); cd.position.set(e.x, iy, e.z); cd.renderOrder = 31; wg.add(cd);
+        S.feedInd.push({ e, lOff, lOn, gr, cd, cc, ctx2, last: '' });
       }
       if (e.type === 'feeder') {   // แถบอาหารเหลือในถัง (อัปเดตสด)
         const c2 = document.createElement('canvas'); c2.width = 180; c2.height = 50; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z); sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
       }
       if (e.type === 'feeder') {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
-        const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: !!e.on }; S.selObjs.push(rg); wg.add(rg);
+        const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: false }; S.selObjs.push(rg); wg.add(rg);
         if (e.on) { const fs = makeFeedCast(e, gy + v[1] * v[2] * 0.7, Math.max(gy, yw) + 0.25, rr); S.feeds.push(fs); wg.add(fs.pts); }
       }
       const hh = v[1] * v[2], pr = Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + hh / 2, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
@@ -911,6 +912,11 @@
     (S.feedInd || []).forEach((q) => {
       const e = q.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
       q.lOff.visible = !e.on; q.gr.visible = !!e.on && !casting; q.lOn.visible = casting && (Math.floor(ptime * 4) % 2 === 0);
+      q.cd.visible = !!e.on && !casting;
+      if (q.cd.visible) {   // เวลาที่เหลือก่อนรอบหว่านถัดไป (นับถอยหลังตามเวลาเกม)
+        const left = Math.max(0, Math.ceil(cyc - ((e.ph || 0) % cyc))), txt = left >= 60 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' น.' : left + ' วิ';
+        if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.85)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
+      }
     });
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width, H = b.c.height, fr = Math.min(1, lv / 75);
