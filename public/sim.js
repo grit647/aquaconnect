@@ -83,6 +83,7 @@
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (b.dataset.act === 'pump') { if (state.pond === 'canal') { toast('คลองเป็นแหล่งน้ำธรรมชาติ — เลือก ② บ่อพัก หรือ ③ บ่อเลี้ยง แล้วกดสูบน้ำ'); return; } openPump(state.pond); return; }
     if (b.dataset.act === 'feed') { renderFeedBox(); $('feedBox').hidden = false; return; }
+    if (b.dataset.act === 'testwater') { openTwBox(); return; }
     if (b.dataset.act === 'tray') { openTrayBox(); return; }
     if (b.dataset.act === 'lime') { renderChemBox(); $('chemBox').hidden = false; return; }
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
@@ -363,26 +364,31 @@
     for (let i = 0; i < 50; i++) { const pH = (lo + hi) / 2, H = Math.pow(10, -pH), d = H * H + c.K1 * H + c.K1 * c.K2, a1 = c.K1 * H / d, a2 = c.K1 * c.K2 / d, f = Ct * (a1 + 2 * a2) + c.Kw / H - H - A; if (f > 0) hi = pH; else lo = pH; }
     return (lo + hi) / 2;
   }
+  // มาตรฐานค่าน้ำเริ่มต้นตามความเค็ม (ตารางของเจ้าของ แท็บ DATA — ใช้เบื้องหลัง ไม่โชว์ตารางให้ผู้เล่น): [ความเค็มสูงสุดของช่วง, ด่าง, Ca, Mg, K (มก./ล.)]
+  const WQ_STD = [[2, 100, 80, 30, 30], [8, 120, 120, 150, 40], [12, 130, 200, 300, 50], [15, 150, 250, 450, 60], [20, 160, 350, 600, 70], [25, 170, 400, 700, 80], [35, 180, 400, 800, 90], [45, 180, 450, 900, 100]];
+  function wqStd(sal) { const s = Math.max(0, Math.min(45, Math.round(Number(sal) || 0))); let r = WQ_STD[WQ_STD.length - 1]; for (let i = 0; i < WQ_STD.length; i++) if (s <= WQ_STD[i][0]) { r = WQ_STD[i]; break; } return { alk: r[1], ca: r[2], mg: r[3], k: r[4] }; }
   function wqInit(c) {
-    if (c.wq) return; const sal = Number(c.salinity) || 0, A = (80 + 1.2 * sal) / 50000, k = wqK(sal), H = 1e-8, d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d;
-    // ค่าเริ่มต้นประมาณจากความเค็ม (ยังไม่ใช่ข้อมูลน้ำจริงของพื้นที่): Ca≈30+11·sal, Mg≈10+36·sal มก./ล., ด่าง≈80+1.2·sal มก./ล. CaCO₃, pH เริ่ม 8.0
-    c.wq = { ca: (30 + 11 * sal) / 40078, mg: (10 + 36 * sal) / 24305, alk: A, ct: A / (a1 + 2 * a2), sal, temp: 29 };
+    if (c.wq) return; const sal = Number(c.salinity) || 0, std = wqStd(sal), A = std.alk / 50000, k = wqK(sal), H = 1e-8, d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d;
+    // ค่าเริ่มต้นตามตารางมาตรฐานความเค็มของเจ้าของ (WQ_STD) pH เริ่ม 8.0
+    c.wq = { ca: std.ca / 40078, mg: std.mg / 24305, alk: A, ct: A / (a1 + 2 * a2), sal, temp: 29, k: std.k };
   }
   function relInit(c) { if (!c.rel) c.rel = { chem: { x: -18, z: 4 }, mic: { x: -18, z: 11 } }; }
   // ===== ระบบชีวภาพ + สภาพอากาศจริง (แกนจำลองอยู่ใน /bio.js — ทดสอบด้วย node server/bioTest.js) =====
   const BIO_CELL_PER_MGC = 5e6;   // 1 มก.C/ล. ≈ 5×10⁶ เซลล์แบคทีเรีย/มล. (เซลล์ ~0.2 พิโคกรัม C)
   (() => { const sel = document.getElementById('fProvince'); if (sel && window.Bio) { const cur = sel.value || 'สมุทรสาคร'; sel.textContent = ''; Bio.PROV.map((p) => p[0]).sort((a, b) => a.localeCompare(b, 'th')).forEach((n) => { const o = document.createElement('option'); o.textContent = n; sel.appendChild(o); }); sel.value = cur; } })();
   function bioRnd(c) { c.bseed = (Math.imul(c.bseed || 12345, 1664525) + 1013904223) >>> 0; return c.bseed / 4294967296; }
-  function srcWq(c, sal) {   // เคมีน้ำธรรมชาติแบบสุ่ม (คลอง/บ่อพัก): ด่าง 60–140 มก./ล., pH 7.6–8.3, Ca/Mg ตามความเค็ม ±20%
+  function srcWq(c, sal, exact) {   // เคมีน้ำธรรมชาติแบบสุ่ม (คลอง/บ่อพัก): ด่าง 60–140 มก./ล., pH 7.6–8.3, Ca/Mg ตามความเค็ม ±20%
     const A = (60 + 80 * bioRnd(c)) / 50000, pH = 7.6 + 0.7 * bioRnd(c), k = wqK(sal), H = Math.pow(10, -pH), d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d;
-    return { ca: (30 + 11 * sal) * (0.8 + 0.4 * bioRnd(c)) / 40078, mg: (10 + 36 * sal) * (0.8 + 0.4 * bioRnd(c)) / 24305, alk: A, ct: A / (a1 + 2 * a2), sal: sal * (0.9 + 0.2 * bioRnd(c)), mic: {} };
+    const std = wqStd(sal), j = () => (exact ? 1 : 0.8 + 0.4 * bioRnd(c));   // บ่อพักตอนเริ่ม = ค่ามาตรฐานตรงๆ • คลอง = ค่ามาตรฐาน ±20%
+    const Aa = exact ? std.alk / 50000 : A, pHa = exact ? 8.0 : pH, Ha = Math.pow(10, -pHa), da = Ha * Ha + k.K1 * Ha + k.K1 * k.K2, a1b = k.K1 * Ha / da, a2b = k.K1 * k.K2 / da;
+    return { ca: std.ca * j() / 40078, mg: std.mg * j() / 24305, alk: Aa, ct: Aa / (a1b + 2 * a2b), sal: exact ? sal : sal * (0.9 + 0.2 * bioRnd(c)), k: std.k * (exact ? 1 : 0.9 + 0.2 * bioRnd(c)), mic: {} };
   }
   function bioInit(c) {
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
-    c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal);
+    c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
-  function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal'].forEach((k) => { dst[k] += (src[k] - dst[k]) * w; }); }
+  function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
   function bioFlow(sk, dk, vol) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
     const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
@@ -587,7 +593,7 @@
     }
     histSample(c, hrs);
   }
-  function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: w.ca + pm.ca, mg: w.mg + pm.mg, alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal }; }
+  function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: w.ca + pm.ca, mg: w.mg + pm.mg, alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal, k: w.k } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal, k: w.k }; }
   window.__wqPH = (A, Ct, sal) => wqPH(A, Ct, sal);
   function tankInit(c) { relInit(c); if (!c.tank) c.tank = { vol: 0, solids: {}, dis: {}, amt: { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }, pump: false, valve: false, rate: 60 }; }
   function tankSol() { const t = state.cfg.tank, v = t.vol; if (v < 1) return null; const a = t.amt, sal = a.tds / v; return { ph: wqPH(a.alk / v, a.ct / v, sal), alk: a.alk / v * 50000, ca: a.ca / v * 40078, mg: a.mg / v * 24305, sal }; }
@@ -694,6 +700,21 @@
   $('tkX').addEventListener('click', () => { $('tankCard').hidden = true; });
   $('chemClose').addEventListener('click', () => { $('chemBox').hidden = true; });
   setInterval(fillTankUI, 500);
+  // ===== ตรวจน้ำ: เลือกคลอง/บ่อพัก/บ่อเลี้ยง → ค่าน้ำทั้งหมด + โพแทสเซียม (แสดงเฉพาะที่นี่ ไม่มีแนวโน้มขึ้น/ลง; แบบจำลองยังไม่เปลี่ยนค่า K) =====
+  let twSel = 'reservoir';
+  function openTwBox() { if (!state.cfg) { toast('เริ่มเกมก่อนนะครับ'); return; } $('twBox').hidden = false; renderTwBox(); }
+  function renderTwBox() {
+    const c = state.cfg, body = $('twBody'); body.textContent = ''; if (!c) return;
+    const tabs = document.createElement('div'); tabs.className = 'tray-list'; ['canal', 'reservoir', 'culture'].forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (k === twSel ? ' on' : ''); b.textContent = PONDS[k]; b.addEventListener('click', () => { twSel = k; renderTwBox(); }); tabs.appendChild(b); }); body.appendChild(tabs);
+    const snap = paramSnapshot(twSel), box = document.createElement('div'); box.className = 'tray-det'; body.appendChild(box);
+    if (!snap) { box.textContent = twSel === 'canal' ? 'ยังไม่มีข้อมูลอากาศ — รอสักครู่' : 'ยังไม่มีน้ำในบ่อนี้'; return; }
+    const w = twSel === 'culture' ? wqBulk() : twSel === 'reservoir' ? c.rwq : c.cwq, kv = w.k != null ? w.k : wqStd(w.sal).k;
+    PARAMS.forEach((p) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;justify-content:space-between;padding:2px 6px'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = p.label; b.textContent = snap[p.key].toFixed(PDEC[p.key]) + (p.unit ? ' ' + p.unit : ''); d.appendChild(a); d.appendChild(b); box.appendChild(d); });
+    const d = document.createElement('div'); d.style.cssText = 'display:flex;justify-content:space-between;padding:2px 6px'; const a = document.createElement('span'), b = document.createElement('b'); a.textContent = 'โพแทสเซียม (K)'; b.textContent = Math.round(kv) + ' มก./ล.'; d.appendChild(a); d.appendChild(b); box.appendChild(d);
+  }
+  $('twClose').addEventListener('click', () => { $('twBox').hidden = true; });
+  $('twBox').addEventListener('click', (ev) => { if (ev.target === $('twBox')) $('twBox').hidden = true; });
+  setInterval(() => { if (!$('twBox').hidden && state.cfg) renderTwBox(); }, 3000);
   function pondPH() {   // pH ของทั้งบ่อ = เฉลี่ยของ pH เฉพาะจุดทุกเซลล์ (ถ้ายังมีก้อนสารที่ไม่กระจายทั่ว pH จะค่อยๆ เปลี่ยนตามการผสม) — คำนวณทุก ~1.5 วินาที
     const w = state.cfg.wq, now = performance.now(); if (now - (pondPH._t || 0) > 1500) { pondPH._t = now; pondPH._v = window.__p3PHMean ? window.__p3PHMean() : null; }
     return pondPH._v != null ? pondPH._v : wqPH(w.alk, w.ct, w.sal);
