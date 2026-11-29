@@ -231,3 +231,9 @@ body {
 .bio-wrap { bottom: 70px; }
 .p3-note { bottom: 70px; }
 .side-title { margin: 0 0 6px; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: normal; }
+
+/* ปุ่ม/สถานะบนฉากหลัก ลอยทับฉาก 3 มิติด้วย (ไม่ถูกบัง) */
+.edge, .edge-group, .tchips, .stage-badge, .credit, .bio-wrap, .left, .right { z-index: 47; }
+.p3-bar { top: 122px; left: 8px; right: auto; flex-direction: column; align-items: flex-start; }
+.p3-bar .btn { padding: 6px 12px; }
+.p3-note { bottom: 112px; left: 8px; max-width: 60%; z-index: 4; }
