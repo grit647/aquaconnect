@@ -584,7 +584,7 @@
   }
   function makeDischarge(x, y, z, hx, hz, yf, e) {   // น้ำ+เลนพุ่งออกปลายท่อ ตกลงน้ำ — สีตามน้ำที่ดูดออกจริง
     const N = 240, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: 0x7ab4bb, size: 0.95, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 }), pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+    const mat = new THREE.PointsMaterial({ color: 0x7ab4bb, size: 1.25, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 }), pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 25;
     const sp = { pts, pos, vel, age, N, x, y, z, hx, hz, yf, e, mat };
     sp.reset = (i, delay) => { const sd = 3.2 + Math.random() * 1.6, side = (Math.random() - 0.5) * 0.5; pos[i * 3] = x + (Math.random() - 0.5) * 0.25; pos[i * 3 + 1] = y + (Math.random() - 0.5) * 0.25; pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.25; vel[i * 3] = hx * sd - hz * side; vel[i * 3 + 1] = 0.6 + Math.random() * 1.2; vel[i * 3 + 2] = hz * sd + hx * side; age[i] = -delay; };
     for (let i = 0; i < N; i++) sp.reset(i, Math.random() * 1.2);
@@ -976,8 +976,8 @@
       };
       if (e.type === 'sludgepump') {   // ท่อฝังดิน: แสดงแค่ปลายท่อที่ขอบแหล่งน้ำปลายทาง + น้ำ/เลนพุ่งออกตอนดูด (สีตามน้ำที่ดูดออกจริง)
         let hx = gm.pd.x - e.x, hz = gm.pd.z - e.z; const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; const my = gm.pd.y + 0.9;
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3.2, 14), new THREE.MeshBasicMaterial({ color: 0x59606c })); pipe.rotation.z = Math.PI / 2; pipe.rotation.y = -Math.atan2(hz, hx); pipe.position.set(gm.pd.x - hx * 1.4, my, gm.pd.z - hz * 1.4); wg.add(pipe);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.09, 8, 16), new THREE.MeshBasicMaterial({ color: 0x2a2f38 })); ring.rotation.y = Math.PI / 2 - Math.atan2(hz, hx); ring.position.set(gm.pd.x + hx * 0.1, my, gm.pd.z + hz * 0.1); wg.add(ring);
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 4.2, 14), new THREE.MeshBasicMaterial({ color: 0x8793a6 })); pipe.rotation.z = Math.PI / 2; pipe.rotation.y = -Math.atan2(hz, hx); pipe.position.set(gm.pd.x - hx * 1.9, my, gm.pd.z - hz * 1.9); wg.add(pipe);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.12, 8, 16), new THREE.MeshBasicMaterial({ color: 0x2a2f38 })); ring.rotation.y = Math.PI / 2 - Math.atan2(hz, hx); ring.position.set(gm.pd.x + hx * 0.1, my, gm.pd.z + hz * 0.1); wg.add(ring);
         window.__p3Mouth = { x: gm.pd.x, z: gm.pd.z, y: gm.pd.y };
         if (e.on && !(e.link && e.link.ok === false)) { const dp = makeDischarge(gm.pd.x + hx * 0.4, my, gm.pd.z + hz * 0.4, hx, hz, gm.pd.y - 0.1, e); S.sprays.push(dp); wg.add(dp.pts); }
         return;

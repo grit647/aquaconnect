@@ -203,7 +203,7 @@
     const c = state.cfg;
     if (!c) { ['resLv', 'resCap', 'culLv', 'culCap'].forEach((id) => setBar(id, 0, 1, id.indexOf('Lv') > 0 ? 'ระดับน้ำ –' : 'ความจุ –')); return; }
     const one = (pfx, area, lv) => {
-      setBar(pfx + 'Lv', lv, 3, 'ระดับน้ำ ' + lv.toFixed(1) + ' / 3.0 ม.');
+      setBar(pfx + 'Lv', lv, 3, 'ระดับน้ำ ' + lv.toFixed(pfx === 'cul' ? 3 : 1) + ' / 3.0 ม.');
       setBar(pfx + 'Cap', area * lv, area * 3, 'ความจุ ' + fmt(Math.round(area * lv)) + ' / ' + fmt(area * 3) + ' ลบ.ม.');
     };
     one('res', c.reservoir.rai * 1600, c.reservoir.level);
@@ -736,7 +736,7 @@
     const c = clockText(); $('chipTime').textContent = c.hhmm; $('chipDay').textContent = 'ก่อนปล่อยกุ้ง' + (c.day ? ' (+' + c.day + ' วัน)' : '');
     updateBars(); updateParams();
     const rl = state.cfg.reservoir.level;
-    $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(2) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
+    $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
     if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
