@@ -78,7 +78,13 @@
             <button type="button" data-bio="benthos">🐚 สัตว์หน้าดิน</button>
             <button type="button" data-bio="bacteria">🧫 แบคทีเรีย</button>
           </div>
-          <div class="bio-row2"><button class="btn ghost small" id="catBtn" title="คลังอุปกรณ์" type="button">🧰 คลัง</button><button class="bio-btn" id="bioBtn" type="button">🦠 สิ่งมีชีวิตในน้ำ</button></div>
+          <div class="bio-menu" id="flowMenu" hidden>
+            <button type="button" data-fm="aer">🌀 เครื่องตีน้ำ</button>
+            <button type="button" data-fm="surf">🌊 ภาพรวม · ผิวน้ำ</button>
+            <button type="button" data-fm="bot">🟠 ภาพรวม · พื้นบ่อ</button>
+            <button type="button" data-fm="off">✕ ปิดกระแสน้ำ</button>
+          </div>
+          <div class="bio-row2"><button class="btn ghost small" id="p3Flow" type="button" title="ดูกระแสน้ำในบ่อ">🌊 กระแสน้ำ</button><button class="btn ghost small" id="catBtn" title="คลังอุปกรณ์" type="button">🧰 คลัง</button><button class="bio-btn" id="bioBtn" type="button">🦠 สิ่งมีชีวิตในน้ำ</button></div>
         </div>
         <div class="scene-note">แตะบ่อเพื่อดูค่าของบ่อนั้น • แตะ "③ บ่อเลี้ยง" ดูสภาพบ่อ 3 มิติ • แตะรูปฟันเฟือง ⚙ เพื่อสูบน้ำ</div>
       </div>
@@ -277,9 +283,6 @@
     <button class="btn small ghost" id="p3Back" type="button">← กลับหน้าเดิม</button>
     <button class="btn small ghost" data-p3="top" type="button">🔭 มองรอบบ่อ</button>
     <button class="btn small ghost" data-p3="farm" type="button">🗺️ ทั้งฟาร์ม</button>
-    <button class="btn small ghost" id="p3Flow" type="button" title="เปิดดูกระแสน้ำในบ่อ ทิศทางที่เครื่องตีน้ำ/โบลเวอร์ดัน และแผนที่เลนสะสมที่ก้นบ่อ">🌊 กระแสน้ำ</button>
-    <div id="p3FlowSub" class="p3sub" hidden><button class="btn small ghost on" data-fm="aer" type="button">🌀 เครื่องตีน้ำ</button><button class="btn small ghost" data-fm="all" type="button">🗺️ ภาพรวมกระแส</button></div>
-    <span id="p3FlowLeg" class="p3leg" hidden><i style="background:#7fe3ff"></i>ผิวน้ำ <i style="background:#ffa04a"></i>ก้นบ่อ</span>
     <button class="btn small ghost" id="p3Pan" type="button" title="เปิดแล้วลากนิ้วเพื่อเลื่อนภาพ (หรือใช้สองนิ้วลาก / คลิกขวาลาก)">✋ เลื่อนภาพ</button>
     <button class="btn small ghost" data-p3="explore" type="button">🤿 สำรวจพื้นบ่อ</button>
   </div>

@@ -94,11 +94,12 @@
   window.__p3Az = () => orb.az;
   window.__p3FlowMode = '';
   (() => {
-    const main = document.getElementById('p3Flow'), sub = document.getElementById('p3FlowSub'), leg = document.getElementById('p3FlowLeg'); if (!main) return;
-    const bs = Array.prototype.slice.call(sub.querySelectorAll('[data-fm]'));
-    const apply = (m) => { window.__p3FlowMode = m; main.classList.toggle('on', !!m); sub.hidden = !m; leg.hidden = m !== 'all'; bs.forEach((b) => b.classList.toggle('on', b.dataset.fm === m)); if (open && S) buildWater(getCfg()); };
-    main.addEventListener('click', () => apply(window.__p3FlowMode ? '' : 'aer'));
-    bs.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
+    const main = document.getElementById('p3Flow'), menu = document.getElementById('flowMenu'); if (!main || !menu) return;
+    const items = Array.prototype.slice.call(menu.querySelectorAll('[data-fm]'));
+    const apply = (m) => { window.__p3FlowMode = m === 'off' ? '' : m; main.classList.toggle('on', !!window.__p3FlowMode); items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
+    main.addEventListener('click', () => { document.getElementById('bioMenu').hidden = true; menu.hidden = !menu.hidden; });
+    items.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
+    document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.bio-wrap')) menu.hidden = true; }, true);
   })();
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   const _lampTex = {}; let _gearTex = null;
@@ -323,7 +324,9 @@
     if (!cfg.flowOn) return;
     const v = { tr: [], ov: [] };
     v.ov.push(fsOverlay(wg, yw, 'sludge'));
-    if (cfg.flowMode === 'all') { v.tr.push(fsTracers(wg, yw, 170, false)); v.tr.push(fsTracers(wg, yw, 110, true)); } else { v.ov.push(fsOverlay(wg, yw, 'reach')); v.tr.push(fsTracers(wg, yw, 150, false)); }
+    if (cfg.flowMode === 'surf') v.tr.push(fsTracers(wg, yw, 200, false));
+    else if (cfg.flowMode === 'bot') v.tr.push(fsTracers(wg, yw, 200, true));
+    else { v.ov.push(fsOverlay(wg, yw, 'reach')); v.tr.push(fsTracers(wg, yw, 150, false)); }
     F.view = v; fsWeights(); v.ov.forEach((o) => o.update());
   }
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
@@ -865,13 +868,13 @@
 
   function openPond() {
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
-    $('pond3d').hidden = false; open = true; setBack(true);
+    $('pond3d').hidden = false; open = true; setBack(true); { const fb = document.getElementById('p3Flow'); if (fb) fb.classList.add('vis'); }
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
     resize(); setMode(btnKey); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
-  function closePond() { setBack(false); clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
+  function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
   // ----- ปุ่ม/การควบคุม -----
   Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => { if (!S) return; if (b.dataset.p3 === btnKey) orb.preset = null; setMode(b.dataset.p3); }));

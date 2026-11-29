@@ -668,6 +668,9 @@
   $('bioClose').addEventListener('click', () => { $('bioBox').hidden = true; });
   $('bioBox').addEventListener('click', (e) => { if (e.target === $('bioBox')) $('bioBox').hidden = true; });
   document.addEventListener('click', (e) => { if (!$('bioMenu').hidden && !e.target.closest('.bio-wrap')) $('bioMenu').hidden = true; });
+  // แตะพื้นที่นอกการ์ดของ popup ทุกอัน = ปิด เหมือนกดปุ่มปิด (ยกเว้นหน้าเริ่มเกม/ถามเล่นต่อ ที่ต้องเลือกเอง)
+  [['logBox', 'logClose'], ['bioBox', 'bioClose'], ['catalogBox', 'catClose'], ['pumpBox', 'pumpClose'], ['musicBox', 'musicClose'], ['confirmBox', 'cfNo']].forEach(([m, c]) => { const el = $(m), bt = $(c); if (el && bt) el.addEventListener('click', (e) => { if (e.target === el) bt.click(); }); });
+  if ($('picker')) $('picker').addEventListener('click', (e) => { if (e.target === $('picker')) $('picker').hidden = true; });
 
   // รูปโปรไฟล์ไลน์ของผู้เล่น แทนรูปกุ้งบนหัวหน้าตั้งค่า (ไม่มีรูป/ยังไม่ล็อกอิน = คงรูปกุ้งไว้)
   (async function () {

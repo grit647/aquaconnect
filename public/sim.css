@@ -326,3 +326,8 @@ body {
 
 /* หน้าเริ่มเกม (ตั้งค่าฟาร์ม): ซ่อนปุ่ม/สถานะของหน้าเล่นเกมทั้งหมด เหลือแค่การ์ดตั้งค่าเหมือนเดิม */
 .in-setup .top, .in-setup .edge, .in-setup .edge-group, .in-setup .edge-lgroup, .in-setup .tchips, .in-setup .stage-badge, .in-setup .credit, .in-setup .bio-wrap { display: none !important; }
+
+/* ปุ่มกระแสน้ำ: แสดงเฉพาะตอนเปิดหน้า 3 มิติ */
+#p3Flow:not(.vis) { display: none; }
+#p3Flow.on { border-color: var(--neon); color: var(--neon); }
+.bio-menu button.on { border-color: var(--neon); color: var(--neon); }
