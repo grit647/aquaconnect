@@ -343,8 +343,9 @@
   function feederInfo(e) {
     const s = feedSz(), flow = feederFlow(e, s), cyc = e.cast + e.rest, g = flow * e.cast, land = e.land == null ? 1 : e.land, area = Math.PI * e.rad * e.rad;
     $('efHoleV').textContent = e.hole; $('efRadV').textContent = e.rad; $('efDia').textContent = '(กว้าง ' + (e.rad * 2) + ' ม.)'; $('efCastV').textContent = e.cast;
+    const fi = window.__p3FeedInfo ? window.__p3FeedInfo(e) : null, sink = fi ? ' • เม็ดจมด้วยความเร็วปลายทาง ~' + (fi.vt * 100).toFixed(1) + ' ซม./วินาที ถึงพื้นใน ~' + fi.sinkT.toFixed(0) + ' วินาที กระแสพาไปเฉลี่ย ~' + fi.drift.toFixed(1) + ' ม. (ดูจุดตกที่ปุ่ม 🌊 กระแสน้ำ → 🍤 จุดอาหารตกพื้น)' : '';
     if (flow <= 0) { $('efInfo').textContent = '⚠️ รูปล่อย ' + e.hole + ' มม. เล็กเกินไปสำหรับเม็ดเบอร์ ' + s.k + ' (' + s.d + ' มม.) — อาหารสะพานติด ไม่ไหล ต้องเปิดรูอย่างน้อย ~' + Math.ceil(6 * s.d) + ' มม.'; return; }
-    $('efInfo').textContent = 'เบอร์ ' + s.k + ' • ไหล ~' + flow.toFixed(1) + ' ก./วินาที → รอบละ ~' + Math.round(g).toLocaleString('th-TH') + ' ก. (~' + Math.round(g * s.ppg).toLocaleString('th-TH') + ' เม็ด, ~' + (g * s.ppg / area).toFixed(0) + ' เม็ด/ตร.ม. ในวงหว่าน) • ทุก ' + (cyc >= 120 ? (cyc / 60).toFixed(1) + ' นาที' : cyc + ' วินาที') + ' → ถ้าเดินทั้งวัน ~' + (flow * e.cast / cyc * 86.4).toFixed(1) + ' กก./วัน • ตกลงน้ำ ' + Math.round(land * 100) + '% ของวงหว่าน (ที่เหลือตกบนคัน)';
+    $('efInfo').textContent = 'เบอร์ ' + s.k + ' • ไหล ~' + flow.toFixed(1) + ' ก./วินาที → รอบละ ~' + Math.round(g).toLocaleString('th-TH') + ' ก. (~' + Math.round(g * s.ppg).toLocaleString('th-TH') + ' เม็ด, ~' + (g * s.ppg / area).toFixed(0) + ' เม็ด/ตร.ม. ในวงหว่าน) • ทุก ' + (cyc >= 120 ? (cyc / 60).toFixed(1) + ' นาที' : cyc + ' วินาที') + ' → ถ้าเดินทั้งวัน ~' + (flow * e.cast / cyc * 86.4).toFixed(1) + ' กก./วัน • ตกลงน้ำ ' + Math.round(land * 100) + '% ของวงหว่าน (ที่เหลือตกบนคัน)' + sink;
   }
   function feederUI(e) {
     feederDefaults(e); e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : (e.land == null ? 1 : e.land);
@@ -454,7 +455,7 @@
           if (flow <= 0) { stop('รูปล่อยอาหารเล็กเกินไปสำหรับเม็ดเบอร์ ' + sz.k + ' (อาหารสะพานติด)'); return; }
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
           let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
-          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
+          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
           if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
         }
         if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
@@ -480,7 +481,7 @@
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(2) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
