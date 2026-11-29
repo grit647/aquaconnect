@@ -38,6 +38,7 @@
     farm: 'ทั้งฟาร์ม — เห็นคลอง บ่อพักน้ำ บ่อเลี้ยง บ่อน้ำทิ้ง และถนน • ลากหมุน/เอียง บีบนิ้วซูม • ตอนสูบ/ระบายน้ำจะเห็นน้ำวิ่งตามท่อ',
     explore: 'สำรวจพื้นบ่อ — ลากนิ้วเพื่อมอง • แตะค้างบนภาพเพื่อเดินไปข้างหน้า',
   };
+  const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
   let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0;
   const keys = { f: 0, s: 0 };
@@ -581,6 +582,8 @@
     const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xc7ced3 }))); bell.position.set(0, dy + 0.5, 0); S.prim.add(bell);
 
     // แท่นให้อาหาร + สะพานทางเดินฝั่งขวา
+    const _sp = S.prim; if (!SHOW_FIXED) S.prim = new THREE.Group();
+    const FIXD = SHOW_FIXED ? S.decals : new THREE.Group();
     const px = 0.33 * L, platY = 0.6;
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.18, 20), mkMat(new THREE.MeshLambertMaterial({ color: 0xb9c0c6 }))); plat.position.set(px, platY, 0); S.prim.add(plat);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.5, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x8f989f }))); hub.position.set(px, platY + 0.3, 0); S.prim.add(hub);
@@ -591,34 +594,36 @@
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, h, 6), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); leg.position.set(lx, floorY(lx, lz) + h / 2, lz); S.prim.add(leg);
     });
 
+    S.prim = _sp;
     // ถังกลมสีฟ้าริมซ้าย + ท่อสั้นต่อลงบ่อ
     const tx = -dxAt(RAMP + 1.2);
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); S.primTall.add(tank);
     const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.primTall.add(lid);
-    S.primTall.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
+    if (SHOW_FIXED) S.primTall.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
     // ท่อส่งน้ำจากบ่อพักน้ำ (ซ้าย) พาดข้ามคันมาเทลงบ่อเลี้ยงที่มุมซ้ายบน — มีแถบน้ำวิ่งตามท่อตอนสูบ
+    const fxg = SHOW_FIXED ? group : new THREE.Group();
     const dFar = RAMP + TOP + OUT + 6, E = new THREE.Vector3(-A() * 0.78, 0.9, -B() * 0.78);
-    group.add(flowPipe(new THREE.Vector3(F.res.cx + F.res.a - 6, 1.3, E.z), E, 0.3, 'transfer'));
-    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); group.add(mouth);
+    fxg.add(flowPipe(new THREE.Vector3(F.res.cx + F.res.a - 6, 1.3, E.z), E, 0.3, 'transfer'));
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.4, 14), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth.position.copy(E); mouth.lookAt(E.x + 1, E.y - 0.4, E.z + 1); mouth.rotateX(Math.PI / 2); fxg.add(mouth);
     { // ปั๊มส่งน้ำริมบ่อพัก
-      group.add(pumpSprite('eq-pump-electric.png', F.res.cx + F.res.a + 7, 0.4, E.z + 4, 5, 1.16)); }
+      fxg.add(pumpSprite('eq-pump-electric.png', F.res.cx + F.res.a + 7, 0.4, E.z + 4, 5, 1.16)); }
     { // ปั๊มดูดน้ำจากคลองเข้าบ่อพักน้ำ: ตั้งริมฝั่งคลองด้านใต้ แล้วท่อพาดข้ามคันเทลงบ่อพักน้ำ
       const ix = F.res.cx + 15; let pz = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ix); if (dd < bd) { bd = dd; pz = p.z; } }); }
       const bankZ = pz + F.cw / 2 + 4.5, endZ = -F.res.b + 8;
-      group.add(pumpSprite('eq-pump-engine.png', ix, 0.0, bankZ, 7, 0.92));
-      group.add(flowPipe(new THREE.Vector3(ix, 1.6, bankZ - 1), new THREE.Vector3(ix, 1.0, endZ), 0.34, 'intake'));
+      fxg.add(pumpSprite('eq-pump-engine.png', ix, 0.0, bankZ, 7, 0.92));
+      fxg.add(flowPipe(new THREE.Vector3(ix, 1.6, bankZ - 1), new THREE.Vector3(ix, 1.0, endZ), 0.34, 'intake'));
       S.intakeMouth = new THREE.Vector3(ix + 0.0, 1.0, endZ); }
     { // ท่อระบายน้ำทิ้งจากบ่อเลี้ยง (ฝั่งขวา) ไปบ่อน้ำทิ้ง
-      group.add(flowPipe(new THREE.Vector3(A() - 6, 0.75, 0), new THREE.Vector3(F.waste.cx - F.waste.a + 8, 0.75, F.waste.cz), 0.36, 'drain')); }
+      fxg.add(flowPipe(new THREE.Vector3(A() - 6, 0.75, 0), new THREE.Vector3(F.waste.cx - F.waste.a + 8, 0.75, F.waste.cz), 0.36, 'drain')); }
     S.pipeEnd = E;
     decal('eq-drain.png', 3.8, 3.8, 0, dy + 1.0, 0, 0, S.decals);
-    decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, S.decals);
+    decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, FIXD);
     { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
-      const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); S.decals.add(bm); }
+      const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); FIXD.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decalsTall);
     shadowDecal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx - 1.4, 0.47, -1.1, 0, S.decals, 0.32);
-    shadowDecal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px - 0.9, platY - 0.05, -0.7, 0, S.decals, 0.28);
+    shadowDecal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px - 0.9, platY - 0.05, -0.7, 0, FIXD, 0.28);
 
     // หน้าตัดดิน (โหมดภาพตัด)
     const X = W / 2, prof = []; for (let x = X; x >= -X - 0.01; x -= W / 200) prof.push([x, terrainY(x, 0)]);
@@ -723,7 +728,7 @@
     S.flowW = null;
     if (has) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.u.fill(0); FS.v.fill(0); }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
-    if (cfg.pumping && window.PondFX) {
+    if (SHOW_FIXED && cfg.pumping && window.PondFX) {
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
       addFx(PondFX.createInletFlow({ mouth: new THREE.Vector3(mx, E.y, mz), surfaceY: has ? yw : floorY(mx, mz), width: 0.5 }), wg);
     }
@@ -731,7 +736,7 @@
     if (cfg.resLevel > 0.02) wg.add(basinWater(F.res, cfg.resLevel));
     if (cfg.wasteLevel > 0.02) wg.add(basinWater(F.waste, cfg.wasteLevel));
     { const cm = new THREE.Mesh(ribbon(F.canalPts, F.cw + 3.2, -0.9, 20), newWaterMat()); wg.add(cm); }
-    if (cfg.pumpingRes && window.PondFX && S.intakeMouth) addFx(PondFX.createInletFlow({ mouth: S.intakeMouth.clone(), surfaceY: cfg.resLevel > 0.02 ? -MAXD + cfg.resLevel : -2.6, width: 0.6 }), wg);
+    if (SHOW_FIXED && cfg.pumpingRes && window.PondFX && S.intakeMouth) addFx(PondFX.createInletFlow({ mouth: S.intakeMouth.clone(), surfaceY: cfg.resLevel > 0.02 ? -MAXD + cfg.resLevel : -2.6, width: 0.6 }), wg);
     S.water = wg; S.group.add(wg); applyVisuals();
   }
 
