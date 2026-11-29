@@ -101,7 +101,7 @@
       wAttr[i * 4 + 3] = sh;
     }
     g.setAttribute('aW', new THREE.BufferAttribute(wAttr, 4)); g.computeVertexNormals();
-    const tF = cfg.pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud.jpg', 5), tS = tex('tex-dike-sand.jpg', 6), tG = tex('tex-ground-grass.jpg', 9);
+    const tF = cfg.pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud.jpg', 5), tS = tex('tex-dike-sand.jpg', 6), tG = tex('tex-ground-grass2.jpg', 9);
     const tmat = mkMat(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
     tmat.onBeforeCompile = (sh) => {
       sh.uniforms.tF = { value: tF }; sh.uniforms.tS = { value: tS }; sh.uniforms.tG = { value: tG }; sh.uniforms.rep = { value: new THREE.Vector3(1 / (cfg.pe ? 6 : 5), 1 / 6, 1 / 9) };
