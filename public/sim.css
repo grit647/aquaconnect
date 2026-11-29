@@ -222,3 +222,12 @@ body {
 .edge-group .btn.small { padding: 5px 12px; font-size: 1em; border-radius: 10px; background: rgba(19, 26, 48, .92); }
 .bio-row2 { display: flex; gap: 6px; align-items: center; }
 .bio-row2 .btn.small { padding: 8px 14px; font-size: 1.05em; border-radius: 999px; background: rgba(19, 26, 48, .92); }
+
+/* แถบควบคุมลอยทับฉากด้านล่าง (ฉากเต็มจอแบบเกมจริง) + ชื่อฟาร์มย้ายไปในเมนูจัดการ */
+#app { position: relative; }
+.top { position: absolute; left: 8px; right: 8px; bottom: 6px; z-index: 46; order: 0; background: rgba(13, 19, 38, .78); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 16px; padding: 5px 10px; }
+.grid { flex: 1 1 auto; padding: 0; }
+.credit { bottom: 70px; }
+.bio-wrap { bottom: 70px; }
+.p3-note { bottom: 70px; }
+.side-title { margin: 0 0 6px; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: normal; }

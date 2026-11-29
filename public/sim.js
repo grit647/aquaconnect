@@ -89,6 +89,9 @@
   qsa('.sp').forEach((b) => b.addEventListener('click', () => setSpeed(Number(b.dataset.sp))));
 
   // ----- เต็มจอ + ล็อกแนวนอน (ใช้ได้เฉพาะบางเบราว์เซอร์) -----
+  // เข้าเกมแล้วเต็มจออัตโนมัติ (ต้องเรียกจากการกดปุ่มของผู้เล่น เบราว์เซอร์ถึงยอม)
+  const autoFs = () => { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) { const r = document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } } catch (e) {} };
+  window.__autoFs = autoFs;
   $('fsBtn').addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
@@ -163,6 +166,7 @@
   }
 
   $('startBtn').addEventListener('click', () => {
+    window.__autoFs && window.__autoFs();
     const sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
     const i = stockInfo();
     if (!(i.v >= 50000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 50,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
@@ -360,6 +364,7 @@
     $('resumeInfo').textContent = 'ฟาร์ม "' + g.cfg.name + '" • บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ' • เวลาเกม ' + hh + (t >= 86400 ? ' (+' + Math.floor(t / 86400) + ' วัน)' : '') + ' • บ่อเลี้ยงน้ำ ' + (g.water || 0).toFixed(2) + ' ม. • บ่อพักน้ำ ' + g.cfg.reservoir.level.toFixed(2) + ' ม. • ต้นทุนสะสม ' + baht(money);
     $('resumeBox').hidden = false;
     $('resumeYes').onclick = () => {
+      window.__autoFs && window.__autoFs();
       applyForm(d.form || {});
       Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: 0 });
       paintGame(); $('resumeBox').hidden = true;
