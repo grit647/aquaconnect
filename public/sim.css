@@ -397,3 +397,8 @@ body {
 .boat-map .bm-a { left: 38px; bottom: 0; } .boat-map .bm-c { left: 38px; top: 0; } .boat-map .bm-b { right: 0; top: 22px; } .boat-map .bm-d { left: 0; top: 22px; }
 
 .br-tip { color: var(--muted); font-size: .76em; line-height: 1.35; margin-top: 3px; }
+/* ป้ายสถานะ + แถบน้ำ: ย้ายไปใต้ปุ่ม เวลา/บันทึก/ค่า-ต้นทุน มุมขวาบน (ไม่บังกลางจอ) */
+.stage-badge, .compact .stage-badge { top: 46px; left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); transform: none; padding: 3px 10px; text-align: right; max-width: 62vw; }
+.stage-badge b { font-size: 1.05em; }
+.stage-badge small { font-size: .78em; }
+.stage-bar { min-width: 150px; }
