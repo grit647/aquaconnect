@@ -483,11 +483,13 @@
 
   function openPond() {
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
-    $('pond3d').hidden = false; open = true;
+    $('pond3d').hidden = false; open = true; setBack(true);
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
     resize(); setMode(btnKey); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
-  function closePond() { clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
+  function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.textContent = on ? '← กลับหน้าเดิม' : '← กลับ'; }
+  document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
+  function closePond() { setBack(false); clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
   // ----- ปุ่ม/การควบคุม -----
   Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => S && setMode(b.dataset.p3)));

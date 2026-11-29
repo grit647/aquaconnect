@@ -92,6 +92,15 @@
   // เข้าเกมแล้วเต็มจออัตโนมัติ (ต้องเรียกจากการกดปุ่มของผู้เล่น เบราว์เซอร์ถึงยอม)
   const autoFs = () => { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) { const r = document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }).catch(() => {}); } } catch (e) {} };
   window.__autoFs = autoFs;
+  // จัดตำแหน่งปุ่มให้พอดีจอ: วัดความสูงแถบล่าง/ชิปด้านบน แล้วบีบเป็น compact เมื่อจอเตี้ย (มือถือ)
+  const fitUi = () => {
+    const st = $('stage'), top = document.querySelector('.top'), tc = document.querySelector('.tchips'), root = document.documentElement.style;
+    if (!st || !top) return;
+    st.classList.toggle('compact', st.clientHeight < 520 || st.clientWidth < 760);
+    root.setProperty('--barh', (top.offsetHeight + 10) + 'px');
+    if (tc) root.setProperty('--p3top', (tc.offsetTop + tc.offsetHeight + 8) + 'px');
+  };
+  window.addEventListener('resize', fitUi); setInterval(fitUi, 700); setTimeout(fitUi, 50);
   $('fsBtn').addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
