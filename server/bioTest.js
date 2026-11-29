@@ -119,6 +119,7 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   ok(/ใส/.test(clr.name), 'แพลงก์ตอนน้อย → น้ำใส'); ok(/เขียวสด/.test(gr.name) && gr.rgb[1] > gr.rgb[0], 'สาหร่ายเขียวเด่น → น้ำเขียวสด'); ok(/น้ำตาลทอง/.test(br.name) && br.rgb[0] > br.rgb[2], 'ไดอะตอมเด่น → น้ำตาลทอง'); ok(/ไซยาโน/.test(cy.name), 'ไซยาโนแบคทีเรียเด่น → เขียวเข้มแกมน้ำเงิน'); ok(/ไดโน/.test(dn.name) && dn.rgb[0] > dn.rgb[1], 'ไดโนแฟลเจลเลตเด่น → น้ำตาลแดง'); ok(/ตะกอนดิน/.test(clay.name), 'ตะกอนดินมาก → ขุ่นเหลืองน้ำตาล'); }
 
 async function net() {
+  { const r = Bio.newWater(5, { sal: 10 }); Bio.setSecchi(r, 50); const v = Bio.view(r, { T: 28, pH: 8, sal: 10, depth: 2 }); ok(Math.abs(v.secchi - 50) < 1, 'บ่อพักเริ่มต้นความขุ่นใส 50 ซม. (ได้ ' + v.secchi.toFixed(1) + ')'); console.log('   สีน้ำบ่อพัก: ' + JSON.stringify(Bio.waterColor(v, r))); }
   try { const d = await Bio.wxFetch('สมุทรสาคร'); ok(d.t.length >= 96 && d.t.length % 24 === 0, 'ดึงอากาศจริง Open-Meteo สำเร็จ (' + d.t.length + ' ชม.)'); const mx = Math.max.apply(null, d.t), mn = Math.min.apply(null, d.t); ok(mx < 45 && mn > 10, 'อุณหภูมิจริงอยู่ในช่วงสมเหตุผล (' + mn + '–' + mx + '°C)'); ok(Math.max.apply(null, d.sw) > 300, 'มีรังสีแสงแดดตอนกลางวัน'); }
   catch (e) { console.log('⚠️ ข้ามเทสต์เครือข่ายจริง: ' + e.message); }
   console.log('\n' + (fail ? '❌ ไม่ผ่าน ' + fail + ' ข้อ' : '✅ ผ่านทั้งหมด ' + pass + ' ข้อ')); process.exit(fail ? 1 : 0);

@@ -386,6 +386,7 @@
   function bioInit(c) {
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
+    Bio.setSecchi(c.rbio, 50);   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
     c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }

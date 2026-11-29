@@ -49,6 +49,12 @@
       ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
     };
   }
+  // ตั้งน้ำให้มีความขุ่นใสเริ่มต้น = cm ซม. (ใช้สูตรเดียวกับ view: secchi = 170/(0.8+0.7·Pt+0.3·det+0.04·turb)) โดยเลือกปริมาณแพลงก์ตอนรวม Pt ให้พอดี
+  // สัดส่วนชนิด (สีน้ำ): ไดอะตอมเด่น + สาหร่ายเขียว → น้ำสีเขียวอมน้ำตาลอ่อน (เหมาะบ่อพัก) ไซยาโนเล็กน้อย
+  function setSecchi(s, cm, mixr) {
+    mixr = mixr || { dia: 0.5, grn: 0.38, cya: 0.08, din: 0.04 }; s.det = 0.8; s.turb = 15;
+    const Pt = Math.max(0.05, (170 / cm - 0.8 - 0.3 * s.det - 0.04 * s.turb) / 0.7); s.phy = { dia: Pt * mixr.dia, grn: Pt * mixr.grn, cya: Pt * mixr.cya, din: Pt * mixr.din }; return s;
+  }
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
   // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
   function mix(dst, src, Vd, dv, area) {
@@ -199,6 +205,6 @@
   const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
   const waterTemp = (airT) => airT - 3;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3 °C
 
-  const Bio = { waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
+  const Bio = { waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;
 })(typeof window !== 'undefined' ? window : globalThis);
