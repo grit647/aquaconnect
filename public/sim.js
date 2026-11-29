@@ -556,12 +556,57 @@
   const feederFlow = (e, sz) => { const D0 = e.hole / 1000, d = sz.d / 1000; if (e.hole < 6 * sz.d) return 0; const eff = D0 - 1.4 * d; return eff <= 0 ? 0 : 0.58 * 600 * Math.sqrt(9.81) * Math.pow(eff, 2.5) * 1000; };
   const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; if (e.tank > EQ_KINDS.feeder.tank) e.tank = EQ_KINDS.feeder.tank; if (e.rest > 3600) e.rest = 3600; };
   function renderFeedBox() {
-    const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' };
+    const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' }; renderBoat();
     const pr = $('feedProt'), sz = $('feedSize'); pr.textContent = ''; sz.textContent = '';
     FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '%'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
     FEED_T.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.size === t[0] ? ' on' : ''); b.textContent = 'เบอร์ ' + t[0]; b.addEventListener('click', () => { c.feed.size = t[0]; renderFeedBox(); log('เลือกอาหารเบอร์ ' + t[0]); }); sz.appendChild(b); });
     const s = feedSz(); $('feedInfo').textContent = 'ตอนนี้: โปรตีน ' + c.feed.protein + '% • เบอร์ ' + s.k + ' (เม็ด ≈ ' + s.d + ' มม. แบบ' + (s.pellet ? 'เม็ดอัด' : 'บด crumble') + ') • ประมาณ ' + Math.round(s.ppg).toLocaleString('th-TH') + ' เม็ด/กรัม — ค่านี้คำนวณจากขนาดเม็ดสมมติ ไม่ใช่ตารางของผู้ผลิต (แต่ละยี่ห้อต่างกัน) • เครื่องหว่านใช้เบอร์นี้คิดการไหลและจำนวนเม็ด';
   }
+  // ===== หว่านอาหารด้วยเรือ / มือ (เทอาหารใส่เรือ → เรือวิ่งตามขอบบ่อด้านที่เลือก หว่านครึ่งวงกลมหน้าเรือ; ไม่มีตั้งเวลา ผู้เลี้ยงสั่งเอง) =====
+  const BOAT_SIDES = ['A', 'B', 'C', 'D'];
+  function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 10, rad: 8, sides: ['A'] }; return c.boatSet; }
+  function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
+  function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
+    if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
+    state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; b.thrown = (b.thrown || 0) + g / 1000;
+  }
+  function boatTick(dt) {
+    const c = state.cfg, b = c && c.boat; if (!b || !b.active) return;
+    if (state.water < 0.05) { boatStop('บ่อไม่มีน้ำ'); return; }
+    let mv = (b.mode === 'hand' ? 1.2 : 2.0) * dt;   // ความเร็ว: เรือ 2 ม./วินาที, เดินหว่านริมคัน 1.2 ม./วินาที (ค่าประมาณ)
+    if (b.mode !== 'hand') state.cost.fuelL += 1.5 * dt / 3600;   // เรือติดเครื่องท้าย ~1.5 ลิตร/ชม. (ค่าประมาณ)
+    while (mv > 1e-6 && b.seg < b.route.length - 1) {
+      const p = b.route[b.seg], q = b.route[b.seg + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 0.001, st = Math.min(mv, L - b.off); b.off += st; mv -= st; const f = b.off / L;
+      b.x = p[0] + (q[0] - p[0]) * f; b.z = p[1] + (q[1] - p[1]) * f; b.hd = b.mode === 'hand' ? Math.atan2(-b.z, -b.x) : Math.atan2(q[1] - p[1], q[0] - p[0]); b.casting = !!q[2];
+      if (q[2]) b.acc = (b.acc || 0) + st * b.gpm; flushBoat(b, false);
+      if (b.off >= L - 1e-6) { b.seg++; b.off = 0; }
+    }
+    if (b.seg >= b.route.length - 1) boatStop('ครบทุกด้านที่เลือกแล้ว');
+  }
+  function boatStart() {
+    const c = state.cfg, s = boatCfg(); if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
+    if (state.water < 0.05) { toast('บ่อยังไม่มีน้ำ — สูบน้ำเข้าก่อนถึงจะหว่านได้'); return; }
+    if (!s.sides.length) { toast('เลือกด้านที่จะหว่านก่อน (A B C D)'); return; }
+    if (c.boat && c.boat.active) { boatStop('ผู้เล่นสั่งหยุด'); return; }
+    const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? 0.8 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
+    let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { toast('เส้นทางสั้นเกินไป'); return; }
+    c.boat = { active: true, mode: s.mode, kg: s.kg, rad: s.mode === 'hand' ? Math.min(s.rad, 10) : s.rad, sides: s.sides.slice(), route, seg: 0, off: 0, x: route[0][0], z: route[0][1], hd: 0, casting: false, acc: 0, thrown: 0, gpm: s.kg * 1000 / Lc, len: Lc };
+    log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); if (window.__openPond3d && !$('feedBox').hidden) { /* ปล่อยให้ผู้เล่นปิดกล่องเองเพื่อดูเรือ */ } renderBoat();
+  }
+  function renderBoat() {
+    const c = state.cfg; if (!c) return; const s = boatCfg(), b = c.boat, act = !!(b && b.active);
+    const mb = $('boatMode'); mb.textContent = ''; [['boat', '🚤 เรือ'], ['hand', '🖐️ มือ']].forEach((m) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'fchip' + (s.mode === m[0] ? ' on' : ''); x.textContent = m[1]; x.addEventListener('click', () => { s.mode = m[0]; renderBoat(); }); mb.appendChild(x); });
+    const sd = $('boatSides'); sd.textContent = ''; BOAT_SIDES.concat(['รอบบ่อ']).forEach((k) => { const all = k === 'รอบบ่อ', on = all ? s.sides.length === 4 : s.sides.indexOf(k) >= 0, x = document.createElement('button'); x.type = 'button'; x.className = 'fchip' + (on ? ' on' : ''); x.textContent = all ? 'รอบบ่อ' : 'ด้าน ' + k;
+      x.addEventListener('click', () => { if (all) s.sides = s.sides.length === 4 ? ['A'] : BOAT_SIDES.slice(); else { const i = s.sides.indexOf(k); if (i >= 0) s.sides.splice(i, 1); else s.sides.push(k); } renderBoat(); }); sd.appendChild(x); });
+    BOAT_SIDES.forEach((k) => $('bm' + k).classList.toggle('on', s.sides.indexOf(k) >= 0));
+    if (document.activeElement !== $('boatKg')) $('boatKg').value = s.kg; $('boatKgV').textContent = s.kg; if (document.activeElement !== $('boatRad')) $('boatRad').value = s.rad; $('boatRadV').textContent = s.rad; $('boatRadHint').textContent = s.mode === 'hand' ? '(ครึ่งวงกลมหันเข้าบ่อ จากริมคัน ไกลสุด 10 ม.)' : '(ครึ่งวงกลมหน้าเรือ)';
+    $('boatGo').textContent = act ? '⏹ หยุดหว่าน' : (s.mode === 'hand' ? '🖐️ เริ่มหว่านด้วยมือ' : '🚤 เริ่มหว่านด้วยเรือ');
+    $('boatInfo').textContent = act ? 'กำลังหว่าน' + (b.mode === 'hand' ? 'ด้วยมือ' : 'ด้วยเรือ') + ' ด้าน ' + b.sides.join('') + ' — หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' / ' + b.kg + ' กก. (ต้องกดเล่นเวลาเรือถึงจะวิ่ง)' : 'ด้าน A = หน้า (ใกล้กล้อง) • B = ขวา • C = หลัง • D = ซ้าย • เรือวิ่ง ~2 ม./วินาที ใช้น้ำมันเครื่องท้าย ~1.5 ล./ชม. (ค่าประมาณ) • กดแล้วอาหารกระจายตามที่เรือผ่าน';
+  }
+  $('boatKg').addEventListener('input', () => { boatCfg().kg = Number($('boatKg').value); renderBoat(); });
+  $('boatRad').addEventListener('input', () => { boatCfg().rad = Number($('boatRad').value); renderBoat(); });
+  $('boatGo').addEventListener('click', boatStart);
+  setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderBoat(); }, 700);
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
   function feederInfo(e) {
     const s = feedSz(), flow = feederFlow(e, s);
@@ -739,7 +784,7 @@
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     { const lv = state.water || 0; $('stageFill').style.width = Math.min(100, lv / 3 * 100) + '%'; $('stageTick').style.left = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%'; $('stageBarTxt').textContent = 'ระดับน้ำ ' + lv.toFixed(3) + ' / 3.0 ม.'; }
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
@@ -767,7 +812,7 @@
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started || !state.speed) return;
-    const dt = dtReal * state.speed; state.simSec += dt; pumpTick(dt); equipTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    const dt = dtReal * state.speed; state.simSec += dt; pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====

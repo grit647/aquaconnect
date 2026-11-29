@@ -296,6 +296,15 @@
     <div class="sec-t">① โปรตีนอาหาร (%)</div><div class="fchips" id="feedProt"></div>
     <div class="sec-t">② ขนาดเม็ดอาหาร (เบอร์)</div><div class="fchips" id="feedSize"></div>
     <div class="muted tiny" id="feedInfo"></div>
+    <div class="sec-t">③ หว่านอาหารด้วยเรือ / มือ <small class="muted">(เทอาหารใส่เรือแล้วหว่านเอง)</small></div>
+    <div class="fchips" id="boatMode"></div>
+    <label class="blab">อาหารที่หว่านรอบนี้ <b id="boatKgV"></b> กก. (สูงสุด 30)<input type="range" id="boatKg" min="1" max="30" step="1" value="10"></label>
+    <label class="blab">รัศมีหว่าน <b id="boatRadV"></b> ม. <small class="muted" id="boatRadHint">(ครึ่งวงกลมหน้าเรือ)</small><input type="range" id="boatRad" min="3" max="15" step="1" value="8"></label>
+    <div class="muted tiny">เลือกด้านที่หว่าน (เลือกได้หลายด้าน):</div>
+    <div class="boat-sides"><div class="fchips" id="boatSides"></div>
+      <div class="boat-map"><span class="bm-pond"></span><b class="bm-a" id="bmA">A</b><b class="bm-b" id="bmB">B</b><b class="bm-c" id="bmC">C</b><b class="bm-d" id="bmD">D</b></div></div>
+    <button class="btn" id="boatGo" type="button">🚤 เริ่มหว่าน</button>
+    <div class="muted tiny" id="boatInfo"></div>
   </div>
 </div>
 

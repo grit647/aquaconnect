@@ -411,6 +411,41 @@
     const idx = Int32Array.from(cnt.keys()), w = Float32Array.from(Array.from(cnt.values()).map((v) => v / Math.max(1, tot)));
     return (F.feedW[e.id] = { key, rt: performance.now(), t: F.simT || 0, pts, nIn: tot, idx, w, vt, drift: tot ? drift / tot : 0, sinkT: tot ? tsum / tot : 0, paths });
   }
+  // ===== หว่านอาหารด้วยเรือ/มือ: เส้นทางตามขอบบ่อ (ด้าน A B C D) + หว่านเป็นครึ่งวงกลมหน้าเรือ =====
+  // ด้าน: A = ด้านหน้า (ใกล้กล้อง, z+) • B = ด้านขวา (x+) • C = ด้านหลัง (z−) • D = ด้านซ้าย (x−)
+  const boatSideOf = (th) => { const pc = Math.atan2(B(), A()); if (Math.abs(th) <= pc) return 'B'; if (th > pc && th < Math.PI - pc) return 'A'; if (Math.abs(th) >= Math.PI - pc) return 'D'; return 'C'; };
+  window.__p3BoatRoute = (sides, inset) => {   // เส้นทางเรือ/คนเดินวนตามขอบน้ำ (เข้ามาจากขอบ inset ม.) เฉพาะช่วงด้านที่เลือก — คืน [[x, z, หว่าน?], ...] เรียงทวนเข็ม
+    const cfg = getCfg(); if (cfg.water < 0.05) return []; geomEnsure(cfg); const nw = waterN(-MAXD + cfg.water), M = 480, raw = [], sel = [];
+    for (let i = 0; i < M; i++) { const th = i / M * 2 * Math.PI, dx = Math.cos(th), dz = Math.sin(th), rb = nw / nrm(dx, dz), r = Math.max(rb * 0.3, rb - inset), thn = th > Math.PI ? th - 2 * Math.PI : th; raw.push([dx * r, dz * r]); sel.push(sides.indexOf(boatSideOf(thn)) >= 0); }
+    const nSel = sel.filter(Boolean).length; if (!nSel) return [];
+    let start = 0, len = M;
+    if (nSel < M) {   // เริ่มหลังช่วงว่างที่ยาวที่สุด (ไม่ต้องวิ่งอ้อมโดยไม่จำเป็น)
+      let bestRun = -1, bestEnd = 0; for (let i = 0; i < M; i++) { if (sel[i] || !sel[(i - 1 + M) % M]) continue; let k = 0; while (!sel[(i + k) % M]) k++; if (k > bestRun) { bestRun = k; bestEnd = (i + k) % M; } }
+      start = bestEnd; len = M - bestRun;
+    }
+    const out = []; let acc = 0, prev = null, pf = null;
+    for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 3 || f !== pf || k === len - 1) { out.push([+p[0].toFixed(2), +p[1].toFixed(2), f]); acc = 0; } prev = p; pf = f; }
+    return out;
+  };
+  window.__p3BoatCast = (x, z, hd, rad, grams) => {   // หว่านอาหาร grams ที่ (x,z) ทิศหัวเรือ hd เป็นครึ่งวงกลมรัศมี rad: เม็ดจมตามแรงจม+กระแสน้ำ (เหมือนเครื่องหว่าน) ตกบนคันหายไป → คืนสัดส่วนที่ตกน้ำ
+    const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05 || !(grams > 0)) return 0; geomEnsure(cfg); const F = fsEnsure();
+    const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), N = 90, cnt = new Map(), pts = [], off = Math.random(); let tot = 0;
+    for (let i = 0; i < N; i++) {
+      const r = rad * Math.sqrt((i + 0.5) / N), a = hd + (((i * 0.6180339 + off) % 1) - 0.5) * Math.PI; let x1 = x + r * Math.cos(a), z1 = z + r * Math.sin(a); if (nrm(x1, z1) >= 0.97 * nw) continue;
+      let fallen = 0, h = Math.max(0.05, yw - floorY(x1, z1));
+      for (let it = 0; it < 4000 && fallen < h; it++) {
+        const dt = 0.05, gi = (x1 - F.x0) / F.cs, gj = (z1 - F.z0) / F.cs, us = fsBil(F.u, gi, gj), vs = fsBil(F.v, gi, gj), ub = -kd * us + fsBil(F.bfx, gi, gj), vb = -kd * vs + fsBil(F.bfz, gi, gj), s2 = Math.min(1, fallen / h);
+        x1 += (us * (1 - s2) + ub * s2) * dt; z1 += (vs * (1 - s2) + vb * s2) * dt; fallen += vt * dt; h = Math.max(0.05, yw - floorY(x1, z1));
+      }
+      const ci = Math.round((x1 - F.x0) / F.cs), cj = Math.round((z1 - F.z0) / F.cs); if (ci < 1 || cj < 1 || ci >= F.nx - 1 || cj >= F.nz - 1) continue;
+      pts.push([x1, z1]); const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++;
+    }
+    if (!tot) return 0; const fr = tot / N; cnt.forEach((v, k2) => { F.feed[k2] += grams * v / N; }); F.feedTotal += grams * fr;
+    const ppg = c.feedPPG || 0;   // ยอ (ถาดเช็คอาหาร) รับเม็ดที่ตกใกล้ๆ เหมือนกับเครื่องหว่าน
+    if (ppg > 0) { const per = grams * fr * ppg / tot, sg = 0.7, inv = 1 / (2 * Math.PI * sg * sg), area = Math.PI * 0.45 * 0.45;
+      (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < pts.length; i++) { const dx = pts[i][0] - t.x, dz = pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
+    return fr;
+  };
   window.__p3FeedInfo = (e) => { const r = feedLanding(e); return r ? { vt: r.vt, sinkT: r.sinkT, drift: r.drift } : null; };
   window.__p3FeedDrop = (id, grams) => {   // อาหารที่ลงน้ำ (กรัม) ตกถึงพื้นตามจุดที่คำนวณจากแรงจม+กระแสน้ำ
     const cfg = getCfg(); const e = (cfg.equip || []).find((q) => q.id === id); if (!e || !(grams > 0)) return; const r = feedLanding(e); if (!r) return; const F = FS;
@@ -989,6 +1024,16 @@
         if (e.on && window.PondFX) gm.diff.forEach((p) => addFx(PondFX.createBubbles({ count: 70, center: { x: p.x, z: p.z }, radius: 1.1, floorY: fy(p.x, p.z), surfaceY: yw, size: 0.09 }), wg));
       }
     });
+    {   // เรือหว่านอาหาร / คนหว่านด้วยมือ (วาดเฉพาะตอนกำลังหว่าน) + เม็ดอาหารที่สาดเป็นครึ่งวงกลมหน้าเรือ
+      R.boatTex = R.boatTex || new THREE.TextureLoader().load('/sim-assets/eq-boat.png');
+      const bg = new THREE.Group(), bm = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 5.4), new THREE.MeshBasicMaterial({ map: R.boatTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); bm.rotation.x = -Math.PI / 2; bm.renderOrder = 22; bg.add(bm); bg.visible = false; wg.add(bg);
+      const hc = document.createElement('canvas'); hc.width = hc.height = 64; { const g2 = hc.getContext('2d'); g2.font = '48px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText('🧑‍🌾', 32, 34); }
+      const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), depthTest: false, transparent: true })); hs.scale.set(3.2, 3.2, 1); hs.renderOrder = 30; hs.visible = false; wg.add(hs);
+      const N = 110, pos = new Float32Array(N * 3), sx = new Float32Array(N * 2), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf0cf86, size: 0.5, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false; pts.renderOrder = 24; wg.add(pts);
+      for (let i = 0; i < N; i++) { age[i] = -Math.random() * 0.9; pos[i * 3 + 1] = -50; }
+      S.boatObj = { bg, hs, pts, pos, sx, tl, age, N, yw };
+    }
     S.flowW = null;
     if (has) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.u.fill(0); FS.v.fill(0); }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
@@ -1175,6 +1220,20 @@
         }
         f.pts.geometry.attributes.position.needsUpdate = true;
       });
+      if (S.boatObj) {   // เรือ/คนหว่านอาหาร: ตำแหน่งจากสถานะเกม + เม็ดอาหารสาดเป็นโค้งลงน้ำ
+        const bo = S.boatObj, bt = (window.__pond3dCfg || {}).boat, on = !!(bt && bt.active && S.hasWater), cast = on && bt.casting;
+        bo.bg.visible = on && bt.mode !== 'hand'; bo.hs.visible = on && bt.mode === 'hand';
+        if (on) { bo.bg.position.set(bt.x, bo.yw + 0.12, bt.z); bo.bg.rotation.y = -bt.hd - Math.PI / 2; bo.hs.position.set(bt.x, bo.yw + 1.6, bt.z); }
+        for (let i = 0; i < bo.N; i++) {
+          if (!cast) { bo.pos[i * 3 + 1] = -50; bo.age[i] = -Math.random() * 0.5; continue; }
+          bo.age[i] += dtRun; if (bo.age[i] < 0) { bo.pos[i * 3 + 1] = -50; continue; }
+          const T = 0.85; if (bo.age[i] >= T || bo.sx[i * 2] === 0 && bo.sx[i * 2 + 1] === 0) {
+            const a = bt.hd + (Math.random() - 0.5) * Math.PI, r = (bt.rad || 8) * Math.sqrt(Math.random()); bo.sx[i * 2] = bt.x; bo.sx[i * 2 + 1] = bt.z; bo.tl[i * 2] = bt.x + r * Math.cos(a); bo.tl[i * 2 + 1] = bt.z + r * Math.sin(a); bo.age[i] = 0;
+          }
+          const t = bo.age[i] / T; bo.pos[i * 3] = bo.sx[i * 2] + (bo.tl[i * 2] - bo.sx[i * 2]) * t; bo.pos[i * 3 + 2] = bo.sx[i * 2 + 1] + (bo.tl[i * 2 + 1] - bo.sx[i * 2 + 1]) * t; bo.pos[i * 3 + 1] = bo.yw + 1.3 * (1 - t) + 4 * 1.8 * t * (1 - t);
+        }
+        bo.pts.geometry.attributes.position.needsUpdate = true;
+      }
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));
