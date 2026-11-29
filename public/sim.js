@@ -785,6 +785,7 @@
 
   $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; selPush(); });
   // แตะนอกการ์ด = ปิดการ์ด (แตะที่ว่างในฉาก 3 มิติปิดผ่าน pond3d)
+  document.addEventListener('pointerdown', (ev) => { const fl = $('floorLeg'); if (fl && !fl.hidden && !ev.target.closest('#p3Flow, #flowMenu, #floorLeg')) fl.hidden = true; }, true);   // แตะหน้าจอ = ซ่อนแถบอธิบายสีพื้นบ่อ (เลือกโหมดภาพรวมพื้นบ่อใหม่จะขึ้นอีกครั้ง)
   document.addEventListener('pointerdown', (ev) => { const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } const tc = $('tankCard'); if (!tc.hidden && !tc.contains(ev.target)) tc.hidden = true; const pc = $('ptankCard'); if (!pc.hidden && !pc.contains(ev.target)) pc.hidden = true; }, true);
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
