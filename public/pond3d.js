@@ -653,6 +653,13 @@
     for (let i = 0; i < N; i++) sp.reset(i, Math.random() * 1.2);
     return sp;
   }
+  const shrU = { value: 0 };   // เวลาแอนิเมชันกุ้ง (เดินเฉพาะตอนเวลาเกมเดิน)
+  function shrimpMat(m, half, len, axis) {   // ดัดตัวกุ้งตามความยาวลำตัวด้วย vertex shader: คลื่นลำตัว+หางสะบัด ความแรงตาม aAct (0 = นิ่ง/ลอกคราบ … 1 = ว่ายเร็ว) เฟสต่างกันทุกตัว (aSeed)
+    m.onBeforeCompile = (sh) => { sh.uniforms.uSt = shrU;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSt; attribute float aAct; attribute float aSeed;').replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = aSeed * 6.2831 + uSt * (2.2 + 7.0 * aAct); float uu = position.x / ' + half.toFixed(4) + '; float amp = (0.025 + 0.085 * aAct) * ' + len.toFixed(4) + '; transformed.' + axis + ' += sin(ph - uu * 3.4) * amp * (0.25 + 0.75 * abs(uu)) + sin(ph * 0.5) * amp * 0.15;'); };
+    return m;
+  }
+  function addAnim(mesh, count) { const act = new THREE.InstancedBufferAttribute(new Float32Array(count), 1), seed = new THREE.InstancedBufferAttribute(new Float32Array(count), 1); for (let i = 0; i < count; i++) seed.array[i] = Math.random(); mesh.geometry.setAttribute('aAct', act); mesh.geometry.setAttribute('aSeed', seed); return act; }
   function lampMat(on) {
     const k = on ? 'on' : 'off';
     if (!_lampTex[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = on ? '#22e06b' : '#8a93a8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0f1e'; g.stroke(); g.beginPath(); g.arc(24, 24, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); _lampTex[k] = new THREE.CanvasTexture(c); }
@@ -682,6 +689,34 @@
     m.position.set(x, y, z); m.rotation.y = rotY || 0; m.renderOrder = 1; parent.add(m); return m;
   }
   const MO = { dx: 0, dz: 0, dy: 0, yaw: 0, pitch: 0 };
+  const ZERO_MO = { dx: 0, dz: 0, dy: 0, yaw: 0, pitch: 0 };
+  // ความยาวตัวกุ้งจริง (ม.) จากน้ำหนัก (ก.): L = 4.7·w^0.34 ซม. (0.01 ก. ≈ 1 ซม. • 1 ก. ≈ 4.7 • 10 ก. ≈ 10 • 40 ก. ≈ 16.5)
+  const shrimpLenM = (w) => 0.047 * Math.pow(Math.max(0.005, w), 0.34);
+  function shrimpSlots(pop, time, dt, cam) {
+    const N = S.sp.length, local = mode === 'explore' || (cam.position.y - floorY(cam.position.x, cam.position.z)) < 14;
+    if (!S._shSelT || time - S._shSelT > 0.8) {   // เลือกกุ้งที่จะวาดใหม่: ใกล้กล้อง (ความหนาแน่นจริง รัศมีตามจำนวนช่อง) หรือสุ่มกระจายทั้งบ่อ (มองจากสูง)
+      S._shSelT = time; if (!pop.slotOf || pop.slotOf.length !== pop.n) { pop.slotOf = new Int32Array(pop.n).fill(-1); pop.stamp = new Uint32Array(pop.n); S._shStamp = 0; for (let k = 0; k < N; k++) S.sp[k].a = -1; }
+      const st = ++S._shStamp, F = FS, area = Math.max(100, F ? F.mask.reduce((a, v) => a + (v ? 1 : 0), 0) * F.cs * F.cs : 2400), rho = pop.alive / area, cap = local ? N : Math.min(N, 3000), sel = []; let seen = 0;
+      if (local) { const R = Math.min(70, Math.sqrt(cap * 0.92 / (Math.PI * Math.max(rho, 1e-4)))), R2 = R * R, cx = cam.position.x, cz = cam.position.z;
+        for (let i = 0; i < pop.n; i++) { if (!pop.ok[i]) continue; const dx = pop.x[i] - cx, dz = pop.z[i] - cz; if (dx * dx + dz * dz > R2) continue; seen++; if (sel.length < cap) sel.push(i); else { const r = (Math.random() * seen) | 0; if (r < cap) sel[r] = i; } } }
+      else { const stride = pop.alive / cap; let acc = 0, c2 = 0; for (let i = 0; i < pop.n && c2 < cap; i++) { if (!pop.ok[i]) continue; if (acc >= c2 * stride) { sel.push(i); c2++; } acc++; } }
+      sel.forEach((a) => { pop.stamp[a] = st; });
+      for (let k = 0; k < N; k++) { const s = S.sp[k]; if (s.a >= 0 && (!pop.ok[s.a] || pop.stamp[s.a] !== st)) { pop.slotOf[s.a] = -1; s.a = -1; } }
+      let k = 0; for (let q = 0; q < sel.length; q++) { const a = sel[q]; if (pop.slotOf[a] >= 0) continue; while (k < N && S.sp[k].a >= 0) k++; if (k >= N) break; const s = S.sp[k]; s.a = a; pop.slotOf[a] = k; s.x = pop.x[a]; s.z = pop.z[a]; s.r = pop.hd[a]; s.v = 0; k++; }
+    }
+    const nw = waterN(-MAXD + (S.cfg ? S.cfg.water : 1)), camDist = mode === 'explore' ? 1.2 : orb.dist, minL = 0.012 * camDist;
+    for (let k = 0; k < N; k++) {
+      const s = S.sp[k], a = s.a; if (a < 0 || !pop.ok[a]) { s.hide = true; s.a = -1; continue; }
+      s.hide = false; s.ag = 1; const stt = pop.st[a], len = shrimpLenM(pop.w[a]); s.disp = Math.max(len, minL);
+      const target = stt === 2 ? 0 : pop.gut[a] < 0.5 ? 0.5 : 0.22;   // ตัวนิ่มไม่ขยับ • หิวหาอาหารเคลื่อนมาก • อิ่มพักเดินช้า
+      s.tx = pop.x[a]; s.tz = pop.z[a]; const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);
+      if (d > 1.2) { const want = Math.atan2(dz, dx); s.r += Math.max(-1, Math.min(1, Math.atan2(Math.sin(want - s.r), Math.cos(want - s.r)))) * Math.min(1, 3 * dt); }   // ไปหาตำแหน่งจริงของกุ้ง
+      else s.r += (Math.random() - 0.5) * 3 * dt;
+      const v = target * (0.04 + 0.2 * Math.min(1, d / 6)) * Math.max(1, len / 0.1) ** 0.5; s.v += (v - s.v) * Math.min(1, 4 * dt); s.act += ((s.v > 0.03 ? Math.min(1, s.v / 0.2) : 0.02) - (s.act || 0)) * Math.min(1, 5 * dt); if (!(s.act >= 0)) s.act = 0;
+      let nx = s.x + Math.cos(s.r) * s.v * dt, nz = s.z + Math.sin(s.r) * s.v * dt; if (nrm(nx, nz) > 0.93 * nw) { s.r += Math.PI * 0.7; nx = s.x; nz = s.z; } s.x = nx; s.z = nz;
+      if (d > 8) { s.x = s.tx; s.z = s.tz; }   // ตามไม่ทัน (เวลาเกมเร็วมาก) วาร์ปไปตำแหน่งจริง
+    }
+  }
   function mo(i, time) {   // การเคลื่อนไหวของกุ้งตัวที่ i (จาก pond-fx.js ที่ Gemini เขียน; ไม่มีไฟล์ก็ใช้แบบส่ายเบาๆ)
     if (window.PondFX) { PondFX.shrimpMotion(i, time, MO); MO.dx *= 0.7; MO.dz *= 0.7; return MO; }
     const s = S.sp[i]; MO.dx = Math.sin(time * 0.3 + s.ph) * 0.3; MO.dz = Math.cos(time * 0.25 + s.ph) * 0.3; MO.dy = 0; MO.yaw = s.r + Math.sin(time * 0.4 + s.ph) * 0.4; MO.pitch = 0; return MO;
@@ -922,15 +957,15 @@
         const x = fx * L, z = fz * WD, t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xfbbf24 })));
         t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
-      const N = 3000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
+      const N = 6000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
       while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
-        const dm = new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(dm); const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), dm, Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids }); };
+        const dm = shrimpMat(new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), w / 2, w, 'z'); S.dimMats.push(dm); const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h, 12, 2).rotateX(-Math.PI / 2), dm, Math.max(1, ids.length)); const act = addAnim(mesh, Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids, act }); };
       const all = Array.from({ length: N }, (_, i) => i);
-      { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512), m2 = new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide });
-        S.dimMats.push(m2); S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explSet.visible = false; group.add(S.explSet); }
+      { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512, 12, 2), m2 = shrimpMat(new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), 0.31, 0.62, 'y');
+        S.dimMats.push(m2); S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explAct = addAnim(S.explSet, N); S.explSet.visible = false; group.add(S.explSet); }
       if (cfg.species === 'mix') { mk('vannamei', all.filter((i) => i % 3 !== 0)); mk('prawn', all.filter((i) => i % 3 === 0)); }
       else mk(cfg.species === 'blacktiger' ? 'blacktiger' : 'vannamei', all);
     }
@@ -1262,24 +1297,24 @@
         }
         bo.pts.geometry.attributes.position.needsUpdate = true;
       }
+      shrU.value = ptime;
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
-    { const pop = window.__shrimpPop, ix = window.__shrimpIdx;   // ตำแหน่ง/ขนาดกุ้งที่วาดมาจากกุ้งรายตัวจริง (สุ่มตัวแทนจากทั้งประชากร)
-      if (pop && ix && S.sp.length) for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i]; if (i < ix.length && pop.ok[ix[i]]) { const a = ix[i]; s.x = pop.x[a]; s.z = pop.z[a]; s.r = pop.hd[a]; s.ag = 1; s.hide = false; s.sc = Math.max(0.3, Math.min(1.5, 0.3 + 0.5 * Math.sqrt(pop.w[a] / 8))); } else if (pop) { s.hide = true; } } }
+    { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
-        set.ids.forEach((id, k) => { const s = S.sp[id], m = mo(id, time), sc = s.hide ? 0.0001 : (s.sc || 1); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.15 + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); });
-        S.dummy2.scale.set(1, 1, 1);
+        set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
+        S.dummy2.scale.set(1, 1, 1); if (set.act) set.act.needsUpdate = true;
         set.mesh.instanceMatrix.needsUpdate = true;
       });
     }
     if (S.explSet && S.explSet.visible) {   // กุ้งภาพมุมข้าง หันหากล้องเสมอ (โหมดสำรวจ และโหมดมองรอบบ่อที่เอียงมาก)
       const face = mode === 'explore' ? view.yaw : orb.az, sz = mode === 'explore' ? 1 : Math.max(1, orb.dist / 45);
-      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = mo(i, time); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.2 * sz + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const hs = s.hide ? 0.0001 : (s.sc || 1); S.dummy2.scale.set((i % 2 ? 1 : -1) * (0.85 + (i % 5) * 0.06) * sz * hs, sz * hs, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); }
-      S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = s.ag ? ZERO_MO : mo(i, time), se = s.hide ? 0.0001 : (s.ag ? s.disp / 0.62 : sz * (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + (s.ag ? 0.16 * s.disp : 0.2 * sz) + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const fl = s.ag ? (Math.sin(s.r - face) > 0 ? 1 : -1) : (i % 2 ? 1 : -1); S.dummy2.scale.set(fl * se, se, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); if (S.explAct) S.explAct.array[i] = s.act || 0; }
+      S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; if (S.explAct) S.explAct.needsUpdate = true;
     }
     if (mode === 'explore') {
       if (keys.f) { const sp = 7 / 60; view.x += -Math.sin(view.yaw) * sp; view.z += -Math.cos(view.yaw) * sp; const n = nrm(view.x, view.z); if (n > 0.94) { view.x *= 0.94 / n; view.z *= 0.94 / n; } }

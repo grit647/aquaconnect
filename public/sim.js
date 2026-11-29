@@ -481,7 +481,7 @@
       const sh = c.shr || (c.shr = { o2: 0, tan: 0, det: 0 }), a = 0.5; sh.o2 += (r.o2 / dts - sh.o2) * a; sh.tan += (r.tan / dts - sh.tan) * a; sh.det += (r.det / dts - sh.det) * a; sh.alive = pop.alive;   // มก./วินาที, มก./วินาที, กรัม/วินาที (ทั้งประชากร)
       state.cost.shrimpFeedKg = (state.cost.shrimpFeedKg || 0); c.stockAlive = pop.alive;
     }
-    if (!shrimpTick._ix || performance.now() - shrimpTick._ixT > 2500) { shrimpTick._ixT = performance.now(); shrimpTick._ix = Shrimp.renderSample(pop, 3000); window.__shrimpPop = pop; window.__shrimpIdx = shrimpTick._ix; }
+    window.__shrimpPop = pop;   // pond3d เลือกกุ้งที่จะวาดเองจากประชากรจริง
   }
   function shrimpPanel(box) {
     const c = state.cfg, pop = state.pop; let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
