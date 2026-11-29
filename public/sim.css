@@ -261,3 +261,6 @@ body {
 .zoomsl input { flex: 1 1 auto; width: 26px; margin: 0; writing-mode: vertical-lr; direction: ltr; accent-color: #4f8cff; touch-action: none; cursor: pointer; }
 .zoomsl span:first-child { order: 0; } .zoomsl span:last-child { order: 2; } .zoomsl input { order: 1; }
 .zoomsl input { min-height: 0; height: 0; } .zoomsl { overflow: hidden; }
+/* แผงซ้าย/ขวาอยู่เหนือชิป/ป้ายต่างๆ แต่ปุ่มเปิด-ปิดแผง (จัดการ, ค่า/ต้นทุน) ต้องอยู่เหนือแผงเสมอ จะได้กดปิดได้ */
+.left, .right { z-index: 48; }
+.edge, .edge-group { z-index: 49; }
