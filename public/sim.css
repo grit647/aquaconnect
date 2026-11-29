@@ -402,3 +402,11 @@ body {
 .stage-badge b { font-size: 1.05em; }
 .stage-badge small { font-size: .78em; }
 .stage-bar { min-width: 150px; }
+
+.stage-badge { pointer-events: auto; cursor: pointer; }
+.wx-now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.wx-now div { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; text-align: center; }
+.wx-now b { display: block; font-size: 1.25em; color: var(--neon); } .wx-now small { color: var(--muted); font-size: .78em; }
+.wx-bars { display: flex; align-items: flex-end; gap: 2px; height: 70px; margin: 8px 0 2px; }
+.wx-bars i { flex: 1; background: #3b6ea8; border-radius: 2px 2px 0 0; min-height: 3px; } .wx-bars i.now { background: #fbbf24; }
+.wx-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .72em; }

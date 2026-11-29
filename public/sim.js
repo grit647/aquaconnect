@@ -389,6 +389,27 @@
     wxEnsure._busy = true; wxEnsure._try = Date.now();
     try { const d = await Bio.wxFetch(prov); c.wx = d; log('☁️ ดึงสภาพอากาศจริง ' + prov + ' (5 วัน) สำเร็จ'); toast('☁️ ดึงสภาพอากาศจริง ' + prov + ' แล้ว'); } catch (e) { if (!c.wx) log('ดึงสภาพอากาศจริงไม่ได้ — ใช้ค่าจำลองรายวันแทน'); } finally { wxEnsure._busy = false; }
   }
+  // ===== รายงานอากาศ: แตะป้าย "กำลังเตรียมน้ำ" =====
+  function wxRender() {
+    const c = state.cfg, body = $('wxBody'); if (!c || !window.Bio) { body.textContent = 'ยังไม่เริ่มเกม'; return; }
+    const hrs = (6 * 3600 + state.simSec) / 3600, hr = hrs % 24, day = Math.floor(hrs / 24), cur = Bio.wxAt(c.wx, hrs), real = c.wx && c.wx.t ? (() => { const bh = (Date.now() / 3600000 + 7) % 24, i = Math.min(c.wx.t.length - 1, 48 + Math.floor(bh)); return { T: c.wx.t[i], sw: c.wx.sw[i] || 0, hh: Math.floor(bh) }; })() : null;
+    const hh = []; for (let i = 0; i < 24; i++) hh.push(Bio.wxAt(c.wx, day * 24 + i)); const mx = Math.max(...hh.map((x) => x.T)), mn = Math.min(...hh.map((x) => x.T)), pad = (n) => String(n).padStart(2, '0');
+    $('wxTitle').textContent = '☁️ รายงานอากาศ — ' + (c.province || '');
+    const sunTxt = (sw) => (sw < 20 ? 'ไม่มีแดด (กลางคืน/มืด)' : sw < 250 ? 'แดดอ่อน/เมฆมาก' : sw < 600 ? 'แดดปานกลาง' : 'แดดแรง');
+    body.innerHTML = '';
+    const mk = (t, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; if (t) d.textContent = t; body.appendChild(d); return d; };
+    mk('เวลาในเกม ' + pad(Math.floor(hr)) + ':' + pad(Math.floor((hr % 1) * 60)) + ' (ที่เกมใช้คำนวณน้ำ)', 'sec-t');
+    const g1 = mk('', 'wx-now'); [[cur.T.toFixed(1) + '°C', 'อุณหภูมิอากาศ'], [(cur.T - 3).toFixed(1) + '°C', 'อุณหภูมิน้ำ (อากาศ − 3)'], [Math.round(cur.sw) + ' W/ตร.ม.', sunTxt(cur.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g1.appendChild(d); });
+    if (real) { mk('อากาศจริงตอนนี้ (' + pad(real.hh) + ':00 น.)', 'sec-t'); const g2 = mk('', 'wx-now'); [[real.T.toFixed(1) + '°C', 'อุณหภูมิอากาศจริง'], [(real.T - 3).toFixed(1) + '°C', 'น้ำ (อากาศ − 3)'], [Math.round(real.sw) + ' W/ตร.ม.', sunTxt(real.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g2.appendChild(d); }); }
+    mk('อุณหภูมิอากาศตลอดวันนี้ในเกม (ต่ำสุด ' + mn.toFixed(1) + ' • สูงสุด ' + mx.toFixed(1) + '°C)', 'sec-t');
+    const bars = mk('', 'wx-bars'); hh.forEach((x, i) => { const b = document.createElement('i'); b.style.height = Math.max(4, (x.T - (mn - 2)) / (mx - mn + 3) * 100) + '%'; b.title = pad(i) + ':00 — ' + x.T.toFixed(1) + '°C'; if (i === Math.floor(hr)) b.className = 'now'; bars.appendChild(b); });
+    const ax = mk('', 'wx-axis'); ['00', '06', '12', '18', '24'].forEach((t) => { const s2 = document.createElement('span'); s2.textContent = t + ':00'; ax.appendChild(s2); });
+    mk(c.wxSynth || !c.wx ? 'ตอนนี้ใช้ค่าอากาศจำลอง (ยังดึงข้อมูลจริงไม่ได้) — ร้อนสุดบ่าย เย็นสุดเช้ามืด' : 'ข้อมูลจริงจาก Open-Meteo ' + (c.wx.prov || '') + ' (ย้อนหลัง 2 วัน + พยากรณ์ 3 วัน) ดึงเมื่อ ' + new Date(c.wx.at).toLocaleString('th-TH') + ' • วันที่ ' + (day + 1) + ' ในเกมใช้ข้อมูลวันที่ ' + (day % (c.wx.t.length / 24) + 1) + ' จาก 5 วัน', 'muted tiny');
+  }
+  { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', () => { if (!state.cfg) return; wxRender(); $('wxBox').hidden = false; }); }
+  $('wxClose').addEventListener('click', () => { $('wxBox').hidden = true; });
+  $('wxBox').addEventListener('click', (e) => { if (e.target === $('wxBox')) $('wxBox').hidden = true; });
+  setInterval(() => { if (!$('wxBox').hidden) wxRender(); }, 2000);
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
     const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), T = Bio.waterTemp(wx.T), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
