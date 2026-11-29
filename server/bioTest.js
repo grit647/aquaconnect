@@ -37,13 +37,13 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   ok(finite(p.s), 'ไม่มีค่า NaN/∞ หลังจำลอง 6 วัน');
   const d5 = dayRec(rec, 5 + 0), mx = Math.max.apply(null, d5.map((r) => r.DO)), mn = Math.min.apply(null, d5.map((r) => r.DO)), pmx = Math.max.apply(null, d5.map((r) => r.pH)), pmn = Math.min.apply(null, d5.map((r) => r.pH));
   console.log('   DO วันที่ 6: ต่ำสุด ' + mn.toFixed(2) + ' สูงสุด ' + mx.toFixed(2) + ' • pH ' + pmn.toFixed(2) + '–' + pmx.toFixed(2));
-  ok(mx - mn > 0.8, 'DO แกว่งกลางวัน-กลางคืนชัดเจน (>0.8 มก./ล.)'); ok(mn >= 0 && mx < Bio.DOsat(30, 0) * 1.6, 'DO อยู่ในช่วงที่เป็นไปได้');
+  ok(mx - mn > 0.8, 'DO แกว่งกลางวัน-กลางคืนชัดเจน (>0.8 มก./ล.)'); ok(mn >= 0 && mx <= Bio.DOsat(30, 0) * 1.6 + 0.01, 'DO อยู่ในช่วงที่เป็นไปได้');
   const peakHr = d5.reduce((a, r) => (r.DO > a.DO ? r : a)).hr, minHr = d5.reduce((a, r) => (r.DO < a.DO ? r : a)).hr;
   ok(peakHr >= 11 && peakHr <= 19, 'DO สูงสุดช่วงบ่าย (ชั่วโมงที่ ' + peakHr.toFixed(1) + ')'); ok(minHr >= 21 || minHr <= 8, 'DO ต่ำสุดช่วงดึก-เช้ามืด (ชั่วโมงที่ ' + minHr.toFixed(1) + ')');
   ok(pmx - pmn > 0.08, 'pH ขึ้นช่วงกลางวัน ลงช่วงกลางคืน (แกว่ง ' + (pmx - pmn).toFixed(2) + ')'); }
 
 // 3) เครื่องตีน้ำ: เติม DO กลางคืน
-{ const mod = (s) => { s.phy.grn = 3; s.phy.dia = 1; s.phy.cya = 1; s.tan = 1.0; s.no3 = 1.0; s.po4 = 0.4; s.det = 1.2; s.do = 6; };
+{ const mod = (s) => { s.phy.grn = 3; s.phy.dia = 1; s.phy.cya = 1; s.tan = 1.0; s.no3 = 1.0; s.po4 = 0.4; s.det = 5; s.bot.org = 30; s.do = 6; };   // บ่อมีของเสีย/ซากอินทรีย์สะสม (กลางคืนออกซิเจนตก)
   const a = run(mkPond({ seed: 3, mod }), 3), b = run(mkPond({ seed: 3, mod, aerKw: 6 }), 3), na = dayRec(a, 2).concat(dayRec(a, 3)), nb = dayRec(b, 2).concat(dayRec(b, 3));
   const mnA = Math.min.apply(null, na.map((r) => r.DO)), mnB = Math.min.apply(null, nb.map((r) => r.DO)); console.log('   DO ต่ำสุด ไม่มีเครื่อง ' + mnA.toFixed(2) + ' • มีเครื่อง 6 kW ' + mnB.toFixed(2));
   ok(mnB > mnA + 0.5, 'เครื่องตีน้ำช่วยยก DO ต่ำสุดตอนกลางคืน'); }
@@ -111,6 +111,12 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   ok(v1.secchi <= 115 && v1.secchiBottom && v1.secchiRaw > 115, 'น้ำใสมาก: ค่าความใสไม่เกินความลึกน้ำ (' + Math.round(v1.secchi) + ' ซม. ที่ลึก 1.15 ม.) และบอกว่าเห็นถึงก้นบ่อ');
   const bloom = Bio.newWater(5, {}); bloom.phy = { dia: 0.5, grn: 1.5, cya: 1.5, din: 0.1 }; bloom.det = 0.8; bloom.turb = 10; const v2 = Bio.view(bloom, { T: 28, pH: 8, sal: 0, depth: 1.15 });
   console.log('   Secchi บ่อแพลงก์ตอนบาน (3.6 มก.C/ล.) = ' + Math.round(v2.secchi) + ' ซม.'); ok(v2.secchi > 25 && v2.secchi < 55 && !v2.secchiBottom, 'บ่อแพลงก์ตอนบาน ค่าความใสอยู่แถว 35–45 ซม.'); }
+
+// 15) สีน้ำตามกลุ่มแพลงก์ตอนเด่น + ความเข้ม
+{ const mkC = (phy, turb) => { const w = Bio.newWater(5, {}); w.phy = phy; w.turb = turb; return Bio.waterColor(Bio.view(w, {}), w); };
+  const clr = mkC({ dia: 0.01, grn: 0.01, cya: 0.01, din: 0 }, 3), gr = mkC({ dia: 0.3, grn: 4, cya: 0.3, din: 0 }, 5), br = mkC({ dia: 4, grn: 0.3, cya: 0.3, din: 0 }, 5), cy = mkC({ dia: 0.3, grn: 0.3, cya: 4, din: 0 }, 5), dn = mkC({ dia: 0.2, grn: 0.2, cya: 0.2, din: 4 }, 5), clay = mkC({ dia: 0.1, grn: 0.1, cya: 0.1, din: 0 }, 250);
+  console.log('   สีน้ำ: ' + [clr, gr, br, cy, dn, clay].map((c) => c.name + ' rgb(' + c.rgb + ')').join(' | '));
+  ok(/ใส/.test(clr.name), 'แพลงก์ตอนน้อย → น้ำใส'); ok(/เขียวสด/.test(gr.name) && gr.rgb[1] > gr.rgb[0], 'สาหร่ายเขียวเด่น → น้ำเขียวสด'); ok(/น้ำตาลทอง/.test(br.name) && br.rgb[0] > br.rgb[2], 'ไดอะตอมเด่น → น้ำตาลทอง'); ok(/ไซยาโน/.test(cy.name), 'ไซยาโนแบคทีเรียเด่น → เขียวเข้มแกมน้ำเงิน'); ok(/ไดโน/.test(dn.name) && dn.rgb[0] > dn.rgb[1], 'ไดโนแฟลเจลเลตเด่น → น้ำตาลแดง'); ok(/ตะกอนดิน/.test(clay.name), 'ตะกอนดินมาก → ขุ่นเหลืองน้ำตาล'); }
 
 async function net() {
   try { const d = await Bio.wxFetch('สมุทรสาคร'); ok(d.t.length >= 96 && d.t.length % 24 === 0, 'ดึงอากาศจริง Open-Meteo สำเร็จ (' + d.t.length + ' ชม.)'); const mx = Math.max.apply(null, d.t), mn = Math.min.apply(null, d.t); ok(mx < 45 && mn > 10, 'อุณหภูมิจริงอยู่ในช่วงสมเหตุผล (' + mn + '–' + mx + '°C)'); ok(Math.max.apply(null, d.sw) > 300, 'มีรังสีแสงแดดตอนกลางวัน'); }

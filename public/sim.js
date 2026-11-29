@@ -576,6 +576,7 @@
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.012 * 3600 / VL : 0 }, d);
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
+        window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
       first = false;
     }
@@ -1262,6 +1263,7 @@
       sec('แพลงก์ตอนสัตว์ (กินแพลงก์ตอนพืช/แบคทีเรีย)'); alt = false;
       row('โคพีพอด', fmtCell(vw.zoo.cop) + ' ตัว/ล.', logFrac(vw.zoo.cop, 4), 'ชอบน้ำกร่อย-เค็ม (ความเค็ม 8–30 ppt) • ออกซิเจนต่ำกว่า 1.5 ตาย');
       row('โรติเฟอร์', fmtCell(vw.zoo.rot) + ' ตัว/ล.', logFrac(vw.zoo.rot, 4), 'ชอบน้ำจืด-กร่อยอ่อน (0–8 ppt) โตเร็ว กินแบคทีเรีย/ซากอินทรีย์');
+      { const wc = Bio.waterColor(vw, b); row('สีน้ำ', wc.name, Math.min(1, wc.intensity + wc.clay * 0.5), 'สีมาจากแพลงก์ตอนกลุ่มเด่น: เขียวสด = สาหร่ายเขียว • น้ำตาลทอง = ไดอะตอม • เขียวเข้ม/แกมน้ำเงิน = ไซยาโนแบคทีเรีย • น้ำตาลแดง = ไดโนแฟลเจลเลต • เหลืองน้ำตาลขุ่น = ตะกอนดิน — แสดงในสีน้ำของฉาก 3 มิติด้วย'); }
       row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.' + (vw.secchiBottom ? ' (เห็นถึงก้นบ่อ)' : ''), Math.min(1, vw.secchi / 100), 'ค่าสูง = ใส ค่าต่ำ = ขุ่น (แพลงก์ตอน+ซากอินทรีย์+ตะกอนดิน) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchi > 45 ? 'ใสเกินไป' : vw.secchi < 35 ? 'ขุ่นเกินไป' : 'อยู่ในช่วงเหมาะสม'));
     } else if (key === 'benthos') {
       sec('สัตว์หน้าดินในโคลนก้นบ่อ (กินซากอินทรีย์ที่จมสะสม)');
