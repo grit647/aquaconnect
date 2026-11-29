@@ -346,7 +346,9 @@
   const TANK_PUMP_KW = 0.55, PTANK_PUMP_KW = 0.2;   // ไฟฟ้าปั๊ม 2 นิ้ว ~0.55 kW (ยก ~3 ม. ประสิทธิภาพ ~35%) • ปั๊ม 1 นิ้ว ~0.2 kW (ค่าประมาณ)
   const TANK_CAP = 5000, PUMP2_LPM = 333;   // ถัง 5 ลบ.ม. • ปั๊ม 2 นิ้ว ~20 ลบ.ม./ชม.
   // เคมีคาร์บอเนต (ระบบปิด: A = ความเป็นด่างรวม อีควิวาเลนต์/ลิตร, Ct = คาร์บอนอนินทรีย์รวม โมล/ลิตร) ค่าคงที่ปรับตามความเค็ม
-  const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, -(8.48 - 0.0594 * sal)) });
+  const WQ_T = 29;   // อุณหภูมิน้ำ °C (คงที่ — ค่าประมาณ)
+  const wqLogKsp = (tc) => { const T = tc + 273.15; return -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T); };   // log Ksp ของแคลไซต์ (Plummer & Busenberg 1982)
+  const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
   function wqPH(A, Ct, sal) {
     const c = wqK(sal); let lo = 3, hi = 13.8;
     for (let i = 0; i < 50; i++) { const pH = (lo + hi) / 2, H = Math.pow(10, -pH), d = H * H + c.K1 * H + c.K1 * c.K2, a1 = c.K1 * H / d, a2 = c.K1 * c.K2 / d, f = Ct * (a1 + 2 * a2) + c.Kw / H - H - A; if (f > 0) hi = pH; else lo = pH; }
@@ -372,7 +374,7 @@
       let lo = 0, hi = Math.min(b.ca, b.ct) * 0.999;
       const g = (x) => { const A2 = b.alk - 2 * x, C2 = b.ct - x, h = Math.pow(10, -wqPH(A2, C2, b.sal)), dd = h * h + k.K1 * h + k.K1 * k.K2; return (b.ca - x) * C2 * (k.K1 * k.K2 / dd) - k.Ksp; };
       for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (g(m) > 0) lo = m; else hi = m; }
-      const x = lo * (1 - Math.exp(-dt / (6 * 3600))); b.ca -= x; b.ct -= x; b.alk -= 2 * x;
+      const x = lo * (1 - Math.exp(-dt / (6 * 3600))); b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
     }
     w.ca += b.ca - bk.ca; w.mg += b.mg - bk.mg; w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
   }
@@ -394,7 +396,13 @@
     if (t.valve && t.vol > 0.5) {   // เปิดวาล์วค่อยๆ ปล่อยน้ำที่ละลายแล้วลงบ่อ (ตะกอนค้างในถัง)
       const dv = Math.min(t.vol, t.rate * dt / 60), fr = dv / t.vol, Vp = pondVolL(c); if (Vp > 1) {
         const wb = c.wq;   // ปล่อยที่จุดปล่อย (วงสีฟ้า) เป็นก้อนสารที่ไหลตามกระแสน้ำและกระจายตัว — ถ้ายังไม่มีฉากให้ผสมทั้งบ่อทันที
-        if (!(window.__p3Inject && window.__p3Inject('chem', c.rel.chem.x, c.rel.chem.z, { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }))) {
+        const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.12 : 0.02; let limeG = 0;
+        Object.keys(t.solids).forEach((id) => {   // ผงละเอียดที่ยังไม่ละลายถูกพาออกไปกับน้ำ (ยิ่งกวนยิ่งหลุดมาก): ปูนไฮดรอกไซด์/ยิปซัมละลายต่อในบ่อทันที ส่วนปูนคาร์บอเนต/โดโลไมท์ละลายยากกลายเป็นตะกอนขาว
+          const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr;
+          if (id === 'caco3' || id === 'dolo') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; }
+        });
+        if (limeG > 0 && window.__p3Inject) window.__p3Inject('lime', c.rel.chem.x, c.rel.chem.z, { g: limeG });
+        if (!(window.__p3Inject && window.__p3Inject('chem', c.rel.chem.x, c.rel.chem.z, am))) {
           wb.ca = (wb.ca * Vp + t.amt.ca * fr) / (Vp + dv); wb.mg = (wb.mg * Vp + t.amt.mg * fr) / (Vp + dv); wb.alk = (wb.alk * Vp + t.amt.alk * fr) / (Vp + dv); wb.ct = (wb.ct * Vp + t.amt.ct * fr) / (Vp + dv); wb.sal = (wb.sal * Vp + t.amt.tds * fr) / (Vp + dv);
         }
         Object.keys(t.amt).forEach((k2) => { t.amt[k2] *= (1 - fr); }); Object.keys(t.dis).forEach((k2) => { t.dis[k2] *= (1 - fr); }); t.vol -= dv; state.water += dv / 1000 / area;

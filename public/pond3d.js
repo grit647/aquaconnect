@@ -220,7 +220,7 @@
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
-    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
+    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pLm: mk(), pW: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
     if (window.__p3Pending) applyPending();
     FS.atW = (x, z) => { const i = Math.round((x - FS.x0) / FS.cs), j = Math.round((z - FS.z0) / FS.cs); return i < 0 || j < 0 || i >= FS.nx || j >= FS.nz ? 0 : FS.w[j * FS.nx + i]; };
     return FS;
@@ -228,17 +228,17 @@
   // ===== บันทึก/โหลดสถานะก้นบ่อ+กระแสน้ำ ไปกับเซฟเกม (เก็บเฉพาะเซลล์ที่มีค่า เพื่อให้ไฟล์เล็ก) =====
   window.__p3Export = () => {
     const F = FS; if (!F) return window.__p3Pending || null; const sp = (a, d) => { const o = []; for (let n = 0; n < a.length; n++) { const v = a[n]; if (Math.abs(v) > 1e-4) o.push(n, +v.toFixed(d)); } return o; };
-    return { nx: F.nx, nz: F.nz, feed: sp(F.feed, 3), pB: sp(F.pB, 3), pK: sp(F.pK, 3), pG: sp(F.pG, 3), u: sp(F.u, 4), v: sp(F.v, 4), avg: sp(F.avg, 4), pCa: sp(F.pCa, 6), pMg: sp(F.pMg, 6), pAlk: sp(F.pAlk, 6), pCt: sp(F.pCt, 6), pSal: sp(F.pSal, 4), pMic: sp(F.pMic, 0), plumeAny: !!F.plumeAny, feedTotal: F.feedTotal, simT: F.simT };
+    return { nx: F.nx, nz: F.nz, feed: sp(F.feed, 3), pB: sp(F.pB, 3), pK: sp(F.pK, 3), pG: sp(F.pG, 3), u: sp(F.u, 4), v: sp(F.v, 4), avg: sp(F.avg, 4), pLm: sp(F.pLm, 3), pW: sp(F.pW, 3), pCa: sp(F.pCa, 6), pMg: sp(F.pMg, 6), pAlk: sp(F.pAlk, 6), pCt: sp(F.pCt, 6), pSal: sp(F.pSal, 4), pMic: sp(F.pMic, 0), plumeAny: !!F.plumeAny, feedTotal: F.feedTotal, simT: F.simT };
   };
   function applyPending() {
     const o = window.__p3Pending, F = FS; if (!o || !F) return; window.__p3Pending = null; if (o.nx !== F.nx || o.nz !== F.nz) return;
     const put = (arr, lst) => { arr.fill(0); for (let i = 0; i + 1 < lst.length; i += 2) arr[lst[i]] = lst[i + 1]; };
-    put(F.feed, o.feed || []); put(F.pB, o.pB || []); put(F.pK, o.pK || []); put(F.pG, o.pG || []); put(F.u, o.u || []); put(F.v, o.v || []); put(F.avg, o.avg || []); put(F.pCa, o.pCa || []); put(F.pMg, o.pMg || []); put(F.pAlk, o.pAlk || []); put(F.pCt, o.pCt || []); put(F.pSal, o.pSal || []); put(F.pMic, o.pMic || []); F.plumeAny = !!o.plumeAny; F.feedTotal = o.feedTotal || 0; F.simT = o.simT || 0;
+    put(F.feed, o.feed || []); put(F.pB, o.pB || []); put(F.pK, o.pK || []); put(F.pG, o.pG || []); put(F.u, o.u || []); put(F.v, o.v || []); put(F.avg, o.avg || []); put(F.pLm, o.pLm || []); put(F.pW, o.pW || []); put(F.pCa, o.pCa || []); put(F.pMg, o.pMg || []); put(F.pAlk, o.pAlk || []); put(F.pCt, o.pCt || []); put(F.pSal, o.pSal || []); put(F.pMic, o.pMic || []); F.plumeAny = !!o.plumeAny; F.feedTotal = o.feedTotal || 0; F.simT = o.simT || 0;
   }
   window.__p3Import = (o) => { window.__p3Pending = o || null; if (!o) FS = null; else if (FS) applyPending(); };
   const fsKd = () => 0.7 / (1 + 0.6 * FS.depth);
   function fsMask(nw) {
-    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; F.pCa[n] = 0; F.pMg[n] = 0; F.pAlk[n] = 0; F.pCt[n] = 0; F.pSal[n] = 0; F.pMic[n] = 0; }
+    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; F.pCa[n] = 0; F.pMg[n] = 0; F.pAlk[n] = 0; F.pCt[n] = 0; F.pSal[n] = 0; F.pMic[n] = 0; F.pLm[n] = 0; F.pW[n] = 0; }
       else { const hx = (floorY(x + F.cs, z) - floorY(x - F.cs, z)) / (2 * F.cs), hz = (floorY(x, z + F.cs) - floorY(x, z - F.cs)) / (2 * F.cs), mg = Math.hypot(hx, hz); if (mg > 1e-4) { const sc = 0.01 * Math.min(1, mg / 0.1) / mg; F.gdx[n] = -hx * sc; F.gdz[n] = -hz * sc; } else { F.gdx[n] = 0; F.gdz[n] = 0; } } }
   }
   function fsForces(cfg, nw) {
@@ -301,8 +301,8 @@
         if (F.mask[n]) {
           if (kind === 'sludge') { const vv = F.w[n]; r = 92; gg = 58; bb = 26; al = Math.max(0, Math.min(0.72, (vv - 0.5) * 0.55)); }
           else if (kind === 'floor') {
-            const bt = (F.pB[n] + F.feed[n]) / (F.cs * F.cs), k = F.pK[n] / (F.cs * F.cs), gg2 = F.pG[n] / (F.cs * F.cs), tot = bt + k + gg2;
-            if (tot > 0.005) { r = (139 * bt + 16 * k + 150 * gg2) / tot; gg = (90 * bt + 16 * k + 156 * gg2) / tot; bb = (43 * bt + 20 * k + 162 * gg2) / tot; al = Math.min(0.9, 1 - Math.exp(-tot / 12)); }
+            const bt = (F.pB[n] + F.feed[n]) / (F.cs * F.cs), k = F.pK[n] / (F.cs * F.cs), gg2 = F.pG[n] / (F.cs * F.cs), wh = (F.pW[n] + F.pLm[n]) / (F.cs * F.cs), tot = bt + k + gg2 + wh;
+            if (tot > 0.005) { r = (139 * bt + 16 * k + 150 * gg2 + 236 * wh) / tot; gg = (90 * bt + 16 * k + 156 * gg2 + 239 * wh) / tot; bb = (43 * bt + 20 * k + 162 * gg2 + 241 * wh) / tot; al = Math.min(0.92, 1 - Math.exp(-tot / 12)); }
           }
           else if (kind === 'dose') {
             const Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, dA = F.pAlk[n] / Vc * 50000, dM = F.pMic[n] / (Vc * 1000);
@@ -453,14 +453,14 @@
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
       }
-      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs);
+      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); const kw = Math.exp(-h / (60 * 86400)); for (let n = 0; n < N; n++) F.pW[n] *= kw;   // ตะกอนปูนละลายช้ามากที่พื้น
     }
   }
-  window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } return { brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
+  window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } let wh = 0; for (let n = 0; n < F.N; n++) wh += F.pW[n] + F.pLm[n]; return { whiteG: wh, brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
 
   // ===== ก้อนสารที่ปล่อยจากถัง กระจายตามกระแสน้ำ (ปริมาณต่อเซลล์ ผสมไปกับกระแสผิวน้ำ + การแพร่แบบปั่นป่วน D ≈ 0.08 ม.²/วินาที) =====
   function fsPlumeStep(dt) {
-    const F = FS; if (!F.plumeAny) return; const arrs = [F.pCa, F.pMg, F.pAlk, F.pCt, F.pSal, F.pMic], { nx, nz, cs, mask, N } = F, tmp = F.tmpS || (F.tmpS = new Float32Array(N));
+    const F = FS; if (!F.plumeAny && !(F.pLm.some((v) => v > 0))) return; const arrs = [F.pCa, F.pMg, F.pAlk, F.pCt, F.pSal, F.pMic, F.pLm], { nx, nz, cs, mask, N } = F, tmp = F.tmpS || (F.tmpS = new Float32Array(N));
     const ns = Math.min(12, Math.max(1, Math.ceil(dt / 2))), h = dt / ns, Dh = 0.08, np = Math.min(6, Math.max(1, Math.ceil(Dh * h / (0.2 * cs * cs)))), a = Math.min(0.2, Dh * h / (np * cs * cs));
     for (let s = 0; s < ns; s++) {
       arrs.forEach((arr) => {
@@ -477,14 +477,19 @@
         arr.set(tmp);
       });
     }
-    const kd = Math.exp(-dt / (3 * 86400)); for (let n = 0; n < N; n++) F.pMic[n] *= kd;   // เชื้อในก้อนตายลงเองเหมือนในบ่อ
+    const kd = Math.exp(-dt / (3 * 86400)), fsd = 1 - Math.exp(-0.002 * dt / Math.max(0.2, F.depth)); for (let n = 0; n < N; n++) { F.pMic[n] *= kd; const mv = F.pLm[n] * fsd; F.pLm[n] -= mv; F.pW[n] += mv; }   // เชื้อในก้อนตายลงเองเหมือนในบ่อ
   }
   window.__p3Inject = (kind, x, z, am) => {   // ปล่อยสารลงที่จุดที่เลือก (คืนค่า false ถ้ายังไม่มีเรขาคณิตบ่อ)
     const cfg = getCfg(); if (cfg.water < 0.05) return false; geomEnsure(cfg); const F = fsEnsure(); if (!F.mask || !F.mask.some((v) => v)) { F.sig = ''; return false; }
     let ci = Math.round((x - F.x0) / F.cs), cj = Math.round((z - F.z0) / F.cs); ci = Math.max(1, Math.min(F.nx - 2, ci)); cj = Math.max(1, Math.min(F.nz - 2, cj)); let n = cj * F.nx + ci;
     if (!F.mask[n]) { let best = -1, bd = 1e9; for (let q = 0; q < F.N; q++) if (F.mask[q]) { const dx = q % F.nx - ci, dz = Math.floor(q / F.nx) - cj, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = q; } } if (best < 0) return false; n = best; }
+    if (kind === 'lime') { F.pLm[n] += am.g; F.plumeAny = true; return true; }
     if (kind === 'chem') { F.pCa[n] += am.ca; F.pMg[n] += am.mg; F.pAlk[n] += am.alk; F.pCt[n] += am.ct; F.pSal[n] += am.tds; } else if (kind === 'mic') { F.pMic[n] += am.mic; }
     F.plumeAny = true; return true;
+  };
+  window.__p3Precip = (g) => {   // ตะกอนปูน (CaCO₃) ที่ตกตะกอนเองจากน้ำ → กองขาวที่พื้น กระจายตามที่ที่น้ำด่างเข้มข้น (ใกล้จุดปล่อย) หรือเท่าๆ กันถ้าไม่มีก้อนสาร
+    const F = FS; if (!F || !(g > 0)) return; let tot = 0; for (let n = 0; n < F.N; n++) if (F.mask[n]) tot += F.pAlk[n]; const uni = 1 / Math.max(1, F.mask.reduce((a, v) => a + (v ? 1 : 0), 0));
+    for (let n = 0; n < F.N; n++) if (F.mask[n]) F.pW[n] += g * (tot > 0 ? 0.8 * F.pAlk[n] / tot + 0.2 * uni : uni);
   };
   window.__p3PlumeMean = () => {   // ค่าเฉลี่ยทั้งบ่อของส่วนเกินจากก้อนสาร (ต่อลิตรของน้ำในบ่อ)
     const F = FS; if (!F || !F.plumeAny) return null; const cfg = getCfg(), V = cfg.rai * 1600 * Math.max(0.05, cfg.water) * 1000; let a = 0, b = 0, c = 0, d = 0, e = 0;
