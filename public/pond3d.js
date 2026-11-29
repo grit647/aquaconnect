@@ -534,6 +534,19 @@
     return { doL, feed: F.feed };
   };
   window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
+  // ===== สุ่มตรวจตามจุด: แตะผิวน้ำเพื่อวางวงกลมสุ่ม (กว้าง 1.5 ม.) =====
+  window.__p3PickPoint = (cb) => {   // รอแตะ 1 ครั้งบนผิวน้ำ (ไม่ใช่การลาก) → cb(x, z); คืนฟังก์ชันยกเลิก
+    const cv = R.renderer.domElement; let d0 = null; const off = () => { cv.removeEventListener('pointerdown', dn, true); cv.removeEventListener('pointerup', up, true); };
+    const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    const up = (e) => { if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || performance.now() - d0.t > 700) return; const r = cv.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(nd, R.camera);
+      const yw = -MAXD + ((S && S.cfg) ? S.cfg.water : 1), hit = new THREE.Vector3(); if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), hit)) { if (nrm(hit.x, hit.z) < 0.97 * waterN(yw)) { off(); e.stopPropagation(); cb(hit.x, hit.z); } } };
+    cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
+  };
+  window.__p3SampleRing = (x, z) => {   // วงกลมเส้นผ่านศูนย์กลาง 1.5 ม. ที่จุดสุ่ม (x=null ซ่อน)
+    if (!S || !S.scene) return; if (!R.sampRing) { const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.75, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide })), disc = new THREE.Mesh(new THREE.CircleGeometry(0.68, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.14, depthTest: false, side: THREE.DoubleSide })); ring.renderOrder = 60; disc.renderOrder = 59; g.add(ring, disc); R.sampRing = g; }
+    if (R.sampRing.parent !== S.scene) S.scene.add(R.sampRing); if (x == null) { R.sampRing.visible = false; return; } R.sampRing.visible = true; R.sampRing.position.set(x, -MAXD + (S.cfg ? S.cfg.water : 1) + 0.06, z);
+  };
+  window.__p3CellInfo = (x, z) => { const F = FS; if (!F) return null; const i = Math.round((x - F.x0) / F.cs), j = Math.round((z - F.z0) / F.cs); if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return null; const n = j * F.nx + i; let mm = 0, cnt = 0; if (F.mudInit) for (let k = 0; k < F.N; k++) if (F.mask[k]) { mm += F.mud[k]; cnt++; } return { doL: F.doL ? F.doL[n] : null, feedG: F.feed[n], pelletOrg: F.pB[n], mudRel: F.mudInit && cnt ? F.mud[n] / Math.max(0.5, mm / cnt) : null }; };
   window.__p3TakeDecomp = () => { const F = FS; if (!F) return 0; const v = F.decomp || 0; F.decomp = 0; return v; };
   window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } let wh = 0; for (let n = 0; n < F.N; n++) wh += F.pW[n] + F.pLm[n]; return { whiteG: wh, brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
 
@@ -704,7 +717,7 @@
       for (let k = 0; k < N; k++) { const s = S.sp[k]; if (s.a >= 0 && (!pop.ok[s.a] || pop.stamp[s.a] !== st)) { pop.slotOf[s.a] = -1; s.a = -1; } }
       let k = 0; for (let q = 0; q < sel.length; q++) { const a = sel[q]; if (pop.slotOf[a] >= 0) continue; while (k < N && S.sp[k].a >= 0) k++; if (k >= N) break; const s = S.sp[k]; s.a = a; pop.slotOf[a] = k; s.x = pop.x[a]; s.z = pop.z[a]; s.r = pop.hd[a]; s.v = 0; k++; }
     }
-    const nw = waterN(-MAXD + (S.cfg ? S.cfg.water : 1)), camDist = mode === 'explore' ? 1.2 : orb.dist, minL = 0.012 * camDist;
+    const nw = waterN(-MAXD + (S.cfg ? S.cfg.water : 1)), camDist = mode === 'explore' ? 1.2 : orb.dist, minL = 0.004;   // ขนาดจริงเสมอ (มองจากสูงจะเห็นเล็กมาก — ใช้ปุ่มสุ่มตรวจแทน)
     for (let k = 0; k < N; k++) {
       const s = S.sp[k], a = s.a; if (a < 0 || !pop.ok[a]) { s.hide = true; s.a = -1; continue; }
       s.hide = false; s.ag = 1; const stt = pop.st[a], len = shrimpLenM(pop.w[a]); s.disp = Math.max(len, minL);

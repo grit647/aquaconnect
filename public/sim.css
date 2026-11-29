@@ -420,3 +420,12 @@ body {
 #pcCanvas { width: 100%; height: auto; background: #0e1a30; border: 1px solid var(--line); border-radius: 10px; }
 
 .rel-shrimp { display: grid; gap: 8px; margin: 6px 0; } .rel-shrimp .blab { display: block; font-weight: 700; } .rel-shrimp select, .rel-shrimp input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 1em; }
+
+.sp-banner { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 58; background: rgba(19, 26, 48, .95); border: 1px solid #fbbf24; color: #fbbf24; border-radius: 12px; padding: 6px 12px; display: flex; gap: 10px; align-items: center; font-weight: 700; }
+.sp-img { position: relative; margin: 6px 0; } .sp-img img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
+.sp-dot { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; pointer-events: none; }
+.sp-dot i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #0b0f1e; box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+.sp-dot b { font-size: .68em; background: rgba(11, 15, 30, .82); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px; white-space: nowrap; }
+.sp-row { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: .88em; }
+.sp-row i { flex: 0 0 12px; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; } .sp-row div { flex: 1; } .sp-row small { display: block; color: var(--muted); font-size: .84em; }
+.sp-sum { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: .88em; line-height: 1.45; }

@@ -475,7 +475,7 @@
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 0.35 * Math.min(1, vw.Pt / 2.5) + 0.35 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.15) + 0.3 * Math.min(1, bio / 5));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
-      const fs = feedSz(), env = { grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, cellN: pop.envCellN, cellD: pop.envCellD };
+      const fs = feedSz(), env = { grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
       const r = Shrimp.stepSlice(pop, env, dts, k, nS); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
       if (r.deadOrg && window.__p3AddOrganic) for (let i = 0; i < r.deadOrg.length; i += 2) window.__p3AddOrganic(r.deadOrg[i], r.deadOrg[i + 1]);
       const sh = c.shr || (c.shr = { o2: 0, tan: 0, det: 0 }), a = 0.5; sh.o2 += (r.o2 / dts - sh.o2) * a; sh.tan += (r.tan / dts - sh.tan) * a; sh.det += (r.det / dts - sh.det) * a; sh.alive = pop.alive;   // มก./วินาที, มก./วินาที, กรัม/วินาที (ทั้งประชากร)
@@ -498,8 +498,42 @@
     const why = [['ออกซิเจนต่ำ', st.deadDO], ['น้ำเสีย', st.deadWater], ['อดอาหาร', st.deadStarve], ['ลอกคราบ/แร่ธาตุ', st.deadMolt], ['ถูกกินกันเอง', st.deadEaten], ['โรค', st.deadDisease]].filter((q) => q[1] > 0).map((q) => q[0] + ' ' + fmt(q[1]));
     row('สาเหตุที่ตาย', st.dead ? fmt(st.dead) + ' ตัว' : '0 ตัว', Math.min(1, st.dead / Math.max(1, st.stocked)), why.length ? why.join(' • ') : 'ยังไม่มีกุ้งตาย');
     { const fs = feedSz(), dk = 0.03 * Math.pow(fs.d, 3); if (sm.mean < dk) row('⚠️ เม็ดอาหารใหญ่เกินปากกุ้ง', 'เบอร์ ' + fs.k + ' (' + fs.d + ' มม.)', 1, 'กุ้งขนาดนี้กินเม็ดนี้ได้น้อยมาก — เปลี่ยนเป็นเบอร์ที่เล็กลงในเมนู 🍤 อาหารกุ้ง'); }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '8px 0'; b.addEventListener('click', () => weighShrimp(box)); box.appendChild(b);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '8px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); box.appendChild(b);
+    const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = '🎯 สุ่มตรวจตามจุด (วงกลม 1.5 ม.)'; b2.style.margin = '8px 0'; b2.addEventListener('click', startSample); box.appendChild(b2);
     if (state.weigh) weighDraw(box, state.weigh);
+  }
+  // ===== สุ่มตรวจตามจุด: แตะผิวน้ำ → วงกลมกว้าง 1.5 ม. → ตรวจสภาพกุ้งในวง (อาหารในลำไส้ หนวด ตับ เหงือก เครียด ตัวนิ่ม ฯลฯ) =====
+  let spCancel = null;
+  function startSample() {
+    if (!state.pop || !window.__p3PickPoint) return; $('bioBox').hidden = true; bioKey = null; if (!$('pond3d') || $('pond3d').hidden) { if (window.__openPond3d) window.__openPond3d(); }
+    $('spBanner').hidden = false; if (spCancel) spCancel(); spCancel = window.__p3PickPoint((x, z) => { spCancel = null; $('spBanner').hidden = true; doSample(x, z); });
+  }
+  $('spCancel').addEventListener('click', () => { if (spCancel) spCancel(); spCancel = null; $('spBanner').hidden = true; });
+  $('spClose').addEventListener('click', () => { $('spBox').hidden = true; if (window.__p3SampleRing) window.__p3SampleRing(null); });
+  function doSample(x, z) {
+    const pop = state.pop; if (!pop) return; if (window.__p3SampleRing) window.__p3SampleRing(x, z); const r = Shrimp.inspect(pop, x, z, 0.75), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null;
+    const body = $('spBody'); body.textContent = ''; $('spTitle').textContent = '🎯 สุ่มตรวจกุ้ง — วงกลมกว้าง 1.5 ม. (' + clockText().hhmm + ')'; log('🎯 สุ่มตรวจกุ้งที่จุด (' + x.toFixed(0) + ', ' + z.toFixed(0) + ') พบ ' + r.n + ' ตัว');
+    const G = '#22c55e', Y = '#fbbf24', Rd = '#ef4444', pc = (v) => Math.round(v * 100) + '%', col = (v, y, rr) => (v >= rr ? Rd : v >= y ? Y : G);
+    if (!r.n) { body.innerHTML = '<div class="muted">ไม่พบกุ้งในวงนี้ — ลองแตะจุดอื่น (ความหนาแน่นเฉลี่ยทั้งบ่อ ≈ ' + (pop.alive / (state.cfg.rai * 1600)).toFixed(0) + ' ตัว/ตร.ม. แต่กุ้งรวมกลุ่มตามอาหาร/ออกซิเจน)</div>'; $('spBox').hidden = false; return; }
+    const area = Math.PI * 0.75 * 0.75, dens = r.n / area, gutC = r.gutMean >= 0.4 ? G : r.gutMean >= 0.12 ? Y : Rd;
+    const org = [   // [x%, y%, ชื่อ, สี, ข้อความสั้น]
+      [21, 32, 'ตา/หัว', G, ''], [44, 14, 'หนวด', col(r.antBroken, 0.15, 0.4), 'ขาด ' + pc(r.antBroken)], [43, 38, 'ตับ', r.liverOk >= 0.6 ? G : r.liverBad >= 0.3 ? Rd : Y, 'ปกติ ' + pc(r.liverOk)], [62, 34, 'ลำไส้', gutC, 'มีอาหาร ' + pc(r.gutMean)],
+      [41, 47, 'เหงือก', col(r.gillDirty, 0.15, 0.4), 'สกปรก ' + pc(r.gillDirty)], [45, 29, 'หัวใจ/เครียด', col(r.stressMean, 0.25, 0.5), 'เครียด ' + pc(r.stressMean)], [68, 54, 'กล้ามเนื้อ', col(r.cramp, 0.2, 0.5), r.cramp >= 0.2 ? 'เสี่ยงตะคริว/ขาวขุ่น' : 'ปกติ'], [68, 24, 'เปลือก', col(r.soft, 0.12, 0.3), 'ตัวนิ่ม ' + pc(r.soft)], [90, 72, 'หางพัด', G, '']];
+    const img = document.createElement('div'); img.className = 'sp-img'; img.innerHTML = '<img src="/sim-assets/shrimp-anatomy.jpg" alt="กายวิภาคกุ้ง">'; org.forEach(([px, py, nm, c, tx]) => { const d = document.createElement('div'); d.className = 'sp-dot'; d.style.left = px + '%'; d.style.top = py + '%'; d.innerHTML = '<i></i><b></b>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = nm + (tx ? ' • ' + tx : ''); d.querySelector('b').style.color = c; img.appendChild(d); }); body.appendChild(img);
+    const row = (c, t, s2) => { const d = document.createElement('div'); d.className = 'sp-row'; d.innerHTML = '<i></i><div><b></b><small></small></div>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = t; d.querySelector('small').textContent = s2 || ''; body.appendChild(d); };
+    row('#22d3ee', 'กุ้งในวงนี้ ' + r.n + ' ตัว (ความหนาแน่น ≈ ' + dens.toFixed(0) + ' ตัว/ตร.ม.)', 'น้ำหนักเฉลี่ย ' + r.meanW.toFixed(r.meanW < 1 ? 3 : 2) + ' ก. (เล็กสุด ' + r.minW.toFixed(2) + ' • ใหญ่สุด ' + r.maxW.toFixed(2) + ') • ไซส์แตก ซีวี ' + pc(r.cv));
+    row(gutC, 'อาหารในลำไส้: เฉลี่ย ' + pc(r.gutMean), 'ลำไส้ว่าง (ใส) ' + pc(r.gutEmpty) + ' • เต็ม ' + pc(r.gutFull) + (r.gutEmpty > 0.6 ? ' — กุ้งหิวเป็นส่วนใหญ่ (ให้ไม่พอ/เม็ดใหญ่เกิน/ยังไม่ถึงมื้อ)' : ''));
+    row(col(r.antBroken, 0.15, 0.4), 'หนวด: ขาด/สั้น ' + pc(r.antBroken), r.antBroken > 0.15 ? 'กุ้งแย่งกัน/หนาแน่นสูง/หิว — หนวดงอกใหม่เมื่อลอกคราบ' : 'หนวดสมบูรณ์');
+    row(r.liverOk >= 0.6 ? G : r.liverBad >= 0.3 ? Rd : Y, 'ตับและตับอ่อน (hepatopancreas): ปกติ ' + pc(r.liverOk) + ' • ซีด ' + pc(r.liverPale) + ' • ฝ่อ ' + pc(r.liverBad), r.liverOk < 0.6 ? 'ขาดอาหารต่อเนื่อง/น้ำเสีย/เครียด ทำให้ตับซีดฝ่อ' : 'ตับสีเข้มอ้วน สมบูรณ์');
+    row(col(r.gillDirty, 0.15, 0.4), 'เหงือก: สกปรก ' + pc(r.gillDirty), r.gillDirty > 0.15 ? 'น้ำมีซากอินทรีย์/แพลงก์ตอนหนาแน่น/ตะกอนมาก — เหงือกสะอาดขึ้นเมื่อลอกคราบ ควรถ่ายน้ำ/ตีน้ำ' : 'เหงือกสะอาด');
+    row(col(r.stressMean, 0.25, 0.5), 'ความเครียด: เฉลี่ย ' + pc(r.stressMean) + ' (เครียดสูง ' + pc(r.stressHigh) + ')', 'พลังชีวิตเฉลี่ย ' + pc(r.hpMean) + (r.hpLow > 0.05 ? ' • อ่อนแอ ' + pc(r.hpLow) : ''));
+    row(col(r.soft, 0.12, 0.3), 'กุ้งนิ่ม (เพิ่งลอกคราบ): ' + pc(r.soft) + ' • ใกล้ลอกคราบ ' + pc(r.pre), r.soft > 0.12 ? 'ลอกคราบพร้อมกันเยอะ — ระวังถูกกินกัน ต้องมี Ca/Mg พอ' : 'ปกติ');
+    row(col(r.cramp, 0.2, 0.5), 'กล้ามเนื้อ: ' + (r.cramp >= 0.2 ? 'เสี่ยงตะคริว/ขาวขุ่น ' + pc(r.cramp) : 'ปกติ'), 'ขึ้นกับแคลเซียม/แมกนีเซียมเทียบความเค็ม');
+    if (ci) row('#8aa0c8', 'สภาพที่จุดนี้: ออกซิเจน ' + (ci.doL != null ? ci.doL.toFixed(1) : '–') + ' มก./ล. • อาหารเม็ดค้างพื้น ' + (ci.feedG * 1000 < 1000 ? Math.round(ci.feedG * 1000) + ' มก.' : ci.feedG.toFixed(1) + ' ก.') + ' (ช่อง 2×2 ม.)', ci.mudRel != null ? 'เลนที่พื้นเทียบค่าเฉลี่ยบ่อ ' + ci.mudRel.toFixed(1) + ' เท่า' : '');
+    const warn = []; if (r.gutEmpty > 0.6) warn.push('กุ้งหิว — ลำไส้ว่างส่วนใหญ่'); if (r.gillDirty > 0.3) warn.push('เหงือกสกปรก — น้ำมีของเสียมาก'); if (r.antBroken > 0.3) warn.push('หนวดขาดมาก — หนาแน่นสูง/แย่งอาหาร'); if (r.liverOk < 0.5) warn.push('ตับไม่สมบูรณ์ — ขาดอาหาร/เครียด'); if (r.stressMean > 0.4) warn.push('กุ้งเครียด — เช็กออกซิเจน/แอมโมเนีย/pH'); if (r.soft > 0.2) warn.push('กุ้งนิ่มเยอะ — ลอกคราบพร้อมกัน'); if (r.cramp > 0.4) warn.push('แร่ธาตุต่ำ — เสี่ยงตะคริว/ลอกคราบไม่ออก');
+    const sm = document.createElement('div'); sm.className = 'sp-sum'; sm.textContent = warn.length ? 'ข้อสังเกต: ' + warn.join(' • ') : 'กุ้งกลุ่มนี้สมบูรณ์ดี ไม่พบความผิดปกติเด่นชัด'; body.appendChild(sm);
+    const again = document.createElement('button'); again.type = 'button'; again.className = 'btn'; again.style.marginTop = '8px'; again.textContent = '🎯 สุ่มตรวจจุดอื่น'; again.addEventListener('click', () => { $('spBox').hidden = true; startSample(); }); body.appendChild(again);
+    $('spBox').hidden = false;
   }
   function weighShrimp(box) { if (!state.pop) return; const w = Shrimp.sampleWeigh(state.pop, 100, (Date.now() & 0xffff) + 1); state.weigh = { w, at: clockText().hhmm }; log('🎣 สุ่มชั่งกุ้ง ' + w.length + ' ตัว ' + clockText().hhmm); box.textContent = ''; shrimpPanel(box); }
   function weighDraw(box, wg) {
