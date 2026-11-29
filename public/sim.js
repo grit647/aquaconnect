@@ -719,10 +719,15 @@
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
       if (!s0.inf) s0.set(s0.get() - vol / s0.area); if (!d0.inf) d0.set(d0.get() + vol / d0.area);
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
-      if (k.sludge) { const dens = Math.max(0.25, Math.min(3, window.__p3SludgeAt ? (window.__p3SludgeAt(e.x, e.z) || 0.25) : 1)); c.sludge = Math.max(0, c.sludge - 8 * dens * sec / 3600); if (c.sludge <= 0 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว'; }
+      if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนรอบตัวเครื่องลดลงเฉพาะที่ (กลางบ่อลดลงเรื่อยๆ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
+        const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(e.x, e.z, vol) : null;
+        if (sk) { const conc = vol > 0 ? sk.kg / vol : 0, al = 1 - Math.exp(-conc / 6), W0 = [70, 125, 130]; e.disch = { r: W0[0] + (sk.r - W0[0]) * al, g: W0[1] + (sk.g - W0[1]) * al, b: W0[2] + (sk.b - W0[2]) * al, conc: conc }; c.sludgeOutKg = (c.sludgeOutKg || 0) + sk.kg; const mm = window.__p3MudMean ? window.__p3MudMean() : null; if (mm != null) c.sludge = Math.max(0, Math.min(100, mm)); }
+        else { const dens = Math.max(0.25, Math.min(3, window.__p3SludgeAt ? (window.__p3SludgeAt(e.x, e.z) || 0.25) : 1)); c.sludge = Math.max(0, c.sludge - 8 * dens * sec / 3600); }
+        if (c.sludge <= 0.05 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว';
+      }
       if (why) stop(why);
     });
-    if (state.water > 0.1) c.sludge = Math.min(100, (c.sludge == null ? 15 : c.sludge) + 0.4 * dt / 86400);
+    if (state.water > 0.1) { const mm = window.__p3MudMean ? window.__p3MudMean() : null; if (mm != null) c.sludge = Math.max(0, Math.min(100, mm)); else c.sludge = Math.min(100, (c.sludge == null ? 15 : c.sludge) + 0.4 * dt / 86400); }   // ถ้ามีแผนที่เลนจริงแล้ว ปริมาณเลนรวม = ค่าเฉลี่ยของแผนที่เลน
   }
 
   function refreshSim() {
@@ -733,7 +738,7 @@
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(2) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
