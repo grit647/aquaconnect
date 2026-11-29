@@ -44,8 +44,8 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '' }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1)].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') : '');
+  function getCfg() { const c = window.__pond3dCfg || {}; return { rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1)].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
@@ -220,7 +220,7 @@
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
-    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pB: mk(), pK: mk(), pG: mk(), gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
+    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
     if (window.__p3Pending) applyPending();
     FS.atW = (x, z) => { const i = Math.round((x - FS.x0) / FS.cs), j = Math.round((z - FS.z0) / FS.cs); return i < 0 || j < 0 || i >= FS.nx || j >= FS.nz ? 0 : FS.w[j * FS.nx + i]; };
     return FS;
@@ -228,17 +228,17 @@
   // ===== บันทึก/โหลดสถานะก้นบ่อ+กระแสน้ำ ไปกับเซฟเกม (เก็บเฉพาะเซลล์ที่มีค่า เพื่อให้ไฟล์เล็ก) =====
   window.__p3Export = () => {
     const F = FS; if (!F) return window.__p3Pending || null; const sp = (a, d) => { const o = []; for (let n = 0; n < a.length; n++) { const v = a[n]; if (Math.abs(v) > 1e-4) o.push(n, +v.toFixed(d)); } return o; };
-    return { nx: F.nx, nz: F.nz, feed: sp(F.feed, 3), pB: sp(F.pB, 3), pK: sp(F.pK, 3), pG: sp(F.pG, 3), u: sp(F.u, 4), v: sp(F.v, 4), avg: sp(F.avg, 4), feedTotal: F.feedTotal, simT: F.simT };
+    return { nx: F.nx, nz: F.nz, feed: sp(F.feed, 3), pB: sp(F.pB, 3), pK: sp(F.pK, 3), pG: sp(F.pG, 3), u: sp(F.u, 4), v: sp(F.v, 4), avg: sp(F.avg, 4), pCa: sp(F.pCa, 6), pMg: sp(F.pMg, 6), pAlk: sp(F.pAlk, 6), pCt: sp(F.pCt, 6), pSal: sp(F.pSal, 4), pMic: sp(F.pMic, 0), plumeAny: !!F.plumeAny, feedTotal: F.feedTotal, simT: F.simT };
   };
   function applyPending() {
     const o = window.__p3Pending, F = FS; if (!o || !F) return; window.__p3Pending = null; if (o.nx !== F.nx || o.nz !== F.nz) return;
     const put = (arr, lst) => { arr.fill(0); for (let i = 0; i + 1 < lst.length; i += 2) arr[lst[i]] = lst[i + 1]; };
-    put(F.feed, o.feed || []); put(F.pB, o.pB || []); put(F.pK, o.pK || []); put(F.pG, o.pG || []); put(F.u, o.u || []); put(F.v, o.v || []); put(F.avg, o.avg || []); F.feedTotal = o.feedTotal || 0; F.simT = o.simT || 0;
+    put(F.feed, o.feed || []); put(F.pB, o.pB || []); put(F.pK, o.pK || []); put(F.pG, o.pG || []); put(F.u, o.u || []); put(F.v, o.v || []); put(F.avg, o.avg || []); put(F.pCa, o.pCa || []); put(F.pMg, o.pMg || []); put(F.pAlk, o.pAlk || []); put(F.pCt, o.pCt || []); put(F.pSal, o.pSal || []); put(F.pMic, o.pMic || []); F.plumeAny = !!o.plumeAny; F.feedTotal = o.feedTotal || 0; F.simT = o.simT || 0;
   }
   window.__p3Import = (o) => { window.__p3Pending = o || null; if (!o) FS = null; else if (FS) applyPending(); };
   const fsKd = () => 0.7 / (1 + 0.6 * FS.depth);
   function fsMask(nw) {
-    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; }
+    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; F.pCa[n] = 0; F.pMg[n] = 0; F.pAlk[n] = 0; F.pCt[n] = 0; F.pSal[n] = 0; F.pMic[n] = 0; }
       else { const hx = (floorY(x + F.cs, z) - floorY(x - F.cs, z)) / (2 * F.cs), hz = (floorY(x, z + F.cs) - floorY(x, z - F.cs)) / (2 * F.cs), mg = Math.hypot(hx, hz); if (mg > 1e-4) { const sc = 0.01 * Math.min(1, mg / 0.1) / mg; F.gdx[n] = -hx * sc; F.gdz[n] = -hz * sc; } else { F.gdx[n] = 0; F.gdz[n] = 0; } } }
   }
   function fsForces(cfg, nw) {
@@ -292,7 +292,7 @@
   function fsOverlay(wg, yw, kind) {   // แผ่นสีบนผิวน้ำ: 'sludge' = แผนที่เลน, 'reach' = ระยะที่กระแสน้ำไปถึง (ฟ้า) + จุดที่ชนคัน (ส้ม)
     const F = FS, c = document.createElement('canvas'); c.width = F.nx; c.height = F.nz; const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(F.nx * F.cs, F.nz * F.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
-    m.userData.keep = true; m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : (kind === 'feed' || kind === 'floor') ? 0.09 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
+    m.userData.keep = true; m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : (kind === 'feed' || kind === 'floor') ? 0.09 : kind === 'dose' ? 0.12 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
     const g = c.getContext('2d'), im = g.createImageData(F.nx, F.nz);
     return { c, tx, g, im, update() {
       const d = im.data;
@@ -303,6 +303,10 @@
           else if (kind === 'floor') {
             const bt = (F.pB[n] + F.feed[n]) / (F.cs * F.cs), k = F.pK[n] / (F.cs * F.cs), gg2 = F.pG[n] / (F.cs * F.cs), tot = bt + k + gg2;
             if (tot > 0.005) { r = (139 * bt + 16 * k + 150 * gg2) / tot; gg = (90 * bt + 16 * k + 156 * gg2) / tot; bb = (43 * bt + 20 * k + 162 * gg2) / tot; al = Math.min(0.9, 1 - Math.exp(-tot / 12)); }
+          }
+          else if (kind === 'dose') {
+            const Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, dA = F.pAlk[n] / Vc * 50000, dM = F.pMic[n] / (Vc * 1000);
+            if (dA > 0.5 || dM > 5) { if (dA / 60 >= dM / 1500) { r = 58; gg = 184; bb = 255; al = Math.min(0.8, dA / 120); } else { r = 255; gg = 140; bb = 40; al = Math.min(0.8, dM / 3000); } }
           }
           else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs); r = 255; gg = 190; bb = 60; al = gm2 <= 0 ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }
           else {
@@ -346,8 +350,9 @@
     S.flowW = { at: (x, z) => F.atW(x, z) }; fsWeights();
     if (!cfg.flowOn) return;
     const v = { tr: [], ov: [] };
-    if (cfg.flowMode !== 'feed' && cfg.flowMode !== 'floor') v.ov.push(fsOverlay(wg, yw, 'sludge'));
+    if (cfg.flowMode !== 'feed' && cfg.flowMode !== 'floor' && cfg.flowMode !== 'dose') v.ov.push(fsOverlay(wg, yw, 'sludge'));
     if (cfg.flowMode === 'floor') { v.ov.push(fsOverlay(wg, yw, 'floor')); }
+    else if (cfg.flowMode === 'dose') { v.ov.push(fsOverlay(wg, yw, 'dose')); v.tr.push(fsTracers(wg, yw, 90, false)); }
     else if (cfg.flowMode === 'feed') {
       v.ov.push(fsOverlay(wg, yw, 'feed')); v.tr.push(fsTracers(wg, yw, 90, false));
       (cfg.equip || []).forEach((e) => { if (e.type !== 'feeder' || !(e.on || cfg.selEq === e.id)) return; const r = feedLanding(e, true); if (!r) return;
@@ -437,21 +442,58 @@
       }
       arr.set(tmp);
     };
-    const fB = Math.min(6, (window.__pond3dCfg || {}).bactF || 1);   // จุลินทรีย์ย่อยสลายในบ่อ เร่งการเปลี่ยนสี น้ำตาล→ดำ→เทา
+    const bacB = (window.__pond3dCfg || {}).bacBase || 0, VcmL = F.cs * F.cs * Math.max(0.1, F.depth) * 1e6;   // จุลินทรีย์ย่อยสลายในบ่อ เร่งการเปลี่ยนสี น้ำตาล→ดำ→เทา
     const vxs = F.tvx || (F.tvx = new Float32Array(N)), vzs = F.tvz || (F.tvz = new Float32Array(N)), spd = F.tsp || (F.tsp = new Float32Array(N));
     for (let s = 0; s < ns; s++) {
       for (let n = 0; n < N; n++) {
         if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
         const [vx, vz, sp] = velAt(n); vxs[n] = vx; vzs[n] = vz; spd[n] = sp;
-        const an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fB;
+        const fBn = Math.min(6, 1 + (bacB + F.pMic[n] / VcmL) / 1000), an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fBn;
         const df = F.feed[n] * (1 - Math.exp(-h / (6 * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
-        const kg = F.pK[n] * (1 - Math.exp(-h * fB / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
+        const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
       }
       move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs);
     }
   }
   window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } return { brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
+
+  // ===== ก้อนสารที่ปล่อยจากถัง กระจายตามกระแสน้ำ (ปริมาณต่อเซลล์ ผสมไปกับกระแสผิวน้ำ + การแพร่แบบปั่นป่วน D ≈ 0.08 ม.²/วินาที) =====
+  function fsPlumeStep(dt) {
+    const F = FS; if (!F.plumeAny) return; const arrs = [F.pCa, F.pMg, F.pAlk, F.pCt, F.pSal, F.pMic], { nx, nz, cs, mask, N } = F, tmp = F.tmpS || (F.tmpS = new Float32Array(N));
+    const ns = Math.min(12, Math.max(1, Math.ceil(dt / 2))), h = dt / ns, Dh = 0.08, np = Math.min(6, Math.max(1, Math.ceil(Dh * h / (0.2 * cs * cs)))), a = Math.min(0.2, Dh * h / (np * cs * cs));
+    for (let s = 0; s < ns; s++) {
+      arrs.forEach((arr) => {
+        tmp.set(arr);
+        for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+          const n = j * nx + i, m = arr[n]; if (m <= 0 || !mask[n]) continue; const fx = F.u[n] * h / cs, fz = F.v[n] * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), tx = n + (fx > 0 ? 1 : -1), tz = n + (fz > 0 ? nx : -nx);
+          const mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; tmp[n] -= mx + mz; tmp[tx] += mx; tmp[tz] += mz;
+        }
+        arr.set(tmp);
+      });
+      for (let p = 0; p < np; p++) arrs.forEach((arr) => {
+        tmp.set(arr);
+        for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i; if (!mask[n]) continue; if (mask[n + 1]) { const d = a * (arr[n] - arr[n + 1]); tmp[n] -= d; tmp[n + 1] += d; } if (mask[n + nx]) { const d = a * (arr[n] - arr[n + nx]); tmp[n] -= d; tmp[n + nx] += d; } }
+        arr.set(tmp);
+      });
+    }
+    const kd = Math.exp(-dt / (3 * 86400)); for (let n = 0; n < N; n++) F.pMic[n] *= kd;   // เชื้อในก้อนตายลงเองเหมือนในบ่อ
+  }
+  window.__p3Inject = (kind, x, z, am) => {   // ปล่อยสารลงที่จุดที่เลือก (คืนค่า false ถ้ายังไม่มีเรขาคณิตบ่อ)
+    const cfg = getCfg(); if (cfg.water < 0.05) return false; geomEnsure(cfg); const F = fsEnsure(); if (!F.mask || !F.mask.some((v) => v)) { F.sig = ''; return false; }
+    let ci = Math.round((x - F.x0) / F.cs), cj = Math.round((z - F.z0) / F.cs); ci = Math.max(1, Math.min(F.nx - 2, ci)); cj = Math.max(1, Math.min(F.nz - 2, cj)); let n = cj * F.nx + ci;
+    if (!F.mask[n]) { let best = -1, bd = 1e9; for (let q = 0; q < F.N; q++) if (F.mask[q]) { const dx = q % F.nx - ci, dz = Math.floor(q / F.nx) - cj, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = q; } } if (best < 0) return false; n = best; }
+    if (kind === 'chem') { F.pCa[n] += am.ca; F.pMg[n] += am.mg; F.pAlk[n] += am.alk; F.pCt[n] += am.ct; F.pSal[n] += am.tds; } else if (kind === 'mic') { F.pMic[n] += am.mic; }
+    F.plumeAny = true; return true;
+  };
+  window.__p3PlumeMean = () => {   // ค่าเฉลี่ยทั้งบ่อของส่วนเกินจากก้อนสาร (ต่อลิตรของน้ำในบ่อ)
+    const F = FS; if (!F || !F.plumeAny) return null; const cfg = getCfg(), V = cfg.rai * 1600 * Math.max(0.05, cfg.water) * 1000; let a = 0, b = 0, c = 0, d = 0, e = 0;
+    for (let n = 0; n < F.N; n++) { a += F.pCa[n]; b += F.pMg[n]; c += F.pAlk[n]; d += F.pCt[n]; e += F.pSal[n]; } return { ca: a / V, mg: b / V, alk: c / V, ct: d / V, sal: e / V };
+  };
+  window.__p3PlumeAt = (x, z) => {   // ส่วนเกินความเข้มข้นที่จุดหนึ่ง (ต่อลิตร) + เชื้อ CFU/มล.
+    const F = FS; if (!F) return null; const i = Math.round((x - F.x0) / F.cs), j = Math.round((z - F.z0) / F.cs); if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return null; const n = j * F.nx + i, Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000;
+    return { ca: F.pCa[n] / Vc, mg: F.pMg[n] / Vc, alk: F.pAlk[n] / Vc, ct: F.pCt[n] / Vc, sal: F.pSal[n] / Vc, mic: F.pMic[n] / (Vc * 1000) };
+  };
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
@@ -462,7 +504,7 @@
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
     if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
-    fsMoveFeed(dtG); fsBottomStep(dtG);
+    fsMoveFeed(dtG); fsBottomStep(dtG); fsPlumeStep(dtG);
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
@@ -848,6 +890,21 @@
       const gp = new THREE.Sprite(gearMat()); gp.scale.set(2.0, 2.0, 1); gp.position.set(tx0, 8.4, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
       const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 140; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 3.24, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
       const gt = new THREE.Sprite(gearMat()); gt.scale.set(2.2, 2.2, 1); gt.position.set(tx0, 11.0, 0); gt.renderOrder = 41; gt.visible = false; wg.add(gt); S.tankGear = gt; }
+    S.relLbls = [];
+    if (cfg.rel && has) {   // จุดปล่อยจากถัง: วงแถบสีฟ้า = ถังผสมปูน/สารเคมี • จุดสีส้ม = ถังจุลินทรีย์ (ย้ายได้) + ท่อจากถังไปจุดปล่อย
+      const tx1 = -dxAt(RAMP + 1.2);
+      const mkMark = (r, col, solid, id, tz, key, tint) => {
+        const g = new THREE.Group(), mat = (o) => new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: o });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(solid ? 1.0 : 1.15, solid ? 1.25 : 1.65, 40), mat(0.95)); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 22; g.add(ring);
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(solid ? 0.8 : 0.3, 24), mat(0.95)); dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; dot.renderOrder = 22; g.add(dot);
+        g.position.set(r.x, yw + 0.4, r.z); wg.add(g);
+        const pk = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(r.x, yw + 0.4, r.z); pk.userData.eqId = id; wg.add(pk); S.picks.push(pk);
+        const pa = new THREE.Vector3(tx1, 2.4, tz), pb = new THREE.Vector3(r.x, yw + 0.55, r.z); wg.add(flowPipe(pa, pb, 0.14, key, tint));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); cone.position.copy(pa.clone().add(pb).multiplyScalar(0.5)); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
+        const cv = document.createElement('canvas'); cv.width = 190; cv.height = 50; const tx = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(4.4, 1.16, 1); sp.position.set(r.x, yw + 2.6, r.z); sp.renderOrder = 42; sp.visible = false; wg.add(sp); S.relLbls.push({ kind: id, r, sp, cv, tx, last: '' });
+      };
+      mkMark(cfg.rel.chem, 0x3ab8ff, false, '__relC', 0, 'rel:C', new THREE.Vector3(0.3, 0.8, 1.0)); mkMark(cfg.rel.mic, 0xff8a1f, true, '__relM', 7, 'rel:M', new THREE.Vector3(1.0, 0.6, 0.2));
+    }
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
@@ -1006,7 +1063,7 @@
       else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== eqSig(S.cfg)) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
-    S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
+    S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = p.key === 'rel:C' ? ((((window.__pond3dCfg || {}).tankView || {}).valve) ? 1 : 0) : p.key === 'rel:M' ? ((((window.__pond3dCfg || {}).ptankView || {}).valve) ? 1 : 0) : String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = ptime * 6; });
     (S.feedInd || []).forEach((q) => {
@@ -1031,6 +1088,12 @@
       lb.tx.needsUpdate = true;
     };
     const fmtE = (n) => (n >= 1e3 ? (n / Math.pow(10, Math.floor(Math.log10(n)))).toFixed(1) + 'e' + Math.floor(Math.log10(n)) : String(Math.round(n)));
+    (S.relLbls || []).forEach((lb) => {
+      const pc = window.__pond3dCfg || {}, pa = window.__p3PlumeAt ? window.__p3PlumeAt(lb.r.x, lb.r.z) : null; let txt = '';
+      if (pa && lb.kind === '__relC' && pa.alk * 50000 > 2 && pc.wqBase && window.__wqPH) { const b = pc.wqBase; txt = 'pH ท้องถิ่น ' + window.__wqPH(b.alk + pa.alk, b.ct + pa.ct, b.sal + pa.sal).toFixed(1); }
+      else if (pa && lb.kind === '__relM' && pa.mic > 20) txt = 'เชื้อ ' + fmtE(pa.mic) + '/มล.';
+      if (txt !== lb.last) { lb.last = txt; const g6 = lb.cv.getContext('2d'); g6.clearRect(0, 0, 190, 50); if (txt) { g6.fillStyle = 'rgba(11,15,30,.88)'; g6.fillRect(3, 5, 184, 40); g6.strokeStyle = lb.kind === '__relC' ? '#3ab8ff' : '#ff8a1f'; g6.lineWidth = 2; g6.strokeRect(3, 5, 184, 40); g6.fillStyle = '#e8eefc'; g6.font = 'bold 20px sans-serif'; g6.textAlign = 'center'; g6.fillText(txt, 95, 32); } lb.tx.needsUpdate = true; lb.sp.visible = !!txt; }
+    });
     if (S.ptankLbl) {   // ป้ายถังหมักจุลินทรีย์ + ฟันเฟืองเมื่อปั๊ม/ลมทำงาน
       const pv = (window.__pond3dCfg || {}).ptankView, on = !!(pv && (pv.vol > 1 || pv.pump || pv.aer || pv.n > 0)), run = !!(pv && (pv.pump || pv.aer));
       drawLbl(S.ptankLbl, on ? [(pv.status || 'ว่าง') + (pv.valve ? ' 🚰' : ''), 'เชื้อ ' + (pv.n >= 1 ? fmtE(pv.n) : '0') + ' /มล.  น้ำตาล ' + pv.sugar.toFixed(1) + ' ก./ล.', 'ปั๊ม ' + (pv.pump ? 'ON' : 'off') + '   ลม ' + (pv.aer ? 'ON' : 'off') + '   วาล์ว ' + (pv.valve ? 'ON' : 'off')] : [], on && /⚠/.test(pv.status || ''), on ? { frac: pv.vol / 300, text: 'น้ำ ' + Math.round(pv.vol) + ' / 300 ล.' } : null);

@@ -83,6 +83,7 @@
             <button type="button" data-fm="surf">🌊 กระแส · ผิวน้ำ</button>
             <button type="button" data-fm="bot">🟠 กระแส · พื้นบ่อ</button>
             <button type="button" data-fm="floor">🟤 ภาพรวมพื้นบ่อ</button>
+            <button type="button" data-fm="dose">💧 การกระจายสารที่ปล่อย</button>
             <button type="button" data-fm="feed">🍤 จุดอาหารตกพื้น</button>
             <button type="button" data-fm="off">✕ ปิดกระแสน้ำ</button>
           </div>
@@ -257,6 +258,7 @@
   </div>
   <div class="tk-sec"><div class="tk-t">⑤ วาล์วปล่อยลงบ่อ</div>
     <label>อัตราปล่อย <b id="pkRateV"></b> ลิตร/นาที<input type="range" id="pkRate" min="1" max="100" step="1" value="20"></label>
+    <div class="row"><button class="btn ghost" id="pkRel" type="button">📍 ย้ายจุดปล่อย (จุดสีส้ม)</button></div>
     <div class="row"><button class="btn" id="pkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
   </div>
   <div class="row"><button class="btn ghost" id="pkClear" type="button">🧹 เคลียร์ถัง</button><button class="btn ghost" id="pkClose" type="button">ปิด</button></div>
@@ -281,6 +283,7 @@
   </div>
   <div class="tk-sec"><div class="tk-t">④ วาล์วปล่อยลงบ่อ</div>
     <label>อัตราปล่อย <b id="tkRateV"></b> ลิตร/นาที<input type="range" id="tkRate" min="5" max="333" step="1" value="60"></label>
+    <div class="row"><button class="btn ghost" id="tkRel" type="button">📍 ย้ายจุดปล่อย (วงสีฟ้า)</button></div>
     <div class="row"><button class="btn" id="tkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
   </div>
   <div class="row"><button class="btn ghost" id="tkClear" type="button">🧹 เคลียร์ถัง (ทิ้งตะกอน)</button><button class="btn ghost" id="tkClose" type="button">ปิด</button></div>
