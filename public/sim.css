@@ -346,3 +346,6 @@ body {
 .efrest { display: flex; gap: 6px; align-items: center; font-size: .9em; color: var(--muted); margin: 4px 0; }
 .efrest input, .efrest select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font-family: inherit; }
 .efrest input { width: 80px; }
+
+.efrest { justify-content: space-between; } .efrest b { color: var(--text); }
+.eq-feed .eq-note:empty { display: none; }

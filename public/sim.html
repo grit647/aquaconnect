@@ -253,7 +253,9 @@
     <label>รูปล่อยอาหาร <b id="efHoleV"></b> มม.<input type="range" id="efHole" min="8" max="40" step="1"></label>
     <label>รัศมีหว่าน <b id="efRadV"></b> ม. <span class="muted" id="efDia"></span><input type="range" id="efRad" min="2" max="12" step="0.5"></label>
     <label>หว่านครั้งละ <b id="efCastV"></b> วินาที<input type="range" id="efCast" min="1" max="120" step="1"></label>
-    <div class="efrest"><span>พักระหว่างรอบ</span><input type="number" id="efRest" min="1" max="999" step="1"><select id="efRestU"><option value="1">วินาที</option><option value="60">นาที</option></select></div>
+    <div class="efrest"><span>พักระหว่างรอบ <b id="efRestV"></b></span><select id="efRestU"><option value="1">วินาที (สูงสุด 60)</option><option value="60">นาที (สูงสุด 60)</option></select></div>
+    <input type="range" id="efRest" min="1" max="60" step="1">
+    <label>อาหารในถัง <b id="efTankV"></b> กก. (สูงสุด 75)<input type="range" id="efTank" min="0" max="75" step="1"></label>
     <div class="eq-note muted" id="efInfo"></div>
   </div>
   <div class="row"><button class="btn ghost" id="eqFill" type="button" hidden>🍤 เติมอาหาร</button></div>

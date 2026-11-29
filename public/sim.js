@@ -311,7 +311,7 @@
   };
   Object.assign(EQ_KINDS, {
     blower: { name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', img: 'eq-blower.png', kw: 7.5, ground: true, max: 3, air: true, note: 'วางริมบ่อ (ไม่เกิน 15 ม.จากน้ำ) ท่อลมต่อลงก้นบ่อ ฟองอากาศออกตามท่อกระจายอากาศ • เติมออกซิเจนได้มากกว่าใบพัด • 7.5 kW' },
-    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 100, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 100 กก. อาหารหมดถังจะหยุดเอง' },
+    feeder: { name: 'เครื่องให้อาหารอัตโนมัติ', img: 'eq-autofeeder.png', kw: 0.1, ground: true, max: 6, feeder: true, tank: 75, rate: 4, note: 'วางบนคันบ่อ (ไม่เกิน 10 ม.จากน้ำ) สาดอาหารลงบ่อ ~4 กก./ชม. ถังจุ 75 กก. อาหารหมดถังจะหยุดเอง' },
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ ใช้ดูว่ากุ้งกินอาหารหมดไหม (ใช้ได้เมื่อปล่อยกุ้งแล้ว) ไม่กินไฟ' }
   });
@@ -331,7 +331,7 @@
   const feedSz = () => { const f = (state.cfg && state.cfg.feed) || { size: '03' }, t = FEED_T.find((x) => x[0] === f.size) || FEED_T[3]; return { k: t[0], d: t[1], pellet: !!t[2], ppg: feedPPG(t) }; };
   // อัตราไหลของอาหารผ่านรูล่างถัง (Beverloo): W = 0.58·ρ_bulk·√g·(D0 − 1.4·d)^2.5 ; รูเล็กกว่า ~6 เท่าของเม็ด = อาหารสะพานติด ไม่ไหล
   const feederFlow = (e, sz) => { const D0 = e.hole / 1000, d = sz.d / 1000; if (e.hole < 6 * sz.d) return 0; const eff = D0 - 1.4 * d; return eff <= 0 ? 0 : 0.58 * 600 * Math.sqrt(9.81) * Math.pow(eff, 2.5) * 1000; };
-  const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; };
+  const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; if (e.tank > EQ_KINDS.feeder.tank) e.tank = EQ_KINDS.feeder.tank; if (e.rest > 3600) e.rest = 3600; };
   function renderFeedBox() {
     const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' };
     const pr = $('feedProt'), sz = $('feedSize'); pr.textContent = ''; sz.textContent = '';
@@ -341,24 +341,25 @@
   }
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
   function feederInfo(e) {
-    const s = feedSz(), flow = feederFlow(e, s), cyc = e.cast + e.rest, g = flow * e.cast, land = e.land == null ? 1 : e.land, area = Math.PI * e.rad * e.rad;
-    $('efHoleV').textContent = e.hole; $('efRadV').textContent = e.rad; $('efDia').textContent = '(กว้าง ' + (e.rad * 2) + ' ม.)'; $('efCastV').textContent = e.cast;
-    const fi = window.__p3FeedInfo ? window.__p3FeedInfo(e) : null, sink = fi ? ' • เม็ดจมด้วยความเร็วปลายทาง ~' + (fi.vt * 100).toFixed(1) + ' ซม./วินาที ถึงพื้นใน ~' + fi.sinkT.toFixed(0) + ' วินาที กระแสพาไปเฉลี่ย ~' + fi.drift.toFixed(1) + ' ม. (ดูจุดตกที่ปุ่ม 🌊 กระแสน้ำ → 🍤 จุดอาหารตกพื้น)' : '';
-    if (flow <= 0) { $('efInfo').textContent = '⚠️ รูปล่อย ' + e.hole + ' มม. เล็กเกินไปสำหรับเม็ดเบอร์ ' + s.k + ' (' + s.d + ' มม.) — อาหารสะพานติด ไม่ไหล ต้องเปิดรูอย่างน้อย ~' + Math.ceil(6 * s.d) + ' มม.'; return; }
-    $('efInfo').textContent = 'เบอร์ ' + s.k + ' • ไหล ~' + flow.toFixed(1) + ' ก./วินาที → รอบละ ~' + Math.round(g).toLocaleString('th-TH') + ' ก. (~' + Math.round(g * s.ppg).toLocaleString('th-TH') + ' เม็ด, ~' + (g * s.ppg / area).toFixed(0) + ' เม็ด/ตร.ม. ในวงหว่าน) • ทุก ' + (cyc >= 120 ? (cyc / 60).toFixed(1) + ' นาที' : cyc + ' วินาที') + ' → ถ้าเดินทั้งวัน ~' + (flow * e.cast / cyc * 86.4).toFixed(1) + ' กก./วัน • ตกลงน้ำ ' + Math.round(land * 100) + '% ของวงหว่าน (ที่เหลือตกบนคัน)' + sink;
+    const s = feedSz(), flow = feederFlow(e, s);
+    $('efHoleV').textContent = e.hole; $('efRadV').textContent = e.rad; $('efDia').textContent = '(กว้าง ' + (e.rad * 2) + ' ม.)'; $('efCastV').textContent = e.cast; $('efTankV').textContent = Math.round(e.tank);
+    const useMin = e.restU === 60; $('efRestV').textContent = (useMin ? e.rest / 60 : e.rest) + (useMin ? ' นาที' : ' วินาที');
+    $('efInfo').textContent = flow <= 0 ? '⚠️ รูปล่อย ' + e.hole + ' มม. เล็กเกินไปสำหรับเม็ดเบอร์ ' + s.k + ' — อาหารสะพานติด ไม่ไหล (ต้องเปิดรูอย่างน้อย ~' + Math.ceil(6 * s.d) + ' มม.)' : '';
   }
   function feederUI(e) {
     feederDefaults(e); e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : (e.land == null ? 1 : e.land);
-    $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast;
-    const useMin = e.rest >= 120 && e.rest % 60 === 0; $('efRestU').value = useMin ? '60' : '1'; $('efRest').value = useMin ? e.rest / 60 : e.rest; feederInfo(e);
+    if (e.restU == null) e.restU = (e.rest >= 120 && e.rest % 60 === 0) ? 60 : 1;
+    if (e.restU === 60) e.rest = Math.min(60, Math.max(1, Math.round(e.rest / 60))) * 60; else e.rest = Math.min(60, Math.max(1, Math.round(e.rest)));
+    $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast; $('efRestU').value = String(e.restU); $('efRest').value = e.restU === 60 ? e.rest / 60 : e.rest; $('efTank').value = Math.round(e.tank); feederInfo(e);
   }
   (() => {
     const cur = () => state.cfg.equip.find((q) => q.id === eqSel), upd = () => { const e = cur(); if (!e) return; e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : e.land; feederInfo(e); if (window.__p3Refresh) window.__p3Refresh(); };
     $('efHole').addEventListener('input', () => { const e = cur(); if (e) { e.hole = Number($('efHole').value); upd(); } });
     $('efRad').addEventListener('input', () => { const e = cur(); if (e) { e.rad = Number($('efRad').value); upd(); } });
     $('efCast').addEventListener('input', () => { const e = cur(); if (e) { e.cast = Number($('efCast').value); upd(); } });
-    const rest = () => { const e = cur(); if (e) { e.rest = Math.max(1, Number($('efRest').value) || 1) * Number($('efRestU').value); upd(); } };
+    const rest = () => { const e = cur(); if (e) { e.restU = Number($('efRestU').value); e.rest = Math.max(1, Math.min(60, Number($('efRest').value) || 1)) * e.restU; upd(); } };
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
+    $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); upd(); } });
   })();
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
@@ -370,8 +371,7 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = !k.feeder; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e);
-    if (k.feeder) { if (e.tank == null) e.tank = k.tank; $('eqFill').textContent = '🍤 เติมอาหารเต็มถัง (ตอนนี้ ' + Math.round(e.tank) + '/' + k.tank + ' กก.)'; }
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e);
     if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(e.x, e.z) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • จุดที่วางอยู่ เลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.6 ? ' (ควรย้ายไปจุดที่เลนรวมตัว — เปิด 🌊 กระแสน้ำ ดูพื้นที่สีน้ำตาลเข้ม)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
