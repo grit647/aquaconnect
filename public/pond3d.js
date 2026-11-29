@@ -675,7 +675,7 @@
       const wprim = new THREE.Group(), wdec = new THREE.Group(); wg.add(wprim, wdec); S.wprim = wprim; S.wdec = wdec;
       const lim = 0.8 * Math.min(1, nw);
       let eqs = cfg.equip;
-      if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
+      if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
       eqs.forEach((e) => {
         if (e.type !== 'aerator') return; const x = e.x, z = e.z; if (nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
         const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);

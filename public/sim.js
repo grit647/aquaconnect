@@ -319,7 +319,7 @@
     const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15;
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
-    for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: true, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
+    for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
   }
   let eqSel = null, eqMove = null;
   const selPush = () => { if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqMove || eqSel || null; };
