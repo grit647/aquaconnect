@@ -212,7 +212,7 @@
   // น้ำเริ่มนิ่ง → เครื่องตีน้ำให้แรงผลักต่อเนื่อง (แรง/ความลึกน้ำ) → กระแสค่อยๆ เร่งขึ้นตามเวลาเกม, มีแรงเสียดทานก้นบ่อทำให้ลดลง,
   // น้ำที่ถูกดันต้องไหลอ้อมกลับ (ไม่ทะลุคัน) • กระแสก้นบ่อ = ไหลย้อนกลับของผิวน้ำ (ยิ่งลึกยิ่งอ่อน) + ลมจากโบลเวอร์ • เลนสะสมตามค่าเฉลี่ยกระแสก้นบ่อ
   let FS = null;
-  const FLOW = { A: 0.0025, MU: 0.0012, GAIN: 25 };
+  const FLOW = { A: 0.012, MU: 0.0012, GAIN: 25 };
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
@@ -375,6 +375,27 @@
     if (ppg > 0 && r.nIn > 0) { const per = grams * ppg / r.nIn, sg = 0.7, inv = 1 / (2 * Math.PI * sg * sg), area = Math.PI * 0.45 * 0.45;
       (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < r.pts.length; i++) { const dx = r.pts[i][0] - t.x, dz = r.pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
   };
+
+  // ===== เม็ดอาหารที่นอนอยู่ก้นบ่อ ถูกกระแสน้ำก้นบ่อพาเคลื่อนที่ (การเคลื่อนที่ของตะกอนบนพื้น) =====
+  // เกณฑ์เริ่มขยับของ Shields: τ_c = θ_c·(ρp−ρw)·g·d (θ_c ≈ 0.045) ; แรงเฉือนที่พื้น τ_b = ρw·C_f·u_b² (C_f ≈ 0.003)
+  // → ความเร็วกระแสก้นบ่อวิกฤต u_c = √(τ_c / (ρw·C_f)) : เม็ดเล็กขยับง่ายกว่าเม็ดใหญ่ ถ้ากระแสต่ำกว่า u_c เม็ดนอนนิ่ง
+  // เมื่อเกิน u_c เม็ดกลิ้ง/ไหลตามกระแสด้วยความเร็ว v_p = 0.5·(u_b − u_c) ในทิศของกระแสก้นบ่อ (แบบ upwind รักษามวลรวม) ชนคันบ่อแล้วกองอยู่ที่ขอบ
+  function pelletUc() { if (window.__p3UcOverride) return window.__p3UcOverride; const c = window.__pond3dCfg || {}, d = (c.feedD || 1.3) / 1000, rw = 1000 + 0.75 * (c.sal || 0); return Math.sqrt(0.045 * (1250 - rw) * 9.81 * d / (rw * 0.003)); }
+  function fsMoveFeed(dt) {
+    const F = FS; if (!(F.feedTotal > 0)) return; const uc = pelletUc(), kd = fsKd(), { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N));
+    const ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns;
+    for (let s = 0; s < ns; s++) {
+      nxt.set(F.feed);
+      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+        const n = j * nx + i, m = F.feed[n]; if (m <= 0 || !mask[n]) continue;
+        const bx = -kd * F.u[n] + F.bfx[n], bz = -kd * F.v[n] + F.bfz[n], sp = Math.hypot(bx, bz); if (sp <= uc) continue;
+        const vp = 0.5 * (sp - uc), fx = vp * (bx / sp) * h / cs, fz = vp * (bz / sp) * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), tx = n + (fx > 0 ? 1 : -1), tz = n + (fz > 0 ? nx : -nx);
+        const mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz;
+      }
+      F.feed.set(nxt);
+    }
+  }
+  window.__p3FeedStat = () => { if (!FS) return null; const F = FS; let sum = 0, cx = 0, cz = 0, mx = 0, vmax = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; sum += m; cx += m * x; cz += m * z; if (m > mx) mx = m; } const b = Math.hypot(-fsKd() * F.u[n] + F.bfx[n], -fsKd() * F.v[n] + F.bfz[n]); if (b > vmax) vmax = b; } return { totalG: sum, cx: sum ? cx / sum : 0, cz: sum ? cz / sum : 0, maxCellG: mx, uc: pelletUc(), maxBottom: vmax }; };
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
@@ -385,6 +406,7 @@
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
     if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
+    fsMoveFeed(dtG);
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
