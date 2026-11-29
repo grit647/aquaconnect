@@ -539,15 +539,26 @@
     if (mode === 'explore') walkT = setTimeout(() => { keys.f = 1; }, 350);
   });
   // แตะ (ไม่ลาก) ที่อุปกรณ์ → แจ้งหน้าเกมให้เปิดการ์ดสั่งงาน
-  const tapRay = new THREE.Raycaster(); let tapStart = null;
+  const tapRay = new THREE.Raycaster(); let tapStart = null, moveId = null, refreshQ = false;
+  function ptrNdc(e) {
+    const r = cv.getBoundingClientRect();
+    if (portraitMq.matches) return { x: ((e.clientY - r.top) / cv.clientWidth) * 2 - 1, y: -(((r.right - e.clientX) / cv.clientHeight) * 2 - 1) };
+    return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -(((e.clientY - r.top) / r.height) * 2 - 1) };
+  }
+  window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; };
+  window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
+  function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
+    tapRay.setFromCamera(ptrNdc(e), R.camera); const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3();
+    if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
+    let x = pt.x, z = pt.z; const n = nrm(x, z), lim = 0.86 * Math.min(1, waterN(yw)); if (n > lim) { x *= lim / n; z *= lim / n; }
+    if (window.__onEquipMove) window.__onEquipMove(moveId, x, z); window.__p3Refresh();
+  }
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   function tryTap(e) {
     if (!tapStart || !S || !S.picks || !S.picks.length) return;
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
-    const r = cv.getBoundingClientRect(); let nx, ny;
-    if (portraitMq.matches) { nx = ((e.clientY - r.top) / cv.clientWidth) * 2 - 1; ny = -(((r.right - e.clientX) / cv.clientHeight) * 2 - 1); }
-    else { nx = ((e.clientX - r.left) / r.width) * 2 - 1; ny = -(((e.clientY - r.top) / r.height) * 2 - 1); }
-    tapRay.setFromCamera({ x: nx, y: ny }, R.camera);
+    if (moveId) return;
+    tapRay.setFromCamera(ptrNdc(e), R.camera);
     const hit = tapRay.intersectObjects(S.picks, false)[0];
     if (hit && window.__onEquipTap) window.__onEquipTap(hit.object.userData.eqId);
   }
@@ -555,6 +566,7 @@
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointermove', (e) => {
     const prev = ptrs.get(e.pointerId); if (!prev) return;
+    if (mode === 'top' && moveId && S.hasWater) { moveTo(e); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
     if (mode === 'top') {
       if (ptrs.size >= 2) {   // บีบนิ้วซูม
         const other = Array.from(ptrs.entries()).find(([id]) => id !== e.pointerId)[1];

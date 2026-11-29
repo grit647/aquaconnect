@@ -304,3 +304,7 @@ body {
 .eqcard .eq-note { font-size: .9em; margin: 4px 0 8px; }
 .eqcard .row { display: flex; gap: 8px; } .eqcard .row .btn { flex: 1; }
 .eqcard .btn.off { background: #3b4766; color: var(--text); }
+
+.eqcard .row + .row { margin-top: 6px; }
+.eqbanner { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--barh, 70px) + 6px); z-index: 52; display: flex; gap: 10px; align-items: center; background: rgba(19, 26, 48, .96); border: 1px solid var(--warn); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+.ci-add { margin-top: 6px; width: 100%; }

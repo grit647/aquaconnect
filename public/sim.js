@@ -316,6 +316,23 @@
     $('eqCard').hidden = false;
   }
   window.__onEquipTap = showEqCard;
+  window.__onEquipMove = (id, x, z) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; } };
+  function startMove(id) { $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id); }
+  $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
+  $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
+  $('eqRemove').addEventListener('click', () => {
+    const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
+    const nm = EQ_KINDS[c.equip[i].type].name; c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
+  });
+  function addEquip(type) {
+    ensureEquip(); const c = state.cfg;
+    if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
+    if (c.equip.filter((q) => q.type === type).length >= 10) { toast('วางเครื่องตีน้ำได้สูงสุด 10 เครื่อง'); return; }
+    if (state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวางเครื่องตีน้ำในบ่อ'); return; }
+    const id = 'a' + Date.now().toString(36); c.equip.push({ id, type, on: false, x: 0, z: 0 }); log('หยิบ ' + EQ_KINDS[type].name + ' มาวางในบ่อเลี้ยง');
+    $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
+  }
+
   $('eqClose').addEventListener('click', () => { $('eqCard').hidden = true; eqSel = null; });
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
@@ -472,7 +489,7 @@
   const CATS = { all: 'ทั้งหมด', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง' };
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
-    { cat: 'air', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
+    { cat: 'air', add: 'aerator', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
     { cat: 'air', img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
@@ -505,7 +522,9 @@
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;
       const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
-      c.append(im, t, d, sp, tag); grid.appendChild(c);
+      c.append(im, t, d, sp, tag);
+      if (it.add) { const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn small ci-add'; ab.textContent = '➕ วางลงบ่อเลี้ยง'; ab.addEventListener('click', () => addEquip(it.add)); c.appendChild(ab); }
+      grid.appendChild(c);
     });
   }
   $('catBtn').addEventListener('click', () => { renderCatalog(); $('catalogBox').hidden = false; });
