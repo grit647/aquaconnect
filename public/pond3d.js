@@ -928,10 +928,10 @@
     S.prim = _sp;
     // ถังกลมสีฟ้าริมซ้าย + ท่อสั้นต่อลงบ่อ
     const tx = -dxAt(RAMP + 1.2);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 0.8, 0); S.primTall.add(tank);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 1.66, 0); S.primTall.add(lid);
-    const sTank = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.7, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); sTank.position.set(tx, 0.4 + 0.35, 7); S.primTall.add(sTank);
-    const sLid = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); sLid.position.set(tx, 0.4 + 0.74, 7); S.primTall.add(sLid);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.3, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); tank.position.set(tx, 0.4 + 1.15, 0); S.primTall.add(tank);   // ถังผสมปูน/ถังหมัก: ขนาดแสดงผลเดิม (ไม่มีผลต่อกระแสน้ำ — เจ้าของสั่ง)
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.25, 28), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); lid.position.set(tx, 0.4 + 2.4, 0); S.primTall.add(lid);
+    const sTank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.3, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x2f6fe0 }))); sTank.position.set(tx, 0.4 + 0.65, 7); S.primTall.add(sTank);
+    const sLid = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.18, 24), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f80f0 }))); sLid.position.set(tx, 0.4 + 1.38, 7); S.primTall.add(sLid);
     if (SHOW_FIXED) S.primTall.add(cylBetween(new THREE.Vector3(tx + 1.5, 0.9, 0), new THREE.Vector3(-A() * 0.99, 0.5, 0), 0.22, 0xa4acb3));
 
     // ท่อส่งน้ำจากบ่อพักน้ำ (ซ้าย) พาดข้ามคันมาเทลงบ่อเลี้ยงที่มุมซ้ายบน — มีแถบน้ำวิ่งตามท่อตอนสูบ
@@ -1046,7 +1046,7 @@
         const dot = new THREE.Mesh(new THREE.CircleGeometry(solid ? 0.8 : 0.3, 24), mat(0.95)); dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; dot.renderOrder = 22; g.add(dot);
         g.position.set(r.x, yw + 0.4, r.z); wg.add(g);
         const pk = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(r.x, yw + 0.4, r.z); pk.userData.eqId = id; wg.add(pk); S.picks.push(pk);
-        const trd = tz === 0 ? 1.0 : 0.4, tyy = tz === 0 ? 1.0 : 0.5, ddx = r.x - tx1, ddz = r.z - tz, dL = Math.hypot(ddx, ddz) || 1;   // ท่อออกจากผนังถังด้านที่หันไปหาจุดปล่อย
+        const trd = tz === 0 ? 2.3 : 1.15, tyy = tz === 0 ? 1.55 : 1.0, ddx = r.x - tx1, ddz = r.z - tz, dL = Math.hypot(ddx, ddz) || 1;   // ท่อออกจากผนังถังด้านที่หันไปหาจุดปล่อย
         const pa = new THREE.Vector3(tx1 + ddx / dL * trd, tyy, tz + ddz / dL * trd), pb = new THREE.Vector3(r.x, yw + 0.55, r.z); wg.add(flowPipe(pa, pb, 0.07, key, tint));
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); cone.position.copy(pa.clone().add(pb).multiplyScalar(0.5)); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
         const cv = document.createElement('canvas'); cv.width = 190; cv.height = 50; const tx = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(4.4, 1.16, 1); sp.position.set(r.x, yw + 2.6, r.z); sp.renderOrder = 42; sp.visible = false; wg.add(sp); S.relLbls.push({ kind: id, r, sp, cv, tx, last: '' });
