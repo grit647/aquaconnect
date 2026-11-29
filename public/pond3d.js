@@ -50,7 +50,7 @@
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };
   EQV.blower = ['eq-blower.png', 6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.986]; EQV.tray = ['eq-feedtray.png', 2.4, 0.805];
-  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, feeder: 1, sludgepump: 1 };
+  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -722,7 +722,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -769,6 +769,11 @@
       if (LAMP_T[e.type]) {
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
+      }
+      if (e.type === 'feeder') {   // ตัวบอกสถานะ: ปิด = ไฟเทา • เปิดรอหว่านตามเวลา = ฟันเฟืองหมุน • กำลังหว่าน = ไฟเขียวกระพริบ
+        const iy = gy + v[1] * v[2] + 2.0, lOff = new THREE.Sprite(lampMat(false)), lOn = new THREE.Sprite(lampMat(true)), gr = new THREE.Sprite(gearMat());
+        [lOff, lOn].forEach((q) => { q.scale.set(1.6, 1.6, 1); q.position.set(e.x, iy, e.z); q.renderOrder = 30; wg.add(q); }); gr.scale.set(1.8, 1.8, 1); gr.position.set(e.x, iy, e.z); gr.renderOrder = 30; wg.add(gr);
+        S.feedInd.push({ e, lOff, lOn, gr });
       }
       if (e.type === 'feeder') {   // แถบอาหารเหลือในถัง (อัปเดตสด)
         const c2 = document.createElement('canvas'); c2.width = 180; c2.height = 50; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z); sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
@@ -903,6 +908,10 @@
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
     S.wheels.forEach((w) => { w.rotation.x = ptime * 6; });
+    (S.feedInd || []).forEach((q) => {
+      const e = q.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
+      q.lOff.visible = !e.on; q.gr.visible = !!e.on && !casting; q.lOn.visible = casting && (Math.floor(ptime * 4) % 2 === 0);
+    });
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width, H = b.c.height, fr = Math.min(1, lv / 75);
       g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.88)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();
