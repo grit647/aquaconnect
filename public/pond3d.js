@@ -97,7 +97,11 @@
   (() => {
     const main = document.getElementById('p3Flow'), menu = document.getElementById('flowMenu'); if (!main || !menu) return;
     const items = Array.prototype.slice.call(menu.querySelectorAll('[data-fm]'));
-    const apply = (m) => { window.__p3FlowMode = m === 'off' ? '' : m; main.classList.toggle('on', !!window.__p3FlowMode); { const fl = document.getElementById('floorLeg'); if (fl) fl.hidden = window.__p3FlowMode !== 'floor'; } items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
+    let cam0 = null;
+    const apply = (m) => { const prevM = window.__p3FlowMode; window.__p3FlowMode = m === 'off' ? '' : m;
+      if (window.__p3FlowMode === 'floor' && prevM !== 'floor') { cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az }; orb.tx = 0; orb.tz = 0; orb.az = 0; orb.pol = 0.14; if (R) orb.dist = fitDist(); }
+      else if (prevM === 'floor' && window.__p3FlowMode !== 'floor' && cam0) { Object.assign(orb, cam0); cam0 = null; }
+      main.classList.toggle('on', !!window.__p3FlowMode); { const fl = document.getElementById('floorLeg'); if (fl) fl.hidden = window.__p3FlowMode !== 'floor'; } items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
     main.addEventListener('click', () => { document.getElementById('bioMenu').hidden = true; menu.hidden = !menu.hidden; });
     items.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.bio-wrap')) menu.hidden = true; }, true);
@@ -288,7 +292,7 @@
   function fsOverlay(wg, yw, kind) {   // แผ่นสีบนผิวน้ำ: 'sludge' = แผนที่เลน, 'reach' = ระยะที่กระแสน้ำไปถึง (ฟ้า) + จุดที่ชนคัน (ส้ม)
     const F = FS, c = document.createElement('canvas'); c.width = F.nx; c.height = F.nz; const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(F.nx * F.cs, F.nz * F.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
-    m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : (kind === 'feed' || kind === 'floor') ? 0.09 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
+    m.userData.keep = true; m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : (kind === 'feed' || kind === 'floor') ? 0.09 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
     const g = c.getContext('2d'), im = g.createImageData(F.nx, F.nz);
     return { c, tx, g, im, update() {
       const d = im.data;
@@ -693,10 +697,10 @@
         let sh = 1; if (d < 0) sh = 1 - 0.28 * sstep((d + 6) / 6); else if (d < RAMP) sh = 0.72 + 0.28 * sstep(d / RAMP); else if (d > RAMP + TOP) sh = 1 - 0.08 * sstep((d - RAMP - TOP) / OUT);
         wc[i * 4 + 3] = sh;
       }
-      gc.setAttribute('aW', new THREE.BufferAttribute(wc, 4)); gc.computeVertexNormals(); group.add(new THREE.Mesh(gc, tmat));
+      gc.setAttribute('aW', new THREE.BufferAttribute(wc, 4)); gc.computeVertexNormals(); const gcm = new THREE.Mesh(gc, tmat); gcm.userData.farm = true; group.add(gcm);
       // ถนนเข้าฟาร์ม (ภาพพื้นผิวถนนจาก Gemini วนซ้ำตามความยาว)
       const rt = new THREE.TextureLoader().load('/sim-assets/tex-road.jpg'); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 4;
-      const road = new THREE.Mesh(ribbon(F.roadPts, F.rw, -0.55, F.rw), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide })); group.add(road);
+      const road = new THREE.Mesh(ribbon(F.roadPts, F.rw, -0.55, F.rw), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide })); road.userData.farm = true; group.add(road);
     }
 
     // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
@@ -927,6 +931,15 @@
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
   const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false, tx: 0, tz: 0, preset: 'top' };
   let btnKey = 'top';
+  function floorOnlyApply() {   // โหมด "ภาพรวมพื้นบ่อ": ตัดทุกอย่างออก เหลือแต่พื้นบ่อ + แผ่นสีสารอินทรีย์ (มองง่าย ไม่มีน้ำ/อุปกรณ์/ฉากหลัง)
+    if (!S) return; const on = window.__p3FlowMode === 'floor' && mode === 'top';
+    S.group.children.forEach((c) => { if (c.userData && c.userData.farm) c.visible = !on; });
+    if (!on) return;
+    S.env.visible = false; S.prim.visible = false; S.primTall.visible = false; S.decals.visible = false; S.decalsTall.visible = false; S.decalSets.forEach((d) => { d.mesh.visible = false; }); if (S.explSet) S.explSet.visible = false;
+    if (S.wprim) { S.wprim.visible = false; S.wdec.visible = false; }
+    if (S.water) S.water.children.forEach((c) => { if (!(c.userData && c.userData.keep)) c.visible = false; });
+    S.scene.background = new THREE.Color(0x0b0f1e); S.scene.fog = null;
+  }
   function applyVisuals() {
     S.cut.visible = false; if (S.waterCut) S.waterCut.visible = false;
     S.clipped.forEach((x) => { x.clippingPlanes = []; });
@@ -943,6 +956,7 @@
     S.decalSets.forEach((d) => { d.mesh.visible = flat; }); if (S.explSet) S.explSet.visible = !flat;
     if (S.shrimp) S.shrimp.visible = false;
     todApply(hourNow());
+    floorOnlyApply();
     S.group.scale.y = 1;
   }
 
@@ -1002,10 +1016,11 @@
     });
     { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
     fsFrame(dtRun);
+    if (window.__p3FlowMode === 'floor') floorOnlyApply();
     { const dtp = dtRun;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < sp.y - 0.05) sp.reset(i, Math.random() * 0.5); } sp.pts.geometry.attributes.position.needsUpdate = true; });
       (S.feeds || []).forEach((f) => {
-        const e = f.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
+        const e = f.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && !(e.link && e.link.ok === false) && ((e.ph || 0) % cyc) < (e.cast || 6);
         for (let i = 0; i < f.N; i++) {
           if (!casting && f.age[i] <= 0) { f.pos[i * 3 + 1] = -50; continue; }
           if (casting || f.age[i] > 0) f.age[i] += dtRun; if (f.age[i] < 0) { f.pos[i * 3 + 1] = -50; continue; }
@@ -1017,7 +1032,7 @@
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));
-    if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); }
+    if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
