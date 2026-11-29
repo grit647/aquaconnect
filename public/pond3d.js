@@ -97,7 +97,7 @@
   (() => {
     const main = document.getElementById('p3Flow'), menu = document.getElementById('flowMenu'); if (!main || !menu) return;
     const items = Array.prototype.slice.call(menu.querySelectorAll('[data-fm]'));
-    const apply = (m) => { window.__p3FlowMode = m === 'off' ? '' : m; main.classList.toggle('on', !!window.__p3FlowMode); items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
+    const apply = (m) => { window.__p3FlowMode = m === 'off' ? '' : m; main.classList.toggle('on', !!window.__p3FlowMode); { const fl = document.getElementById('floorLeg'); if (fl) fl.hidden = window.__p3FlowMode !== 'floor'; } items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
     main.addEventListener('click', () => { document.getElementById('bioMenu').hidden = true; menu.hidden = !menu.hidden; });
     items.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.bio-wrap')) menu.hidden = true; }, true);
@@ -216,13 +216,14 @@
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
-    FS = { nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), feedTotal: 0, simT: 0, feedW: {} };
+    FS = { nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pB: mk(), pK: mk(), pG: mk(), gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
     FS.atW = (x, z) => { const i = Math.round((x - FS.x0) / FS.cs), j = Math.round((z - FS.z0) / FS.cs); return i < 0 || j < 0 || i >= FS.nx || j >= FS.nz ? 0 : FS.w[j * FS.nx + i]; };
     return FS;
   }
   const fsKd = () => 0.7 / (1 + 0.6 * FS.depth);
   function fsMask(nw) {
-    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; } }
+    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; }
+      else { const hx = (floorY(x + F.cs, z) - floorY(x - F.cs, z)) / (2 * F.cs), hz = (floorY(x, z + F.cs) - floorY(x, z - F.cs)) / (2 * F.cs), mg = Math.hypot(hx, hz); if (mg > 1e-4) { const sc = 0.01 * Math.min(1, mg / 0.1) / mg; F.gdx[n] = -hx * sc; F.gdz[n] = -hz * sc; } else { F.gdx[n] = 0; F.gdz[n] = 0; } } }
   }
   function fsForces(cfg, nw) {
     const F = FS, { nx, nz, cs } = F; F.fx.fill(0); F.fz.fill(0); F.bfx.fill(0); F.bfz.fill(0); F.hasForce = false;
@@ -275,7 +276,7 @@
   function fsOverlay(wg, yw, kind) {   // แผ่นสีบนผิวน้ำ: 'sludge' = แผนที่เลน, 'reach' = ระยะที่กระแสน้ำไปถึง (ฟ้า) + จุดที่ชนคัน (ส้ม)
     const F = FS, c = document.createElement('canvas'); c.width = F.nx; c.height = F.nz; const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(F.nx * F.cs, F.nz * F.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
-    m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : kind === 'feed' ? 0.09 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
+    m.position.set(F.x0 + (F.nx - 1) * F.cs / 2, yw + (kind === 'sludge' ? 0.08 : (kind === 'feed' || kind === 'floor') ? 0.09 : 0.1), F.z0 + (F.nz - 1) * F.cs / 2); m.renderOrder = kind === 'sludge' ? 6 : 7; wg.add(m);
     const g = c.getContext('2d'), im = g.createImageData(F.nx, F.nz);
     return { c, tx, g, im, update() {
       const d = im.data;
@@ -283,6 +284,10 @@
         const n = j * F.nx + i, o = n * 4; let r = 0, gg = 0, bb = 0, al = 0;
         if (F.mask[n]) {
           if (kind === 'sludge') { const vv = F.w[n]; r = 92; gg = 58; bb = 26; al = Math.max(0, Math.min(0.72, (vv - 0.5) * 0.55)); }
+          else if (kind === 'floor') {
+            const bt = (F.pB[n] + F.feed[n]) / (F.cs * F.cs), k = F.pK[n] / (F.cs * F.cs), gg2 = F.pG[n] / (F.cs * F.cs), tot = bt + k + gg2;
+            if (tot > 0.005) { r = (139 * bt + 16 * k + 150 * gg2) / tot; gg = (90 * bt + 16 * k + 156 * gg2) / tot; bb = (43 * bt + 20 * k + 162 * gg2) / tot; al = Math.min(0.9, 1 - Math.exp(-tot / 12)); }
+          }
           else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs); r = 255; gg = 190; bb = 60; al = gm2 <= 0 ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }
           else {
             const sp = Math.hypot(F.u[n], F.v[n]), edge = i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && (!F.mask[n - 1] || !F.mask[n + 1] || !F.mask[n - F.nx] || !F.mask[n + F.nx]);
@@ -325,13 +330,15 @@
     S.flowW = { at: (x, z) => F.atW(x, z) }; fsWeights();
     if (!cfg.flowOn) return;
     const v = { tr: [], ov: [] };
-    if (cfg.flowMode !== 'feed') v.ov.push(fsOverlay(wg, yw, 'sludge'));
-    if (cfg.flowMode === 'feed') {
+    if (cfg.flowMode !== 'feed' && cfg.flowMode !== 'floor') v.ov.push(fsOverlay(wg, yw, 'sludge'));
+    if (cfg.flowMode === 'floor') { v.ov.push(fsOverlay(wg, yw, 'floor')); }
+    else if (cfg.flowMode === 'feed') {
       v.ov.push(fsOverlay(wg, yw, 'feed')); v.tr.push(fsTracers(wg, yw, 90, false));
       (cfg.equip || []).forEach((e) => { if (e.type !== 'feeder' || !(e.on || cfg.selEq === e.id)) return; const r = feedLanding(e, true); if (!r) return;
         r.paths.forEach((p) => { const arr = new Float32Array(p.length * 3); p.forEach((q, i) => { arr[i * 3] = q[0]; arr[i * 3 + 1] = q[1]; arr[i * 3 + 2] = q[2]; }); const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(arr, 3)); const ln = new THREE.Line(g2, new THREE.LineBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.55, depthTest: false })); ln.renderOrder = 18; wg.add(ln); });
       });
     } else if (cfg.flowMode === 'surf') v.tr.push(fsTracers(wg, yw, 200, false));
+    else if (cfg.flowMode === 'floor') { /* ภาพรวมพื้นบ่อ: แผ่นสีอย่างเดียว */ }
     else if (cfg.flowMode === 'bot') v.tr.push(fsTracers(wg, yw, 200, true));
     else { v.ov.push(fsOverlay(wg, yw, 'reach')); v.tr.push(fsTracers(wg, yw, 150, false)); }
     F.view = v; fsWeights(); v.ov.forEach((o) => o.update());
@@ -397,6 +404,37 @@
     }
   }
   window.__p3FeedStat = () => { if (!FS) return null; const F = FS; let sum = 0, cx = 0, cz = 0, mx = 0, vmax = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; sum += m; cx += m * x; cz += m * z; if (m > mx) mx = m; } const b = Math.hypot(-fsKd() * F.u[n] + F.bfx[n], -fsKd() * F.v[n] + F.bfz[n]); if (b > vmax) vmax = b; } return { totalG: sum, cx: sum ? cx / sum : 0, cz: sum ? cz / sum : 0, maxCellG: mx, uc: pelletUc(), maxBottom: vmax }; };
+
+  // ===== สารอินทรีย์ที่พื้นบ่อ 3 กลุ่ม: 🟤 น้ำตาล (สดใหม่: ซากแพลงก์ตอน เศษอาหาร อาหารที่ตกพื้น) → ⚫ ดำ (กำลังย่อย/กลายเป็นเลนและของเสีย) → ⚪ เทา (ย่อยสลายสมบูรณ์ ไม่เป็นพิษ) =====
+  // น้ำตาล→ดำ: อัตรา 1/(2 วัน) × ตัวคูณขาดออกซิเจน (กระแสก้นบ่อนิ่ง → ออกซิเจนต่ำ → เปลี่ยนเร็วขึ้น 0.4–2.0 เท่า) ; ดำ→เทา: 1/(7 วัน) ; เม็ดอาหารที่นอนอยู่ → น้ำตาล: 1/(6 ชม.)
+  // ซากแพลงก์ตอนตกพื้นเป็นฟลักซ์พื้นฐาน 0.5 ก./ตร.ม./วัน (ยังไม่มีแบบจำลองแพลงก์ตอน — ค่าประมาณ)
+  // การเคลื่อนที่: อนุภาคละเอียดถูกกระแสก้นบ่อพา (เมื่อเร็ว > 3 ซม./วินาที ตามข้อมูลวัดจริงที่ตะกอนตกเมื่อกระแส < 3 ซม./วินาที) และไหลลงตามความลาดของพื้น (~1 ซม./วินาที) → ไปกองในหลุมกลางบ่อ/จุดกระแสนิ่ง
+  const ORG_UC = 0.03;
+  function fsBottomStep(dt) {
+    const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(12, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
+    const velAt = (n) => { const bx = -kd * F.u[n] + F.bfx[n], bz = -kd * F.v[n] + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } return [vx, vz, sp]; };
+    const move = (arr, vxs, vzs) => {
+      tmp.set(arr);
+      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+        const n = j * nx + i, m = arr[n]; if (m <= 1e-5 || !mask[n]) continue; const fx = vxs[n] * h / cs, fz = vzs[n] * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), tx = n + (fx > 0 ? 1 : -1), tz = n + (fz > 0 ? nx : -nx);
+        const mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; tmp[n] -= mx + mz; tmp[tx] += mx; tmp[tz] += mz;
+      }
+      arr.set(tmp);
+    };
+    const vxs = F.tvx || (F.tvx = new Float32Array(N)), vzs = F.tvz || (F.tvz = new Float32Array(N)), spd = F.tsp || (F.tsp = new Float32Array(N));
+    for (let s = 0; s < ns; s++) {
+      for (let n = 0; n < N; n++) {
+        if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
+        const [vx, vz, sp] = velAt(n); vxs[n] = vx; vzs[n] = vz; spd[n] = sp;
+        const an = 0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2));
+        const df = F.feed[n] * (1 - Math.exp(-h / (6 * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
+        const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
+        const kg = F.pK[n] * (1 - Math.exp(-h / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
+      }
+      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs);
+    }
+  }
+  window.__p3FloorStat = () => { if (!FS) return null; const F = FS; let b = 0, k = 0, g = 0, f = 0, mg = 0, cgx = 0, cgz = 0; for (let n = 0; n < F.N; n++) { b += F.pB[n]; k += F.pK[n]; g += F.pG[n]; f += F.feed[n]; if (F.pG[n] > mg) mg = F.pG[n]; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; cgx += F.pG[n] * x; cgz += F.pG[n] * z; } return { brownG: b, blackG: k, grayG: g, pelletG: f, maxGrayCellG: mg, grayCenter: g ? [cgx / g, cgz / g] : null }; };
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
@@ -407,7 +445,7 @@
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
     if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
-    fsMoveFeed(dtG);
+    fsMoveFeed(dtG); fsBottomStep(dtG);
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
@@ -996,7 +1034,7 @@
   }
   function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
-  function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
+  function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; const fl2 = document.getElementById('floorLeg'); if (fl2) fl2.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
   // ----- ปุ่ม/การควบคุม -----
   Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => { if (!S) return; if (b.dataset.p3 === btnKey) orb.preset = null; setMode(b.dataset.p3); }));

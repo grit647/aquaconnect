@@ -360,3 +360,7 @@ body {
 
 .eq-tray canvas { display: block; margin: 6px auto; border-radius: 10px; background: #0f1a36; max-width: 100%; }
 .tray-txt { text-align: center; font-weight: 700; margin: 2px 0 4px; }
+
+.floor-leg { display: flex; flex-direction: column; gap: 3px; background: rgba(19, 26, 48, .94); border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; font-size: .88em; }
+.floor-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 6px; vertical-align: -2px; }
+.floor-leg small { color: var(--muted); }
