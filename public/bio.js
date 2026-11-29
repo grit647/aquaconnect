@@ -44,7 +44,7 @@
       do: sat * (0.6 + 0.35 * r()), tan: 0.05 + 0.25 * r(), no2: 0.004 + 0.03 * r(), no3: 0.2 + 0.8 * r(), po4: 0.01 + 0.06 * r(), det: 0.3 + 1.2 * r(), turb: 5 + 40 * r(),
       phy: { dia: 0.1 + 0.5 * r(), grn: 0.2 + 0.8 * r(), cya: 0.05 + 0.6 * r(), din: 0.005 + 0.05 * r() },
       zoo: { cop: sal > 3 ? 0.01 + 0.04 * r() : 0.002, rot: 0.02 + 0.1 * r() },
-      bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
+      urea: 0, sug: 0, cit: 0, bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
       larv: { poly: sal > 5 ? 0.5 + 3 * r() : 0, mol: sal > 8 ? 0.5 + 4 * r() : 0 },
       ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
     };
@@ -52,8 +52,8 @@
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
   // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
   function mix(dst, src, Vd, dv, area) {
-    if (!(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
-    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
+    if (!(dv > 0)) return; ['urea', 'sug', 'cit'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
+    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
     Object.keys(dst.phy).forEach((k) => { dst.phy[k] = L(dst.phy[k], src.phy[k]); }); Object.keys(dst.zoo).forEach((k) => { dst.zoo[k] = L(dst.zoo[k], src.zoo[k]); });
     if (area > 0) { const dl = dv * 1000; ['poly', 'mol'].forEach((k) => { dst.ben[k] += src.larv[k] * dl * 0.3 / area; }); }
   }
@@ -65,6 +65,7 @@
   // ctx = { T, par, sal, pH, depth, area, aerKw, decompG, floorOrgGm2, mud, bacillus(CFU/มล.), hour, chemShock }
   // คืน { dCt (โมล/ล.), dAlk (eq/ล.) } ให้ฝั่งเกมนำไปปรับเคมีคาร์บอเนต (หายใจ/ย่อยสลายปล่อย CO₂ • สังเคราะห์แสงดูด CO₂ • ไนตริฟิเคชันกินด่าง)
   function step(s, c, dtSec) {
+    if (!(s.urea >= 0)) s.urea = 0; if (!(s.sug >= 0)) s.sug = 0; if (!(s.cit >= 0)) s.cit = 0;   // เซฟเก่าที่ยังไม่มีช่องวัสดุจากถังผสม
     const n = clamp(Math.ceil(dtSec / 900), 1, 24), h = dtSec / 3600 / n, z = Math.max(0.1, c.depth), VL = c.area * z * 1000, sal = c.sal || 0;
     const gph = dtSec > 0 ? (c.decompG || 0) / (dtSec / 3600) : 0;   // กรัมอินทรีย์วัตถุจากพื้นบ่อที่ย่อยสลาย ต่อชั่วโมง
     const dcO2 = gph * 1.2 * 1000 / VL, dcTan = gph * 0.06 * 1000 / VL, dcPo4 = gph * 0.012 * 1000 / VL;   // มก./ล./ชม. (1 ก. อินทรีย์ใช้ O₂ ~1.2 ก., ให้ N 6%, P 1.2%)
@@ -101,6 +102,12 @@
       let dBw, dAob, dNob;
       { const S = s.det, mu0 = 0.30 * S / (2 + S) * envW * Math.max(0, 1 - s.bw / hab); let q = mu0 * s.bw / 0.35 * boost, mu = mu0 * s.bw; const sc = q * h > 0 ? Math.min(1, 0.5 * (s.det + 1e-9) / (q * h)) : 1; q *= sc; mu *= sc;
         dBw = mu - 0.01 * s.bw - grazeBw; dDet += -q + 0.004 * s.bw; respL += (q - mu + 0.006 * s.bw) * O2C; dTan += q / 8 - mu / 5; dPo4 += q / 100 - mu / 40; }
+      // ----- วัสดุที่ใส่ลงบ่อจากถังผสม: ยูเรีย (ย่อยเป็นแอมโมเนียด้วยแบคทีเรีย ได้ด่าง+CO₂) • น้ำตาล/กากน้ำตาล (แบคทีเรียกินเร็ว ใช้ O₂ ดูดแอมโมเนียไปสร้างเซลล์ = ฟล็อก) • กรดมะนาว (ลดด่างทันที แล้วจุลินทรีย์ย่อยคืนด่างเป็นวัน) -----
+      let extraO2 = 0, extraCt = 0;
+      if (s.urea > 1e-7) { const rr = Math.min(s.urea / h * 0.5, s.urea * (0.05 * envW * (s.bw / (s.bw + 0.2)) + 0.004)); s.urea -= rr * h; dTan += rr; dAlk += rr / 14; extraCt += rr / 28000; }   // 1 โมลยูเรีย → 2 NH₄⁺ + CO₃²⁻ (ด่าง +1 eq ต่อ N, Ct +0.5 โมลต่อ N)
+      if (s.sug > 1e-7) { let qs = 0.25 * s.sug / (1 + s.sug) * envW * (s.bw + 0.05) * boost; const availN = s.tan + s.no3, qMax = availN / 0.08 / Math.max(h, 1e-6) * 0.5; qs = Math.min(qs, qMax, s.sug / Math.max(h, 1e-6) * 0.5);
+        s.sug -= qs * h; dBw += 0.4 * qs * Math.max(0, 1 - s.bw / 20); respL += 0.6 * qs * O2C; const up = 0.08 * qs, fromTan = Math.min(up, s.tan / Math.max(h, 1e-6) * 0.5); dTan -= fromTan; dNo3 -= Math.min(up - fromTan, s.no3 / Math.max(h, 1e-6) * 0.5); }   // ผลผลิตเชื้อ 0.4, C:N เซลล์ 5 → ดึงไนโตรเจน 0.08 ต่อคาร์บอนที่กิน
+      if (s.cit > 1e-10) { const rc = Math.min(s.cit / Math.max(h, 1e-6) * 0.5, s.cit * 0.015 * envW * (s.bw / (s.bw + 0.3))); s.cit -= rc * h; dAlk += 3000 * rc; extraCt += 6 * rc; extraO2 += rc * 144000; }   // C₆H₈O₇ + 4.5 O₂ → 6 CO₂: คืนด่าง 3 eq/โมล
       // ----- แบคทีเรียก้นบ่อ (ไบโอฟิล์มบนพื้น) ย่อยตะกอนอินทรีย์ที่สะสม — หน่วย ก.C/ตร.ม. -----
       let dBot = 0, dBb = 0, botResp = 0, botTan = 0;
       { const S = s.bot.org, habB = 1 + 0.06 * (c.mud == null ? 15 : c.mud), mu = 0.012 * S / (8 + S) * envW * Math.max(0, 1 - s.bot.bb / habB); let q = (mu * s.bot.bb) / 0.35 * boost + 0.0006 * S * envW * fT2; q = Math.min(q, S / Math.max(h, 1e-6) * 0.5);
@@ -135,7 +142,7 @@
       s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
       // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
       const reaer = 0.03 / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
-      const shO2 = c.shrimpO2 || 0, o2use = respL + benResp / z + botResp / z + dcO2 + nitO2 + shO2;   // + กุ้ง (หายใจ+ย่อยอาหาร) มก./ล./ชม.
+      const shO2 = c.shrimpO2 || 0, o2use = respL + benResp / z + botResp / z + dcO2 + nitO2 + shO2 + extraO2;   // + กุ้ง (หายใจ+ย่อยอาหาร) มก./ล./ชม.
       dTan += botTan / z + benTan / z + dcTan; dPo4 += dcPo4; dAlk += dcTan / 14; dTan += c.shrimpTan || 0; dDet += c.shrimpDet || 0; dPo4 += c.shrimpPo4 || 0;   // แอมโมเนีย/ขี้กุ้ง/ฟอสเฟตที่กุ้งขับ
       const vol = 0.03 * nh3Frac(pH, T) / z * s.tan; dTan -= vol; dAlk -= vol / 14;   // แอมโมเนียระเหยเป็น NH₃ (มากเมื่อ pH สูง)
       for (const k in PHY) s.phy[k] = Math.max(1e-6, s.phy[k] + dPhy[k] * h); for (const k in ZOO) s.zoo[k] = Math.max(1e-6, s.zoo[k] + dZoo[k] * h);
@@ -144,14 +151,14 @@
       s.po4 = Math.max(0, (s.po4 + dPo4 * h) * (1 - 0.003 * h));   // ฟอสเฟตจับกับตะกอนดิน
       s.do = clamp(s.do + (photoL - o2use + reaer + aer) * h, 0, sat * 1.6);
       // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)
-      sumDCt += (respL + benResp / z + botResp / z + dcO2 + shO2 - photoL) / 32000 * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += o2use * h;
+      sumDCt += (respL + benResp / z + botResp / z + dcO2 + shO2 - photoL) / 32000 * h + extraCt * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += o2use * h;
     }
     return { dCt: sumDCt, dAlk: sumDAlk, aerO2, photoO2, respO2 };
   }
 
   // ---------- ค่าสำหรับแสดงผล ----------
   function view(s, c) {
-    const out = { do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
+    const out = { do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
     let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
     for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
     out.secchi = 1.7 / (0.3 + 0.7 * Pt + 0.3 * s.det + 0.03 * s.turb) * 100;

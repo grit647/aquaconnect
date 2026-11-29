@@ -1274,7 +1274,7 @@
     }
     if (S.tankLbl) {   // ป้ายถังผสมปูน/สารเคมี + ฟันเฟืองเมื่อปั๊มทำงาน (กันลืมปิดปั๊ม)
       const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status || tv.solid > 0.05));
-      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'เนื้อปูนยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
+      drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'วัสดุยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
     (S.feedBars || []).forEach((b) => {

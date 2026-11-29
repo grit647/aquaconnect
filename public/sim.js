@@ -340,7 +340,14 @@
     { id: 'na2co3', name: 'โซดาแอช Na₂CO₃', f: 'Na₂CO₃', M: 105.99, sol: 220, tau: 10, dm: 105.99, ca: 0, mg: 0, alk: 2, ct: 1, tip: 'เพิ่มความเป็นด่างและ pH แรงกว่าเบกกิ้งโซดา' },
     { id: 'epsom', name: 'เกลือเอปซัม MgSO₄·7H₂O', f: 'MgSO₄·7H₂O', M: 246.47, sol: 700, tau: 10, dm: 246.47, ca: 0, mg: 1, alk: 0, ct: 0, tip: 'เพิ่มแมกนีเซียม ใช้ปรับสมดุล Ca:Mg' },
     { id: 'kcl', name: 'โพแทสเซียมคลอไรด์ KCl', f: 'KCl', M: 74.55, sol: 340, tau: 10, dm: 74.55, ca: 0, mg: 0, alk: 0, ct: 0, tip: 'เพิ่มโพแทสเซียม (ปรับแร่ธาตุน้ำจืด/น้ำความเค็มต่ำ)' },
-    { id: 'nacl', name: 'เกลือแกง NaCl', f: 'NaCl', M: 58.44, sol: 360, tau: 10, dm: 58.44, ca: 0, mg: 0, alk: 0, ct: 0, tip: 'เพิ่มความเค็ม' }
+    { id: 'nacl', name: 'เกลือแกง NaCl', f: 'NaCl', M: 58.44, sol: 360, tau: 10, dm: 58.44, ca: 0, mg: 0, alk: 0, ct: 0, tip: 'เพิ่มความเค็ม' },
+    // ----- ปุ๋ย/อินทรีย์/กรด (ปฏิกิริยาหลังลงบ่ออยู่ใน bio.js): bio = กรัมของสารต่อกรัมวัสดุ (urea/tan/no3 = N, po4 = P, det/sug = C, cit = โมล) -----
+    { id: 'urea', name: 'ปุ๋ยยูเรีย 46-0-0', f: 'CO(NH₂)₂', M: 60.06, sol: 1000, tau: 8, dm: 60.06, ca: 0, mg: 0, alk: 0, ct: 0, bio: { urea: 0.46 }, tip: 'ไนโตรเจน 46% ละลายเร็วมาก — ในบ่อแบคทีเรียค่อยๆ ย่อยเป็นแอมโมเนีย (TAN) ภายใน ~1–2 วัน (ได้ด่างเล็กน้อย) แล้วไนตริฟิเคชันกินออกซิเจนและด่าง • ใส่มากเกินแอมโมเนียพิษ (โดยเฉพาะ pH สูง) • เร่งแพลงก์ตอนบาน' },
+    { id: 'npk', name: 'ปุ๋ยเคมี 16-16-16 (NPK)', f: 'N-P₂O₅-K₂O', M: 100, sol: 350, tau: 15, dm: 100, ca: 0, mg: 0, alk: 0, ct: 0, bio: { urea: 0.08, tan: 0.08, po4: 0.0698 }, tip: 'N 16% (ครึ่งยูเรีย ครึ่งแอมโมเนียม) • P₂O₅ 16% (ฟอสฟอรัส ≈ 7%) • K₂O 16% (ยังไม่จำลองโพแทสเซียม) — ให้ธาตุอาหาร N+P เร่งแพลงก์ตอนบาน (ฟอสเฟตกระตุ้นไซยาโนแบคทีเรียได้) แอมโมเนียส่วนหนึ่งต้องระวัง' },
+    { id: 'bran', name: 'รำละเอียด', f: 'อินทรีย์วัตถุ', M: 100, sol: 4, tau: 60, dm: 0, ca: 0, mg: 0, alk: 0, ct: 0, bio: { det: 0.40 }, tip: 'คาร์บอน ~40% ไม่ละลาย แขวนลอยแล้วค่อยจม — เป็นอาหารแบคทีเรียฟล็อก แพลงก์ตอนสัตว์ และสัตว์หน้าดิน ย่อยแล้วใช้ออกซิเจน ปล่อยแอมโมเนีย/ฟอสเฟต (ซากอินทรีย์สะสมก้นบ่อ)' },
+    { id: 'molasses', name: 'กากน้ำตาล', f: 'น้ำตาลเชิงซ้อน', M: 100, sol: 1500, tau: 5, dm: 4, ca: 0, mg: 0, alk: 0, ct: 0, bio: { sug: 0.31 }, tip: 'คาร์บอนง่าย (≈ 31% C) แบคทีเรียกินภายในหลายชั่วโมง → ใช้ออกซิเจนมาก ดึงแอมโมเนียไปสร้างเซลล์ (ไบโอฟลอค ลดแอมโมเนียได้) • ใส่มากหรือไม่มีลม ออกซิเจนตกจนกุ้งตายได้' },
+    { id: 'sugar', name: 'น้ำตาลทราย (ซูโครส)', f: 'C₁₂H₂₂O₁₁', M: 342.3, sol: 2000, tau: 5, dm: 0, ca: 0, mg: 0, alk: 0, ct: 0, bio: { sug: 0.421 }, tip: 'คาร์บอนง่าย (42% C) ละลายเร็ว ใช้แบบเดียวกับกากน้ำตาล: แบคทีเรียกินเร็ว ออกซิเจนตก ดึงแอมโมเนียไปสร้างเซลล์' },
+    { id: 'citric', name: 'กรดมะนาว (กรดซิตริก)', f: 'C₆H₈O₇', M: 192.12, sol: 592, tau: 8, dm: 96, ca: 0, mg: 0, alk: -3, ct: 0, bio: { cit: 1 / 192.12 }, tip: 'กรดอินทรีย์ ลดความเป็นด่างและ pH ทันที (3 eq/โมล) ปล่อยลงบ่อมากจะกด pH แรง • จุลินทรีย์ย่อยแล้วคืนด่างภายใน ~1–2 สัปดาห์ • ใช้ลด pH/ล้างตะกรัน (ระวังกุ้งช็อก)' }
   ];
   const CHEM_BY = {}; CHEM.forEach((m) => { CHEM_BY[m.id] = m; });
   const TANK_PUMP_KW = 0.55, PTANK_PUMP_KW = 0.2;   // ไฟฟ้าปั๊ม 2 นิ้ว ~0.55 kW (ยก ~3 ม. ประสิทธิภาพ ~35%) • ปั๊ม 1 นิ้ว ~0.2 kW (ค่าประมาณ)
@@ -605,16 +612,19 @@
         const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000, tgt = Math.min(s + dis, sat);
         let dd = (tgt - dis) * (1 - Math.exp(-dt * mix / (m.tau * 60))); if (dd <= 0) return; dd = Math.min(dd, s); t.solids[id] = s - dd; t.dis[id] = dis + dd;
         const mol = dd * 1000 / m.M; t.amt.ca += mol * m.ca; t.amt.mg += mol * m.mg; t.amt.alk += mol * m.alk; t.amt.ct += mol * m.ct; t.amt.tds += mol * m.dm;
+        if (m.bio) { t.bio = t.bio || {}; Object.keys(m.bio).forEach((k3) => { t.bio[k3] = (t.bio[k3] || 0) + dd * 1000 * m.bio[k3]; }); }   // ปุ๋ย/น้ำตาล/กรด ที่ละลายแล้ว (กรัมของสาร)
       });
     }
     if (t.valve && t.vol > 0.5) {   // เปิดวาล์วค่อยๆ ปล่อยน้ำที่ละลายแล้วลงบ่อ (ตะกอนค้างในถัง)
       const dv = Math.min(t.vol, t.rate * dt / 60), fr = dv / t.vol, Vp = pondVolL(c); if (Vp > 1) {
         const wb = c.wq;   // ปล่อยที่จุดปล่อย (วงสีฟ้า) เป็นก้อนสารที่ไหลตามกระแสน้ำและกระจายตัว — ถ้ายังไม่มีฉากให้ผสมทั้งบ่อทันที
-        const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.8 : 0.05; let limeG = 0;   // น้ำที่ถูกปั๊มกวนเป็นสารละลายข้น (slurry) ผงปูนที่ยังไม่ละลายแขวนลอยอยู่ในน้ำ ปล่อยวาล์วแล้วหลุดลงบ่อไปด้วยมาก; ถ้าไม่กวน ผงจะนอนก้นถัง
+        const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.8 : 0.05, bioAdd = {}; let limeG = 0;   // น้ำที่ถูกปั๊มกวนเป็นสารละลายข้น (slurry) ผงปูนที่ยังไม่ละลายแขวนลอยอยู่ในน้ำ ปล่อยวาล์วแล้วหลุดลงบ่อไปด้วยมาก; ถ้าไม่กวน ผงจะนอนก้นถัง
         Object.keys(t.solids).forEach((id) => {   // ผงละเอียดที่ยังไม่ละลายถูกพาออกไปกับน้ำ (ยิ่งกวนยิ่งหลุดมาก): ปูนไฮดรอกไซด์/ยิปซัมละลายต่อในบ่อทันที ส่วนปูนคาร์บอเนต/โดโลไมท์ละลายยากกลายเป็นตะกอนขาว
           const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr;
-          if (id === 'caco3' || id === 'dolo') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; }
+          if (id === 'caco3' || id === 'dolo') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; if (m.bio) Object.keys(m.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + cr * 1000 * m.bio[k3]; }); }
         });
+        if (t.bio) Object.keys(t.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + t.bio[k3] * fr; t.bio[k3] *= (1 - fr); });
+        applyBioAdd(c, bioAdd, Vp);   // ปุ๋ย/น้ำตาล/กรด/อินทรีย์ เข้าแกนชีวภาพของบ่อ (ผสมทั้งบ่อ — ยังไม่แยกก้อนสารตามกระแสน้ำ)
         if (limeG > 0 && window.__p3Inject) window.__p3Inject('lime', c.rel.chem.x, c.rel.chem.z, { g: limeG });
         if (!(window.__p3Inject && window.__p3Inject('chem', c.rel.chem.x, c.rel.chem.z, am))) {
           wb.ca = (wb.ca * Vp + t.amt.ca * fr) / (Vp + dv); wb.mg = (wb.mg * Vp + t.amt.mg * fr) / (Vp + dv); wb.alk = (wb.alk * Vp + t.amt.alk * fr) / (Vp + dv); wb.ct = (wb.ct * Vp + t.amt.ct * fr) / (Vp + dv); wb.sal = (wb.sal * Vp + t.amt.tds * fr) / (Vp + dv);
@@ -622,6 +632,10 @@
         Object.keys(t.amt).forEach((k2) => { t.amt[k2] *= (1 - fr); }); Object.keys(t.dis).forEach((k2) => { t.dis[k2] *= (1 - fr); }); t.vol -= dv; state.water += dv / 1000 / area;
       }
     }
+  }
+  function applyBioAdd(c, add, Vp) {   // เติมปุ๋ย/น้ำตาล/กรด/อินทรีย์ (กรัม) เข้าแกนชีวภาพ → มก./ล. ในบ่อ
+    const b = c.bio; if (!b || !add) return; ['urea', 'sug', 'cit'].forEach((k) => { if (!(b[k] >= 0)) b[k] = 0; }); const f = 1000 / Math.max(1, Vp);
+    if (add.urea) b.urea += add.urea * f; if (add.tan) b.tan += add.tan * f; if (add.no3) b.no3 += add.no3 * f; if (add.po4) b.po4 += add.po4 * f; if (add.det) b.det += add.det * f; if (add.sug) b.sug += add.sug * f; if (add.cit) b.cit += add.cit / Math.max(1, Vp);
   }
   function tankStatus(c) {
     const t = c.tank, ids = Object.keys(t.solids); let S = 0, D = 0;
@@ -651,7 +665,7 @@
     const w = wqBulk(); const rows = [['pH', sl ? sl.ph.toFixed(2) : '—'], ['ด่าง (มก./ล.)', sl ? Math.round(sl.alk).toLocaleString('th-TH') : '—'], ['แคลเซียม (มก./ล.)', sl ? Math.round(sl.ca).toLocaleString('th-TH') : '—'], ['แมกนีเซียม (มก./ล.)', sl ? Math.round(sl.mg).toLocaleString('th-TH') : '—'], ['ความเค็ม (ppt)', sl ? sl.sal.toFixed(1) : '—'], ['บ่อเลี้ยงตอนนี้ pH', w ? pondPH().toFixed(2) : '—']];
     $('tkVals').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     $('tkWarn').textContent = (t.pump || t.valve) && !state.speed ? '⏸ ตั้งปั๊ม/วาล์วไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน' : sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
-    const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': เนื้อปูนยังไม่ละลาย ' + s.toFixed(1) + ' กก. • ละลายแล้ว ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
+    const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': วัสดุยังไม่ละลาย ' + s.toFixed(1) + ' กก. • ละลายแล้ว ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
     $('tkSolids').innerHTML = lines.length ? lines.join('<br>') : 'ยังไม่มีวัสดุในถัง';
   }
   function openTank(preId) {
@@ -664,7 +678,7 @@
   $('tkAdd').addEventListener('click', () => { const t = state.cfg.tank, id = $('tkMat').value, kg = Number($('tkAmt').value); t.solids[id] = (t.solids[id] || 0) + kg; log('ใส่ ' + CHEM_BY[id].name + ' ' + kg + ' กก. ลงถังผสม'); fillTankUI(); });
   $('tkPump').addEventListener('click', () => { const t = state.cfg.tank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; log((t.pump ? 'เปิด' : 'ปิด') + 'ปั๊ม 2 นิ้วของถังผสม'); fillTankUI(); });
   $('tkValve').addEventListener('click', () => { const t = state.cfg.tank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจากถังผสมลงบ่อ'); fillTankUI(); });
-  $('tkClear').addEventListener('click', () => { const t = state.cfg.tank; t.solids = {}; t.dis = {}; t.amt = { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }; t.vol = 0; t.pump = false; t.valve = false; log('เคลียร์ถังผสม (ทิ้งตะกอนและน้ำที่เหลือ)'); toast('เคลียร์ถังแล้ว'); fillTankUI(); });
+  $('tkClear').addEventListener('click', () => { const t = state.cfg.tank; t.solids = {}; t.dis = {}; t.bio = {}; t.amt = { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }; t.vol = 0; t.pump = false; t.valve = false; log('เคลียร์ถังผสม (ทิ้งตะกอนและน้ำที่เหลือ)'); toast('เคลียร์ถังแล้ว'); fillTankUI(); });
   function startRelMove(id) {
     $('tankCard').hidden = true; $('ptankCard').hidden = true; $('eqCard').hidden = true; eqSel = null; eqMove = id; selPush(); $('eqBanner').hidden = false; $('eqDial').hidden = true;
     $('eqBannerTxt').textContent = id === '__relC' ? '📍 ลากจุดปล่อยปูน/สารเคมี (วงสีฟ้า) ไปวางในบ่อ' : '📍 ลากจุดปล่อยจุลินทรีย์ (จุดสีส้ม) ไปวางในบ่อ'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id);
@@ -1261,6 +1275,7 @@
       row('บาซิลลัส (ย่อยของเสีย)', fmtCell(bac) + ' CFU/มล.', logFrac(bac, 8), 'มาจากถังหมักจุลินทรีย์ เร่งย่อยซากอินทรีย์ แย่งที่วิบริโอ (ลดลงเองครึ่งชีวิต ~2 วัน)');
       row('ไนตริไฟเออร์ (แอมโมเนีย→ไนไตรท์→ไนเตรต)', fmtCell((vw.aob + vw.nob) * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac((vw.aob + vw.nob) * BIO_CELL_PER_MGC, 8), 'ต้องออกซิเจน pH 6.8–9.4 และกินด่าง • โตช้า (เพิ่มเป็นเท่าตัวใน ~1 วัน) • ไนไตรท์ ' + vw.no2.toFixed(3) + ' ไนเตรต ' + vw.no3.toFixed(2) + ' มก./ล.');
       row('แบคทีเรียฟล็อกในน้ำ (ย่อยซากอินทรีย์)', fmtCell(vw.bw * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac(vw.bw * BIO_CELL_PER_MGC, 8), 'อาหาร = ซากอินทรีย์ในน้ำ ' + vw.det.toFixed(2) + ' มก.C/ล. • ที่อยู่ = พื้นผิวฟล็อก/แพลงก์ตอน • ใช้ออกซิเจนตอนย่อยสลาย');
+      if (vw.urea > 0.01 || vw.sug > 0.01 || vw.cit > 1e-6) row('วัสดุที่ใส่ไว้ รอจุลินทรีย์ย่อย', (vw.urea > 0.01 ? 'ยูเรีย ' + vw.urea.toFixed(2) + ' มก.N/ล. ' : '') + (vw.sug > 0.01 ? 'น้ำตาล ' + vw.sug.toFixed(2) + ' มก.C/ล. ' : '') + (vw.cit > 1e-6 ? 'กรดซิตริก ' + (vw.cit * 192120).toFixed(1) + ' มก./ล.' : ''), Math.min(1, (vw.urea / 5 + vw.sug / 10 + vw.cit * 192120 / 100) / 1.5), 'ยูเรียย่อยเป็นแอมโมเนีย • น้ำตาลกินออกซิเจน/ดึงแอมโมเนียไปสร้างเซลล์ • กรดซิตริกลดด่างแล้วค่อยๆ ย่อยคืนด่าง');
       sec('แบคทีเรียก่อโรค'); alt = false;
       row('วิบริโอ (Vibrio)', fmtCell(vw.vib) + ' CFU/มล.', logFrac(vw.vib, 6), 'ต้องมีความเค็ม ชอบน้ำอุ่น ~33°C กินซากอินทรีย์ — น้ำจืดแทบไม่โต');
       row('วิบริโอก่อโรคตายด่วน (EMS/AHPND)', fmtCell(vw.ems) + ' CFU/มล.', logFrac(vw.ems, 5), 'ยังไม่มีกุ้งในแบบจำลอง จึงยังไม่ก่อโรค');
