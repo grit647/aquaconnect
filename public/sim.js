@@ -58,6 +58,7 @@
     const b = $('logBody');
     if (b.firstChild && b.firstChild.classList && b.firstChild.classList.contains('muted')) b.textContent = '';
     const d = document.createElement('div'); d.textContent = msg; b.insertBefore(d, b.firstChild);
+    if ($('logBox').hidden) $('logBtn').classList.add('new');
   }
 
   // ----- เลือกบ่อ -----
@@ -472,6 +473,54 @@
   $('catClose').addEventListener('click', () => { $('catalogBox').hidden = true; });
   $('catalogBox').addEventListener('click', (e) => { if (e.target === $('catalogBox')) $('catalogBox').hidden = true; });
 
+  // ===== บันทึก/เหตุการณ์ (เป็นปุ่ม + หน้าต่าง ลดพื้นที่หน้าจอ) =====
+  $('logBtn').addEventListener('click', () => { $('logBox').hidden = false; $('logBtn').classList.remove('new'); });
+  $('logClose').addEventListener('click', () => { $('logBox').hidden = true; });
+  $('logBox').addEventListener('click', (e) => { if (e.target === $('logBox')) $('logBox').hidden = true; });
+
+  // ===== สิ่งมีชีวิตในน้ำ: ปุ่มขวาล่าง → เมนูเลือกกลุ่ม → หน้าต่างรายละเอียด (ชนิด/ปริมาณ + กราฟ) =====
+  const BIO = {
+    plankton: { title: '🌿 แพลงก์ตอน', secs: [
+      { h: 'แพลงก์ตอนพืช', rows: [['ไดอะตอม', 'เซลล์/มล.'], ['สาหร่ายเขียว', 'เซลล์/มล.'], ['สาหร่ายเขียวแกมน้ำเงิน (ไซยาโนแบคทีเรีย)', 'เซลล์/มล.'], ['ไดโนแฟลเจลเลต', 'เซลล์/มล.']] },
+      { h: 'แพลงก์ตอนสัตว์', rows: [['โคพีพอด', 'ตัว/ล.'], ['โรติเฟอร์', 'ตัว/ล.']] }] },
+    benthos: { title: '🐚 สัตว์หน้าดิน', secs: [
+      { h: 'สัตว์หน้าดินในโคลนก้นบ่อ', rows: [['หนอนทะเล (โพลีคีท)', 'ตัว/ตร.ม.'], ['หอยและตัวอ่อนหอย', 'ตัว/ตร.ม.'], ['ไส้เดือนน้ำและตัวอ่อนแมลง', 'ตัว/ตร.ม.']] }] },
+    bacteria: { title: '🧫 แบคทีเรีย', secs: [
+      { h: 'แบคทีเรียที่เป็นประโยชน์', rows: [['บาซิลลัส (ย่อยของเสีย)', 'CFU/มล.'], ['ไนตริไฟเออร์ (ย่อยแอมโมเนีย/ไนไตรท์)', 'CFU/มล.']] },
+      { h: 'แบคทีเรียก่อโรค', rows: [['วิบริโอ (Vibrio)', 'CFU/มล.'], ['วิบริโอก่อโรคตายด่วน (EMS/AHPND)', 'CFU/มล.']] }] },
+  };
+  function bioRow(name, vText, frac, alt) {
+    const r = document.createElement('div'); r.className = 'bio-row' + (alt ? ' alt' : '');
+    const h = document.createElement('div'); h.className = 'br-h'; const b = document.createElement('b'); b.textContent = name; const v = document.createElement('span'); v.textContent = vText; h.append(b, v);
+    const bar = document.createElement('div'); bar.className = 'bio-bar'; const i = document.createElement('i'); i.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + '%'; bar.appendChild(i);
+    r.append(h, bar); return r;
+  }
+  function openBio(key) {
+    const box = $('bioRows'); box.textContent = '';
+    const wet = state.water > 0.01, c = state.cfg;
+    if (key === 'shrimp') {
+      $('bioTitle').textContent = '🦐 กุ้ง';
+      if (!c || !state.stocked) { $('bioNote').textContent = 'ยังไม่ได้ปล่อยกุ้ง — ' + (wet ? 'บ่อมีน้ำแล้ว พร้อมเตรียมปล่อยลูกกุ้ง' : 'บ่อยังไม่มีน้ำ'); box.appendChild(bioRow('จำนวนกุ้งในบ่อ', '0 ตัว', 0)); }
+      else {
+        const area = c.rai * 1600, max = c.rai * 300000; $('bioNote').textContent = 'จำนวนที่ปล่อย (เทียบเพดาน 3 แสนตัว/ไร่) • อัตรารอด/น้ำหนัก รอแกนจำลองชีวภาพ';
+        if (c.species === 'mix') { box.appendChild(bioRow('กุ้งขาวแวนนาไม', fmt(Math.round(c.stock * 2 / 3)) + ' ตัว', c.stock * 2 / 3 / max)); box.appendChild(bioRow('กุ้งก้ามกราม', fmt(Math.round(c.stock / 3)) + ' ตัว', c.stock / 3 / max, true)); }
+        else box.appendChild(bioRow(c.species === 'blacktiger' ? 'กุ้งกุลาดำ' : 'กุ้งขาวแวนนาไม', fmt(c.stock) + ' ตัว', c.stock / max));
+        box.appendChild(bioRow('ความหนาแน่น', Math.round(c.stock / area) + ' ตัว/ตร.ม.', c.stock / area / 187.5, true));
+        box.appendChild(bioRow('อัตรารอด', '— (ยังไม่จำลอง)', 0)); box.appendChild(bioRow('น้ำหนักเฉลี่ย', '— (ยังไม่จำลอง)', 0, true));
+      }
+    } else {
+      const g = BIO[key]; $('bioTitle').textContent = g.title;
+      $('bioNote').textContent = wet ? 'ปริมาณจริงจะมาจากแกนจำลองชีวภาพ (กำลังพัฒนา) — ตอนนี้ยังไม่มีตัวเลข' : 'บ่อยังไม่มีน้ำ — ยังไม่มีสิ่งมีชีวิตกลุ่มนี้';
+      g.secs.forEach((sec, si) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = sec.h; box.appendChild(h); sec.rows.forEach(([n, u], ri) => box.appendChild(bioRow(n, wet ? '— ' + u : '0 ' + u, 0, (si + ri) % 2 === 1))); });
+    }
+    $('bioBox').hidden = false; $('bioMenu').hidden = true;
+  }
+  $('bioBtn').addEventListener('click', () => { $('bioMenu').hidden = !$('bioMenu').hidden; });
+  qsa('[data-bio]', $('bioMenu')).forEach((b) => b.addEventListener('click', () => openBio(b.dataset.bio)));
+  $('bioClose').addEventListener('click', () => { $('bioBox').hidden = true; });
+  $('bioBox').addEventListener('click', (e) => { if (e.target === $('bioBox')) $('bioBox').hidden = true; });
+  document.addEventListener('click', (e) => { if (!$('bioMenu').hidden && !e.target.closest('.bio-wrap')) $('bioMenu').hidden = true; });
+
   // รูปโปรไฟล์ไลน์ของผู้เล่น แทนรูปกุ้งบนหัวหน้าตั้งค่า (ไม่มีรูป/ยังไม่ล็อกอิน = คงรูปกุ้งไว้)
   (async function () {
     try {
@@ -479,7 +528,7 @@
       const url = j && j.user && j.user.pictureUrl;
       if (url && /^https:\/\/profile\.line-scdn\.net\//.test(url)) {
         const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer';
-        img.onload = () => { const el = $('setupAv'); el.textContent = ''; el.appendChild(img); };
+        img.onload = () => { ['setupAv', 'creditAv'].forEach((id, k) => { const el = $(id); el.textContent = ''; el.appendChild(k ? img.cloneNode() : img); }); };
         img.src = url;
       }
     } catch (e) { /* ใช้รูปกุ้งต่อไป */ }
