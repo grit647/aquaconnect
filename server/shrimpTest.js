@@ -31,6 +31,7 @@ function sim(o) {
     const bad = { env: { nh3: 0.35, nat: 0.6 } }, hc = sim({ n: 800, days: 12, w0: 5, feedMul: 3, dt: 1800, strain: 'cpf', env: bad.env }), ha = sim({ n: 800, days: 12, w0: 5, feedMul: 3, dt: 1800, strain: 'api', env: bad.env });
     console.log('   น้ำไม่ดี 12 วัน: พลังชีวิต CPF ' + (hc.sum.hp * 100).toFixed(0) + '% vs API ' + (ha.sum.hp * 100).toFixed(0) + '%'); ok(hc.sum.hp < ha.sum.hp, 'สายพันธุ์โตเร็ว (CPF) พลังชีวิตลดเร็วกว่า API เมื่อสภาพน้ำไม่ดี');
     const h1 = S.summary(fed.pop); ok(h1.wantKg > 0 && h1.hungry >= 0 && h1.hungry <= 1, 'ความหิวเทียบความต้องการกิน (0–100%) และมีค่าต้องการกินรวม'); }
+  { const r21 = sim({ n: 1500, days: 21, feedMul: 3, dt: 1800, strain: 'sai', env: { nat: 1 } }); console.log('   21 วัน (ซายอควา อาหารพอ+อาหารธรรมชาติเต็ม): ' + r21.sum.mean.toFixed(2) + ' ก. (อ้างอิง ' + S.REF[20] + ')'); ok(Math.abs(r21.sum.mean / S.REF[20] - 1) < 0.12, '21 วันแรก โตตามมาตรฐาน 2.02 ก. (±12%)'); }
   ok(r.sum.mean > ref * 0.7 && r.sum.mean < ref * 1.25, 'เลี้ยง 60 วันด้วยอาหารพอ: น้ำหนักใกล้เส้นอ้างอิงกรมประมง'); ok(r.sum.survival > 0.85, 'อัตรารอดดีเมื่อน้ำดี (>85%)'); ok(r.sum.cv > 0.1 && r.sum.cv < 0.45, 'ไซส์แตกพอสมควร (ซีวี 10–45%)'); ok(r.pop.stats.fed > 0, 'กุ้งกินอาหารจากเซลล์จริง'); const fcr = r.pop.stats.fed / Math.max(1e-9, r.pop.stats.gain); console.log('   FCR ที่เกิดขึ้นจริง = ' + fcr.toFixed(2)); ok(fcr > 1.0 && fcr < 2.0, 'FCR สมเหตุสมผล (1.0–2.0) เพราะการโตคำนวณจากอาหารที่กินจริง'); }
 
 // 3) ให้อาหารไม่พอ → โตช้าลง, ไซส์แตกมากขึ้น
