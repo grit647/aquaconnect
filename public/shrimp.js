@@ -74,6 +74,7 @@
       if (p.st[i] !== 2 && p.gut[i] < 0.6) { const doL = env.doL[c], fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; cellD[c] += want0(i, p.w[i], p.st[i], fDO) * nSlices; }
     }
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
+    const sp = (STRAINS[p.strain] || STRAINS.other).pct / 100, spSens = Math.pow(sp, 0.7), spMolt = Math.pow(sp, -0.3);   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
     for (let i = slice; i < p.n; i += nSlices) {
       if (!p.ok[i]) continue; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
@@ -88,7 +89,9 @@
       const nxp = x + Math.cos(hd) * move, nzp = z + Math.sin(hd) * move, ci = Math.round((nxp - g.x0) / g.cs), cj = Math.round((nzp - g.z0) / g.cs), nc2 = clamp(cj, 0, g.nz - 1) * nx + clamp(ci, 0, nx - 1);
       if (g.mask[nc2]) { x = nxp; z = nzp; } else hd += Math.PI * (0.6 + 0.8 * rnd(p));
       // === 2) ลอกคราบ: นับถอยหลังตามอุณหภูมิ → ก่อนลอก (กินน้อยลง) → ลอก (ต้องมี Ca/Mg พอ) → ตัวนิ่ม ~6% ของรอบลอกคราบ (0.5–12 ชม.) (เปราะบาง กินไม่ได้) ===
-      const cycleH = molt_days(w) * 24;
+      // อาหารสมบูรณ์ (กินได้เท่าความต้องการกิน) → รอบลอกคราบสั้นลงได้ถึง ×0.6 (กุ้งเล็กลอกได้ ~วันละครั้ง) • อดอาหาร/ไม่สมบูรณ์ → ยืดออกถึง ×1.3 • สายพันธุ์โตเร็วลอกถี่กว่า
+      const apN = appetite(p.strain, w) * p.gene[i], satN = apN > 0 ? clamp(p.ing[i] / apN, 0, 1) : 1;   // กินได้พอแค่ไหนใน ~1 วันล่าสุด
+      const cycleH = molt_days(w) * 24 * (1.3 - 0.7 * satN) * spMolt;
       if (st === 2) { p.pend[i] -= dth; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
       else { p.moltT[i] -= dth * q10 * (0.5 + 0.5 * fWater * fDO); if (p.moltT[i] <= 0) { out.molts++; st = 2; p.pend[i] = clamp(0.06 * cycleH * (0.7 + 0.6 * rnd(p)), 0.5, 12); const fail = (1 - fMin) * 0.25 + (fDO < 0.5 ? 0.1 : 0) + (env.alk < 40 ? 0.05 : 0); if (rnd(p) < fail) hp -= 0.35; p.ant[i] = Math.min(1, p.ant[i] + 0.7); p.gill[i] *= 0.15; } else if (p.moltT[i] <= 0.12 * cycleH) st = 1; else st = 0; }   // ลอกคราบ = เปลี่ยนเปลือก: หนวดงอกใหม่ เหงือกสะอาดขึ้น
       // === 3) หาอาหาร + การโต ===
@@ -114,7 +117,7 @@
         p.ant[i] = Math.max(0, p.ant[i] - dth * 0.004 * (cellN[c] / area / 30) * (gut < 0.3 ? 1.8 : 1)); p.gill[i] = Math.min(1, p.gill[i] + dth * 0.006 * (env.fouling || 0) * (1 + 1.5 * p.str[i])); }
       out.o2 += 0.25 * Math.pow(w, 0.8) * q10 * dth * (st === 2 ? 0.7 : 1);   // หายใจ มก.O₂ (∝ น้ำหนัก^0.8)
       // === 4) อัตรารอด: พลังชีวิตลดตามความเครียด; ตัวนิ่มถูกกิน; อดตาย; ลอกคราบแร่ธาตุไม่พอ; โรค; ตายธรรมชาติ ===
-      if (starving) stressB += 1.0; hp -= (stress * 0.25 + stressB * 0.01) * dth; if (stress <= 0.05 && stressB <= 0.05 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
+      if (starving) stressB += 1.0; hp -= (stress * 0.25 + stressB * 0.01) * spSens * dth; if (stress <= 0.05 && stressB <= 0.05 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
       let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : 'water';
       if (!die && st === 2) { const dens = cellN[c] / area, lam = 0.004 * (dens / 30) * (gut < 0.3 ? 2 : 1); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
@@ -140,9 +143,10 @@
 
   // ---------- สรุป/สุ่มชั่ง ----------
   function summary(p) {
-    let n = 0, s = 0, s2 = 0, gut = 0, soft = 0, pre = 0, hp = 0; for (let i = 0; i < p.n; i++) { if (!p.ok[i]) continue; n++; const w = p.w[i]; s += w; s2 += w * w; gut += p.gut[i]; hp += p.hp[i]; if (p.st[i] === 2) soft++; else if (p.st[i] === 1) pre++; }
+    let n = 0, s = 0, s2 = 0, gut = 0, soft = 0, pre = 0, hp = 0, sat = 0, want = 0; for (let i = 0; i < p.n; i++) { if (!p.ok[i]) continue; n++; const w = p.w[i]; s += w; const ap = appetite(p.strain, w) * p.gene[i]; want += ap; sat += ap > 0 ? Math.min(1, p.ing[i] / ap) : 1;   // ความหิว = อาหารที่กินใน ~1 วันล่าสุด เทียบกับความต้องการกินของกุ้งตัวนั้น (ตามไซส์+สายพันธุ์)
+ s2 += w * w; gut += p.gut[i]; hp += p.hp[i]; if (p.st[i] === 2) soft++; else if (p.st[i] === 1) pre++; }
     const m = n ? s / n : 0, sd = n ? Math.sqrt(Math.max(0, s2 / n - m * m)) : 0;
-    return { alive: n, mean: m, sd, cv: m > 0 ? sd / m : 0, biomassKg: s / 1000, hungry: n ? 1 - gut / n : 0, soft: n ? soft / n : 0, pre: n ? pre / n : 0, hp: n ? hp / n : 0, survival: p.stats.stocked ? n / p.stats.stocked : 0 };
+    return { alive: n, mean: m, sd, cv: m > 0 ? sd / m : 0, biomassKg: s / 1000, hungry: n ? 1 - sat / n : 0, gutEmpty: n ? 1 - gut / n : 0, wantKg: want / 1000, wantPct: s > 0 ? want / s : 0, soft: n ? soft / n : 0, pre: n ? pre / n : 0, hp: n ? hp / n : 0, survival: p.stats.stocked ? n / p.stats.stocked : 0 };
   }
   function sampleWeigh(p, k, seed) { const rng = mulberry32(seed || 7), out = []; if (!p.alive) return out; for (let t = 0; t < k * 20 && out.length < k; t++) { const i = (rng() * p.n) | 0; if (p.ok[i]) out.push(p.w[i]); } return out; }
   function renderSample(p, k) { const idx = new Int32Array(Math.min(k, p.alive)); if (!idx.length) return idx; const stride = p.alive / idx.length; let c = 0, acc = 0; for (let i = 0; i < p.n && c < idx.length; i++) { if (!p.ok[i]) continue; if (acc >= c * stride) idx[c++] = i; acc++; } return idx; }
