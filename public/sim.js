@@ -499,6 +499,7 @@
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);
       trays.forEach((q) => { if (q.f0 > 1e-9) q.e.pel = (q.e.pel || 0) * Math.max(0, Math.min(1, f.feed[q.cc] / q.f0)); }); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
+      if (r.dig > 0 && pop.alive > 0 && c.bio) c.bio.turb += Math.min(1, r.dig / pop.alive) * 0.3 * dts / 3600;   // กุ้งคุ้ยพื้นหาอาหาร → โคลนฟุ้ง น้ำขุ่นขึ้น
       if (r.deadOrg && window.__p3AddOrganic) for (let i = 0; i < r.deadOrg.length; i += 2) window.__p3AddOrganic(r.deadOrg[i], r.deadOrg[i + 1]);
       const sh = c.shr || (c.shr = { o2: 0, tan: 0, det: 0 }), a = 0.5; sh.o2 += (r.o2 / dts - sh.o2) * a; sh.tan += (r.tan / dts - sh.tan) * a; sh.det += (r.det / dts - sh.det) * a; sh.alive = pop.alive;   // มก./วินาที, มก./วินาที, กรัม/วินาที (ทั้งประชากร)
       state.cost.shrimpFeedKg = (state.cost.shrimpFeedKg || 0); c.stockAlive = pop.alive;
@@ -816,6 +817,8 @@
   // ===== อาหารกุ้ง: โปรตีน + เบอร์เม็ด =====
   // จำนวนเม็ด/กรัม: คำนวณจากขนาดเม็ดสมมติ (เส้นผ่านศูนย์กลาง d, ยาว 1.2d, ความหนาแน่นเม็ด 1.25 ก./ซม.³; เม็ดบด crumble คิดปริมาตร 60% ของแท่งกลม) — ยังไม่ใช่ตารางผู้ผลิตจริง
   const FEED_P = [32, 35, 38, 42, 45];
+  const FEED_PRICE = { 45: 52, 42: 48, 38: 44, 35: 34, 32: 30 };   // ราคาอาหารเม็ด ฿/กก. ตามโปรตีน (เจ้าของกำหนด 2026-11-30) — คิดต้นทุนตั้งแต่วันเริ่มเกม ตามอาหารที่ใช้จริง (หว่าน/มือ/เครื่องหว่าน)
+  function feedCostAdd(kg) { if (!(kg > 0) || !state.cfg) return; const pr = FEED_PRICE[state.cfg.feed ? state.cfg.feed.protein : 38] || 44; state.cost.feedBaht = (state.cost.feedBaht || 0) + kg * pr; }
   const FEED_T = [['01', 0.6, 0], ['02', 0.9, 0], ['02s', 1.1, 0], ['03', 1.3, 0], ['03s', 1.5, 0], ['03p', 1.7, 1], ['04s', 1.9, 1], ['04', 2.1, 1], ['05', 2.4, 1]];
   const FEED_RHO = 1.25;
   const feedPPG = (t) => 1 / (Math.PI / 4 * t[1] * t[1] * (1.2 * t[1]) * (t[2] ? 1 : 0.6) * 1e-3 * FEED_RHO);
@@ -826,7 +829,7 @@
   function renderFeedBox() {
     const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' }; renderBoat();
     const pr = $('feedProt'), sz = $('feedSize'); pr.textContent = ''; sz.textContent = '';
-    FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '%'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
+    FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '% • ' + FEED_PRICE[p] + ' ฿/กก.'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
     FEED_T.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.size === t[0] ? ' on' : ''); b.textContent = 'เบอร์ ' + t[0]; b.addEventListener('click', () => { c.feed.size = t[0]; renderFeedBox(); log('เลือกอาหารเบอร์ ' + t[0]); }); sz.appendChild(b); });
     const s = feedSz(); $('feedInfo').textContent = 'ตอนนี้: โปรตีน ' + c.feed.protein + '% • เบอร์ ' + s.k + ' (เม็ด ≈ ' + s.d + ' มม. แบบ' + (s.pellet ? 'เม็ดอัด' : 'บด crumble') + ') • ประมาณ ' + Math.round(s.ppg).toLocaleString('th-TH') + ' เม็ด/กรัม — ค่านี้คำนวณจากขนาดเม็ดสมมติ ไม่ใช่ตารางของผู้ผลิต (แต่ละยี่ห้อต่างกัน) • เครื่องหว่านใช้เบอร์นี้คิดการไหลและจำนวนเม็ด';
   }
@@ -836,7 +839,7 @@
   function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; if (window.__p3FeedFinish) window.__p3FeedFinish(); b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
   function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
     if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
-    state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; b.thrown = (b.thrown || 0) + g / 1000;
+    state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); b.thrown = (b.thrown || 0) + g / 1000;
   }
   function boatTick(dt) {
     const c = state.cfg, b = c && c.boat; if (!b || !b.active) return;
@@ -1044,7 +1047,7 @@
           if (flow <= 0) { stop('รูปล่อยอาหารเล็กเกินไปสำหรับเม็ดเบอร์ ' + sz.k + ' (อาหารสะพานติด)'); return; }
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
           let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
-          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
+          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
           if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
         }
         if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
@@ -1077,8 +1080,9 @@
     { const lv = state.water || 0; $('stageFill').style.width = Math.min(100, lv / 3 * 100) + '%'; $('stageTick').style.left = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%'; $('stageBarTxt').textContent = 'ระดับน้ำ ' + lv.toFixed(3) + ' / 3.0 ม.'; }
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
     if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
-    const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh;
-    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el);
+    const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh, fdB = state.cost.feedBaht || 0;
+    $('costFeed').textContent = baht(fdB) + ' (' + (state.cost.feedKg || 0).toFixed(1) + ' กก.)';
+    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el + fdB);
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
     $('scene').classList.toggle('paused', !state.speed); $('scene').dataset.speed = String(state.speed);
     [['res', 'reservoir', 1], ['cul', 'culture', 2]].forEach(([id, k]) => {
@@ -1139,7 +1143,7 @@
     if (!(d.game && d.game.cfg)) { applyForm(d.form || {}); toast('โหลดค่าที่บันทึกไว้แล้ว'); return; }
     // มีเกมที่เล่นค้างไว้ → ให้ผู้เล่นเลือก เล่นต่อ หรือ เริ่มใหม่
     const g = d.game, t = 6 * 3600 + (g.simSec || 0), hh = String(Math.floor((t % 86400) / 3600)).padStart(2, '0') + ':' + String(Math.floor((t % 3600) / 60)).padStart(2, '0');
-    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh : 0));
+    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh + (g.cost.feedBaht || 0) : 0));
     $('resumeInfo').textContent = 'ฟาร์ม "' + g.cfg.name + '" • บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ' • เวลาเกม ' + hh + (t >= 86400 ? ' (+' + Math.floor(t / 86400) + ' วัน)' : '') + ' • บ่อเลี้ยงน้ำ ' + (g.water || 0).toFixed(2) + ' ม. • บ่อพักน้ำ ' + g.cfg.reservoir.level.toFixed(2) + ' ม. • ต้นทุนสะสม ' + baht(money);
     $('resumeBox').hidden = false;
     $('resumeYes').onclick = () => {
@@ -1184,7 +1188,7 @@
       ctx.fillStyle = '#fbbf24'; ctx.fillText('สูบเข้า ' + PNAME[k] + ' • ' + eq.label + ' • +' + (eq.q / pondArea(k) * 100).toFixed(0) + ' ซม./ชม.', 46, y); y += 26;
     });
     if (y === 158) { ctx.fillStyle = '#8d98c4'; ctx.fillText('ไม่มีปั๊มทำงาน', 14, y); }
-    ctx.fillStyle = '#34d399'; ctx.font = 'bold 15px ' + f; ctx.fillText('ต้นทุนน้ำมัน/ไฟสะสม ' + baht(state.cost.fuelL * PRICE.diesel + state.cost.kwh * PRICE.kwh), 14, h - 28);
+    ctx.fillStyle = '#34d399'; ctx.font = 'bold 15px ' + f; ctx.fillText('ต้นทุนอาหาร/น้ำมัน/ไฟสะสม ' + baht(state.cost.fuelL * PRICE.diesel + state.cost.kwh * PRICE.kwh + (state.cost.feedBaht || 0)), 14, h - 28);
   }
   function cleanupPip() {
     if (pip) { clearInterval(pip.timer); try { pip.video.pause(); pip.video.srcObject = null; pip.video.remove(); } catch (e) { /* ข้าม */ } pip = null; }

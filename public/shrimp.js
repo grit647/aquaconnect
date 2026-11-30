@@ -58,22 +58,26 @@
   // dt = วินาทีเกมนับจากรอบก่อนของชุดนี้ • คืนมวลที่ใช้/ปล่อย (o2, tan มก. • det, fed กรัม) — o2/tan/det ขยายเป็นทั้งประชากรแล้ว
   function stepSlice(p, env, dt, slice, nSlices) {
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = Math.exp(-Math.pow((T - 29) / 5.5, 2)), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
-    const out = { o2: 0, tan: 0, det: 0, fed: 0, dead: 0, molts: 0, alive: 0, deadOrg: null };
+    const out = { o2: 0, tan: 0, det: 0, fed: 0, dead: 0, molts: 0, alive: 0, deadOrg: null, dig: 0, roam: 0 };
     p.lastEnv = { fMin: clamp(Math.min(env.ca / (30 + 4 * env.sal), env.mg / (25 + 30 * env.sal)), 0, 1), fWater: 0, T: env.T, pH: env.pH, nh3: env.nh3, no2: env.no2 };
     const fSal = env.sal < 2 ? 0.55 : env.sal < 10 ? 0.75 + 0.025 * env.sal : env.sal <= 30 ? 1 : Math.max(0.5, 1 - 0.05 * (env.sal - 30));
     const fNH3 = env.nh3 <= 0.05 ? 1 : Math.exp(-(env.nh3 - 0.05) / 0.2), no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = env.no2 <= no2Tol ? 1 : Math.exp(-(env.no2 - no2Tol) / 5);
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
     const fWater = fNH3 * fNO2 * fpH * fSal, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
     const cellN = env.cellN || (env.cellN = new Float32Array(N)), cellD = env.cellD || (env.cellD = new Float32Array(N)); cellN.fill(0); cellD.fill(0);
+    const cellW = env.cellW || (env.cellW = new Float32Array(N)), cellHx = env.cellHx || (env.cellHx = new Float32Array(N)), cellHz = env.cellHz || (env.cellHz = new Float32Array(N)), cellHn = env.cellHn || (env.cellHn = new Float32Array(N)); cellW.fill(0); cellHx.fill(0); cellHz.fill(0); cellHn.fill(0);   // น้ำหนักรวม/ทิศเฉลี่ย/จำนวนตัวหิว ต่อเซลล์ (ใช้แย่งอาหาร + ไปเป็นฝูง)
     const cells = p.cellOf || (p.cellOf = new Int32Array(p.n)), cap = (w) => 0.025 * w;   // ความจุกระเพาะ ~2.5% น้ำหนักตัว
     const dk = env.dmm > 0 ? 0.03 * Math.pow(env.dmm, 3) : 0;   // น้ำหนักกุ้งขั้นต่ำที่กินเม็ดขนาดนี้ได้สะดวก (เม็ดใหญ่เกินปาก กินได้น้อยมาก)
     // กินเป็นมื้อ: เจออาหารก็กินจนกระเพาะเต็ม (ความจุ ~2.5% น้ำหนักตัว) แต่ไม่เกินงบรายวัน (ความอยากอาหารต่อวัน × 1.3 หักส่วนที่กินไปแล้วใน ~1 วันล่าสุด p.ing)
     const want0 = (i, w, st, fDO) => Math.min(cap(w) * (1 - p.gut[i]), Math.max(0, appetite(p.strain, w) * p.gene[i] * fT * fWater * fDO * (st === 1 ? 0.6 : 1) * 1.3 - p.ing[i])) * (w >= dk ? 1 : 0.1);
+    let scar = 0;   // ความขาดแคลนอาหารรวม 0–1 (อาหารที่มีอยู่ เทียบกับความต้องการของกุ้งที่หิวทั้งหมด) — ยิ่งขาด ยิ่งออกหากินไกล/คุ้ยพื้น/รวมฝูง/แย่งกัน
     // ----- รอบที่ 1: นับตัวต่อเซลล์ + ความต้องการอาหารรวมของแต่ละเซลล์ (เพื่อแบ่งอาหารอย่างยุติธรรม) -----
     for (let i = slice; i < p.n; i += nSlices) {
-      if (!p.ok[i]) continue; const cx = Math.round((p.x[i] - g.x0) / g.cs), cz = Math.round((p.z[i] - g.z0) / g.cs), c = clamp(cz, 0, g.nz - 1) * nx + clamp(cx, 0, nx - 1); cells[i] = c; cellN[c] += nSlices;
-      if (p.st[i] !== 2 && p.gut[i] < 0.6) { const doL = env.doL[c], fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; cellD[c] += want0(i, p.w[i], p.st[i], fDO) * nSlices; }
+      if (!p.ok[i]) continue; const cx = Math.round((p.x[i] - g.x0) / g.cs), cz = Math.round((p.z[i] - g.z0) / g.cs), c = clamp(cz, 0, g.nz - 1) * nx + clamp(cx, 0, nx - 1); cells[i] = c; cellN[c] += nSlices; cellW[c] += p.w[i] * nSlices;
+      if (p.st[i] !== 2 && p.gut[i] < 0.6) { cellHx[c] += Math.cos(p.hd[i]); cellHz[c] += Math.sin(p.hd[i]); cellHn[c] += nSlices; const doL = env.doL[c], fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; cellD[c] += want0(i, p.w[i], p.st[i], fDO) * nSlices; }
     }
+    { let Ft = 0, Dt = 0; for (let c = 0; c < N; c++) { Ft += env.feed[c]; Dt += cellD[c]; } scar = Dt > 0 ? clamp(1 - Ft / Dt, 0, 1) : 0; }
+    let digN = 0, roamN = 0;
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
     const sp = (STRAINS[p.strain] || STRAINS.other).pct / 100, spSens = Math.pow(sp, 0.7), spMolt = Math.pow(sp, -0.3);   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
     for (let i = slice; i < p.n; i += nSlices) {
@@ -82,11 +86,24 @@
       let stress = 0, stressB = 0; if (doL < 3) { stress += (3 - doL) / 3 * 0.5; if (doL < 1.5) stress += (1.5 - doL) * 1.2; }   // เครียดเฉียบพลัน (ออกซิเจน/อุณหภูมิ) ตายเป็นชั่วโมง
       if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T < 20 || T > 35) stress += Math.min(2, Math.abs(T - 27.5) / 8 - 0.7);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
-      let move = Math.min(5, 0.05 * dt * (0.4 + 0.6 * fDO)); if (st === 2) move *= 0.1;
+      let move = Math.min(5, 0.05 * dt * (0.4 + 0.6 * fDO)), dig = false, roam = false; if (st === 2) move *= 0.1;
       if (doL < 3) { let best = c, bv = doL; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.doL[nc] > bv) { bv = env.doL[nc]; best = nc; } } if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); } else hd += (rnd(p) - 0.5) * 1.5; }
-      else if (st !== 2 && gut < 0.6 && env.feed[c] > 0) { hd += (rnd(p) - 0.5) * 0.4; move *= 0.2; }   // เจออาหาร ขยับวนเล็กน้อย
-      else if (st !== 2 && gut < 0.6) { let best = -1, bv = 0; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.feed[nc] > bv) { bv = env.feed[nc]; best = nc; } } if (best >= 0) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.6; } else hd += (rnd(p) - 0.5) * 1.2; }   // ตามกลิ่นอาหาร
-      else hd += (rnd(p) - 0.5) * 1.5;   // พักผ่อน/เดินสุ่ม
+      else if (st === 1 && cellN[c] > 2) {   // ก่อนลอกคราบ: หาที่ปลอดภัย — ไปเซลล์ที่กุ้งหนาแน่นน้อยกว่า (กลางบ่อ/ที่โล่ง) จะได้ไม่ถูกจับกินตอนตัวนิ่ม
+        let best = -1, bv = cellN[c] * 0.85; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && cellN[nc] < bv) { bv = cellN[nc]; best = nc; } }
+        if (best >= 0) hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.5; else { hd += (rnd(p) - 0.5) * 0.8; move *= 0.15; }   // ไม่มีเซลล์ข้างๆ ที่โล่งกว่า = อยู่ที่โล่งสุดแถวนี้แล้ว → หลบนิ่งๆ รอลอกคราบ
+        if (best >= 0) move *= 0.7;
+      }
+      else if (st !== 2 && gut < 0.6 && env.feed[c] > 0) { hd += (rnd(p) - 0.5) * 0.4; move *= 0.2; }   // เจออาหาร ขยับวนเล็กน้อยแล้วกิน
+      else if (st !== 2 && gut < 0.6) {   // หิวแต่ไม่มีอาหารที่เซลล์นี้
+        let best = -1, bv = 0; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.feed[nc] > bv) { bv = env.feed[nc]; best = nc; } }
+        if (best >= 0) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.6; }   // ตามกลิ่นอาหาร
+        else {   // ไม่เจอเลย: อาหารไม่พอ → คุ้ยพื้นบ่อหาของกิน หรือล่องว่ายรอบบ่อ + รวมฝูงออกหากิน (ยิ่งขาดแคลน ยิ่งทำ)
+          if (rnd(p) < 0.15 + 0.5 * scar) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
+          else { roam = true; move *= 1.3; hd += (rnd(p) - 0.5) * 0.5; }   // ล่องว่าย: เดินเป็นแนวตรงขึ้น ไกลขึ้น
+          if (scar > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scar * 0.9); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
+        }
+      }
+      else hd += (rnd(p) - 0.5) * 1.5;   // อิ่ม/ลอกคราบเสร็จ: เดินเล่น ไม่อยู่นิ่ง (ตัวนิ่มหลบนิ่งๆ — move ลดลงข้างบนแล้ว)
       const nxp = x + Math.cos(hd) * move, nzp = z + Math.sin(hd) * move, ci = Math.round((nxp - g.x0) / g.cs), cj = Math.round((nzp - g.z0) / g.cs), nc2 = clamp(cj, 0, g.nz - 1) * nx + clamp(ci, 0, nx - 1);
       if (g.mask[nc2]) { x = nxp; z = nzp; } else hd += Math.PI * (0.6 + 0.8 * rnd(p));
       // === 2) ลอกคราบ: นับถอยหลังตามอุณหภูมิ → ก่อนลอก (กินน้อยลง) → ลอก (ต้องมี Ca/Mg พอ) → ตัวนิ่ม ~6% ของรอบลอกคราบ (0.5–12 ชม.) (เปราะบาง กินไม่ได้) ===
@@ -101,15 +118,18 @@
         gut = Math.max(0, gut - 0.35 * q10 * dth);   // ย่อยอาหาร (ว่างใน ~3 ชม.)
         p.ing[i] *= Math.exp(-dtd);
         if (gut < 0.6) {
-          const want = want0(i, w, st, fDO), scale = cellD[c] > 0 ? Math.min(1, env.feed[c] / cellD[c]) : 0; let got = Math.min(want * scale, env.feed[c]);
+          const want = want0(i, w, st, fDO), scale = cellD[c] > 0 ? Math.min(1, env.feed[c] / cellD[c]) : 0;
+          const rel = scale < 1 && cellN[c] > 0 ? clamp(Math.pow(w / Math.max(1e-6, cellW[c] / cellN[c]), 0.7), 0.5, 1.8) : 1;   // อาหารไม่พอ → แย่งกิน: ตัวใหญ่ได้ส่วนแบ่งมากกว่า ตัวเล็กได้น้อย
+          let got = Math.min(want * scale * rel, env.feed[c]); if (scale < 0.6 && env.feed[c] > 0) p.ant[i] = Math.max(0, p.ant[i] - dth * 0.02 * (1 - scale));   // แย่งกัน → หนวดขาด
           if (got > 0) env.feed[c] = Math.max(0, env.feed[c] - got); ate = got; gut = Math.min(1, gut + ate / cap(w)); p.ing[i] += got; p.stats.fed += got;
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         }
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
         const pot = adgRef(w) * GROWTH_CAL * ((STRAINS[p.strain] || STRAINS.other).pct / 100) * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
-        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - ate) * Math.min(1, env.nat) * nfSize : 0;
-        gain = Math.min(pot, (ate + nat) * FCE); if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
+        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - ate) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize : 0;
+        // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
+        gain = Math.min(pot, (ate + nat) * FCE) * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && nat === 0) starving = true;   // อดอาหาร
       }
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
@@ -129,7 +149,7 @@
       else p.hp[i] = hp;
     }
     if (nSlices > 1) { out.o2 *= nSlices; out.tan *= nSlices; out.det *= nSlices; out.molts *= nSlices; }   // ขยายเป็นทั้งประชากร (fed/dead นับจริงแล้ว)
-    out.alive = p.alive; return out;
+    out.alive = p.alive; out.dig = digN; out.roam = roamN; return out;
   }
 
   // ---------- สุ่มตรวจตามจุด: กุ้งในวงกลมรัศมี r รอบ (x,z) → สถิติความสมบูรณ์ทางกายภาพ ----------
