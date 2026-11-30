@@ -56,6 +56,8 @@ button.act.danger { color:var(--danger); border-color:var(--danger); }
 .set:last-child { border:none; }
 .set .t { flex:1; min-width:180px; font-size:14px; } .set small { color:var(--muted); display:block; font-size:12px; }
 .set input { width:100px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px; }
+button.choice { display:block; width:100%; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:12px; color:var(--text); font:inherit; cursor:pointer; }
+button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17px; display:block; } button.choice small { color:var(--muted); font-size:13px; }
 #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--neon); border-radius:999px; padding:9px 18px; font-size:14px; z-index:9; }
 .center { max-width:420px; margin:80px auto; padding:0 20px; text-align:center; }
 </style>
@@ -69,8 +71,18 @@ button.act.danger { color:var(--danger); border-color:var(--danger); }
 </div>
 
 <div id="admin" hidden>
-  <header><b>🦐 AquaConnect หลังบ้าน</b><span class="grow"></span><a href="/">← หน้าเลขา</a></header>
-  <main>
+  <header><b>🦐 AquaConnect หลังบ้าน</b><span class="grow"></span><a id="toMenu" href="#" hidden>← เมนูแอดมิน</a><a href="/">← หน้าเลขา</a></header>
+  <main id="chooser">
+    <h2>เลือกหลังบ้าน</h2>
+    <button class="choice" id="goSys" type="button"><b>1. หลังบ้านระบบ</b><small>ภาพรวม ผู้ใช้ เครดิต สลิป ค่าตั้งระบบ</small></button>
+    <button class="choice" id="goSim" type="button"><b>2. จำลองเลี้ยงกุ้ง</b><small>ปรับ % เทียบ feed ของแต่ละสายพันธุ์ (std × %)</small></button>
+  </main>
+  <main id="simMain" hidden>
+    <h2>จำลองเลี้ยงกุ้ง — % เทียบ feed ตามสายพันธุ์</h2>
+    <div class="muted">ตารางกลาง (std) ตาม Feed App กรมประมงอยู่ในโค้ด ส่วนนี้ปรับตัวคูณของแต่ละสายพันธุ์ (100 = เท่า std) คูณกับปริมาณอาหารที่กุ้งอยากกินในเกม ผู้เล่นไม่เห็นตัวเลขนี้ มีผลกับเกมที่เปิดใหม่หลังบันทึก</div>
+    <div class="box" id="simStrains"></div>
+  </main>
+  <main id="sysMain" hidden>
     <div id="alertbar" hidden></div>
     <h2>ภาพรวม</h2>
     <div class="cards" id="cards"></div>
@@ -149,6 +161,18 @@ button.act.danger { color:var(--danger); border-color:var(--danger); }
     });
   }
 
+  async function loadSimStrains() {
+    const { strains } = await api('GET', '/api/admin/sim-strains'); const box = $('simStrains'); box.textContent = '';
+    strains.forEach((s) => {
+      const row = el('div', undefined, 'set'); const t = el('div', undefined, 't'); t.appendChild(document.createTextNode(s.name)); t.appendChild(el('small', 'ค่าเริ่มต้น ' + s.def + ' (ช่วงที่ตั้งได้ 10 – 300)'));
+      const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 10; inp.max = 300; inp.value = s.pct; const pc = el('span', '%');
+      const btn = el('button', 'บันทึก', 'act'); btn.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value; await api('PUT', '/api/admin/sim-strains', { pct: o }); toast('บันทึก ' + s.name + ' แล้ว'); } catch (e) { toast(e.message); } });
+      const rs = el('button', 'คืนค่าเริ่มต้น', 'act'); rs.addEventListener('click', async () => { try { const o = {}; o[s.key] = s.def; await api('PUT', '/api/admin/sim-strains', { pct: o }); inp.value = s.def; toast('คืนค่า ' + s.name + ' แล้ว'); } catch (e) { toast(e.message); } });
+      row.append(t, inp, pc, btn, rs); box.appendChild(row);
+    });
+  }
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') loadSimStrains().catch((e) => toast(e.message)); }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');
@@ -395,7 +419,7 @@ button.act.danger { color:var(--danger); border-color:var(--danger); }
   (async function init() {
     try {
       await loadOverview();
-      $('admin').hidden = false;
+      $('admin').hidden = false; showView('menu');
       loadSettings(); loadUsers(); loadTopups(); loadQr();
       setInterval(pollPending, 30000);
     } catch (e) {

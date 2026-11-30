@@ -5,20 +5,15 @@
   'use strict';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   // ---------- ข้อมูลมาตรฐาน (จากชีตของเจ้าของ) ----------
-  // กรัมน้ำหนักตัวเฉลี่ย (MBW) ที่ใช้เป็นแกนตาราง และปริมาณอาหาร กก./แสนตัว/วัน ของแต่ละสายพันธุ์ ที่น้ำหนักนั้น
-  const TBL_W = [1, 3, 5, 8, 10, 12, 16, 20, 25, 33, 40];
+  // ตารางอาหารมาตรฐานกลาง (std) ตาม Feed App กรมประมง (ชีต DATA): ปริมาณอาหาร กก./แสนตัว/วัน ของวันที่ 1–120 หลังปล่อย (คู่กับน้ำหนัก REF ด้านล่าง)
+  // สายพันธุ์ = std × pct/100 ("เทียบ feed" ในชีต; ซายอควา = 100) — ปรับ pct ได้จากหลังบ้านแอดมิน (/admin → จำลองเลี้ยงกุ้ง) เก็บบนเซิร์ฟเวอร์
+  const FEED_STD = [0.33, 0.72, 1.14, 1.59, 2.05, 2.52, 3.00, 3.49, 3.99, 4.50, 5.01, 5.53, 6.06, 6.59, 7.13, 7.67, 8.21, 8.76, 9.32, 9.88, 10.44, 11.01, 11.58, 12.15, 12.72, 13.30, 13.89, 14.47, 15.06, 15.65, 16.24, 16.84, 17.44, 18.04, 18.64, 19.25, 19.86, 20.47, 21.08, 21.69, 22.31, 22.93, 23.55, 24.17, 24.80, 25.42, 26.05, 26.68, 27.31, 27.95, 28.58, 29.22, 29.86, 30.50, 31.14, 31.79, 32.43, 33.08, 33.72, 34.37, 35.03, 35.68, 36.33, 36.99, 37.64, 38.30, 38.96, 39.62, 40.28, 40.95, 41.60, 42.28, 42.94, 43.61, 44.28, 44.95, 45.62, 46.30, 46.97, 47.65, 48.32, 49.00, 49.68, 50.36, 51.04, 51.72, 52.41, 53.09, 53.78, 54.46, 55.15, 55.84, 56.53, 57.22, 57.91, 58.60, 59.30, 59.99, 60.69, 61.38, 62.08, 62.78, 63.48, 64.18, 64.88, 65.58, 66.28, 66.99, 67.69, 68.40, 69.10, 69.81, 70.52, 71.23, 71.94, 72.65, 73.36, 74.07, 74.78, 75.50];
   const STRAINS = {
-    cpf: { name: 'CPF', tbl: [15, 25, 30, 35, 40, 50, 55, 60, 60, 60, 60] },
-    tpp: { name: 'ไทยแปซิฟิก', tbl: [15, 20, 30, 40, 45, 50, 55, 60, 50, 55, 40] },
-    sis: { name: 'SIS', tbl: [15, 20, 25, 35, 45, 50, 55, 55, 50, 40, 30] },
-    cb: { name: 'CB line', tbl: [10, 15, 20, 30, 40, 45, 50, 50, 40, 30, 25] },
-    sai: { name: 'ซายอควา', tbl: [15, 20, 25, 30, 40, 45, 50, 50, 40, 30, 25] },
-    bur: { name: 'บูรพา', tbl: [10, 15, 20, 30, 35, 40, 40, 40, 30, 25, 20] },
-    api: { name: 'API', tbl: [5, 10, 15, 20, 30, 40, 40, 30, 30, 25, 20] },
-    bdsb: { name: 'BDS บาลานซ์', tbl: [10, 15, 20, 30, 40, 45, 50, 50, 40, 30, 25] },
-    bdsp: { name: 'BDS พรีเมียม', tbl: [15, 20, 25, 35, 45, 50, 55, 55, 50, 40, 30] },
-    other: { name: 'อื่นๆ', tbl: [5, 10, 15, 20, 30, 40, 40, 30, 30, 25, 20] }
+    cpf: { name: 'CPF', pct: 150 }, tpp: { name: 'ไทยแปซิฟิก', pct: 110 }, sis: { name: 'SIS', pct: 110 }, cb: { name: 'CB line', pct: 105 }, sai: { name: 'ซายอควา', pct: 100 },
+    bur: { name: 'บูรพา', pct: 90 }, api: { name: 'API', pct: 70 }, bdsb: { name: 'BDS บาลานซ์', pct: 90 }, bdsp: { name: 'BDS พรีเมียม', pct: 110 }, other: { name: 'อื่นๆ', pct: 90 }
   };
+  const PCT_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { PCT_DEFAULT[k] = STRAINS[k].pct; });
+  function setPct(o) { if (!o) return; Object.keys(STRAINS).forEach((k) => { const n = Number(o[k]); if (Number.isFinite(n) && n >= 10 && n <= 300) STRAINS[k].pct = n; }); }
   // เส้นการโตอ้างอิง (วันที่ 1–120 หลังปล่อย PL → น้ำหนักเฉลี่ย กรัม) — ตาราง Feed App กรมประมง ในชีต
   const REF = [0.01, 0.04, 0.07, 0.12, 0.17, 0.24, 0.31, 0.39, 0.47, 0.57, 0.67, 0.77, 0.89, 1.01, 1.13, 1.27, 1.4, 1.55, 1.7, 1.86, 2.02, 2.18, 2.36, 2.54, 2.72, 2.91, 3.1, 3.3, 3.51, 3.71, 3.93, 4.15, 4.37, 4.6, 4.84, 5.08, 5.32, 5.57, 5.82, 6.08, 6.34, 6.61, 6.88, 7.16, 7.44, 7.72, 8.01, 8.31, 8.6, 8.91, 9.21, 9.53, 9.84, 10.16, 10.49, 10.82, 11.15, 11.48, 11.83, 12.17, 12.52, 12.87, 13.23, 13.59, 13.96, 14.33, 14.7, 15.08, 15.46, 15.85, 16.24, 16.63, 17.03, 17.43, 17.83, 18.24, 18.66, 19.07, 19.49, 19.92, 20.35, 20.78, 21.21, 21.65, 22.1, 22.54, 22.99, 23.45, 23.94, 24.37, 24.83, 25.3, 25.78, 26.25, 26.73, 27.22, 27.7, 28.19, 28.69, 29.19, 29.69, 30.19, 30.7, 31.21, 31.73, 32.25, 32.77, 33.3, 33.83, 34.36, 34.9, 35.44, 35.98, 36.53, 37.08, 37.63, 38.19, 38.75, 39.31, 39.88];
   // ADG อ้างอิง (กรัม/วัน) ที่น้ำหนัก w: ความชันของเส้นอ้างอิงรอบน้ำหนักนั้น
@@ -27,11 +22,12 @@
     let lo = 0, hi = REF.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (REF[m] <= w) lo = m; else hi = m; } return Math.max(0.004, REF[Math.min(REF.length - 1, lo + 1)] - REF[lo]);
   }
   // ความอยากอาหาร (กรัม/ตัว/วัน) ตามสายพันธุ์และน้ำหนัก: ≥1 กรัมใช้ตารางของสายพันธุ์ (กก./แสน/วัน × 0.01) • <1 กรัมใช้ % น้ำหนักตัวของกรมประมง ปรับสัดส่วนตามสายพันธุ์
-  function appetite(strain, w) {
-    const t = (STRAINS[strain] || STRAINS.other).tbl;
-    if (w >= TBL_W[0]) { if (w >= TBL_W[TBL_W.length - 1]) return t[t.length - 1] * 0.01; let k = 0; while (w > TBL_W[k + 1]) k++; const f = (w - TBL_W[k]) / (TBL_W[k + 1] - TBL_W[k]); return (t[k] + (t[k + 1] - t[k]) * f) * 0.01; }
-    const pct = Math.min(33, 7.0 * Math.pow(w, -0.38)), base = pct / 100 * w, ratio = t[0] / 6.6;   // กรัม/ตัว/วัน แบบ % น้ำหนักตัว • 6.6 = ปริมาณ กก./แสน/วัน ของเส้นอ้างอิงที่ 1 กรัม
-    return base * (1 + (ratio - 1) * Math.min(1, w));   // ปรับตามสายพันธุ์ค่อยๆ เต็มที่เมื่อถึง 1 กรัม
+  function appetite(strain, w) {   // กรัม/ตัว/วัน = std ที่น้ำหนัก w (ไล่ตามตาราง REF↔FEED_STD) × pct สายพันธุ์/100
+    const m = (STRAINS[strain] || STRAINS.other).pct / 100, n = REF.length;
+    if (w >= REF[n - 1]) return FEED_STD[n - 1] * 0.01 * (w / REF[n - 1]) * m;   // เกิน 40 กรัม: คง %Feed ท้ายตาราง (~1.9% ของน้ำหนักตัว)
+    if (w <= REF[0]) return FEED_STD[0] * 0.01 * (w / REF[0]) * m;
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (REF[k] <= w) lo = k; else hi = k; }
+    const f = (w - REF[lo]) / (REF[lo + 1] - REF[lo]); return (FEED_STD[lo] + (FEED_STD[lo + 1] - FEED_STD[lo]) * f) * 0.01 * m;
   }
   const molt_days = (w) => 2.5 * Math.pow(Math.max(w, 0.005), 0.45);   // รอบลอกคราบ (วัน): 0.01 g ≈ 0.3 วัน • 1 g ≈ 2.5 • 10 g ≈ 7 • 30 g ≈ 11.5
 
@@ -159,6 +155,6 @@
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
     p.alive = A; p.n = A; return p;
   }
-  const Shrimp = { STRAINS, TBL_W, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  const Shrimp = { STRAINS, PCT_DEFAULT, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);

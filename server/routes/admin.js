@@ -3,6 +3,7 @@ const express = require('express');
 const { query } = require('../db');
 const { requireAdmin } = require('../auth');
 const credits = require('../credits');
+const Shrimp = require('../../public/shrimp.js');   // ตารางสายพันธุ์กุ้ง (ชื่อ + ค่าเริ่มต้น % เทียบ feed) ใช้ร่วมกับหน้า /sim
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -230,6 +231,33 @@ router.patch('/settings/:key', async (req, res) => {
     res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' });
   }
 });
+
+// ---------- จำลองเลี้ยงกุ้ง: % เทียบ feed ของแต่ละสายพันธุ์ (std × %) — หน้า /sim อ่านค่านี้ตอนเปิด ----------
+async function readStrainPct() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_pct'");
+  const saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  Object.keys(Shrimp.STRAINS).forEach((k) => { const n = Number(saved[k]); out[k] = Number.isFinite(n) && n >= 10 && n <= 300 ? n : Shrimp.PCT_DEFAULT[k]; });
+  return out;
+}
+router.get('/sim-strains', async (req, res) => {
+  try {
+    const pct = await readStrainPct();
+    res.json({ strains: Object.keys(Shrimp.STRAINS).map((k) => ({ key: k, name: Shrimp.STRAINS[k].name, pct: pct[k], def: Shrimp.PCT_DEFAULT[k] })) });
+  } catch (err) { console.error('admin sim-strains error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-strains', async (req, res) => {
+  try {
+    const b = (req.body && req.body.pct) || {}, cur = await readStrainPct(), next = { ...cur };
+    for (const k of Object.keys(b)) {
+      if (!Shrimp.STRAINS[k]) return res.status(400).json({ error: 'ไม่มีสายพันธุ์ ' + k });
+      const n = Number(b[k]); if (!Number.isFinite(n) || n < 10 || n > 300) return res.status(400).json({ error: Shrimp.STRAINS[k].name + ': ค่าต้องอยู่ระหว่าง 10 ถึง 300' });
+      next[k] = Math.round(n * 10) / 10;
+    }
+    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_strain_pct', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(next)]);
+    res.json({ ok: true, pct: next });
+  } catch (err) { console.error('admin sim-strains save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readStrainPct = readStrainPct;
 
 // ---------- เติมเครดิต: คิวรอตรวจสลิป ----------
 router.get('/topups', async (req, res) => {

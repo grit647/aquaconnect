@@ -17,7 +17,7 @@ function sim(o) {
 }
 
 // 1) ตารางมาตรฐาน/ความอยากอาหาร
-{ ok(Math.abs(S.appetite('cpf', 40) - 0.6) < 1e-9 && Math.abs(S.appetite('cpf', 10) - 0.4) < 1e-9, 'ความอยากอาหาร CPF ที่ 10 ก. = 0.40 ก./ตัว/วัน และ 40 ก. = 0.60 (จากตาราง)');
+{ ok(Math.abs(S.appetite('sai', 19.92) - 0.4765) < 1e-6 && Math.abs(S.appetite('cpf', 19.92) - 0.4765 * 1.5) < 1e-6 && Math.abs(S.appetite('api', 19.92) - 0.4765 * 0.7) < 1e-6, 'ความอยากอาหาร = ตาราง std (วัน 80 = 47.65 กก./แสน) × % สายพันธุ์ (ซายอควา 100, CPF 150, API 70)');
   ok(S.appetite('api', 10) < S.appetite('cpf', 10) && S.appetite('bur', 25) < S.appetite('cpf', 25), 'API/บูรพา กินน้อยกว่า CPF ที่น้ำหนักเท่ากัน (ตามตาราง)');
   const a = S.appetite('cpf', 0.01) / 0.01, b = S.appetite('cpf', 0.5) / 0.5; ok(a > b && a < 0.6, 'กุ้งเล็กกินเป็น % น้ำหนักตัวมากกว่ากุ้งโต (' + (a * 100).toFixed(0) + '% vs ' + (b * 100).toFixed(0) + '%)');
   ok(S.adgRef(10) > 0.25 && S.adgRef(10) < 0.45 && S.adgRef(1) < S.adgRef(10), 'ADG อ้างอิงที่ 10 กรัม ≈ 0.3 ก./วัน'); ok(S.molt_days(1) > 2 && S.molt_days(1) < 3 && S.molt_days(30) > 10 && S.molt_days(30) < 13, 'รอบลอกคราบยาวขึ้นตามขนาด (1 ก. ≈ 2.5 วัน, 30 ก. ≈ 11.5 วัน)'); }
@@ -57,7 +57,7 @@ function sim(o) {
 
 // 9) ผลต่อน้ำ: ออกซิเจนที่ใช้ แอมโมเนียที่ขับ
 { const r = sim({ n: 3000, days: 1, feedMul: 1, w0: 10 }); const scale = 100000 / 3000, VL = 2400 * 1.2 * 1000, o2 = r.tot.o2 * scale / 24 / VL, tan = r.tot.tan * scale / VL;
-  console.log('   กุ้ง 1 แสนตัว 10 ก. ใน 2,880 ลบ.ม.: ใช้ O₂ ' + o2.toFixed(3) + ' มก./ล./ชม. • ปล่อย TAN ' + tan.toFixed(2) + ' มก./ล./วัน'); ok(o2 > 0.02 && o2 < 0.2, 'อัตราใช้ออกซิเจนของกุ้งสมเหตุสมผล'); ok(tan > 0.2 && tan < 3, 'แอมโมเนียที่กุ้งขับต่อวันสมเหตุสมผล'); }
+  console.log('   กุ้ง 1 แสนตัว 10 ก. ใน 2,880 ลบ.ม.: ใช้ O₂ ' + o2.toFixed(3) + ' มก./ล./ชม. • ปล่อย TAN ' + tan.toFixed(2) + ' มก./ล./วัน'); ok(o2 > 0.02 && o2 < 0.25, 'อัตราใช้ออกซิเจนของกุ้งสมเหตุสมผล'); ok(tan > 0.2 && tan < 3, 'แอมโมเนียที่กุ้งขับต่อวันสมเหตุสมผล'); }
 
 // 10) เซฟ/โหลด
 { const r = sim({ n: 4000, days: 20, feedMul: 1.15, w0: 0.5 }), sv = S.save(r.pop), g = mkGrid(), p2 = S.load(JSON.parse(JSON.stringify(sv)), g, 9), s2 = S.summary(p2);

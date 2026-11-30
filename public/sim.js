@@ -390,6 +390,8 @@
     c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
+  // % เทียบ feed ของสายพันธุ์ (std × %) ตั้งจากหลังบ้านแอดมิน — ดึงตอนเปิดเกม ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นในโค้ด
+  if (window.Shrimp) fetch('/api/sim/strain-pct').then((r) => r.json()).then((j) => { if (j && j.pct) Shrimp.setPct(j.pct); }).catch(() => {});
   function bioFlow(sk, dk, vol) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
     const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
