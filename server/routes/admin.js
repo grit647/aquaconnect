@@ -259,6 +259,37 @@ router.put('/sim-strains', async (req, res) => {
 });
 router.readStrainPct = readStrainPct;
 
+// ราคาในเกมจำลอง: อาหารเม็ดตามโปรตีน (฿/กก.), ค่าไฟ (฿/หน่วย), ดีเซล (฿/ลิตร) — แอดมินปรับได้ หน้า /sim อ่านตอนเปิด (ค่าเริ่มต้นเดียวกับใน sim.js)
+const SIM_PRICES = {
+  feed45: { label: 'อาหารโปรตีน 45% (฿/กก.)', def: 52, min: 1, max: 500 }, feed42: { label: 'อาหารโปรตีน 42% (฿/กก.)', def: 48, min: 1, max: 500 },
+  feed38: { label: 'อาหารโปรตีน 38% (฿/กก.)', def: 44, min: 1, max: 500 }, feed35: { label: 'อาหารโปรตีน 35% (฿/กก.)', def: 34, min: 1, max: 500 },
+  feed32: { label: 'อาหารโปรตีน 32% (฿/กก.)', def: 30, min: 1, max: 500 },
+  kwh: { label: 'ค่าไฟ (฿/หน่วย)', def: 4, min: 0.1, max: 50 }, diesel: { label: 'ค่าน้ำมันดีเซล (฿/ลิตร)', def: 40, min: 1, max: 200 },
+};
+async function readSimPrices() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_prices'");
+  const saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  Object.keys(SIM_PRICES).forEach((k) => { const n = Number(saved[k]), d = SIM_PRICES[k]; out[k] = Number.isFinite(n) && n >= d.min && n <= d.max ? n : d.def; });
+  return out;
+}
+router.get('/sim-prices', async (req, res) => {
+  try { const v = await readSimPrices(); res.json({ prices: Object.keys(SIM_PRICES).map((k) => ({ key: k, label: SIM_PRICES[k].label, def: SIM_PRICES[k].def, min: SIM_PRICES[k].min, max: SIM_PRICES[k].max, value: v[k] })) }); }
+  catch (err) { console.error('admin sim-prices error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-prices', async (req, res) => {
+  try {
+    const b = (req.body && req.body.prices) || {}, next = await readSimPrices();
+    for (const k of Object.keys(b)) {
+      const d = SIM_PRICES[k]; if (!d) return res.status(400).json({ error: 'ไม่มีรายการ ' + k });
+      const n = Number(b[k]); if (!Number.isFinite(n) || n < d.min || n > d.max) return res.status(400).json({ error: d.label + ': ค่าต้องอยู่ระหว่าง ' + d.min + ' ถึง ' + d.max });
+      next[k] = Math.round(n * 100) / 100;
+    }
+    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_prices', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(next)]);
+    res.json({ ok: true, prices: next });
+  } catch (err) { console.error('admin sim-prices save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readSimPrices = readSimPrices;
+
 // ---------- เติมเครดิต: คิวรอตรวจสลิป ----------
 router.get('/topups', async (req, res) => {
   try {
