@@ -12,6 +12,7 @@
     cpf: { name: 'CPF', pct: 150 }, tpp: { name: 'ไทยแปซิฟิก', pct: 110 }, sis: { name: 'SIS', pct: 110 }, cb: { name: 'CB line', pct: 105 }, sai: { name: 'ซายอควา', pct: 100 },
     bur: { name: 'บูรพา', pct: 90 }, api: { name: 'API', pct: 70 }, bdsb: { name: 'BDS บาลานซ์', pct: 90 }, bdsp: { name: 'BDS พรีเมียม', pct: 110 }, other: { name: 'อื่นๆ', pct: 90 }
   };
+  const FCE = 1.0;   // กรัมน้ำหนักตัวที่เพิ่ม ต่อกรัมอาหารที่กิน (รวมอาหารธรรมชาติ) — ตาราง Feed App กรมประมงให้อาหาร/ADG ≈ 1.0–1.1 ที่กุ้งโต จึงตั้ง 1.0 (เดิม 0.8 ทำให้ตาราง std โตไม่ถึงเส้นอ้างอิง)
   const PCT_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { PCT_DEFAULT[k] = STRAINS[k].pct; });
   function setPct(o) { if (!o) return; Object.keys(STRAINS).forEach((k) => { const n = Number(o[k]); if (Number.isFinite(n) && n >= 10 && n <= 300) STRAINS[k].pct = n; }); }
   // เส้นการโตอ้างอิง (วันที่ 1–120 หลังปล่อย PL → น้ำหนักเฉลี่ย กรัม) — ตาราง Feed App กรมประมง ในชีต
@@ -101,10 +102,10 @@
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         }
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
-        const pot = adgRef(w) * p.gene[i] * fT * fWater * fDO * dtd;
+        const pot = adgRef(w) * ((STRAINS[p.strain] || STRAINS.other).pct / 100) * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
-        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / 0.8 - ate) * Math.min(1, env.nat) * nfSize : 0;
-        gain = Math.min(pot, (ate + nat) * 0.8); if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
+        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - ate) * Math.min(1, env.nat) * nfSize : 0;
+        gain = Math.min(pot, (ate + nat) * FCE); if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && nat === 0) starving = true;   // อดอาหาร
       }
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;

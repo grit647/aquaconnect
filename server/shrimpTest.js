@@ -23,7 +23,8 @@ function sim(o) {
   ok(S.adgRef(10) > 0.25 && S.adgRef(10) < 0.45 && S.adgRef(1) < S.adgRef(10), 'ADG อ้างอิงที่ 10 กรัม ≈ 0.3 ก./วัน'); ok(S.molt_days(1) > 2 && S.molt_days(1) < 3 && S.molt_days(30) > 10 && S.molt_days(30) < 13, 'รอบลอกคราบยาวขึ้นตามขนาด (1 ก. ≈ 2.5 วัน, 30 ก. ≈ 11.5 วัน)'); }
 
 // 2) เลี้ยงปกติ: ได้อาหารตามมาตรฐาน → โตใกล้เส้นอ้างอิง ไซส์เริ่มกระจาย
-{ const r = sim({ n: 2500, days: 60, feedMul: 3, dt: 1800, env: { nat: 0.6 } }); const ref = S.REF[59];
+{ const r = sim({ n: 2500, days: 60, feedMul: 3, dt: 1800, strain: 'sai', env: { nat: 0.6 } }); const ref = S.REF[59];   // ซายอควา = 100% = std
+  { const c = sim({ n: 1500, days: 60, feedMul: 3, dt: 1800, strain: 'cpf', env: { nat: 0.6 } }), a = sim({ n: 1500, days: 60, feedMul: 3, dt: 1800, strain: 'api', env: { nat: 0.6 } }); console.log('   60 วัน อาหารพอ: CPF ' + c.sum.mean.toFixed(1) + ' ก. • ซายอควา ' + r.sum.mean.toFixed(1) + ' • API ' + a.sum.mean.toFixed(1)); ok(c.sum.mean > r.sum.mean * 1.1 && a.sum.mean < r.sum.mean * 0.9, 'สายพันธุ์ % สูงโตเร็วกว่า % ต่ำเมื่อได้อาหารพอ (CPF > ซายอควา > API)'); ok(c.tot.o2 > a.tot.o2, 'สายพันธุ์โตเร็วใช้ออกซิเจนมากกว่า'); }
   console.log('   60 วัน: น้ำหนักเฉลี่ย ' + r.sum.mean.toFixed(2) + ' ก. (อ้างอิง ' + ref + ') • รอด ' + (r.sum.survival * 100).toFixed(1) + '% • ซีวี ' + (r.sum.cv * 100).toFixed(0) + '%');
   ok(r.sum.mean > ref * 0.7 && r.sum.mean < ref * 1.25, 'เลี้ยง 60 วันด้วยอาหารพอ: น้ำหนักใกล้เส้นอ้างอิงกรมประมง'); ok(r.sum.survival > 0.85, 'อัตรารอดดีเมื่อน้ำดี (>85%)'); ok(r.sum.cv > 0.1 && r.sum.cv < 0.45, 'ไซส์แตกพอสมควร (ซีวี 10–45%)'); ok(r.pop.stats.fed > 0, 'กุ้งกินอาหารจากเซลล์จริง'); const fcr = r.pop.stats.fed / Math.max(1e-9, r.pop.stats.gain); console.log('   FCR ที่เกิดขึ้นจริง = ' + fcr.toFixed(2)); ok(fcr > 1.0 && fcr < 2.0, 'FCR สมเหตุสมผล (1.0–2.0) เพราะการโตคำนวณจากอาหารที่กินจริง'); }
 
