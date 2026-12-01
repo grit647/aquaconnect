@@ -55,6 +55,13 @@
     mixr = mixr || { dia: 0.5, grn: 0.38, cya: 0.08, din: 0.04 }; s.det = 0.8; s.turb = 15;
     const Pt = Math.max(0.05, (170 / cm - 0.8 - 0.3 * s.det - 0.04 * s.turb) / 0.7); s.phy = { dia: Pt * mixr.dia, grn: Pt * mixr.grn, cya: Pt * mixr.cya, din: Pt * mixr.din }; return s;
   }
+  // ---------- ตะกอนแมกนีเซียมไฮดรอกไซด์ (brucite): Mg(OH)₂ ตกตะกอนเมื่อ pH สูงมาก (เช่นใส่ปูนไฮเดรตเกิน) ----------
+  // Ksp ที่ใช้ = ค่าเทอร์โมไดนามิก 5.6×10⁻¹² × ตัวคูณผลของประจุไอออนในน้ำเค็ม (ปรับให้น้ำทะเล 35 ppt เริ่มตกตะกอนที่ pH ~10 ซึ่งตรงกับที่ใช้ปูน/ด่างตกตะกอน Mg จากน้ำทะเล pH 9.5–10.5) — ค่าประมาณ ไม่ใช่ค่าที่วัดจริง
+  function bruciteKsp(sal) { return 5.6e-12 * Math.exp(4.55 * Math.min(sal, 45) / 35); }
+  function brucite(mg, A, Ct, sal, phFn) {   // คืน x (โมล/ล.) ของ Mg ที่ต้องตกตะกอนเพื่อให้สมดุล (ตกตะกอนกิน OH⁻ 2 ตัว → ด่างลด 2x)
+    const Kw = 1.4e-14, Ksp = bruciteKsp(sal), f = (x) => { const pH = phFn(A - 2 * x, Ct, sal), OH = Kw / Math.pow(10, -pH); return (mg - x) * OH * OH - Ksp; };
+    if (!(mg > 0) || f(0) <= 0) return 0; let lo = 0, hi = mg * 0.999; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return lo;
+  }
   // ---------- สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน (กฎสารเคมี: ฆ่าเชื้อ + จัดการปริมาณแพลงก์ตอน) ----------
   // ความเข้มข้นเป็น มก./ล. ของ "สารออกฤทธิ์" (cl = คลอรีนอิสระ Cl₂, mn = KMnO₄, io = ไอโอดีนอิสระ, bk = BKC, hp = H₂O₂)
   // ค่าทั้งหมดเป็นค่าประมาณจากเอกสารการใช้ในบ่อกุ้ง/ฟาร์มเพาะเลี้ยง ไม่ใช่ตารางผลิตภัณฑ์จริง — act = สัดส่วนสารออกฤทธิ์ในผลิตภัณฑ์ทั่วไป
@@ -250,6 +257,6 @@
   const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
   const waterTemp = (airT) => airT - 3;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3 °C
 
-  const Bio = { CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
+  const Bio = { brucite, bruciteKsp, CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -359,6 +359,7 @@
   let WQ_T = 29;   // อุณหภูมิน้ำ °C — อัปเดตทุกก้าวเวลาจากอากาศจริง (น้ำ = อากาศ − 3) ผ่าน bioTick
   const wqLogKsp = (tc) => { const T = tc + 273.15; return -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T); };   // log Ksp ของแคลไซต์ (Plummer & Busenberg 1982)
   const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
+  const OMEGA_CRIT = 20;   // CaCO₃ จะตกตะกอนจริงก็ต่อเมื่ออิ่มตัวเกินแคลไซต์ราว 20 เท่า: น้ำทะเล/บ่อกุ้งอิ่มตัวเกินได้หลายเท่า (น้ำทะเล Ω≈5) โดยไม่ตกตะกอน เพราะ Mg/สารอินทรีย์ยับยั้ง — ใช้ Ksp ตรงๆ ทำให้ Ca ตามตารางเริ่มต้นหายเกือบหมดทันที (เจอ Ca=11 มก./ล. ที่ 11 ppt)
   function wqPH(A, Ct, sal) {
     const c = wqK(sal); let lo = 3, hi = 13.8;
     for (let i = 0; i < 50; i++) { const pH = (lo + hi) / 2, H = Math.pow(10, -pH), d = H * H + c.K1 * H + c.K1 * c.K2, a1 = c.K1 * H / d, a2 = c.K1 * c.K2 / d, f = Ct * (a1 + 2 * a2) + c.Kw / H - H - A; if (f > 0) hi = pH; else lo = pH; }
@@ -607,13 +608,14 @@
     let pH = wqPH(b.alk, b.ct, b.sal), H = Math.pow(10, -pH); const CO2eq = 0.030 * 420e-6, Cteq = CO2eq * (1 + k.K1 / H + k.K1 * k.K2 / (H * H));
     b.ct += (Cteq - b.ct) * (1 - Math.exp(-dt / (2 * 86400)));
     pH = wqPH(b.alk, b.ct, b.sal); H = Math.pow(10, -pH); let d = H * H + k.K1 * H + k.K1 * k.K2; const co3 = b.ct * (k.K1 * k.K2 / d);
-    if (b.ca * co3 > k.Ksp * 1.0001) {
+    if (b.ca * co3 > k.Ksp * OMEGA_CRIT * 1.0001) {
       let lo = 0, hi = Math.min(b.ca, b.ct) * 0.999;
-      const g = (x) => { const A2 = b.alk - 2 * x, C2 = b.ct - x, h = Math.pow(10, -wqPH(A2, C2, b.sal)), dd = h * h + k.K1 * h + k.K1 * k.K2; return (b.ca - x) * C2 * (k.K1 * k.K2 / dd) - k.Ksp; };
+      const g = (x) => { const A2 = b.alk - 2 * x, C2 = b.ct - x, h = Math.pow(10, -wqPH(A2, C2, b.sal)), dd = h * h + k.K1 * h + k.K1 * k.K2; return (b.ca - x) * C2 * (k.K1 * k.K2 / dd) - k.Ksp * OMEGA_CRIT; };
       for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (g(m) > 0) lo = m; else hi = m; }
-      let x = lo * (1 - Math.exp(-dt / (6 * 3600))); x = Math.min(x, Math.max(0, w.ca) * 0.999, Math.max(0, w.ct) * 0.999);   // ตกตะกอนได้ไม่เกินแคลเซียม/คาร์บอนที่มีอยู่ในน้ำพื้นฐานจริง (ส่วนที่อยู่ในก้อนสารยังไม่กระจาย หักไม่ได้) กันแคลเซียมติดลบ
+      let x = lo * (1 - Math.exp(-dt / (24 * 3600))); x = Math.min(x, Math.max(0, w.ca) * 0.999, Math.max(0, w.ct) * 0.999);   // ตกตะกอนได้ไม่เกินแคลเซียม/คาร์บอนที่มีอยู่ในน้ำพื้นฐานจริง (ส่วนที่อยู่ในก้อนสารยังไม่กระจาย หักไม่ได้) กันแคลเซียมติดลบ
       b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
     }
+    { const x0 = Bio.brucite(b.mg, b.alk, b.ct, b.sal, wqPH); if (x0 > 0) { let x = x0 * (1 - Math.exp(-dt / (2 * 3600))); x = Math.min(x, Math.max(0, w.mg) * 0.999); b.mg -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 58.32); } }   // Mg(OH)₂ ตกตะกอนเมื่อ pH สูงมาก
     w.ca = Math.max(0, w.ca + b.ca - bk.ca); w.mg = Math.max(0, w.mg + b.mg - bk.mg); w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
   }
   function tankTick(dt) {

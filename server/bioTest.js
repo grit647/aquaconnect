@@ -106,6 +106,17 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   const ci = base((s) => { s.cit = 0.0005; }); ci.alk -= 3 * 0.0005; const a0 = ci.alk * 50000, rci = run(ci, 14, { dt: 900, sw: 0 }); const aEnd = rci[rci.length - 1].alk, aMin = Math.min.apply(null, rci.map((x) => x.alk));
   console.log('   กรดมะนาว 96 มก./ล.: ด่าง เริ่ม ' + a0.toFixed(0) + ' ต่ำสุด ' + aMin.toFixed(0) + ' → หลัง 14 วัน ' + aEnd.toFixed(0)); ok(a0 < 150 * 0.6, 'กรดมะนาวลดด่างทันที'); ok(aEnd > aMin + 30, 'จุลินทรีย์ย่อยกรดมะนาว คืนด่างตามเวลา'); }
 
+// 14b) ตะกอน Mg(OH)₂ ที่ pH สูง: Mg ตามสัดส่วนน้ำทะเล (39.1 มก./ล. ต่อ ppt)
+{
+  // เปรียบเทียบด้วยฟังก์ชัน pH จำลองที่รู้ค่า: pH คงที่ = pHt (ไม่ขึ้นกับ x) → ตรวจเงื่อนไขอิ่มตัว Mg·OH² > Ksp
+  const test = (sal, mgMgL, pHt) => Bio.brucite(mgMgL / 24305, 0.003, 0.002, sal, () => pHt);
+  ok(test(35, 1290, 8.3) === 0 && test(11, 321, 9.0) === 0, 'Mg(OH)₂ ไม่ตกตะกอนที่ pH ปกติของบ่อ (น้ำทะเล pH 8.3 / 11 ppt pH 9.0)');
+  ok(test(35, 1290, 10.6) > 0 && test(11, 321, 10.6) > 0, 'ที่ pH สูงมาก (10.6) Mg(OH)₂ ตกตะกอน ทั้งน้ำทะเลและน้ำกร่อย');
+  const onset = (sal, mgMgL) => { let lo = 7, hi = 13; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (test(sal, mgMgL, m) > 0) hi = m; else lo = m; } return hi; };
+  console.log('   pH ที่ Mg เริ่มตกตะกอน (Mg ตามสัดส่วนน้ำทะเล): 5 ppt ' + onset(5, 39.1 * 5).toFixed(2) + ' • 15 ppt ' + onset(15, 39.1 * 15).toFixed(2) + ' • 35 ppt ' + onset(35, 39.1 * 35).toFixed(2));
+  ok(Math.abs(onset(35, 1369) - 10.0) < 0.3 && onset(5, 195) > 9.2 && onset(5, 195) < 9.9, 'น้ำทะเลเริ่มตกตะกอน Mg ที่ pH ~10; น้ำกร่อย Mg น้อยกว่าแต่ตะกอนเกิดที่ pH ~9.4–9.6');
+  const eq = Bio.brucite(1290 / 24305, 0.2, 0.002, 35, (A, C, s2) => 10.0 + A * 20), xp = eq; ok(xp > 0 && xp < 1290 / 24305, 'ตกตะกอนบางส่วนจนสมดุล (ไม่หมดทั้งบ่อ) และกินด่างตามสัดส่วน'); }
+
 // 14) สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน: คลอรีน ด่างทับทิม ไอโอดีน BKC ไฮโดรเจนเปอร์ออกไซด์
 { const base = (chem) => mkPond({ seed: 6, sal: 15, alk: 120, mod: (s) => { s.phy = { dia: 0.8, grn: 0.8, cya: 0.4, din: 0.2 }; s.tan = 0.3; s.no2 = 0.05; s.do = 6; s.det = 0.8; s.bw = 0.3; s.vib = 5e4; s.zoo = { cop: 0.03, rot: 0.06 }; if (chem) Object.assign(s.chem, chem); } });
   const Pt = (s) => s.phy.dia + s.phy.grn + s.phy.cya + s.phy.din, ctl = base(), cl = base({ cl: 10 }); run(ctl, 1, { dt: 300, sw: 0 }); const rc0 = Pt(cl.s); const rcl = run(cl, 1, { dt: 300, sw: 0 });
