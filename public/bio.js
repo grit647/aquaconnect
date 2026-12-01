@@ -251,11 +251,20 @@
   function wxAt(wx, hoursSinceStart) {
     const day = Math.floor(hoursSinceStart / 24), hr = hoursSinceStart - day * 24;
     if (!wx || !wx.t || wx.t.length < 24) { const T = 28.5 + 4.5 * Math.cos((hr - 15) / 24 * 2 * Math.PI), sw = Math.max(0, 900 * Math.sin(Math.PI * (hr - 6) / 12)); return { T, sw, synthetic: true }; }
-    const nd = wx.t.length / 24, d = ((day % nd) + nd) % nd, i0 = Math.floor(hr), f = hr - i0, a = d * 24 + i0, b = (a + 1) % wx.t.length;
-    return { T: wx.t[a] + (wx.t[b] - wx.t[a]) * f, sw: (wx.sw[a] || 0) + ((wx.sw[b] || 0) - (wx.sw[a] || 0)) * f, synthetic: false };
+    const nd = wx.t.length / 24, d = ((day % nd) + nd) % nd, i0 = Math.floor(hr), f = hr - i0, a = d * 24 + i0, b = (a + 1) % wx.t.length, dm = wxDaily(wx), P = dm[(d - 1 + nd) % nd], C = dm[d], N = dm[(d + 1) % nd];
+    // อุณหภูมิรอบวัน (เจ้าของสั่ง 2026-12-01): ค่อยๆ เพิ่มจากต่ำสุดตอนรุ่งเช้า ไปสูงสุดตอนบ่าย แล้วค่อยๆ ลดลงถึงต่ำสุดของเช้าวันถัดไป — ไม่แกว่งขึ้นลง/ไม่กระโดดตอนเที่ยงคืน
+    // ใช้ค่าต่ำสุด/สูงสุด และเวลาของแต่ละวันจากข้อมูลจริง (Open-Meteo) ต่อกันด้วยเส้นโค้งโคไซน์ครึ่งคลื่น (เรียบ ไม่มีแกว่ง); แสงแดดยังใช้ค่าจริงรายชั่วโมง
+    const pts = [[P.tx - 24, P.mx], [C.tn, C.mn], [C.tx, C.mx], [24 + N.tn, N.mn]]; let T = C.mn;
+    for (let k = 0; k < 3; k++) if (hr >= pts[k][0] && hr < pts[k + 1][0]) { const u = (hr - pts[k][0]) / (pts[k + 1][0] - pts[k][0]); T = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * 0.5 * (1 - Math.cos(Math.PI * u)); break; }
+    return { T, sw: (wx.sw[a] || 0) + ((wx.sw[b] || 0) - (wx.sw[a] || 0)) * f, synthetic: false };
+  }
+  function wxDaily(wx) {   // ต่ำสุดช่วงเช้า (00–11 น.) และสูงสุดช่วงกลางวัน (10–18 น.) ของแต่ละวันในข้อมูล + เวลาที่เกิด (จำกัดช่วงสมเหตุผล)
+    if (wx._dm && wx._dm.length === wx.t.length / 24) return wx._dm; const nd = wx.t.length / 24, out = [];
+    for (let d = 0; d < nd; d++) { let mn = 1e9, tn = 6, mx = -1e9, tx = 14.5; for (let h = 0; h < 12; h++) { const v = wx.t[d * 24 + h]; if (v < mn) { mn = v; tn = h; } } for (let h = 10; h <= 18; h++) { const v = wx.t[d * 24 + h]; if (v > mx) { mx = v; tx = h; } } out.push({ mn, mx: Math.max(mx, mn + 0.5), tn: clamp(tn, 4, 7), tx: clamp(tx, 12, 16) }); }
+    Object.defineProperty(wx, '_dm', { value: out, enumerable: false, configurable: true }); return out;
   }
   const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
-  const waterTemp = (airT) => airT - 3;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3 °C
+  const waterTemp = (airT) => airT - 2;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 2 °C (แก้จาก −3 เมื่อ 2026-12-01)
 
   const Bio = { brucite, bruciteKsp, CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;

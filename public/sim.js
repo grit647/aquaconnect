@@ -356,7 +356,7 @@
   const TANK_PUMP_KW = 0.55, PTANK_PUMP_KW = 0.2;   // ไฟฟ้าปั๊ม 2 นิ้ว ~0.55 kW (ยก ~3 ม. ประสิทธิภาพ ~35%) • ปั๊ม 1 นิ้ว ~0.2 kW (ค่าประมาณ)
   const TANK_CAP = 5000, PUMP2_LPM = 333;   // ถัง 5 ลบ.ม. • ปั๊ม 2 นิ้ว ~20 ลบ.ม./ชม.
   // เคมีคาร์บอเนต (ระบบปิด: A = ความเป็นด่างรวม อีควิวาเลนต์/ลิตร, Ct = คาร์บอนอนินทรีย์รวม โมล/ลิตร) ค่าคงที่ปรับตามความเค็ม
-  let WQ_T = 29;   // อุณหภูมิน้ำ °C — อัปเดตทุกก้าวเวลาจากอากาศจริง (น้ำ = อากาศ − 3) ผ่าน bioTick
+  let WQ_T = 29;   // อุณหภูมิน้ำ °C — อัปเดตทุกก้าวเวลาจากอากาศจริง (น้ำ = อากาศ − 2) ผ่าน bioTick
   const wqLogKsp = (tc) => { const T = tc + 273.15; return -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T); };   // log Ksp ของแคลไซต์ (Plummer & Busenberg 1982)
   const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
   const OMEGA_CRIT = 20;   // CaCO₃ จะตกตะกอนจริงก็ต่อเมื่ออิ่มตัวเกินแคลไซต์ราว 20 เท่า: น้ำทะเล/บ่อกุ้งอิ่มตัวเกินได้หลายเท่า (น้ำทะเล Ω≈5) โดยไม่ตกตะกอน เพราะ Mg/สารอินทรีย์ยับยั้ง — ใช้ Ksp ตรงๆ ทำให้ Ca ตามตารางเริ่มต้นหายเกือบหมดทันที (เจอ Ca=11 มก./ล. ที่ 11 ppt)
@@ -418,8 +418,8 @@
     body.innerHTML = '';
     const mk = (t, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; if (t) d.textContent = t; body.appendChild(d); return d; };
     mk('เวลาในเกม ' + pad(Math.floor(hr)) + ':' + pad(Math.floor((hr % 1) * 60)) + ' (ที่เกมใช้คำนวณน้ำ)', 'sec-t');
-    const g1 = mk('', 'wx-now'); [[cur.T.toFixed(1) + '°C', 'อุณหภูมิอากาศ'], [(cur.T - 3).toFixed(1) + '°C', 'อุณหภูมิน้ำ (อากาศ − 3)'], [Math.round(cur.sw) + ' W/ตร.ม.', sunTxt(cur.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g1.appendChild(d); });
-    if (real) { mk('อากาศจริงตอนนี้ (' + pad(real.hh) + ':00 น.)', 'sec-t'); const g2 = mk('', 'wx-now'); [[real.T.toFixed(1) + '°C', 'อุณหภูมิอากาศจริง'], [(real.T - 3).toFixed(1) + '°C', 'น้ำ (อากาศ − 3)'], [Math.round(real.sw) + ' W/ตร.ม.', sunTxt(real.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g2.appendChild(d); }); }
+    const g1 = mk('', 'wx-now'); [[cur.T.toFixed(1) + '°C', 'อุณหภูมิอากาศ'], [Bio.waterTemp(cur.T).toFixed(1) + '°C', 'อุณหภูมิน้ำ (อากาศ − 2)'], [Math.round(cur.sw) + ' W/ตร.ม.', sunTxt(cur.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g1.appendChild(d); });
+    if (real) { mk('อากาศจริงตอนนี้ (' + pad(real.hh) + ':00 น.)', 'sec-t'); const g2 = mk('', 'wx-now'); [[real.T.toFixed(1) + '°C', 'อุณหภูมิอากาศจริง'], [Bio.waterTemp(real.T).toFixed(1) + '°C', 'น้ำ (อากาศ − 2)'], [Math.round(real.sw) + ' W/ตร.ม.', sunTxt(real.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g2.appendChild(d); }); }
     mk('อุณหภูมิอากาศตลอดวันนี้ในเกม (ต่ำสุด ' + mn.toFixed(1) + ' • สูงสุด ' + mx.toFixed(1) + '°C)', 'sec-t');
     const bars = mk('', 'wx-bars'); hh.forEach((x, i) => { const b = document.createElement('i'); b.style.height = Math.max(4, (x.T - (mn - 2)) / (mx - mn + 3) * 100) + '%'; b.title = pad(i) + ':00 — ' + x.T.toFixed(1) + '°C'; if (i === Math.floor(hr)) b.className = 'now'; bars.appendChild(b); });
     const ax = mk('', 'wx-axis'); ['00', '06', '12', '18', '24'].forEach((t) => { const s2 = document.createElement('span'); s2.textContent = t + ':00'; ax.appendChild(s2); });
@@ -435,8 +435,8 @@
   function paramSnapshot(pk) {
     const c = state.cfg; if (!c || !window.Bio) return null; const isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio; if (!w || !b || !wet || c.airT == null) return null;
-    const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: c.airT - 3, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 });
-    return { ph: pH, alk: w.alk * 50000, temp: c.airT - 3, ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
+    const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: Bio.waterTemp(c.airT), pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 });
+    return { ph: pH, alk: w.alk * 50000, temp: Bio.waterTemp(c.airT), ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
   }
   function histSample(c, hrs) {
     if (!c.hist) c.hist = {};
@@ -732,12 +732,12 @@
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
     let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = Bio.waterTemp(c.airT == null ? 28.5 : c.airT); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
     qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
-      if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : (c.airT - 3).toFixed(1);
+      if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : Bio.waterTemp(c.airT).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
       if (k === 'secchi' && vw) { const sc = vw.secchi; d.title = 'ค่าสูง = น้ำใส ค่าต่ำ = น้ำขุ่น (วัดจากแพลงก์ตอน+สารแขวนลอย) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchiBottom ? 'ใสจนมองเห็นถึงก้นบ่อ (วัดได้เท่าความลึกน้ำ ' + Math.round(sc) + ' ซม.)' : '') + (sc > 45 ? ' ใสเกินไป (แพลงก์ตอนน้อย แสงลงถึงพื้น)' : sc < 35 ? ' ขุ่นเกินไป (แพลงก์ตอน/ตะกอนมาก)' : ' อยู่ในช่วงเหมาะสม'); }
       if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
-      if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 3';
+      if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 2';
       if (v.textContent !== String(t)) v.textContent = t; });
     { const wc = $('chipWx'); if (wc && c.airT != null) { const tx = (c.province || '') + ' ' + c.airT.toFixed(0) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (wc.textContent !== tx) wc.textContent = tx; } }
   }
