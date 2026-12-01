@@ -518,7 +518,7 @@
     row('พลังชีวิตเฉลี่ย', Math.round(sm.hp * 100) + '%', sm.hp, 'ลดเมื่อออกซิเจนต่ำ น้ำเสีย (แอมโมเนีย/ไนไตรท์/pH) อุณหภูมิสุดโต่ง หรืออดอาหาร • สายพันธุ์โตเร็ว (% สูง) ต้องการความพร้อม/ความสมบูรณ์มากกว่า น้ำหรืออาหารไม่ดีจะลดเร็วกว่า');
     const fcr = st.gain > 0 ? (st.fed + (st.nat || 0) * 0) / st.gain : 0;
     row('อาหารเม็ดที่กินสะสม', (st.fed / 1000).toFixed(1) + ' กก.', Math.min(1, st.fed / 1000 / 3000), st.gain > 0 ? 'น้ำหนักเพิ่มสะสม ' + (st.gain / 1000).toFixed(1) + ' กก. • อาหารเม็ด/น้ำหนักที่เพิ่ม ≈ ' + fcr.toFixed(2) + ' (ส่วนที่เหลือมาจากอาหารธรรมชาติ)' : '');
-    const why = [['ออกซิเจนต่ำ', st.deadDO], ['น้ำเสีย', st.deadWater], ['อดอาหาร', st.deadStarve], ['ลอกคราบ/แร่ธาตุ', st.deadMolt], ['ถูกกินกันเอง', st.deadEaten], ['โรค', st.deadDisease]].filter((q) => q[1] > 0).map((q) => q[0] + ' ' + fmt(q[1]));
+    const why = [['ออกซิเจนต่ำ', st.deadDO], ['น้ำเสีย', st.deadWater], ['ตายตามธรรมชาติ', st.deadNat || 0], ['อดอาหาร', st.deadStarve], ['ลอกคราบ/แร่ธาตุ', st.deadMolt], ['ถูกกินกันเอง', st.deadEaten], ['โรค', st.deadDisease]].filter((q) => q[1] > 0).map((q) => q[0] + ' ' + fmt(q[1]));
     row('สาเหตุที่ตาย', st.dead ? fmt(st.dead) + ' ตัว' : '0 ตัว', Math.min(1, st.dead / Math.max(1, st.stocked)), why.length ? why.join(' • ') : 'ยังไม่มีกุ้งตาย');
     { const fs = feedSz(), dk = 0.03 * Math.pow(fs.d, 3); if (sm.mean < dk) row('⚠️ เม็ดอาหารใหญ่เกินปากกุ้ง', 'เบอร์ ' + fs.k + ' (' + fs.d + ' มม.)', 1, 'กุ้งขนาดนี้กินเม็ดนี้ได้น้อยมาก — เปลี่ยนเป็นเบอร์ที่เล็กลงในเมนู 🍤 อาหารกุ้ง'); }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '8px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); box.appendChild(b);
@@ -597,7 +597,7 @@
     }
     histSample(c, hrs);
   }
-  function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: w.ca + pm.ca, mg: w.mg + pm.mg, alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal, k: w.k } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal, k: w.k }; }
+  function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: Math.max(0, w.ca + pm.ca), mg: Math.max(0, w.mg + pm.mg), alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal, k: w.k } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal, k: w.k }; }
   window.__wqPH = (A, Ct, sal) => wqPH(A, Ct, sal);
   function tankInit(c) { relInit(c); if (!c.tank) c.tank = { vol: 0, solids: {}, dis: {}, amt: { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }, pump: false, valve: false, rate: 60 }; }
   function tankSol() { const t = state.cfg.tank, v = t.vol; if (v < 1) return null; const a = t.amt, sal = a.tds / v; return { ph: wqPH(a.alk / v, a.ct / v, sal), alk: a.alk / v * 50000, ca: a.ca / v * 40078, mg: a.mg / v * 24305, sal }; }
@@ -611,9 +611,10 @@
       let lo = 0, hi = Math.min(b.ca, b.ct) * 0.999;
       const g = (x) => { const A2 = b.alk - 2 * x, C2 = b.ct - x, h = Math.pow(10, -wqPH(A2, C2, b.sal)), dd = h * h + k.K1 * h + k.K1 * k.K2; return (b.ca - x) * C2 * (k.K1 * k.K2 / dd) - k.Ksp; };
       for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (g(m) > 0) lo = m; else hi = m; }
-      const x = lo * (1 - Math.exp(-dt / (6 * 3600))); b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
+      let x = lo * (1 - Math.exp(-dt / (6 * 3600))); x = Math.min(x, Math.max(0, w.ca) * 0.999, Math.max(0, w.ct) * 0.999);   // ตกตะกอนได้ไม่เกินแคลเซียม/คาร์บอนที่มีอยู่ในน้ำพื้นฐานจริง (ส่วนที่อยู่ในก้อนสารยังไม่กระจาย หักไม่ได้) กันแคลเซียมติดลบ
+      b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
     }
-    w.ca += b.ca - bk.ca; w.mg += b.mg - bk.mg; w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
+    w.ca = Math.max(0, w.ca + b.ca - bk.ca); w.mg = Math.max(0, w.mg + b.mg - bk.mg); w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
   }
   function tankTick(dt) {
     const c = state.cfg; if (!c || !c.tank || !c.wq) return; const t = c.tank, w = wqBulk(), area = c.rai * 1600;

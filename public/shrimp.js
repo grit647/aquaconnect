@@ -84,16 +84,19 @@
     for (let i = slice; i < p.n; i += nSlices) {
       if (!p.ok[i]) continue; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
-      let stress = 0, stressB = 0; if (doL < 3) { stress += (3 - doL) / 3 * 0.5; if (doL < 1.5) stress += (1.5 - doL) * 1.2; }   // เครียดเฉียบพลัน (ออกซิเจน/อุณหภูมิ) ตายเป็นชั่วโมง
+      let stress = 0, stressB = 0;
+      // ออกซิเจนต่ำ (เจ้าของสั่งทบทวน 2026-12-01): พลังชีวิตลดต่อชั่วโมง rDO = 0.4·exp(−DO/0.45) (ค่าประมาณจากเวลาตายของกุ้งขาวที่ DO ต่ำ ไม่ใช่ตารางจริง): DO 2 ≈ 0.005/ชม. (อยู่ได้ ~8 วัน) • 1.5 ≈ 0.014 (3 วัน) • 1.0 ≈ 0.043 (~1 วัน) • 0.5 ≈ 0.13 (~8 ชม.) • 0 ≈ 0.4 (~2.5 ชม.) • ≥ 3.5 ไม่มีผล
+      // อุณหภูมิสูงใช้ออกซิเจนมากขึ้น ทนต่ำได้น้อยลง (×e^(0.05·(T−28))) • ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ตายทยอยไม่พร้อมกัน • DO ที่ไม่ต่ำ (>3) เซลล์นี้กุ้งหนีไปเซลล์ที่ DO สูงกว่าได้ (ดูข้อ 1)
+      const rDO = doL < 3.5 ? 0.4 * Math.exp(-doL / 0.45) * Math.exp(0.05 * (T - 28)) : 0, lossDO = rDO * dth * spSens / Math.pow(Math.max(0.6, p.gene[i]), 1.5);
       if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T < 20 || T > 35) stress += Math.min(2, Math.abs(T - 27.5) / 8 - 0.7);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
       if (tox > 0.02) stress += 0.04 * Math.pow(tox, 1.5) / Math.max(0.6, p.gene[i]);   // ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ได้การตายแบบ LC50 ที่ค่อยเป็นค่อยไป
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
       let move = Math.min(5, 0.05 * dt * (0.4 + 0.6 * fDO)), dig = false, roam = false; if (st === 2) move *= 0.1;
       if (doL < 3) { let best = c, bv = doL; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.doL[nc] > bv) { bv = env.doL[nc]; best = nc; } } if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); } else hd += (rnd(p) - 0.5) * 1.5; }
-      else if (st === 1 && cellN[c] > 2) {   // ก่อนลอกคราบ: หาที่ปลอดภัย — ไปเซลล์ที่กุ้งหนาแน่นน้อยกว่า (กลางบ่อ/ที่โล่ง) จะได้ไม่ถูกจับกินตอนตัวนิ่ม
-        let best = -1, bv = cellN[c] * 0.85; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && cellN[nc] < bv) { bv = cellN[nc]; best = nc; } }
-        if (best >= 0) hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.5; else { hd += (rnd(p) - 0.5) * 0.8; move *= 0.15; }   // ไม่มีเซลล์ข้างๆ ที่โล่งกว่า = อยู่ที่โล่งสุดแถวนี้แล้ว → หลบนิ่งๆ รอลอกคราบ
-        if (best >= 0) move *= 0.7;
+      else if (st === 1 && cellN[c] > 2) {   // ก่อนลอกคราบ: หาที่ปลอดภัย — ไหลลงตามความหนาแน่น (ไปเซลล์ที่กุ้งน้อยกว่า) แต่ไม่ให้แห่ไปเซลล์เดียวกันหมด: โอกาสขยับ ∝ ผลต่างความหนาแน่น เลือกเซลล์ปลายทางสุ่มถ่วงน้ำหนักตามผลต่าง
+        const dd = [0, 0, 0, 0], ncs = [c - 1, c + 1, c - nx, c + nx]; let tot = 0; for (let k = 0; k < 4; k++) { const nc = ncs[k]; if (nc >= 0 && nc < N && g.mask[nc] && cellN[nc] < cellN[c]) { dd[k] = cellN[c] - cellN[nc]; tot += dd[k]; } }
+        if (tot > 0 && rnd(p) < Math.min(0.6, tot / (cellN[c] + 1))) { let r = rnd(p) * tot, k = 0; while (k < 3 && r > dd[k]) { r -= dd[k]; k++; } const nc = ncs[k]; hd = Math.atan2(g.z0 + ((nc / nx) | 0) * g.cs - z, g.x0 + (nc % nx) * g.cs - x); move = Math.min(move, g.cs * 0.9); }
+        else { hd += (rnd(p) - 0.5) * 0.8; move *= 0.1; }   // ไม่มีที่โล่งกว่าแถวนี้ → หลบนิ่งๆ รอลอกคราบ
       }
       else if (st !== 2 && gut < 0.6 && env.feed[c] > 0) { hd += (rnd(p) - 0.5) * 0.4; move *= 0.2; }   // เจออาหาร ขยับวนเล็กน้อยแล้วกิน
       else if (st !== 2 && gut < 0.6) {   // หิวแต่ไม่มีอาหารที่เซลล์นี้
@@ -136,17 +139,17 @@
       }
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
       // สภาพร่างกาย (ใช้ตอนสุ่มตรวจ): ความสมบูรณ์ (ตับ/สะสมไขมัน) ตามอาหารที่ได้ & คุณภาพน้ำ • ความเครียดสะสม • หนวดขาดจากการแย่งกัน/หิว • เหงือกสกปรกจากน้ำมีของเสีย/ซากอินทรีย์
-      { const fed = ate > 0 ? 1 : clamp(gut * 1.2, 0, 0.8); p.cond[i] += (fed * (0.4 + 0.6 * fWater) - p.cond[i]) * (1 - Math.exp(-dtd / 2.5)); p.str[i] += (Math.min(1, stress * 0.6 + stressB) - p.str[i]) * (1 - Math.exp(-dth / 3));
+      { const fed = ate > 0 ? 1 : clamp(gut * 1.2, 0, 0.8); p.cond[i] += (fed * (0.4 + 0.6 * fWater) - p.cond[i]) * (1 - Math.exp(-dtd / 2.5)); p.str[i] += (Math.min(1, stress * 0.6 + stressB + Math.min(1, rDO * 6)) - p.str[i]) * (1 - Math.exp(-dth / 3));
         p.ant[i] = Math.max(0, p.ant[i] - dth * 0.004 * (cellN[c] / area / 30) * (gut < 0.3 ? 1.8 : 1)); p.gill[i] = Math.min(1, p.gill[i] + dth * 0.006 * (env.fouling || 0) * (1 + 1.5 * p.str[i])); }
       out.o2 += 0.25 * Math.pow(w, 0.8) * q10 * dth * (st === 2 ? 0.7 : 1);   // หายใจ มก.O₂ (∝ น้ำหนัก^0.8)
       // === 4) อัตรารอด: พลังชีวิตลดตามความเครียด; ตัวนิ่มถูกกิน; อดตาย; ลอกคราบแร่ธาตุไม่พอ; โรค; ตายธรรมชาติ ===
-      if (starving) stressB += 1.0; hp -= (stress * 0.25 + stressB * 0.01) * spSens * dth; if (stress <= 0.05 && stressB <= 0.05 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
-      let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : 'water';
-      if (!die && st === 2) { const dens = cellN[c] / area, lam = 0.004 * (dens / 30) * (gut < 0.3 ? 2 : 1); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
+      if (starving) stressB += 1.0; const lossOth = (stress * 0.25 + stressB * 0.01) * spSens * dth; hp -= lossOth + lossDO; if (stress <= 0.05 && stressB <= 0.05 && rDO < 0.002 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
+      let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : lossDO > lossOth ? 'do' : 'water';   // สาเหตุ = ตัวที่ลดพลังชีวิตมากกว่าในชั่วโมงนั้น
+      if (!die && st === 2) { const dens = cellN[c] / area, lam = 0.0008 * (dens / 30) * (gut < 0.3 ? 2 : 1); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
       if (!die && env.risk > 0 && rnd(p) < 1 - Math.exp(-env.risk * dtd)) { die = true; cause = 'disease'; }
-      if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) die = true;   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน
-      if (die) { p.ok[i] = 0; p.alive--; out.dead++; const s = p.stats; s.dead++; if (cause === 'eaten') s.deadEaten++; else if (cause === 'starve') s.deadStarve++; else if (cause === 'molt') s.deadMolt++; else if (cause === 'disease') s.deadDisease++; else if (doL < 2) s.deadDO++; else s.deadWater++;
+      if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) { die = true; cause = 'nat'; }   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน
+      if (die) { p.ok[i] = 0; p.alive--; out.dead++; const s = p.stats; s.dead++; if (cause === 'eaten') s.deadEaten++; else if (cause === 'starve') s.deadStarve++; else if (cause === 'molt') s.deadMolt++; else if (cause === 'disease') s.deadDisease++; else if (cause === 'nat') s.deadNat = (s.deadNat || 0) + 1; else if (cause === 'do') s.deadDO++; else s.deadWater++;
         (out.deadOrg || (out.deadOrg = [])).push(c, w * 0.22); }   // ซากกุ้งเป็นอินทรีย์วัตถุ (น้ำหนักแห้ง ~22%) ตกที่เซลล์นั้น
       else p.hp[i] = hp;
     }
@@ -176,7 +179,7 @@
   // ---------- เซฟ/โหลด: เก็บตัวอย่าง ≤ 3000 ตัว + ตัวนับ แล้วสร้างประชากรกลับจากสถิติ (localStorage จำกัดขนาด) ----------
   function save(p) {
     const k = Math.min(3000, p.alive), idx = renderSample(p, k), q = (a, f) => Array.from(idx, (i) => Math.round(a[i] * f)); const s = p.stats;
-    return { strain: p.strain, n: p.n, alive: p.alive, t0: p.t0, rs: p.rs, stats: { fed: +s.fed.toFixed(1), dead: s.dead, deadStarve: s.deadStarve, deadDO: s.deadDO, deadWater: s.deadWater, deadMolt: s.deadMolt, deadEaten: s.deadEaten, deadDisease: s.deadDisease, gain: +s.gain.toFixed(1), molts: s.molts, stocked: s.stocked }, w: q(p.w, 1000), gut: q(p.gut, 100), hp: q(p.hp, 100), gene: q(p.gene, 100), st: Array.from(idx, (i) => p.st[i]), moltT: q(p.moltT, 10), cond: q(p.cond, 100), gill: q(p.gill, 100), ant: q(p.ant, 100), str: q(p.str, 100) };
+    return { strain: p.strain, n: p.n, alive: p.alive, t0: p.t0, rs: p.rs, stats: { fed: +s.fed.toFixed(1), dead: s.dead, deadStarve: s.deadStarve, deadDO: s.deadDO, deadWater: s.deadWater, deadMolt: s.deadMolt, deadEaten: s.deadEaten, deadDisease: s.deadDisease, deadNat: s.deadNat || 0, gain: +s.gain.toFixed(1), molts: s.molts, stocked: s.stocked }, w: q(p.w, 1000), gut: q(p.gut, 100), hp: q(p.hp, 100), gene: q(p.gene, 100), st: Array.from(idx, (i) => p.st[i]), moltT: q(p.moltT, 10), cond: q(p.cond, 100), gill: q(p.gill, 100), ant: q(p.ant, 100), str: q(p.str, 100) };
   }
   function load(o, grid, seed) {
     const rng = mulberry32(seed || 3), A = o.alive, p = alloc(A); p.strain = o.strain; p.rs = (o.rs || 1) >>> 0; p.lastT = new Float64Array(8); p.cursor = 0; p.t0 = o.t0 || 0; p.stats = Object.assign({}, o.stats); const m = o.w.length;
