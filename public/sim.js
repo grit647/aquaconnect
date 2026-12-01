@@ -589,7 +589,7 @@
         const decompG = first && window.__p3TakeDecomp ? window.__p3TakeDecomp() : 0;
         if (!bioTick._fs || performance.now() - bioTick._fsT > 2000) { bioTick._fsT = performance.now(); bioTick._fs = window.__p3FloorStat ? window.__p3FloorStat() : null; }
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
-        const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.012 * 3600 / VL : 0 }, d);
+        const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.0267 * 3600 / VL : 0 }, d);
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
