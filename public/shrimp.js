@@ -63,7 +63,8 @@
     const fSal = env.sal < 2 ? 0.55 : env.sal < 10 ? 0.75 + 0.025 * env.sal : env.sal <= 30 ? 1 : Math.max(0.5, 1 - 0.05 * (env.sal - 30));
     const fNH3 = env.nh3 <= 0.05 ? 1 : Math.exp(-(env.nh3 - 0.05) / 0.2), no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = env.no2 <= no2Tol ? 1 : Math.exp(-(env.no2 - no2Tol) / 5);
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
-    const fWater = fNH3 * fNO2 * fpH * fSal, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
+    const tox = env.tox || 0, fTox = Math.exp(-1.5 * tox);   // สารเคมีตกค้าง (ดัชนีพิษ 1.0 = LC50-96ชม.): กินน้อยลง/โตช้าลง และเครียดสะสมจนตาย
+    const fWater = fNH3 * fNO2 * fpH * fSal * fTox, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
     const cellN = env.cellN || (env.cellN = new Float32Array(N)), cellD = env.cellD || (env.cellD = new Float32Array(N)); cellN.fill(0); cellD.fill(0);
     const cellW = env.cellW || (env.cellW = new Float32Array(N)), cellHx = env.cellHx || (env.cellHx = new Float32Array(N)), cellHz = env.cellHz || (env.cellHz = new Float32Array(N)), cellHn = env.cellHn || (env.cellHn = new Float32Array(N)); cellW.fill(0); cellHx.fill(0); cellHz.fill(0); cellHn.fill(0);   // น้ำหนักรวม/ทิศเฉลี่ย/จำนวนตัวหิว ต่อเซลล์ (ใช้แย่งอาหาร + ไปเป็นฝูง)
     const cells = p.cellOf || (p.cellOf = new Int32Array(p.n)), cap = (w) => 0.025 * w;   // ความจุกระเพาะ ~2.5% น้ำหนักตัว
@@ -85,6 +86,7 @@
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
       let stress = 0, stressB = 0; if (doL < 3) { stress += (3 - doL) / 3 * 0.5; if (doL < 1.5) stress += (1.5 - doL) * 1.2; }   // เครียดเฉียบพลัน (ออกซิเจน/อุณหภูมิ) ตายเป็นชั่วโมง
       if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T < 20 || T > 35) stress += Math.min(2, Math.abs(T - 27.5) / 8 - 0.7);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
+      if (tox > 0.02) stress += 0.04 * Math.pow(tox, 1.5) / Math.max(0.6, p.gene[i]);   // ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ได้การตายแบบ LC50 ที่ค่อยเป็นค่อยไป
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
       let move = Math.min(5, 0.05 * dt * (0.4 + 0.6 * fDO)), dig = false, roam = false; if (st === 2) move *= 0.1;
       if (doL < 3) { let best = c, bv = doL; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.doL[nc] > bv) { bv = env.doL[nc]; best = nc; } } if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); } else hd += (rnd(p) - 0.5) * 1.5; }

@@ -495,7 +495,7 @@
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 1.25 * (0.5 * Math.min(1, vw.Pt / 2) + 0.3 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.1) + 0.2 * Math.min(1, bio / 5)));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
-      const fs = feedSz(), env = { grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
+      const fs = feedSz(), env = { tox: vw.tox || 0, grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);
       trays.forEach((q) => { if (q.f0 > 1e-9) q.e.pel = (q.e.pel || 0) * Math.max(0, Math.min(1, f.feed[q.cc] / q.f0)); }); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
@@ -751,7 +751,7 @@
   ];
   const PROBIO_BY = {}; PROBIO.forEach((m) => { PROBIO_BY[m.id] = m; });
   const PTANK_CAP = 300, PUMP1_LPM = 100, SUGAR_Y = 1e11;   // ถัง 300 ล. • ปั๊ม 1 นิ้ว ~6 ลบ.ม./ชม. • ผลผลิตเชื้อ 1e11 CFU ต่อกรัมน้ำตาล
-  function ptankInit(c) { relInit(c); if (!c.ptank) c.ptank = { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, rate: 20, hrs: 0 }; if (c.wq && !c.wq.mic) c.wq.mic = {}; }
+  function ptankInit(c) { relInit(c); if (!c.ptank) c.ptank = { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, rate: 20, hrs: 0, chem: {} }; if (!c.ptank.chem) c.ptank.chem = {}; if (c.wq && !c.wq.mic) c.wq.mic = {}; }
   function ptankTick(dt) {
     const c = state.cfg; if (!c || !c.ptank || !c.wq) return; const t = c.ptank, w = c.wq, area = c.rai * 1600; if (!w.mic) w.mic = {};
     if (t.pump && t.vol < PTANK_CAP && state.water > 0.1) { const dv = Math.min(PTANK_CAP - t.vol, PUMP1_LPM * dt / 60); t.vol += dv; state.water = Math.max(0, state.water - dv / 1000 / area); }
@@ -761,11 +761,14 @@
       for (let i = 0; i < steps; i++) { const S = t.sugar / t.vol, g = mu * S / (0.5 + S); let dN = t.ncfu * (Math.exp(g * h) - 1); dN = Math.min(dN, SUGAR_Y * t.sugar); t.ncfu += dN; t.sugar -= dN / SUGAR_Y; if (t.sugar < 0.001) { t.ncfu *= Math.exp(-0.02 * h); } }
       if (t.aer) t.hrs += dt / 3600;
     }
+    if (t.chem && t.vol > 5 && t.ncfu > 0) { let kb = 0; Object.keys(t.chem).forEach((k) => { if (window.Bio && Bio.CHEMX[k]) kb += (t.chem[k] || 0) / t.vol * Bio.CHEMX[k].k.bw; }); if (kb > 0) t.ncfu *= Math.exp(-kb * dt / 3600); }   // สารเคมีในถังฆ่าหัวเชื้อที่เลี้ยงไว้
     if (t.valve && t.vol > 0.5) {
       const dv = Math.min(t.vol, t.rate * dt / 60), fr = dv / t.vol, Vp = c.rai * 1600 * Math.max(0, state.water) * 1000;
+      if (Vp > 1 && t.chem && c.bio) { if (!c.bio.chem) c.bio.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; Object.keys(t.chem).forEach((k) => { const mg = (t.chem[k] || 0) * fr; if (mg > 0) { c.bio.chem[k] = (c.bio.chem[k] || 0) + mg / Vp; t.chem[k] -= mg; } }); }   // ผสมทั้งบ่อทันที (มก./ล.)
       if (Vp > 1 && t.prod) { const cf = t.ncfu * fr; if (!(t.prod === 'bacillus' && window.__p3Inject && window.__p3Inject('mic', c.rel.mic.x, c.rel.mic.z, { mic: cf }))) w.mic[t.prod] = (w.mic[t.prod] || 0) + cf / (Vp * 1000); }
       t.ncfu *= (1 - fr); t.sugar *= (1 - fr); t.vol -= dv; state.water += dv / 1000 / area;
     }
+    { let kb = 0; if (c.bio && c.bio.chem && window.Bio) Object.keys(c.bio.chem).forEach((k) => { if (Bio.CHEMX[k]) kb += (c.bio.chem[k] || 0) * Bio.CHEMX[k].k.bw; }); if (kb > 0) Object.keys(w.mic).forEach((k) => { w.mic[k] *= Math.exp(-kb * dt / 3600); }); }   // สารเคมีในบ่อฆ่าจุลินทรีย์ดีที่ใส่ไว้ด้วย
     Object.keys(w.mic).forEach((k) => { w.mic[k] *= Math.exp(-dt / (3 * 86400)); if (w.mic[k] < 1e-3) w.mic[k] = 0; });   // เชื้อในบ่อลดลงเอง (ครึ่งชีวิตประมาณ 2 วัน)
   }
   const ptankView = () => { const c = state.cfg; if (!c || !c.ptank) return null; const t = c.ptank; const m = t.prod ? PROBIO_BY[t.prod] : null, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
@@ -780,22 +783,54 @@
       const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = '➕ ใส่ถัง'; bt.addEventListener('click', () => { $('probioBox').hidden = true; openPTank(m.id); });
       r.append(mn, bt); box.appendChild(r);
     });
+    const hd = document.createElement('div'); hd.className = 'tk-t'; hd.style.margin = '10px 0 4px'; hd.textContent = '🧪 สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)'; box.appendChild(hd);
+    const nt = document.createElement('div'); nt.className = 'muted tiny'; nt.textContent = 'ใช้ฆ่าเชื้อน้ำ/จัดการแพลงก์ตอน — แต่ฆ่าจุลินทรีย์ดี (และกุ้ง!) ด้วยถ้าตกค้าง ใส่ผ่านถังใบเล็กใบเดียวกัน อย่าใส่ปนกับหัวเชื้อที่กำลังเลี้ยง'; box.appendChild(nt);
+    Object.keys(Bio.CHEMX).forEach((id) => {
+      const X = Bio.CHEMX[id], r = document.createElement('div'); r.className = 'chem-item';
+      const mn = document.createElement('div'); mn.className = 'ci-main'; const b = document.createElement('b'); b.textContent = X.name; const sm = document.createElement('small'); sm.textContent = CHEM_USE[id].use; mn.append(b, sm);
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = '➕ ใส่ถัง'; bt.addEventListener('click', () => { $('probioBox').hidden = true; openPTank(null, id); });
+      r.append(mn, bt); box.appendChild(r);
+    });
+  }
+  // คำอธิบาย/ช่วงใช้ทั่วไปของสารเคมี (ค่าประมาณจากเอกสารการใช้ในฟาร์มกุ้ง — dose = มก./ล. ของสารออกฤทธิ์; max = ค่าสูงสุดของสไลเดอร์)
+  const CHEM_USE = {
+    cl: { dose: '5–30 มก./ล.', max: 40, use: 'ฆ่าเชื้อน้ำก่อนเลี้ยง (5–30 มก./ล.) ฆ่าได้ทั้งแบคทีเรีย/แพลงก์ตอน/ศัตรูกุ้ง ถูกแอมโมเนีย/อินทรีย์ใช้ไป สลายด้วยแสง/ตีน้ำ — กุ้งตายที่ ~0.15 มก./ล. ต้องรอหมดก่อนปล่อยกุ้ง' },
+    mn: { dose: '1–4 มก./ล.', max: 6, use: 'ออกซิไดซ์ของเสีย/ไนไตรท์/ซัลไฟด์ ลดแพลงก์ตอนระดับปานกลาง (1–4 มก./ล.) ถูกอินทรีย์ใช้หมดใน ~ครึ่งวัน น้ำเป็นสีน้ำตาลอมม่วงชั่วคราว — กุ้งเริ่มตายที่ ~2.5 มก./ล.' },
+    io: { dose: '0.5–2 มก./ล. (ไอโอดีนอิสระ)', max: 4, use: 'ฆ่าแบคทีเรีย/ไวรัส/วิบริโอได้ดี แต่แพลงก์ตอนกระทบน้อย (0.5–2 มก./ล. ไอโอดีนอิสระ) โพวิโดนไอโอดีน 10% มีไอโอดีนอิสระ ~1% — กุ้งเริ่มตายที่ ~8 มก./ล.' },
+    bk: { dose: '0.5–1 มก./ล.', max: 3, use: 'ฆ่าวิบริโอ/คุมแพลงก์ตอน (ไซยาโน/ไดโนแฟลเจลเลต) เก่งมาก (0.5–1 มก./ล.) แต่ตกค้างนานเป็นวัน เป็นพิษกับกุ้ง (เริ่มตาย ~2 มก./ล.) น้ำใสวูบ ตามด้วยซากแพลงก์ตอนเน่า' },
+    hp: { dose: '5–20 มก./ล.', max: 40, use: 'ออกซิไดซ์อินทรีย์/ไนไตรท์ คุมไซยาโนแบคทีเรียเป็นพิเศษ (ไดอะตอม/สาหร่ายเขียวทนกว่า) เพิ่มออกซิเจนชั่วคราว สลายเป็นน้ำ+ออกซิเจนใน ~ครึ่งวัน — กุ้งเริ่มตาย ~30 มก./ล.' }
+  };
+  function chemPondM3() { const c = state.cfg; return Math.max(1, c ? c.rai * 1600 * Math.max(state.water, 0.5) : 1); }
+  function fillChemUI() {
+    const id = $('pkChem').value, X = Bio.CHEMX[id], u = CHEM_USE[id], V = chemPondM3(), maxG = Math.max(10, Math.round(u.max * V / X.act / 10) * 10), t = state.cfg.ptank, cur = Number($('pkChemAmt').value);
+    if (Number($('pkChemAmt').max) !== maxG || $('pkChemAmt').dataset.id !== id) { $('pkChemAmt').max = maxG; $('pkChemAmt').step = Math.max(1, Math.round(maxG / 200)); if (cur > maxG || $('pkChemAmt').dataset.id !== id) $('pkChemAmt').value = Math.round(maxG * 0.25); }
+    $('pkChemAmt').dataset.id = id; const g = Number($('pkChemAmt').value); $('pkChemV').textContent = g.toLocaleString('th-TH');
+    const dose = g * X.act / V, inTank = (t.chem[id] || 0) / 1000 / V;
+    $('pkChemInfo').textContent = 'สารออกฤทธิ์ ' + Math.round(X.act * 100) + '% • ใส่ ' + g.toLocaleString('th-TH') + ' ก. ถ้าปล่อยลงบ่อทั้งหมด (น้ำ ~' + Math.round(V).toLocaleString('th-TH') + ' ลบ.ม.) ≈ ' + dose.toFixed(dose < 1 ? 2 : 1) + ' มก./ล. • ช่วงที่ใช้ทั่วไป ' + u.dose + (inTank > 0 ? ' • ในถังตอนนี้ ≈ ' + inTank.toFixed(inTank < 1 ? 2 : 1) + ' มก./ล. (เมื่อปล่อยหมด)' : '');
   }
   function fillPTankUI() {
     if ($('ptankCard').hidden || !state.cfg || !state.cfg.ptank) return; const t = state.cfg.ptank, w = state.cfg.wq, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
     $('pkState').textContent = 'น้ำ ' + Math.round(t.vol) + ' / ' + PTANK_CAP + ' ล. • ปั๊มน้ำ ' + (t.pump ? '🟢' : '⚪') + ' • ลม ' + (t.aer ? '🟢' : '⚪') + ' • วาล์ว ' + (t.valve ? '🟢' : '⚪') + (t.prod ? ' • ' + PROBIO_BY[t.prod].name.split(' ')[0] : '');
     $('pkBar').style.width = (t.vol / PTANK_CAP * 100) + '%'; $('pkPump').textContent = t.pump ? '⏹ ปิดปั๊มน้ำ' : '🔌 เปิดปั๊ม 1 นิ้ว ดูดน้ำจากบ่อ'; $('pkAer').textContent = t.aer ? '⏹ ปิดปั๊มลม' : '💨 เปิดปั๊มลม (เติมอากาศ)'; $('pkValve').textContent = t.valve ? '⏹ ปิดวาล์ว' : '🚰 เปิดวาล์วปล่อยลงบ่อ';
     const mic = (w && w.mic && t.prod) ? (w.mic[t.prod] || 0) : 0;
-    $('pkVals').innerHTML = [['เชื้อในถัง (CFU/มล.)', fmtN(n)], ['กากน้ำตาลเหลือ (ก./ล.)', t.vol > 1 ? (t.sugar / t.vol).toFixed(2) : '—'], ['เติมอากาศมาแล้ว', t.hrs.toFixed(1) + ' ชม.'], ['เชื้อชนิดนี้ในบ่อ (CFU/มล.)', fmtN(mic)]].map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+    $('pkVals').innerHTML = [['เชื้อในถัง (CFU/มล.)', fmtN(n)], ['กากน้ำตาลเหลือ (ก./ล.)', t.vol > 1 ? (t.sugar / t.vol).toFixed(2) : '—'], ['เติมอากาศมาแล้ว', t.hrs.toFixed(1) + ' ชม.'], ['เชื้อชนิดนี้ในบ่อ (CFU/มล.)', fmtN(mic)]].concat(Object.keys(t.chem || {}).filter((k) => t.chem[k] > 0 && t.vol > 1).map((k) => [Bio.CHEMX[k].name.split(' ')[0] + ' ในถัง (มก./ล.)', (t.chem[k] / t.vol).toFixed(1)])).map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     const m = t.prod ? PROBIO_BY[t.prod] : null;
     $('pkWarn').textContent = (t.pump || t.aer || t.valve) && !state.speed ? '⏸ ตั้งเครื่องไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา เครื่องถึงจะทำงาน' : !t.prod ? 'ใส่หัวเชื้อก่อน' : (m.aerob && !t.aer && t.vol > 5 ? '⚠️ เชื้อชนิดนี้ต้องการอากาศ — ไม่เปิดปั๊มลมจะเพิ่มจำนวนช้ามาก' : (t.sugar < 0.01 * Math.max(1, t.vol) && t.ncfu > 0 ? 'ℹ️ กากน้ำตาลหมดแล้ว เชื้อหยุดเพิ่มจำนวน (ปล่อยลงบ่อได้)' : ''));
   }
-  function openPTank(preId) {
+  function openPTank(preId, chemId) {
     if (!state.started || !state.cfg) { toast('กด "เริ่มเกม" ก่อนครับ'); return; } wqInit(state.cfg); ptankInit(state.cfg);
     if (!$('pkProd').options.length) PROBIO.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; $('pkProd').appendChild(o); });
+    if (!$('pkChem').options.length) Object.keys(Bio.CHEMX).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = Bio.CHEMX[k].name; $('pkChem').appendChild(o); });
+    if (chemId) $('pkChem').value = chemId; fillChemUI();
     if (preId) $('pkProd').value = preId; $('pkAmtV').textContent = $('pkAmt').value; $('pkSugV').textContent = $('pkSug').value; $('pkRate').value = state.cfg.ptank.rate; $('pkRateV').textContent = state.cfg.ptank.rate; $('ptankCard').hidden = false; $('eqCard').hidden = true; $('tankCard').hidden = true; fillPTankUI();
   }
   $('pkAmt').addEventListener('input', () => { $('pkAmtV').textContent = $('pkAmt').value; });
+  $('pkChem').addEventListener('change', () => { fillChemUI(); });
+  $('pkChemAmt').addEventListener('input', () => { fillChemUI(); });
+  $('pkChemAdd').addEventListener('click', () => {
+    const t = state.cfg.ptank, id = $('pkChem').value, X = Bio.CHEMX[id], g = Number($('pkChemAmt').value); t.chem[id] = (t.chem[id] || 0) + g * X.act * 1000;   // มก.สารออกฤทธิ์
+    log('ใส่ ' + X.name + ' ' + g.toLocaleString('th-TH') + ' กรัม ลงถังหมัก (สารออกฤทธิ์ ' + Math.round(g * X.act) + ' ก.)'); if (t.prod && t.ncfu > 0) toast('⚠️ ในถังมีหัวเชื้อ — สารเคมีจะฆ่าเชื้อที่เลี้ยงไว้'); fillChemUI(); fillPTankUI();
+  });
   $('pkSug').addEventListener('input', () => { $('pkSugV').textContent = $('pkSug').value; });
   $('pkRate').addEventListener('input', () => { state.cfg.ptank.rate = Number($('pkRate').value); $('pkRateV').textContent = $('pkRate').value; });
   $('pkAdd').addEventListener('click', () => {
@@ -807,7 +842,7 @@
   $('pkPump').addEventListener('click', () => { const t = state.cfg.ptank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; fillPTankUI(); });
   $('pkAer').addEventListener('click', () => { const t = state.cfg.ptank; t.aer = !t.aer; log((t.aer ? 'เปิด' : 'ปิด') + 'ปั๊มลมถังหมักจุลินทรีย์'); fillPTankUI(); });
   $('pkValve').addEventListener('click', () => { const t = state.cfg.ptank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจุลินทรีย์ลงบ่อ'); fillPTankUI(); });
-  $('pkClear').addEventListener('click', () => { const t = state.cfg.ptank; Object.assign(t, { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, hrs: 0 }); log('เคลียร์ถังหมักจุลินทรีย์'); toast('เคลียร์ถังแล้ว'); fillPTankUI(); });
+  $('pkClear').addEventListener('click', () => { const t = state.cfg.ptank; Object.assign(t, { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, hrs: 0, chem: {} }); log('เคลียร์ถังหมักจุลินทรีย์'); toast('เคลียร์ถังแล้ว'); fillPTankUI(); });
   $('pkRel').addEventListener('click', () => startRelMove('__relM'));
   $('pkClose').addEventListener('click', () => { $('ptankCard').hidden = true; });
   $('pkX').addEventListener('click', () => { $('ptankCard').hidden = true; });
@@ -1336,6 +1371,7 @@
       row('ไนตริไฟเออร์ (แอมโมเนีย→ไนไตรท์→ไนเตรต)', fmtCell((vw.aob + vw.nob) * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac((vw.aob + vw.nob) * BIO_CELL_PER_MGC, 8), 'ต้องออกซิเจน pH 6.8–9.4 และกินด่าง • โตช้า (เพิ่มเป็นเท่าตัวใน ~1 วัน) • ไนไตรท์ ' + vw.no2.toFixed(3) + ' ไนเตรต ' + vw.no3.toFixed(2) + ' มก./ล.');
       row('แบคทีเรียฟล็อกในน้ำ (ย่อยซากอินทรีย์)', fmtCell(vw.bw * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac(vw.bw * BIO_CELL_PER_MGC, 8), 'อาหาร = ซากอินทรีย์ในน้ำ ' + vw.det.toFixed(2) + ' มก.C/ล. • ที่อยู่ = พื้นผิวฟล็อก/แพลงก์ตอน • ใช้ออกซิเจนตอนย่อยสลาย');
       if (vw.urea > 0.01 || vw.sug > 0.01 || vw.cit > 1e-6) row('วัสดุที่ใส่ไว้ รอจุลินทรีย์ย่อย', (vw.urea > 0.01 ? 'ยูเรีย ' + vw.urea.toFixed(2) + ' มก.N/ล. ' : '') + (vw.sug > 0.01 ? 'น้ำตาล ' + vw.sug.toFixed(2) + ' มก.C/ล. ' : '') + (vw.cit > 1e-6 ? 'กรดซิตริก ' + (vw.cit * 192120).toFixed(1) + ' มก./ล.' : ''), Math.min(1, (vw.urea / 5 + vw.sug / 10 + vw.cit * 192120 / 100) / 1.5), 'ยูเรียย่อยเป็นแอมโมเนีย • น้ำตาลกินออกซิเจน/ดึงแอมโมเนียไปสร้างเซลล์ • กรดซิตริกลดด่างแล้วค่อยๆ ย่อยคืนด่าง');
+      { const cm = vw.chem || {}, ids = Object.keys(Bio.CHEMX).filter((k) => cm[k] > 0.001); if (ids.length) { sec('สารเคมีตกค้างในบ่อ'); alt = false; ids.forEach((k) => { const X = Bio.CHEMX[k]; row(X.name.split(' ')[0], cm[k].toFixed(cm[k] < 0.1 ? 3 : 2) + ' มก./ล.', Math.min(1, cm[k] / X.lc), 'ดัชนีพิษต่อกุ้ง ' + (cm[k] / X.lc).toFixed(2) + ' (1.0 = กุ้งเริ่มตายราวครึ่งใน ~4 วัน) • สลายตัว/ถูกใช้ไปตามเวลา — ใช้ทั่วไป ' + CHEM_USE[k].dose); }); row('ดัชนีพิษรวมต่อกุ้ง', vw.tox.toFixed(2), Math.min(1, vw.tox), 'ผลรวมทุกสาร: ≥ 0.3 กุ้งเริ่มเครียด/กินน้อยลง, ≥ 1 เริ่มตาย — รอให้สารสลายก่อนปล่อยกุ้ง'); } }
       sec('แบคทีเรียก่อโรค'); alt = false;
       row('วิบริโอ (Vibrio)', fmtCell(vw.vib) + ' CFU/มล.', logFrac(vw.vib, 6), 'ต้องมีความเค็ม ชอบน้ำอุ่น ~33°C กินซากอินทรีย์ — น้ำจืดแทบไม่โต');
       row('วิบริโอก่อโรคตายด่วน (EMS/AHPND)', fmtCell(vw.ems) + ' CFU/มล.', logFrac(vw.ems, 5), 'ยังไม่มีกุ้งในแบบจำลอง จึงยังไม่ก่อโรค');

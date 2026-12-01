@@ -290,6 +290,12 @@
     <label>กากน้ำตาล <b id="pkSugV"></b> กก.<input type="range" id="pkSug" min="0.5" max="10" step="0.5" value="2"></label>
     <div class="row"><button class="btn ghost" id="pkSugAdd" type="button">➕ ใส่กากน้ำตาล</button></div>
   </div>
+  <div class="tk-sec" id="pkChemSec"><div class="tk-t">🧪 สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)</div>
+    <select id="pkChem"></select>
+    <label>ปริมาณผลิตภัณฑ์ <b id="pkChemV"></b> กรัม (ของเหลว ≈ มล.)<input type="range" id="pkChemAmt" min="1" max="1000" step="1" value="100"></label>
+    <div class="muted tiny" id="pkChemInfo"></div>
+    <div class="row"><button class="btn ghost" id="pkChemAdd" type="button">➕ ใส่สารเคมีลงถัง</button></div>
+  </div>
   <div class="tk-sec"><div class="tk-t">③ น้ำ + เติมอากาศ</div>
     <div class="tankbar"><i id="pkBar"></i></div>
     <div class="row"><button class="btn" id="pkPump" type="button">🔌 เปิดปั๊ม 1 นิ้ว ดูดน้ำจากบ่อ</button></div>

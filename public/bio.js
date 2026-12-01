@@ -46,7 +46,7 @@
       zoo: { cop: sal > 3 ? 0.01 + 0.04 * r() : 0.002, rot: 0.02 + 0.1 * r() },
       urea: 0, sug: 0, cit: 0, bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
       larv: { poly: sal > 5 ? 0.5 + 3 * r() : 0, mol: sal > 8 ? 0.5 + 4 * r() : 0 },
-      ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
+      chem: { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
     };
   }
   // ตั้งน้ำให้มีความขุ่นใสเริ่มต้น = cm ซม. (ใช้สูตรเดียวกับ view: secchi = 170/(0.8+0.7·Pt+0.3·det+0.04·turb)) โดยเลือกปริมาณแพลงก์ตอนรวม Pt ให้พอดี
@@ -55,11 +55,55 @@
     mixr = mixr || { dia: 0.5, grn: 0.38, cya: 0.08, din: 0.04 }; s.det = 0.8; s.turb = 15;
     const Pt = Math.max(0.05, (170 / cm - 0.8 - 0.3 * s.det - 0.04 * s.turb) / 0.7); s.phy = { dia: Pt * mixr.dia, grn: Pt * mixr.grn, cya: Pt * mixr.cya, din: Pt * mixr.din }; return s;
   }
+  // ---------- สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน (กฎสารเคมี: ฆ่าเชื้อ + จัดการปริมาณแพลงก์ตอน) ----------
+  // ความเข้มข้นเป็น มก./ล. ของ "สารออกฤทธิ์" (cl = คลอรีนอิสระ Cl₂, mn = KMnO₄, io = ไอโอดีนอิสระ, bk = BKC, hp = H₂O₂)
+  // ค่าทั้งหมดเป็นค่าประมาณจากเอกสารการใช้ในบ่อกุ้ง/ฟาร์มเพาะเลี้ยง ไม่ใช่ตารางผลิตภัณฑ์จริง — act = สัดส่วนสารออกฤทธิ์ในผลิตภัณฑ์ทั่วไป
+  // lc = ความเข้มข้นที่กุ้งเริ่มตายราวครึ่งใน ~4 วัน (LC50-96h) • dem = มก.สารเคมีที่ใช้ต่อ มก.สารที่ถูกออกซิไดซ์ • kb = สลายตัวเองต่อชม. (แสง/อุณหภูมิ) • ks = อัตราทำปฏิกิริยากับสารในน้ำ (ต่อชม. ต่อ มก./ล.)
+  // k = อัตราฆ่า (ต่อชม. ต่อ มก./ล.) ของแต่ละกลุ่ม: bw แบคทีเรียฟล็อก • nit ไนตริไฟเออร์ • vib วิบริโอ/เชื้อก่อโรค • dia/grn/cya/din แพลงก์ตอนพืช • cop/rot แพลงก์ตอนสัตว์ • larv ตัวอ่อนสัตว์หน้าดิน
+  const CHEMX = {
+    cl: { name: 'คลอรีน (แคลเซียมไฮโปคลอไรต์ 65%)', act: 0.65, lc: 0.15, o2: 0, dem: { tan: 7.6, no2: 5.0, det: 2.5 }, kb: 0.06, ks: { tan: 0.45, no2: 0.45, det: 0.12 },
+      k: { bw: 1.5, nit: 2.0, vib: 2.0, dia: 0.5, grn: 0.5, cya: 0.5, din: 0.6, cop: 1.0, rot: 1.0, larv: 0.8 } },
+    mn: { name: 'ด่างทับทิม (โพแทสเซียมเปอร์แมงกาเนต)', act: 1.0, lc: 2.5, o2: 0, dem: { tan: 0, no2: 3.4, det: 2.0 }, kb: 0.04, ks: { no2: 0.15, det: 0.04 },
+      k: { bw: 0.05, nit: 0.08, vib: 0.1, dia: 0.1, grn: 0.1, cya: 0.12, din: 0.14, cop: 0.15, rot: 0.15, larv: 0.1 } },
+    io: { name: 'ไอโอดีน (โพวิโดนไอโอดีน PVP-I 10% = ไอโอดีนอิสระ ~1%)', act: 0.01, lc: 8, o2: 0, dem: { tan: 0, no2: 0, det: 1.0 }, kb: 0.05, ks: { det: 0.05 },
+      k: { bw: 1.0, nit: 0.6, vib: 1.5, dia: 0.012, grn: 0.012, cya: 0.015, din: 0.02, cop: 0.04, rot: 0.04, larv: 0.04 } },
+    bk: { name: 'BKC (เบนซาลโคเนียมคลอไรด์ 50%)', act: 0.5, lc: 2.0, o2: 0, dem: { tan: 0, no2: 0, det: 0 }, kb: 0.006, ks: { det: 0.002 },
+      k: { bw: 2.0, nit: 2.5, vib: 3.0, dia: 0.8, grn: 0.5, cya: 1.2, din: 1.5, cop: 1.5, rot: 1.5, larv: 1.0 } },
+    hp: { name: 'ไฮโดรเจนเปอร์ออกไซด์ (H₂O₂ 35%)', act: 0.35, lc: 30, o2: 0.47, dem: { tan: 0, no2: 2.4, det: 5.3 }, kb: 0.10, ks: { no2: 0.05, det: 0.05 },
+      k: { bw: 0.02, nit: 0.02, vib: 0.06, dia: 0.008, grn: 0.006, cya: 0.12, din: 0.05, cop: 0.01, rot: 0.01, larv: 0.01 } }
+  };
+  function chemStep(s, c, dtSec) {   // ฆ่าเชื้อ/แพลงก์ตอน + ออกซิไดซ์สารในน้ำ + สลายตัว (เรียกก่อนรอบคำนวณหลักของ step)
+    if (!s.chem) s.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; const ch = s.chem; let any = false;
+    for (const id in CHEMX) { if (!(ch[id] > 1e-9)) ch[id] = 0; else any = true; } if (!any || !(dtSec > 0)) return;
+    const n = clamp(Math.ceil(dtSec / 600), 1, 36), h = dtSec / 3600 / n, T = c.T == null ? 28 : c.T, fT = q10(T, 25, 2), sal = c.sal || 0;
+    for (let it = 0; it < n; it++) {
+      const kill = { bw: 0, nit: 0, vib: 0, dia: 0, grn: 0, cya: 0, din: 0, cop: 0, rot: 0, larv: 0 };
+      for (const id in CHEMX) { const cc = ch[id]; if (!(cc > 0)) continue; const X = CHEMX[id], eff = id === 'bk' ? 1 / (1 + 0.015 * s.turb + 0.05 * s.det) : 1; for (const g in kill) kill[g] += cc * eff * X.k[g]; }
+      let dead = 0, b0;   // ชีวมวลที่ตาย กลายเป็นซากอินทรีย์ (ย่อยแล้วใช้ออกซิเจน/ปล่อยแอมโมเนียตามปกติของแบบจำลอง)
+      for (const g of ['dia', 'grn', 'cya', 'din']) { b0 = s.phy[g]; s.phy[g] = Math.max(1e-6, b0 * Math.exp(-kill[g] * h)); dead += b0 - s.phy[g]; }
+      for (const g of ['cop', 'rot']) { b0 = s.zoo[g]; s.zoo[g] = Math.max(1e-6, b0 * Math.exp(-kill[g] * h)); dead += b0 - s.zoo[g]; }
+      b0 = s.bw; s.bw = Math.max(1e-4, b0 * Math.exp(-kill.bw * h)); dead += b0 - s.bw;
+      s.aob = Math.max(1e-5, s.aob * Math.exp(-kill.nit * h)); s.nob = Math.max(1e-5, s.nob * Math.exp(-kill.nit * h));
+      s.vib *= Math.exp(-kill.vib * h); s.ems *= Math.exp(-kill.vib * h);
+      if (s.larv) { s.larv.poly *= Math.exp(-kill.larv * h); s.larv.mol *= Math.exp(-kill.larv * h); }
+      s.det += dead;
+      for (const id in CHEMX) {   // สลายตัว + ทำปฏิกิริยากับแอมโมเนีย/ไนไตรท์/อินทรีย์ในน้ำ (ออกซิไดซ์สารเหล่านั้นออกไป)
+        const c0 = ch[id]; if (!(c0 > 0)) continue; const X = CHEMX[id], S = { tan: s.tan, no2: s.no2, det: s.det }, w = {}; let lam = X.kb * fT;
+        for (const sub in X.ks) { w[sub] = X.ks[sub] * S[sub]; lam += w[sub]; }
+        const c1 = c0 * Math.exp(-lam * h), used = c0 - c1; ch[id] = c1 < 1e-9 ? 0 : c1;
+        for (const sub in w) { const dm = X.dem[sub]; if (!(dm > 0)) continue; const rem = Math.min(S[sub], used * (w[sub] / lam) / dm); if (sub === 'tan') s.tan -= rem; else if (sub === 'no2') { s.no2 -= rem; s.no3 += rem; } else s.det -= rem; }
+        if (X.o2 > 0) s.do = Math.min(s.do + used * X.o2, DOsat(T, sal) * 1.5);   // H₂O₂ สลายให้ออกซิเจน
+      }
+    }
+  }
+  // ดัชนีความเป็นพิษต่อกุ้ง = Σ ความเข้มข้น ÷ LC50-96h (1.0 = กุ้งเริ่มตายราวครึ่งใน ~4 วัน)
+  function chemTox(s) { let t = 0; if (s.chem) for (const id in CHEMX) t += (s.chem[id] || 0) / CHEMX[id].lc; return t; }
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
   // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
   function mix(dst, src, Vd, dv, area) {
-    if (!(dv > 0)) return; ['urea', 'sug', 'cit'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
+    if (!(dv > 0)) return; if (!dst.chem) dst.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; ['urea', 'sug', 'cit'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
     ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
+    for (const id in CHEMX) dst.chem[id] = L(dst.chem[id] || 0, (src.chem && src.chem[id]) || 0);
     Object.keys(dst.phy).forEach((k) => { dst.phy[k] = L(dst.phy[k], src.phy[k]); }); Object.keys(dst.zoo).forEach((k) => { dst.zoo[k] = L(dst.zoo[k], src.zoo[k]); });
     if (area > 0) { const dl = dv * 1000; ['poly', 'mol'].forEach((k) => { dst.ben[k] += src.larv[k] * dl * 0.3 / area; }); }
   }
@@ -71,6 +115,7 @@
   // ctx = { T, par, sal, pH, depth, area, aerKw, decompG, floorOrgGm2, mud, bacillus(CFU/มล.), hour, chemShock }
   // คืน { dCt (โมล/ล.), dAlk (eq/ล.) } ให้ฝั่งเกมนำไปปรับเคมีคาร์บอเนต (หายใจ/ย่อยสลายปล่อย CO₂ • สังเคราะห์แสงดูด CO₂ • ไนตริฟิเคชันกินด่าง)
   function step(s, c, dtSec) {
+    chemStep(s, c, dtSec);
     if (!(s.urea >= 0)) s.urea = 0; if (!(s.sug >= 0)) s.sug = 0; if (!(s.cit >= 0)) s.cit = 0;   // เซฟเก่าที่ยังไม่มีช่องวัสดุจากถังผสม
     const n = clamp(Math.ceil(dtSec / 900), 1, 24), h = dtSec / 3600 / n, z = Math.max(0.1, c.depth), VL = c.area * z * 1000, sal = c.sal || 0;
     const gph = dtSec > 0 ? (c.decompG || 0) / (dtSec / 3600) : 0;   // กรัมอินทรีย์วัตถุจากพื้นบ่อที่ย่อยสลาย ต่อชั่วโมง
@@ -164,7 +209,7 @@
 
   // ---------- ค่าสำหรับแสดงผล ----------
   function view(s, c) {
-    const out = { do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
+    const out = { chem: s.chem ? { cl: s.chem.cl || 0, mn: s.chem.mn || 0, io: s.chem.io || 0, bk: s.chem.bk || 0, hp: s.chem.hp || 0 } : { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, tox: chemTox(s), do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
     let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
     for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
     out.secchiRaw = 1.7 / (0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb) * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
@@ -205,6 +250,6 @@
   const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
   const waterTemp = (airT) => airT - 3;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 3 °C
 
-  const Bio = { waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
+  const Bio = { CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;
 })(typeof window !== 'undefined' ? window : globalThis);

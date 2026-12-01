@@ -106,6 +106,20 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   const ci = base((s) => { s.cit = 0.0005; }); ci.alk -= 3 * 0.0005; const a0 = ci.alk * 50000, rci = run(ci, 14, { dt: 900, sw: 0 }); const aEnd = rci[rci.length - 1].alk, aMin = Math.min.apply(null, rci.map((x) => x.alk));
   console.log('   กรดมะนาว 96 มก./ล.: ด่าง เริ่ม ' + a0.toFixed(0) + ' ต่ำสุด ' + aMin.toFixed(0) + ' → หลัง 14 วัน ' + aEnd.toFixed(0)); ok(a0 < 150 * 0.6, 'กรดมะนาวลดด่างทันที'); ok(aEnd > aMin + 30, 'จุลินทรีย์ย่อยกรดมะนาว คืนด่างตามเวลา'); }
 
+// 14) สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน: คลอรีน ด่างทับทิม ไอโอดีน BKC ไฮโดรเจนเปอร์ออกไซด์
+{ const base = (chem) => mkPond({ seed: 6, sal: 15, alk: 120, mod: (s) => { s.phy = { dia: 0.8, grn: 0.8, cya: 0.4, din: 0.2 }; s.tan = 0.3; s.no2 = 0.05; s.do = 6; s.det = 0.8; s.bw = 0.3; s.vib = 5e4; s.zoo = { cop: 0.03, rot: 0.06 }; if (chem) Object.assign(s.chem, chem); } });
+  const Pt = (s) => s.phy.dia + s.phy.grn + s.phy.cya + s.phy.din, ctl = base(), cl = base({ cl: 10 }); run(ctl, 1, { dt: 300, sw: 0 }); const rc0 = Pt(cl.s); const rcl = run(cl, 1, { dt: 300, sw: 0 });
+  console.log('   คลอรีน 10 มก./ล. 1 วัน: แพลงก์ตอน ' + rc0.toFixed(2) + ' → ' + Pt(cl.s).toFixed(3) + ' • วิบริโอ ' + cl.s.vib.toFixed(0) + ' (ปกติ ' + ctl.s.vib.toFixed(0) + ') • คลอรีนเหลือ ' + cl.s.chem.cl.toFixed(3) + ' • TAN ' + cl.s.tan.toFixed(2) + ' vs ' + ctl.s.tan.toFixed(2) + ' • ซากอินทรีย์ ' + cl.s.det.toFixed(2) + ' vs ' + ctl.s.det.toFixed(2));
+  ok(Pt(cl.s) < rc0 * 0.1, 'คลอรีน 10 มก./ล. ฆ่าแพลงก์ตอนเกือบหมดภายใน 1 วัน'); ok(cl.s.vib < ctl.s.vib * 0.01 && cl.s.zoo.cop < 0.003, 'คลอรีนฆ่าวิบริโอ/แพลงก์ตอนสัตว์'); ok(cl.s.chem.cl < 0.2, 'คลอรีนสลายตัว/ถูกใช้หมดภายใน 1 วัน (ใช้ไปกับแอมโมเนีย/อินทรีย์/แสง)'); ok(cl.s.tan < ctl.s.tan, 'คลอรีนออกซิไดซ์แอมโมเนียทิ้งบางส่วน'); ok(cl.s.det > ctl.s.det, 'ของที่ตายกลายเป็นซากอินทรีย์ในน้ำ (ตามด้วยใช้ออกซิเจน)');
+  const hpc = base({ hp: 10 }), do0 = hpc.s.do; run(hpc, 0.25, { dt: 300, sw: 0 }); const hpHalf = hpc.s.chem.hp; const c0 = hpc.s.phy.cya; run(hpc, 1, { dt: 300, sw: 0 });
+  console.log('   H₂O₂ 10 มก./ล.: เหลือหลัง 6 ชม. ' + hpHalf.toFixed(2) + ' • ไซยาโน ' + c0.toFixed(3) + ' ไดอะตอม ' + hpc.s.phy.dia.toFixed(2) + ' (เริ่ม 0.8)'); ok(hpHalf < 6 && hpHalf > 0.5, 'H₂O₂ สลายตัวภายในไม่กี่ชั่วโมง ไม่ตกค้างนาน'); ok(hpc.s.phy.cya < 0.4 * 0.15 && hpc.s.phy.dia > 0.8 * 0.35, 'H₂O₂ ฆ่าไซยาโนแบคทีเรียได้ดี แต่ไดอะตอมทนได้กว่า (คุมแพลงก์ตอนเฉพาะกลุ่ม)');
+  const bk = base({ bk: 1 }); run(bk, 2, { dt: 300, sw: 0 }); const tx = Bio.chemTox(bk.s);
+  console.log('   BKC 1 มก./ล. 2 วัน: เหลือ ' + bk.s.chem.bk.toFixed(2) + ' • แพลงก์ตอน ' + Pt(bk.s).toFixed(3) + ' • ดัชนีพิษต่อกุ้ง ' + tx.toFixed(2)); ok(bk.s.chem.bk > 0.5, 'BKC ตกค้างนาน (สลายช้า วัดเป็นวัน)'); ok(Pt(bk.s) < 0.3, 'BKC ฆ่าแพลงก์ตอนเกือบทุกกลุ่ม (น้ำใสกว่าเดิมมาก)'); ok(tx > 0.25, 'BKC ตกค้างทำให้ดัชนีพิษต่อกุ้งสูง (ต้องรอให้สลาย)');
+  const mn = base({ mn: 2 }); run(mn, 0.5, { dt: 300, sw: 0 }); const io = base({ io: 1 }); run(io, 1, { dt: 300, sw: 0 });
+  console.log('   ด่างทับทิม 2 มก./ล. 12 ชม.: เหลือ ' + mn.s.chem.mn.toFixed(2) + ' แพลงก์ตอน ' + Pt(mn.s).toFixed(2) + ' • ไอโอดีน 1 มก./ล. 1 วัน: วิบริโอ ' + io.s.vib.toFixed(0) + ' แพลงก์ตอน ' + Pt(io.s).toFixed(2) + ' (ไม่ใส่ ' + Pt(ctl.s).toFixed(2) + ')'); ok(mn.s.chem.mn < 1.4 && Pt(mn.s) < 2.2 * 0.7, 'ด่างทับทิมถูกอินทรีย์ใช้ไปครึ่งวัน และลดแพลงก์ตอนลงปานกลาง'); ok(io.s.vib < 5e4 * 0.01 && Pt(io.s) > Pt(ctl.s) * 0.85, 'ไอโอดีนฆ่าเชื้อแบคทีเรียได้ดี แต่แทบไม่กระทบแพลงก์ตอน');
+  const cc = base({ cl: 0.05 }); ok(Bio.chemTox(cc.s) > 0.3 && Bio.chemTox(base()) === 0, 'ดัชนีพิษ: คลอรีนตกค้างแค่ 0.05 มก./ล. ก็เสี่ยงต่อกุ้งแล้ว (LC50 ~0.15)'); }
+
+
 // 14) ความโปร่งใส (Secchi): ไม่เกินความลึกน้ำ; แพลงก์ตอนมาก → ขุ่น (ช่วง 35–45 ซม. ที่ ~3–4 มก.C/ล.)
 { const clear = Bio.newWater(5, {}); clear.phy = { dia: 0.05, grn: 0.05, cya: 0.05, din: 0 }; clear.det = 0.1; clear.turb = 3; const v1 = Bio.view(clear, { T: 28, pH: 8, sal: 0, depth: 1.15 });
   ok(v1.secchi <= 115 && v1.secchiBottom && v1.secchiRaw > 115, 'น้ำใสมาก: ค่าความใสไม่เกินความลึกน้ำ (' + Math.round(v1.secchi) + ' ซม. ที่ลึก 1.15 ม.) และบอกว่าเห็นถึงก้นบ่อ');
