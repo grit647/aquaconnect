@@ -233,31 +233,42 @@ router.patch('/settings/:key', async (req, res) => {
 });
 
 // ---------- จำลองเลี้ยงกุ้ง: % เทียบ feed ของแต่ละสายพันธุ์ (std × %) — หน้า /sim อ่านค่านี้ตอนเปิด ----------
-async function readStrainPct() {
-  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_pct'");
-  const saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
-  Object.keys(Shrimp.STRAINS).forEach((k) => { const n = Number(saved[k]); out[k] = Number.isFinite(n) && n >= 10 && n <= 300 ? n : Shrimp.PCT_DEFAULT[k]; });
+// ค่าตั้งต่อสายพันธุ์ (4 ค่า: feed/growth/sens/molt — ดูความหมายใน public/shrimp.js CFG_DEFAULT) เก็บ key 'sim_strain_cfg'; เซฟเก่า 'sim_strain_pct' (เฉพาะ feed) ยังอ่านต่อได้
+const STRAIN_FIELDS = {
+  feed:   { label: 'ความต้องการกิน (% เทียบตารางกลาง)', min: 10, max: 300, help: '100 = กินเท่าตารางกลาง (std) ยิ่งสูงกินมากขึ้น → ถ้าได้อาหารพอก็โตเร็วขึ้น แต่ใช้ออกซิเจนและปล่อยแอมโมเนียมากขึ้น (คือ "ความหิว" ในแผงกุ้ง)' },
+  growth: { label: 'ศักยภาพการโต (% เทียบมาตรฐาน)', min: 10, max: 300, help: '100 = โตตามเส้นอ้างอิงกรมประมงเมื่อน้ำดีอาหารพอ ยิ่งสูงเพดานการโตต่อวันยิ่งสูง (แต่ยังไม่เกินที่กินจริง)' },
+  sens:   { label: 'ความไวต่อสภาพแวดล้อม (%)', min: 20, max: 300, help: '100 = ปกติ ยิ่งสูงพลังชีวิตลดเร็วเมื่อออกซิเจนต่ำ/น้ำเสีย/สารเคมี (สายพันธุ์โตเร็วมักบอบบางกว่า)' },
+  molt:   { label: 'ความถี่ลอกคราบ (% เทียบมาตรฐาน)', min: 30, max: 300, help: '100 = ปกติ ยิ่งสูงลอกคราบถี่ขึ้น (ต้องใช้แคลเซียม/แมกนีเซียมต่อรอบมากขึ้น และช่วงตัวนิ่มเสี่ยงบ่อยขึ้น)' },
+};
+async function readStrainCfg() {
+  const a = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_cfg'"), b = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_pct'");
+  const saved = (a.rows[0] && a.rows[0].value) || {}, oldPct = (b.rows[0] && b.rows[0].value) || {}, out = {};
+  const ck = (v, f, cur) => { const n = Number(v); return v != null && Number.isFinite(n) && n >= f.min && n <= f.max ? n : cur; };
+  Object.keys(Shrimp.STRAINS).forEach((k) => { const d = Shrimp.CFG_DEFAULT[k], sc = saved[k] || {}; out[k] = { feed: ck(sc.feed != null ? sc.feed : oldPct[k], STRAIN_FIELDS.feed, d.feed), growth: ck(sc.growth, STRAIN_FIELDS.growth, d.growth), sens: ck(sc.sens, STRAIN_FIELDS.sens, d.sens), molt: ck(sc.molt, STRAIN_FIELDS.molt, d.molt) }; });
   return out;
 }
+async function readStrainPct() { const c = await readStrainCfg(), out = {}; Object.keys(c).forEach((k) => { out[k] = c[k].feed; }); return out; }
 router.get('/sim-strains', async (req, res) => {
   try {
-    const pct = await readStrainPct();
-    res.json({ strains: Object.keys(Shrimp.STRAINS).map((k) => ({ key: k, name: Shrimp.STRAINS[k].name, pct: pct[k], def: Shrimp.PCT_DEFAULT[k] })) });
+    const cfg = await readStrainCfg();
+    res.json({ fields: Object.keys(STRAIN_FIELDS).map((k) => ({ key: k, ...STRAIN_FIELDS[k] })), strains: Object.keys(Shrimp.STRAINS).map((k) => ({ key: k, name: Shrimp.STRAINS[k].name, cfg: cfg[k], def: Shrimp.CFG_DEFAULT[k] })) });
   } catch (err) { console.error('admin sim-strains error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.put('/sim-strains', async (req, res) => {
   try {
-    const b = (req.body && req.body.pct) || {}, cur = await readStrainPct(), next = { ...cur };
-    for (const k of Object.keys(b)) {
-      if (!Shrimp.STRAINS[k]) return res.status(400).json({ error: 'ไม่มีสายพันธุ์ ' + k });
-      const n = Number(b[k]); if (!Number.isFinite(n) || n < 10 || n > 300) return res.status(400).json({ error: Shrimp.STRAINS[k].name + ': ค่าต้องอยู่ระหว่าง 10 ถึง 300' });
-      next[k] = Math.round(n * 10) / 10;
-    }
-    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_strain_pct', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(next)]);
-    res.json({ ok: true, pct: next });
+    const body = req.body || {}, cur = await readStrainCfg(), next = JSON.parse(JSON.stringify(cur));
+    const apply = (k, vals) => {
+      if (!Shrimp.STRAINS[k]) return 'ไม่มีสายพันธุ์ ' + k;
+      for (const f of Object.keys(vals || {})) { const F = STRAIN_FIELDS[f]; if (!F) return 'ไม่มีค่าตั้ง ' + f; const n = Number(vals[f]); if (!Number.isFinite(n) || n < F.min || n > F.max) return Shrimp.STRAINS[k].name + ' — ' + F.label + ': ค่าต้องอยู่ระหว่าง ' + F.min + ' ถึง ' + F.max; next[k][f] = Math.round(n * 10) / 10; }
+      return null;
+    };
+    if (body.strain) { const e = apply(body.strain, body.values); if (e) return res.status(400).json({ error: e }); }
+    if (body.pct) for (const k of Object.keys(body.pct)) { const e = apply(k, { feed: body.pct[k] }); if (e) return res.status(400).json({ error: e }); }   // รูปแบบเก่า (เฉพาะ feed)
+    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_strain_cfg', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(next)]);
+    res.json({ ok: true, cfg: next });
   } catch (err) { console.error('admin sim-strains save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
-router.readStrainPct = readStrainPct;
+router.readStrainPct = readStrainPct; router.readStrainCfg = readStrainCfg;
 
 // ราคาในเกมจำลอง: อาหารเม็ดตามโปรตีน (฿/กก.), ค่าไฟ (฿/หน่วย), ดีเซล (฿/ลิตร) — แอดมินปรับได้ หน้า /sim อ่านตอนเปิด (ค่าเริ่มต้นเดียวกับใน sim.js)
 const SIM_PRICES = {

@@ -15,6 +15,10 @@
   const FCE = 1.0;   // กรัมน้ำหนักตัวที่เพิ่ม ต่อกรัมอาหารที่กิน (รวมอาหารธรรมชาติ) — ตาราง Feed App กรมประมงให้อาหาร/ADG ≈ 1.0–1.1 ที่กุ้งโต จึงตั้ง 1.0 (เดิม 0.8 ทำให้ตาราง std โตไม่ถึงเส้นอ้างอิง)
   const GROWTH_CAL = 1.08;   // ชดเชยเวลาตัวนิ่ม/ลอกคราบที่ไม่โต (~6%) และความเหลื่อมของเส้นอ้างอิง ให้กุ้ง 100% ที่น้ำดีอาหารพอโตตามเส้น REF (เจ้าของ 2026-11-30: ในเกมโตช้าเกินไป)
   const PCT_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { PCT_DEFAULT[k] = STRAINS[k].pct; });
+  // ค่าตั้งต่อสายพันธุ์ (หลังบ้านแอดมิน → จำลองเลี้ยงกุ้ง → เลือกสายพันธุ์): feed = ความต้องการกิน % เทียบตาราง std • growth = ศักยภาพการโต % • sens = ความไวต่อสภาพแวดล้อม (พลังชีวิตลดเร็วแค่ไหน) % • molt = ความถี่ลอกคราบ % — 100 = เท่ามาตรฐาน
+  // ค่าเริ่มต้นของ 3 ตัวหลังคำนวณจาก feed เดิม (growth = feed, sens = feed^0.7, molt = feed^0.3) แล้วแอดมินแยกปรับได้อิสระ
+  const CFG_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { const f = STRAINS[k].pct, S0 = STRAINS[k]; S0.gro = f; S0.sen = Math.round(1000 * Math.pow(f / 100, 0.7)) / 10; S0.mol = Math.round(1000 * Math.pow(f / 100, 0.3)) / 10; CFG_DEFAULT[k] = { feed: f, growth: S0.gro, sens: S0.sen, molt: S0.mol }; });
+  function setCfg(o) { if (!o) return; const ck = (v, lo, hi, cur) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : cur; }; Object.keys(STRAINS).forEach((k) => { const c = o[k]; if (!c) return; const S0 = STRAINS[k]; S0.pct = ck(c.feed, 10, 300, S0.pct); S0.gro = ck(c.growth, 10, 300, S0.gro); S0.sen = ck(c.sens, 20, 300, S0.sen); S0.mol = ck(c.molt, 30, 300, S0.mol); }); }
   function setPct(o) { if (!o) return; Object.keys(STRAINS).forEach((k) => { const n = Number(o[k]); if (Number.isFinite(n) && n >= 10 && n <= 300) STRAINS[k].pct = n; }); }
   // เส้นการโตอ้างอิง (วันที่ 1–120 หลังปล่อย PL → น้ำหนักเฉลี่ย กรัม) — ตาราง Feed App กรมประมง ในชีต
   const REF = [0.01, 0.04, 0.07, 0.12, 0.17, 0.24, 0.31, 0.39, 0.47, 0.57, 0.67, 0.77, 0.89, 1.01, 1.13, 1.27, 1.4, 1.55, 1.7, 1.86, 2.02, 2.18, 2.36, 2.54, 2.72, 2.91, 3.1, 3.3, 3.51, 3.71, 3.93, 4.15, 4.37, 4.6, 4.84, 5.08, 5.32, 5.57, 5.82, 6.08, 6.34, 6.61, 6.88, 7.16, 7.44, 7.72, 8.01, 8.31, 8.6, 8.91, 9.21, 9.53, 9.84, 10.16, 10.49, 10.82, 11.15, 11.48, 11.83, 12.17, 12.52, 12.87, 13.23, 13.59, 13.96, 14.33, 14.7, 15.08, 15.46, 15.85, 16.24, 16.63, 17.03, 17.43, 17.83, 18.24, 18.66, 19.07, 19.49, 19.92, 20.35, 20.78, 21.21, 21.65, 22.1, 22.54, 22.99, 23.45, 23.94, 24.37, 24.83, 25.3, 25.78, 26.25, 26.73, 27.22, 27.7, 28.19, 28.69, 29.19, 29.69, 30.19, 30.7, 31.21, 31.73, 32.25, 32.77, 33.3, 33.83, 34.36, 34.9, 35.44, 35.98, 36.53, 37.08, 37.63, 38.19, 38.75, 39.31, 39.88];
@@ -94,7 +98,7 @@
     const findSpot = (c) => { const cx = c % nx, cz = (c / nx) | 0; let bs = 0.15, ba = null; for (const dr of DIRS) for (let r = 1; r <= 5; r++) { const x2 = cx + dr[0] * r, z2 = cz + dr[1] * r; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) break; const nc = z2 * nx + x2; if (!g.mask[nc]) break; const v = spot[nc] / (1 + 0.15 * r); if (v > bs) { bs = v; ba = Math.atan2(dr[1], dr[0]); } } return ba; };   // ทิศไปหาจุดที่รู้ว่ามีอาหาร (ในรัศมี 5 เซลล์ ~10 ม.)
     const edgePull = (c, hd0) => { if (edgeD[c] <= 1) return hd0; const cx = c % nx, cz = (c / nx) | 0; let best = c, bd = edgeD[c]; for (const nc of [cx > 0 ? c - 1 : -1, cx < nx - 1 ? c + 1 : -1, cz > 0 ? c - nx : -1, cz < g.nz - 1 ? c + nx : -1]) if (nc >= 0 && g.mask[nc] && edgeD[nc] < bd) { bd = edgeD[nc]; best = nc; } return best === c ? hd0 : Math.atan2(((best / nx) | 0) - cz, (best % nx) - cx); };   // หันเข้าหาขอบบ่อ (กุ้งเล็ก)
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
-    const sp = (STRAINS[p.strain] || STRAINS.other).pct / 100, spSens = Math.pow(sp, 0.7), spMolt = Math.pow(sp, -0.3);   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
+    const S0 = STRAINS[p.strain] || STRAINS.other, spG = S0.gro / 100, spSens = S0.sen / 100, spMolt = 100 / S0.mol;   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
     for (let i = slice; i < p.n; i += nSlices) {
       if (!p.ok[i]) continue; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
@@ -151,7 +155,7 @@
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         }
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
-        const pot = adgRef(w) * GROWTH_CAL * ((STRAINS[p.strain] || STRAINS.other).pct / 100) * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
+        const pot = adgRef(w) * GROWTH_CAL * spG * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
         const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - ate) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize : 0;
         // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
@@ -208,6 +212,6 @@
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
     p.alive = A; p.n = A; return p;
   }
-  const Shrimp = { STRAINS, PCT_DEFAULT, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  const Shrimp = { STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);

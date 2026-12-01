@@ -78,9 +78,13 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goSim" type="button"><b>2. จำลองเลี้ยงกุ้ง</b><small>ปรับ % เทียบ feed ของแต่ละสายพันธุ์ (std × %)</small></button>
   </main>
   <main id="simMain" hidden>
-    <h2>จำลองเลี้ยงกุ้ง — % เทียบ feed ตามสายพันธุ์</h2>
-    <div class="muted">ตารางกลาง (std) ตาม Feed App กรมประมงอยู่ในโค้ด ส่วนนี้ปรับตัวคูณของแต่ละสายพันธุ์ (100 = เท่า std) คูณกับปริมาณอาหารที่กุ้งอยากกินในเกม ผู้เล่นไม่เห็นตัวเลขนี้ มีผลกับเกมที่เปิดใหม่หลังบันทึก</div>
-    <div class="box" id="simStrains"></div>
+    <h2>ตั้งค่าตามสายพันธุ์กุ้ง</h2>
+    <div class="muted">เลือกสายพันธุ์ด้านล่าง แล้วปรับค่าของสายพันธุ์นั้น (100 = เท่ามาตรฐาน) ตารางกลาง (std) ตาม Feed App กรมประมงอยู่ในโค้ด ผู้เล่นไม่เห็นตัวเลขเหล่านี้ มีผลกับเกมที่เปิดใหม่หลังบันทึก</div>
+    <div class="box"><label class="muted" for="simStrainSel" style="display:block;margin-bottom:6px">สายพันธุ์</label><select id="simStrainSel" style="width:100%;max-width:340px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:15px"></select>
+      <div id="simStrains" style="margin-top:8px"></div>
+      <div class="muted" style="margin-top:10px">ความต้องการกินที่คำนวณได้ของสายพันธุ์นี้ (กก./แสนตัว/วัน)</div><div class="tablewrap"><table id="simFeedTbl"></table></div></div>
+    <h2>สรุปทุกสายพันธุ์</h2>
+    <div class="box tablewrap"><table id="simStrainAll"></table></div>
     <h2>ราคาในเกม — อาหาร / ค่าไฟ / ค่าน้ำมัน</h2>
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
@@ -107,6 +111,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
 </div>
 <div id="modal" hidden><div id="modalBox"></div></div>
 <div id="msg" hidden></div>
+<script src="/shrimp.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -164,15 +169,29 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     });
   }
 
-  async function loadSimStrains() {
-    const { strains } = await api('GET', '/api/admin/sim-strains'); const box = $('simStrains'); box.textContent = '';
-    strains.forEach((s) => {
-      const row = el('div', undefined, 'set'); const t = el('div', undefined, 't'); t.appendChild(document.createTextNode(s.name)); t.appendChild(el('small', 'ค่าเริ่มต้น ' + s.def + ' (ช่วงที่ตั้งได้ 10 – 300)'));
-      const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 10; inp.max = 300; inp.value = s.pct; const pc = el('span', '%');
-      const btn = el('button', 'บันทึก', 'act'); btn.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value; await api('PUT', '/api/admin/sim-strains', { pct: o }); toast('บันทึก ' + s.name + ' แล้ว'); } catch (e) { toast(e.message); } });
-      const rs = el('button', 'คืนค่าเริ่มต้น', 'act'); rs.addEventListener('click', async () => { try { const o = {}; o[s.key] = s.def; await api('PUT', '/api/admin/sim-strains', { pct: o }); inp.value = s.def; toast('คืนค่า ' + s.name + ' แล้ว'); } catch (e) { toast(e.message); } });
-      row.append(t, inp, pc, btn, rs); box.appendChild(row);
+  let simStrainData = null, simFields = [];
+  function simInterp(w) { const R = Shrimp.REF, F = Shrimp.FEED_STD, n = R.length; if (w >= R[n - 1]) return F[n - 1] * w / R[n - 1]; if (w <= R[0]) return F[0] * w / R[0]; let lo = 0, hi = n - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (R[k] <= w) lo = k; else hi = k; } return F[lo] + (F[lo + 1] - F[lo]) * (w - R[lo]) / (R[lo + 1] - R[lo]); }
+  function renderSimStrain() {
+    const key = $('simStrainSel').value, s = simStrainData.find((x) => x.key === key), box = $('simStrains'); box.textContent = ''; if (!s) return;
+    const inputs = {};
+    simFields.forEach((f) => {
+      const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode(f.label)); t.appendChild(el('small', f.help)); t.appendChild(el('small', 'ค่าเริ่มต้น ' + s.def[f.key] + ' (ช่วงที่ตั้งได้ ' + f.min + ' – ' + f.max + ')'));
+      const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = f.min; inp.max = f.max; inp.value = s.cfg[f.key]; inputs[f.key] = inp; inp.addEventListener('input', () => drawFeedTbl(inputs.feed.value)); row.append(t, inp, el('span', '%')); box.appendChild(row);
     });
+    const bar = el('div', undefined, 'set'), save = el('button', 'บันทึกสายพันธุ์นี้', 'act'), reset = el('button', 'คืนค่าเริ่มต้นของสายพันธุ์นี้', 'act');
+    save.addEventListener('click', async () => { try { const v = {}; simFields.forEach((f) => { v[f.key] = inputs[f.key].value; }); await api('PUT', '/api/admin/sim-strains', { strain: key, values: v }); toast('บันทึก ' + s.name + ' แล้ว'); await loadSimStrains(key); } catch (e) { toast(e.message); } });
+    reset.addEventListener('click', async () => { try { await api('PUT', '/api/admin/sim-strains', { strain: key, values: s.def }); toast('คืนค่า ' + s.name + ' แล้ว'); await loadSimStrains(key); } catch (e) { toast(e.message); } });
+    bar.append(save, reset); box.appendChild(bar); drawFeedTbl(s.cfg.feed);
+  }
+  function drawFeedTbl(feedPct) {
+    const tb = $('simFeedTbl'); tb.textContent = ''; const W = [0.01, 0.1, 0.5, 1, 3, 5, 10, 20, 30, 40], m = Number(feedPct) / 100, h = el('tr'), r = el('tr'); h.appendChild(el('th', 'น้ำหนักกุ้ง (ก.)')); r.appendChild(el('td', 'กก./แสนตัว/วัน'));
+    W.forEach((w) => { h.appendChild(el('th', String(w))); r.appendChild(el('td', (simInterp(w) * m).toFixed(simInterp(w) * m < 10 ? 2 : 1))); }); tb.append(h, r);
+  }
+  async function loadSimStrains(keep) {
+    const { strains, fields } = await api('GET', '/api/admin/sim-strains'); simStrainData = strains; simFields = fields; const sel = $('simStrainSel'), cur = keep || sel.value;
+    sel.textContent = ''; strains.forEach((s) => { const o = el('option', s.name); o.value = s.key; sel.appendChild(o); }); if (cur && strains.some((s) => s.key === cur)) sel.value = cur; sel.onchange = renderSimStrain; renderSimStrain();
+    const tb = $('simStrainAll'); tb.textContent = ''; const h = el('tr'); ['สายพันธุ์'].concat(fields.map((f) => f.label.replace(/ \(.*\)/, ''))).forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    strains.forEach((s) => { const r = el('tr'); r.appendChild(el('td', s.name)); fields.forEach((f) => { const td = el('td', String(s.cfg[f.key])); if (s.cfg[f.key] !== s.def[f.key]) { td.style.color = 'var(--neon)'; td.style.fontWeight = '700'; } r.appendChild(td); }); tb.appendChild(r); });
   }
   async function loadSimPrices() {
     const { prices } = await api('GET', '/api/admin/sim-prices'); const box = $('simPrices'); box.textContent = '';
