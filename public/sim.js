@@ -1031,15 +1031,11 @@
   $('boatGo').addEventListener('click', boatStart);
   setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderBoat(); }, 700);
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
-  // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): หว่านรอบละกี่ กก. • 1 ชม.หว่านได้กี่ กก. — อัตราไหล flow (ก./วิ) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก); ถ้าถังมีอาหารน้อยกว่า หว่านได้จริงไม่เกินที่มี
+  // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): แสดงเฉพาะตัวเลข "1 ชม. หว่านได้กี่ กก." ไม่มีคำอธิบาย — อัตราไหล (ก./วิ จาก feederFlow) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก)
   function feederSum(e, flow) {
     const el = $('efSum'); if (!el) return; if (!(flow > 0) || !(e.cast > 0)) { el.textContent = ''; return; }
-    const kgf = (g) => g >= 1000 ? (g / 1000).toFixed(g >= 10000 ? 1 : 2) + ' กก.' : (g / 1000).toFixed(g >= 100 ? 2 : 3) + ' กก. (≈ ' + Math.round(g) + ' ก.)';
-    const cyc = e.cast + e.rest, rounds = 3600 / cyc, perRound = flow * e.cast, perHour = perRound * rounds, tankG = Math.max(0, e.tank || 0) * 1000, real = Math.min(perHour, tankG);
-    const mins = cyc >= 120 ? (cyc / 60).toFixed(cyc >= 600 ? 0 : 1) + ' นาที' : Math.round(cyc) + ' วินาที';
-    let t = '📊 สรุปที่ตั้งไว้: หว่านรอบละ ' + kgf(perRound) + ' (ไหล ' + flow.toFixed(1) + ' ก./วินาที × ' + e.cast + ' วินาที) • ครบรอบละ ' + mins + ' (หว่าน ' + e.cast + ' วิ + พัก) → ' + (rounds >= 10 ? Math.round(rounds) : rounds.toFixed(1)) + ' รอบ/ชม. • 1 ชม. หว่านได้ ≈ ' + kgf(perHour);
-    if (perHour > 0) { const hrs = tankG / perHour; t += ' • ถังที่มี ' + (e.tank || 0).toFixed(1) + ' กก. ' + (perHour > tankG ? 'หมดก่อนครบชั่วโมง (หว่านได้จริง ' + kgf(real) + ')' : 'ใช้ได้ ≈ ' + (hrs >= 100 ? Math.round(hrs) : hrs.toFixed(1)) + ' ชม.'); }
-    el.textContent = t;
+    const kg = flow * e.cast * (3600 / (e.cast + e.rest)) / 1000;
+    el.textContent = '📊 1 ชม. หว่านได้ ' + (kg >= 10 ? kg.toFixed(1) : kg >= 1 ? kg.toFixed(2) : kg.toFixed(3)) + ' กก.';
   }
   function feederInfo(e) {
     const s = feedSz(), flow = feederFlow(e, s);
