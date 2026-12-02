@@ -441,13 +441,15 @@
   $('wxBox').addEventListener('click', (e) => { if (e.target === $('wxBox')) $('wxBox').hidden = true; });
   setInterval(() => { if (!$('wxBox').hidden) wxRender(); }, 2000);
   // ===== กราฟย้อนหลัง 24 ชม. ของค่าน้ำ (บันทึกค่าทุก 15 นาทีเกม เก็บ 2 วัน ไปกับเซฟ) =====
-  const PDEC = { ph: 2, alk: 0, temp: 1, ca: 0, mg: 0, sal: 1, tan: 2, no2: 3, secchi: 0, do: 1 };
+  const PDEC = { alive: 0, ph: 2, alk: 0, temp: 1, ca: 0, mg: 0, sal: 1, tan: 2, no2: 3, secchi: 0, do: 1 };
   const PIDEAL = { ph: [7.5, 8.5], alk: [80, 150], temp: [26, 32], tan: [0, 1], no2: [0, 0.5], secchi: [35, 45], do: [4, 12] };   // ช่วงเหมาะกับกุ้ง (ค่าประมาณ)
   function paramSnapshot(pk) {
     const c = state.cfg; if (!c || !window.Bio) return null; const isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio; if (!w || !b || !wet || c.airT == null) return null;
     const pH = wqPH(w.alk, w.ct, w.sal), vw = Bio.view(b, { T: wTc(c), pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 });
-    return { ph: pH, alk: w.alk * 50000, temp: wTc(c), ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
+    const snap = { ph: pH, alk: w.alk * 50000, temp: wTc(c), ca: w.ca * 40078, mg: w.mg * 24305, sal: w.sal, tan: vw.tan, no2: vw.no2, secchi: vw.secchi, do: vw.do };
+    if (isC && state.pop) snap.alive = state.pop.alive;   // จำนวนกุ้งที่ยังมีชีวิต ทุก 15 นาทีเกม — ไว้ดูว่ากุ้งตายตอนไหน (กดแถว "กุ้งที่ยังมีชีวิต")
+    return snap;
   }
   function histSample(c, hrs) {
     if (!c.hist) c.hist = {};
@@ -459,7 +461,7 @@
   };
   let pcKey = null;
   function drawParamChart(key) {
-    const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key), cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
+    const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key) || { key: 'alive', label: 'กุ้งที่ยังมีชีวิต', unit: 'ตัว' }, cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
     $('pcTitle').textContent = '📈 ' + p.label + (p.unit ? ' (' + p.unit + ')' : '') + ' — ย้อนหลัง 24 ชม. • ' + PONDS[pk].replace(/^[^ ]+ /, '');
     pcAdjSync(key);
     const h = c.hist && c.hist[pk], pts = []; if (h && h.v[key]) for (let i = 0; i < h.t.length; i++) if (h.t[i] >= hrs - 24 && h.v[key][i] != null) pts.push([h.t[i], h.v[key][i]]);
@@ -556,6 +558,7 @@
     $('bioTitle').textContent = '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
     $('bioNote').textContent = 'กุ้งแต่ละตัวมีชีวิตของตัวเอง (' + fmt(pop.n) + ' ตัว) — ' + Shrimp.STRAINS[pop.strain].name + ' • เลี้ยงมา ' + days.toFixed(1) + ' วัน • กินอาหารจริงจากพื้นบ่อ (ไม่แสดงตารางมาตรฐาน — ผู้เลี้ยงต้องรู้เอง)';
     row('กุ้งที่ยังมีชีวิต', fmt(sm.alive) + ' / ' + fmt(st.stocked) + ' ตัว', sm.survival, 'อัตรารอด ' + (sm.survival * 100).toFixed(1) + '% • ตาย ' + fmt(st.dead) + ' ตัว');
+    { const lr = box.lastChild; if (lr) { lr.style.cursor = 'pointer'; lr.title = 'แตะดูกราฟจำนวนกุ้งที่ยังมีชีวิต ย้อนหลัง 24 ชม. (ดูว่าตายตอนไหน)'; lr.addEventListener('click', () => { if (window.openParamChart) window.openParamChart('alive'); }); } }
     row('น้ำหนักเฉลี่ย', sm.mean.toFixed(sm.mean < 1 ? 3 : 2) + ' กรัม', Math.min(1, sm.mean / 40), 'ไซส์ ' + (sm.mean > 0 ? Math.round(1000 / sm.mean).toLocaleString('th-TH') : '–') + ' ตัว/กก. • กระจายตัว (ซีวี) ' + (sm.cv * 100).toFixed(0) + '% (ไซส์แตกยิ่งสูง ยิ่งต่างกันมาก)');
     row('ชีวมวลรวมในบ่อ', sm.biomassKg.toFixed(sm.biomassKg < 100 ? 1 : 0) + ' กก.', Math.min(1, sm.biomassKg / 3000), 'ความหนาแน่นชีวมวล ' + (sm.biomassKg / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(2) + ' กก./ลบ.ม. (กุ้งอยู่ได้ทั้งผิวน้ำ กลางน้ำ พื้นบ่อ)');
     row('ความหิว (ความต้องการกินที่ยังไม่ได้กิน)', Math.round(sm.hungry * 100) + '%', sm.hungry, 'เทียบกับความต้องการกินของกุ้งแต่ละไซส์/สายพันธุ์ (' + Shrimp.STRAINS[pop.strain].name + ') ตอนนี้ต้องการกิน ~' + sm.wantKg.toFixed(1) + ' กก./วัน (' + (sm.wantPct * 100).toFixed(1) + '% ของน้ำหนักตัว) • ตัวที่กระเพาะว่าง ' + Math.round(sm.gutEmpty * 100) + '% • ให้พอดีไม่ให้เหลือ');
