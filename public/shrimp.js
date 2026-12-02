@@ -226,6 +226,7 @@
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
     p.alive = A; p.n = A; return p;
   }
-  const Shrimp = { FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  const fTemp = (T) => Math.exp(-Math.pow((T - 29) / 5.5, 2));   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (29 °C = 100%) — ค่าเดียวกับ fT ในโมเดล
+  const Shrimp = { fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);
