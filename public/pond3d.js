@@ -1177,6 +1177,18 @@
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
       addFx(PondFX.createInletFlow({ mouth: new THREE.Vector3(mx, E.y, mz), surfaceY: has ? yw : floorY(mx, mz), width: 0.5 }), wg);
     }
+    // เติมน้ำจากปุ่มเติม/ถ่าย (เจ้าของสั่ง 2026-12-02: ยังไม่เห็นน้ำเข้าบ่อเลี้ยง): ท่อจากฝั่งบ่อพัก พาดคันมาปากท่อริมขอบบ่อเลี้ยง + น้ำไหลลงที่จุดเดียวกับที่ค่าน้ำไหลเข้าในโมเดล (__p3PortToward)
+    if (!SHOW_FIXED && cfg.pumping && window.PondFX && window.__p3PortToward) {
+      const pt = window.__p3PortToward('reservoir');
+      if (pt) {
+        const nn = Math.hypot(pt.x, pt.z) || 1, ix = -pt.x / nn, iz = -pt.z / nn, mx = pt.x + ix * 0.5, mz = pt.z + iz * 0.5, sy = has ? yw : floorY(pt.x, pt.z), mouthY = sy + 1.5, rs = edgeOf('reservoir', pt.x, pt.z);
+        S.pipeMats = S.pipeMats.filter((q) => q.key !== 'transfer');
+        wg.add(flowPipe(new THREE.Vector3(rs.x, 1.3, rs.z), new THREE.Vector3(mx - ix * 1.2, mouthY + 0.2, mz - iz * 1.2), 0.42, 'transfer'));
+        const mouth2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth2.position.set(mx - ix * 1.0, mouthY + 0.15, mz - iz * 1.0); mouth2.lookAt(mx, mouthY - 0.3, mz); mouth2.rotateX(Math.PI / 2); wg.add(mouth2);
+        addFx(PondFX.createInletFlow({ mouth: new THREE.Vector3(mx, mouthY, mz), surfaceY: sy, width: 1.5 }), wg);
+        { const fr = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.8, 32), new THREE.MeshBasicMaterial({ color: 0xbff3ff, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })); fr.rotation.x = -Math.PI / 2; fr.position.set(pt.x + ix * 0.4, sy + 0.05, pt.z + iz * 0.4); wg.add(fr); }   // วงฟองขาวที่จุดน้ำไหลเข้า (มองเห็นชัดบนมือถือ)
+      }
+    }
     // น้ำทั้งฟาร์ม: บ่อพักน้ำ + บ่อน้ำทิ้ง + คลอง (+ น้ำไหลลงบ่อพักตอนสูบจากคลอง)
     if (cfg.resLevel > 0.02) wg.add(basinWater(F.res, cfg.resLevel));
     if (cfg.wasteLevel > 0.02) wg.add(basinWater(F.waste, cfg.wasteLevel));
