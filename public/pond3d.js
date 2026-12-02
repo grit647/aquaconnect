@@ -112,7 +112,8 @@
   window.__p3PumpPorts = (e) => { if (!S) return null; const g = linkGeom(e); return g && g.ok ? { ps: g.ps || null, pd: g.pd || null } : null; };
   window.__p3PortToward = (key) => {   // จุดริมขอบน้ำบ่อเลี้ยงที่ใกล้แหล่ง key ที่สุด (ใช้กับปุ่มเติม/ถ่ายที่ไม่มีปั๊มวางจริง)
     if (!S) return null; let cx, cz; if (key === 'reservoir' && F.res) { cx = F.res.cx; cz = F.res.cz; } else if (key === 'waste' && F.waste) { cx = F.waste.cx; cz = F.waste.cz; } else if (key === 'canal' && F.canalPts && F.canalPts[0]) { cx = F.canalPts[0].x; cz = F.canalPts[0].z; } else return null;
-    const c = edgeOf('culture', cx, cz); return { x: c.x, z: c.z };
+    // ปลายท่ออยู่ที่ "ขอบบ่อ" (ขอบคัน ที่ระดับน้ำเต็ม) เสมอ ไม่ใช่ที่ขอบน้ำ — บ่อว่างเปล่าขอบน้ำหดเข้ากลางบ่อ ท่อจะยื่นไปกลางบ่อ (เจ้าของสั่ง 2026-12-02: ท่อเติมลงที่ขอบบ่อพอ)
+    const nwR = waterN(-MAXD + Math.max(S.cfg.water || 0, MAXD - 0.2)), n = nrm(cx, cz), k = n > 1e-6 ? nwR / n : 1; return { x: cx * k, z: cz * k };
   };
   window.__p3PlumeOut = (frac) => { const Fs = FS; if (!Fs || !(frac > 0) || !Fs.plumeAny) return; const kk = Math.max(0, 1 - Math.min(0.95, frac)); [Fs.pCa, Fs.pMg, Fs.pAlk, Fs.pCt, Fs.pSal, Fs.pMic].forEach((arr) => { for (let n = 0; n < arr.length; n++) arr[n] *= kk; }); };   // น้ำออกจากบ่อ → ก้อนสารออกตามสัดส่วนปริมาตร (ความเข้มข้นเฉลี่ยคงเดิม)
   const _lampTex = {}; let _gearTex = null;
@@ -1181,7 +1182,7 @@
     if (!SHOW_FIXED && cfg.pumping && window.PondFX && window.__p3PortToward) {
       const pt = window.__p3PortToward('reservoir');
       if (pt) {
-        const nn = Math.hypot(pt.x, pt.z) || 1, ix = -pt.x / nn, iz = -pt.z / nn, mx = pt.x + ix * 0.5, mz = pt.z + iz * 0.5, sy = has ? yw : floorY(pt.x, pt.z), mouthY = sy + 1.5, rs = edgeOf('reservoir', pt.x, pt.z);
+        const nn = Math.hypot(pt.x, pt.z) || 1, ix = -pt.x / nn, iz = -pt.z / nn, mx = pt.x + ix * 0.5, mz = pt.z + iz * 0.5, sy = Math.max(has ? yw : -1e9, floorY(pt.x, pt.z)), mouthY = Math.max(sy + 1.5, 1.0), rs = edgeOf('reservoir', pt.x, pt.z);   // ปากท่อสูงเหนือคันเสมอ (ไม่ลดตามระดับน้ำ ไม่งั้นท่อมุดดิน) น้ำไหลลงตามคันถึงผิวน้ำ
         S.pipeMats = S.pipeMats.filter((q) => q.key !== 'transfer');
         wg.add(flowPipe(new THREE.Vector3(rs.x, 1.3, rs.z), new THREE.Vector3(mx - ix * 1.2, mouthY + 0.2, mz - iz * 1.2), 0.42, 'transfer'));
         const mouth2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.8, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0x6f777d }))); mouth2.position.set(mx - ix * 1.0, mouthY + 0.15, mz - iz * 1.0); mouth2.lookAt(mx, mouthY - 0.3, mz); mouth2.rotateX(Math.PI / 2); wg.add(mouth2);
