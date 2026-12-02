@@ -56,6 +56,11 @@ button.act.danger { color:var(--danger); border-color:var(--danger); }
 .set:last-child { border:none; }
 .set .t { flex:1; min-width:180px; font-size:14px; } .set small { color:var(--muted); display:block; font-size:12px; }
 .set input { width:100px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:15px; }
+#simStrains .habviz { display:flex; gap:14px; align-items:center; padding:10px 4px 14px; border-bottom:1px solid var(--line); }
+.hv-col { position:relative; width:64px; height:150px; border:1px solid var(--line); background:var(--bg); margin-right:46px; flex:none; border-radius:6px; }
+.hv-fill { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(0deg,#2563eb,#3b82f6); border-radius:0 0 5px 5px; transition:height .15s; }
+.hv-col i { position:absolute; left:100%; margin-left:6px; font-style:normal; font-size:11px; color:var(--muted); transform:translateY(50%); white-space:nowrap; } .hv-col i::before { content:''; position:absolute; right:100%; top:50%; width:6px; border-top:1px solid var(--muted); margin-right:2px; }
+.hv-txt { font-size:12px; flex:1; }
 button.choice { display:block; width:100%; text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:12px; color:var(--text); font:inherit; cursor:pointer; }
 button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17px; display:block; } button.choice small { color:var(--muted); font-size:13px; }
 #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--neon); border-radius:999px; padding:9px 18px; font-size:14px; z-index:9; }
@@ -181,6 +186,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const bar = el('div', undefined, 'set'), save = el('button', 'บันทึกสายพันธุ์นี้', 'act'), reset = el('button', 'คืนค่าเริ่มต้นของสายพันธุ์นี้', 'act');
     save.addEventListener('click', async () => { try { const v = {}; simFields.forEach((f) => { v[f.key] = inputs[f.key].value; }); await api('PUT', '/api/admin/sim-strains', { strain: key, values: v }); toast('บันทึก ' + s.name + ' แล้ว'); await loadSimStrains(key); } catch (e) { toast(e.message); } });
     reset.addEventListener('click', async () => { try { await api('PUT', '/api/admin/sim-strains', { strain: key, values: s.def }); toast('คืนค่า ' + s.name + ' แล้ว'); await loadSimStrains(key); } catch (e) { toast(e.message); } });
+    const viz = el('div', undefined, 'habviz'); viz.innerHTML = '<div class="hv-col"><div class="hv-fill" id="hvFill"></div><i style="bottom:100%">100%</i><i style="bottom:75%">75%</i><i style="bottom:50%">50%</i><i style="bottom:25%">25%</i><i style="bottom:10%">10%</i></div><div class="hv-txt muted" id="hvTxt"></div>';
+    const drawHab = () => { const v = Math.max(10, Math.min(100, Number(inputs.hab ? inputs.hab.value : 100) || 100)); $('hvFill').style.height = v + '%'; $('hvTxt').textContent = 'การอาศัยอยู่ของกุ้ง / ลูกบาศก์เมตร: กุ้งสายพันธุ์นี้อยู่ได้ตั้งแต่พื้นบ่อขึ้นมาถึง ' + v + '% ของความลึกน้ำ' + (v >= 100 ? ' (ทั้งคอลัมน์น้ำ)' : ''); };
+    if (inputs.hab) { inputs.hab.addEventListener('input', drawHab); const rowH = inputs.hab.closest('.set'); if (rowH) rowH.after(viz); else box.appendChild(viz); drawHab(); }
     bar.append(save, reset); box.appendChild(bar); drawFeedTbl(s.cfg.feed, s.cfg.growth);
   }
   function drawFeedTbl(feedPct, growPct) {

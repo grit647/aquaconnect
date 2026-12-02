@@ -238,13 +238,14 @@ const STRAIN_FIELDS = {
   feed:   { label: 'ความต้องการกิน (% เทียบตารางกลาง)', min: 10, max: 300, help: '100 = กินเท่าตารางกลาง (std) ยิ่งสูงกินมากขึ้น → ถ้าได้อาหารพอก็โตเร็วขึ้น แต่ใช้ออกซิเจนและปล่อยแอมโมเนียมากขึ้น (คือ "ความหิว" ในแผงกุ้ง)' },
   growth: { label: 'ศักยภาพการโต (% เทียบมาตรฐาน)', min: 10, max: 300, help: '100 = โตตามเส้นอ้างอิงกรมประมงเมื่อน้ำดีอาหารพอ ยิ่งสูงเพดานการโตต่อวันยิ่งสูง (แต่ยังไม่เกินที่กินจริง)' },
   sens:   { label: 'ความไวต่อสภาพแวดล้อม (%)', min: 20, max: 300, help: '100 = ปกติ ยิ่งสูงพลังชีวิตลดเร็วเมื่อออกซิเจนต่ำ/น้ำเสีย/สารเคมี (สายพันธุ์โตเร็วมักบอบบางกว่า)' },
+  hab:    { label: 'พื้นที่อาศัยในน้ำ (% ของความลึก นับจากพื้นขึ้นมา)', min: 10, max: 100, help: '100 = อาศัยได้ทั้งคอลัมน์น้ำ จากพื้นถึงผิวน้ำ (เช่น CP) • 75 / 50 / 25 / 10 = อาศัยได้สูงสุดแค่ระดับนั้นจากพื้น ยิ่งต่ำยิ่งติดพื้น: ขึ้นกินเม็ดลอย/ขึ้นผิวน้ำหนีออกซิเจนต่ำไม่ได้ และอยู่รวมกันแน่นต่อ ลบ.ม. ในชั้นล่าง (กินกันเอง/หนวดขาดมากขึ้น)' },
   molt:   { label: 'ความถี่ลอกคราบ (% เทียบมาตรฐาน)', min: 30, max: 300, help: '100 = ปกติ ยิ่งสูงลอกคราบถี่ขึ้น (ต้องใช้แคลเซียม/แมกนีเซียมต่อรอบมากขึ้น และช่วงตัวนิ่มเสี่ยงบ่อยขึ้น)' },
 };
 async function readStrainCfg() {
   const a = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_cfg'"), b = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_pct'");
   const saved = (a.rows[0] && a.rows[0].value) || {}, oldPct = (b.rows[0] && b.rows[0].value) || {}, out = {};
   const ck = (v, f, cur) => { const n = Number(v); return v != null && Number.isFinite(n) && n >= f.min && n <= f.max ? n : cur; };
-  Object.keys(Shrimp.STRAINS).forEach((k) => { const d = Shrimp.CFG_DEFAULT[k], sc = saved[k] || {}; out[k] = { feed: ck(sc.feed != null ? sc.feed : oldPct[k], STRAIN_FIELDS.feed, d.feed), growth: ck(sc.growth, STRAIN_FIELDS.growth, d.growth), sens: ck(sc.sens, STRAIN_FIELDS.sens, d.sens), molt: ck(sc.molt, STRAIN_FIELDS.molt, d.molt) }; });
+  Object.keys(Shrimp.STRAINS).forEach((k) => { const d = Shrimp.CFG_DEFAULT[k], sc = saved[k] || {}; out[k] = { feed: ck(sc.feed != null ? sc.feed : oldPct[k], STRAIN_FIELDS.feed, d.feed), growth: ck(sc.growth, STRAIN_FIELDS.growth, d.growth), sens: ck(sc.sens, STRAIN_FIELDS.sens, d.sens), molt: ck(sc.molt, STRAIN_FIELDS.molt, d.molt), hab: ck(sc.hab, STRAIN_FIELDS.hab, d.hab) }; });
   return out;
 }
 async function readStrainPct() { const c = await readStrainCfg(), out = {}; Object.keys(c).forEach((k) => { out[k] = c[k].feed; }); return out; }

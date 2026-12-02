@@ -75,6 +75,14 @@ function sim(o) {
   // ----- ความหนาแน่นเป็น ตัว/ลบ.ม. (ปริมาตรชั้นน้ำ): บ่อลึกขึ้น จำนวนตัว/ตร.ม. เท่าเดิม → หนาแน่นต่อลบ.ม. ต่ำลง → กินกันเองน้อยลง -----
   { const eaten = (depth) => sim({ n: 9000, days: 5, w0: 3, feedMul: 1.0, dt: 1800, strain: 'sai', env: { nat: 0.6, depth } }).pop.stats.deadEaten, sh = eaten(0.6), dp = eaten(3.0);
     console.log('   ถูกกินกันเอง 5 วัน (กุ้งจำนวนเท่ากัน): บ่อลึก 0.6 ม. ' + sh + ' ตัว • บ่อลึก 3.0 ม. ' + dp + ' ตัว'); ok(sh > dp && sh >= 3, 'ความหนาแน่นคิดเป็น ตัว/ลบ.ม. — บ่อตื้น (หนาแน่นต่อปริมาตรสูงกว่า) กินกันเองมากกว่าบ่อลึก'); }
+  // ----- พื้นที่อาศัยในน้ำ (hab = % ของความลึกจากพื้นขึ้นมา): 100 = ทั้งคอลัมน์ (CP) • ต่ำกว่า = ติดพื้นกว่า -----
+  { const run = (hab, envx, doV) => { S.setCfg({ sai: { hab } }); const gg = mkGrid(), env = mkEnv(gg, { DO: doV == null ? 6 : doV, env: Object.assign({ nat: 0.6, depth: 1.2, hour: 12 }, envx) }), pop = S.create({ n: 1200, strain: 'sai', w0: 10, seed: 41, grid: gg }); let fed = 0;
+      for (let k = 0; k < 12; k++) { for (let i = 0; i < pop.n; i++) pop.gut[i] = 0.1; if (envx && envx.feedAll) for (let c = 0; c < gg.N; c++) env.feed[c] = 3; const r = S.stepSlice(pop, env, 1800, 0, 1); fed += r.fed; }
+      let my = 0, mx = 0, n = 0; for (let i = 0; i < pop.n; i++) if (pop.ok[i]) { my += pop.y[i] / 1.2; mx = Math.max(mx, pop.y[i] / 1.2); n++; } S.setCfg({ sai: { hab: 100 } }); return { my: my / n, mx, fed }; };
+    ok(S.CFG_DEFAULT.cpf.hab === 100 && S.STRAINS.sai.hab === 100, 'ค่าเริ่มต้นพื้นที่อาศัย = 100% (CP ทั้งคอลัมน์น้ำ)');
+    const h100 = run(100, {}, 2.5), h25 = run(25, {}, 2.5), f100 = run(100, { floatFeed: true, feedAll: true }), f25 = run(25, { floatFeed: true, feedAll: true });
+    console.log('   พื้นที่อาศัย: DO ต่ำ (กุ้งพยายามขึ้นผิวน้ำ) ตำแหน่งสูงสุดที่เจอ ' + h100.mx.toFixed(2) + ' (hab 100%) vs ' + h25.mx.toFixed(2) + ' (hab 25%) • เม็ดลอย กินได้ ' + f100.fed.toFixed(0) + ' vs ' + f25.fed.toFixed(0) + ' ก.');
+    ok(h100.mx > 0.7 && h25.mx <= 0.26, 'พื้นที่อาศัย 25% → กุ้งอยู่ไม่เกิน 25% ของความลึกจากพื้น (ขึ้นผิวน้ำหนีออกซิเจนต่ำไม่ได้) ส่วน 100% ขึ้นผิวน้ำได้'); ok(f100.fed > 20 && f25.fed < f100.fed * 0.05, 'สายพันธุ์ที่อาศัยเฉพาะชั้นล่าง กินเม็ดลอยแทบไม่ได้'); S.setCfg({ sai: { hab: 5000 } }); ok(S.STRAINS.sai.hab === 100, 'ค่าพื้นที่อาศัยนอกช่วง (10–100) ถูกเพิกเฉย'); }
   ok(r.sum.mean > ref * 0.7 && r.sum.mean < ref * 1.25, 'เลี้ยง 60 วันด้วยอาหารพอ: น้ำหนักใกล้เส้นอ้างอิงกรมประมง'); ok(r.sum.survival > 0.85, 'อัตรารอดดีเมื่อน้ำดี (>85%)'); ok(r.sum.cv > 0.1 && r.sum.cv < 0.45, 'ไซส์แตกพอสมควร (ซีวี 10–45%)'); ok(r.pop.stats.fed > 0, 'กุ้งกินอาหารจากเซลล์จริง'); const fcr = r.pop.stats.fed / Math.max(1e-9, r.pop.stats.gain); console.log('   FCR ที่เกิดขึ้นจริง = ' + fcr.toFixed(2)); ok(fcr > 0.7 && fcr < 2.0, 'FCR อาหารเม็ด/น้ำหนักที่เพิ่ม สมเหตุสมผล (0.7–2.0; ต่ำกว่า 1 ได้เพราะมีอาหารธรรมชาติช่วย ตามตารางกรมประมงที่ให้กิน≈โต)'); }
 
 // 3) ให้อาหารไม่พอ → โตช้าลง, ไซส์แตกมากขึ้น
