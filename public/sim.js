@@ -452,6 +452,7 @@
   function drawParamChart(key) {
     const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key), cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
     $('pcTitle').textContent = '📈 ' + p.label + (p.unit ? ' (' + p.unit + ')' : '') + ' — ย้อนหลัง 24 ชม. • ' + PONDS[pk].replace(/^[^ ]+ /, '');
+    pcAdjSync(key);
     const h = c.hist && c.hist[pk], pts = []; if (h && h.v[key]) for (let i = 0; i < h.t.length; i++) if (h.t[i] >= hrs - 24 && h.v[key][i] != null) pts.push([h.t[i], h.v[key][i]]);
     g.clearRect(0, 0, W, H); g.fillStyle = '#0e1a30'; g.fillRect(0, 0, W, H);
     const L = 46, R = 12, T = 12, B = 26, pw = W - L - R, ph = H - T - B;
@@ -469,6 +470,36 @@
     $('pcNow').innerHTML = ''; [['ตอนนี้', last[1].toFixed(dec)], ['ต่ำสุด', mn[1].toFixed(dec) + ' @' + clock(mn[0])], ['สูงสุด', mx[1].toFixed(dec) + ' @' + clock(mx[0])], ['เปลี่ยนใน ' + Math.round(last[0] - pts[0][0]) + ' ชม.', (last[1] - pts[0][1] >= 0 ? '+' : '') + (last[1] - pts[0][1]).toFixed(dec)]].forEach(([a, b]) => { const d = document.createElement('div'); d.innerHTML = a + ' <b></b>'; d.querySelector('b').textContent = b; $('pcNow').appendChild(d); });
     $('pcInfo').textContent = (id ? 'แถบเขียว = ช่วงเหมาะกับกุ้ง (' + id[0] + '–' + id[1] + ') • ' : '') + 'จุดเหลือง = ค่าตอนนี้ • แกนเวลาเป็นนาฬิกาในเกม (บันทึกค่าทุก 15 นาทีเกม)';
   }
+  // ----- ปรับความขุ่นใส (เจ้าของสั่ง 2026-12-02): ใส่ค่าที่ต้องการ → โปรแกรมคำนวณแผน เติมได้เฉพาะ "ทำให้ขุ่นขึ้น" (ค่า ซม. ลดลง); จะทำให้ใสขึ้นผู้เลี้ยงต้องจัดการเอง (ถ่าย/เติมน้ำ ดรอปแพลงก์ตอนด้วยสารเคมี ฯลฯ) -----
+  // สีน้ำเทียม: 1 มก./ล. ของผลิตภัณฑ์ ≈ ลดแสง kd +1.0 /ม. (ค่าประมาณ) สลายครึ่งชีวิต ~14 วัน • แพลงก์ตอน: ต้องการ ΔPt = Δkd/0.7 มก.C/ล. ใช้ N 0.176 + P 0.0244 มก./มก.C (สัดส่วนเรดฟีลด์) ส่วนที่ขาดชดเชยด้วยยูเรีย (N 46%) + ซูเปอร์ฟอสเฟตสามเท่า (P 20%)
+  const PC_DYE_KD = 1.0, PC_N = 0.176, PC_P = 0.0244;
+  function pcCtx() {
+    const c = state.cfg, pk = state.pond; if (!c || !window.Bio || c.airT == null || (pk !== 'culture' && pk !== 'reservoir')) return null;
+    const isC = pk === 'culture', w = isC ? (c.wq && wqBulk()) : c.rwq, b = isC ? c.bio : c.rbio, depth = isC ? state.water : c.reservoir.level, V = isC ? c.rai * 1600 * state.water : aRes() * c.reservoir.level;
+    if (!w || !b || !(depth > 0.05)) return null; const vw = Bio.view(b, { T: Bio.waterTemp(c.airT), pH: wqPH(w.alk, w.ct, w.sal), sal: w.sal, depth });
+    return { pk, b, V: Math.max(1, V), vw, isC };
+  }
+  function pcPlan() {
+    const x = pcCtx(); if (!x) return { msg: 'บ่อนี้ยังไม่มีน้ำ — เติมน้ำก่อนครับ', ok: false };
+    const tgt = Number($('pcTarget').value), cur = x.vw.secchiRaw, kd = x.vw.kd; if (!(tgt >= 10)) return { msg: 'ใส่ความขุ่นใสที่ต้องการ (ซม.) อย่างน้อย 10', ok: false };
+    if (tgt >= cur - 0.5) return { msg: 'เป้า ' + tgt + ' ซม. ไม่ต่ำกว่าตอนนี้ (' + Math.round(cur) + ' ซม.) — เครื่องมือนี้ทำให้ขุ่นขึ้นเท่านั้น ถ้าอยากให้ใสขึ้นต้องจัดการเอง เช่น ถ่ายน้ำ/เติมน้ำใหม่ หรือดรอปแพลงก์ตอนด้วยสารเคมี', ok: false };
+    const dKd = 170 / tgt - kd, V = x.V, fm = (n) => n.toLocaleString('th-TH', { maximumFractionDigits: n < 10 ? 1 : 0 });
+    if ($('pcMode').value === 'dye') { const g = dKd / PC_DYE_KD * V; return { ok: true, mode: 'dye', dKd, g, msg: 'ต้องเติมสีน้ำเทียมประมาณ ' + fm(g / 1000) + ' กก. (น้ำ ~' + fm(V) + ' ลบ.ม.) • ได้ผลทันที แต่ไม่มีแพลงก์ตอนเพิ่ม และแสงใต้น้ำลดลง → แพลงก์ตอน/ออกซิเจนจากการสังเคราะห์แสงลดลง • สีสลายเองครึ่งหนึ่งใน ~14 วัน ความใสจึงค่อยๆ กลับมา • ถ่ายน้ำทำให้เจือจาง' }; }
+    const dPt = dKd / 0.7, needN = dPt * PC_N, needP = dPt * PC_P, haveN = x.b.tan + x.b.no2 + x.b.no3 + (x.b.urea || 0), haveP = x.b.po4, shN = Math.max(0, needN - haveN), shP = Math.max(0, needP - haveP), gUrea = shN * V / 0.46, gPg = shP * V, gTsp = gPg / 0.20;
+    return { ok: true, mode: 'phy', dPt, shN, shP, gUrea, gP: gPg, msg: 'ต้องเพิ่มแพลงก์ตอน ≈ ' + dPt.toFixed(1) + ' มก.C/ล. ใช้ N ' + needN.toFixed(2) + ' + P ' + needP.toFixed(2) + ' มก./ล. • ในน้ำมี N ' + haveN.toFixed(2) + ' P ' + haveP.toFixed(3) + ' → ' + (shN > 0 || shP > 0 ? 'ใส่ยูเรีย ' + fm(gUrea / 1000) + ' กก. + ซูเปอร์ฟอสเฟตสามเท่า ' + fm(gTsp / 1000) + ' กก.' : 'ธาตุอาหารพอแล้ว ใส่ปุ๋ยไม่ช่วยเพิ่ม') + ' • แพลงก์ตอนจะค่อยบานใน ~5–10 วันตามแสง/อุณหภูมิ/pH (ไม่ทันที) • ยูเรียเพิ่มแอมโมเนีย • แพลงก์ตอนมากทำให้ DO กลางวัน-กลางคืนแกว่ง และ pH กลางวันสูงขึ้น' };
+  }
+  function pcAdjSync(key) {
+    const x = key === 'secchi' ? pcCtx() : null, box = $('pcAdj'); box.hidden = !(key === 'secchi' && (state.pond === 'culture' || state.pond === 'reservoir')); if (box.hidden) return;
+    if (!$('pcTarget').dataset.pk || $('pcTarget').dataset.pk !== state.pond) { $('pcTarget').dataset.pk = state.pond; $('pcTarget').value = x ? Math.max(10, Math.min(45, Math.round(x.vw.secchiRaw * 0.5))) : 40; }
+    $('pcPlan').textContent = pcPlan().msg; $('pcApply').disabled = !pcPlan().ok;
+  }
+  $('pcTarget').addEventListener('input', () => pcAdjSync('secchi')); $('pcMode').addEventListener('change', () => pcAdjSync('secchi'));
+  $('pcApply').addEventListener('click', () => {
+    const pl = pcPlan(), x = pcCtx(); if (!pl.ok || !x) { toast(pl.msg); return; } const b = x.b, f = 1000 / x.V;
+    if (pl.mode === 'dye') b.dye = (b.dye || 0) + pl.dKd;
+    else { if (pl.gUrea > 0) b.urea = (b.urea || 0) + pl.gUrea * 0.46 * f; if (pl.gP > 0) b.po4 += pl.gP * f; }
+    toast(pl.mode === 'dye' ? '🎨 เติมสีน้ำเทียมแล้ว' : '🌱 ใส่ปุ๋ยเร่งแพลงก์ตอนแล้ว — รอให้บาน'); refreshSim(); drawParamChart('secchi');
+  });
   $('pcClose').addEventListener('click', () => { $('pcBox').hidden = true; pcKey = null; });
   $('pcBox').addEventListener('click', (e) => { if (e.target === $('pcBox')) { $('pcBox').hidden = true; pcKey = null; } });
   setInterval(() => { if (pcKey && !$('pcBox').hidden) drawParamChart(pcKey); }, 2000);

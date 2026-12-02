@@ -52,7 +52,7 @@
   // ตั้งน้ำให้มีความขุ่นใสเริ่มต้น = cm ซม. (ใช้สูตรเดียวกับ view: secchi = 170/(0.8+0.7·Pt+0.3·det+0.04·turb)) โดยเลือกปริมาณแพลงก์ตอนรวม Pt ให้พอดี
   // สัดส่วนชนิด (สีน้ำ): ไดอะตอมเด่น + สาหร่ายเขียว → น้ำสีเขียวอมน้ำตาลอ่อน (เหมาะบ่อพัก) ไซยาโนเล็กน้อย
   function setSecchi(s, cm, mixr) {
-    mixr = mixr || { dia: 0.5, grn: 0.38, cya: 0.08, din: 0.04 }; s.det = 0.8; s.turb = 15;
+    mixr = mixr || { dia: 0.5, grn: 0.38, cya: 0.08, din: 0.04 }; s.det = 0.8; s.turb = 15; s.dye = 0;
     const Pt = Math.max(0.05, (170 / cm - 0.8 - 0.3 * s.det - 0.04 * s.turb) / 0.7); s.phy = { dia: Pt * mixr.dia, grn: Pt * mixr.grn, cya: Pt * mixr.cya, din: Pt * mixr.din }; return s;
   }
   // ---------- ตะกอนแมกนีเซียมไฮดรอกไซด์ (brucite): Mg(OH)₂ ตกตะกอนเมื่อ pH สูงมาก (เช่นใส่ปูนไฮเดรตเกิน) ----------
@@ -108,8 +108,8 @@
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
   // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
   function mix(dst, src, Vd, dv, area) {
-    if (!(dv > 0)) return; if (!dst.chem) dst.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; ['urea', 'sug', 'cit'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
-    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
+    if (!(dv > 0)) return; if (!dst.chem) dst.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; ['urea', 'sug', 'cit', 'dye'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
+    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit', 'dye'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
     for (const id in CHEMX) dst.chem[id] = L(dst.chem[id] || 0, (src.chem && src.chem[id]) || 0);
     Object.keys(dst.phy).forEach((k) => { dst.phy[k] = L(dst.phy[k], src.phy[k]); }); Object.keys(dst.zoo).forEach((k) => { dst.zoo[k] = L(dst.zoo[k], src.zoo[k]); });
     if (area > 0) { const dl = dv * 1000; ['poly', 'mol'].forEach((k) => { dst.ben[k] += src.larv[k] * dl * 0.3 / area; }); }
@@ -132,7 +132,7 @@
       const T = c.T, pH = c.pH, sat = DOsat(T, sal), fT2 = q10(T, 28, 2);
       let Pt = 0; for (const k in s.phy) Pt += s.phy[k];
       // แสงเฉลี่ยในคอลัมน์น้ำ (กฎเบียร์–แลมเบิร์ต): kd = พื้นฐาน + แพลงก์ตอน + ซากอินทรีย์ + ตะกอนดินขุ่น
-      const kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb, Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
+      const kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb + (s.dye || 0), Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
       const din = s.tan + s.no2 + s.no3, fNraw = din / (0.06 + din), fP = s.po4 / (0.01 + s.po4);
       let respL = 0, photoL = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0;   // dAlk = มิลลิอีควิวาเลนต์/ล./ชม.
       // ----- แพลงก์ตอนสัตว์: อัตรากินต่อหน่วยอาหาร (แพลงก์ตอนพืช + แบคทีเรียฟล็อก + ซากอินทรีย์) -----
@@ -197,6 +197,7 @@
       // ----- ซากอินทรีย์ตกตะกอนลงก้นบ่อ + สารเคมี/ปูนช็อกจำ 3 วัน + ตะกอนดินขุ่นตกตะกอน -----
       const ks = 0.012; dDet -= s.det * ks; dBot += s.det * ks * z + botIn - benFeed * 0.5;
       s.chemMem = Math.min(1, Math.max(0, s.chemMem - h / 72) + ((c.chemShock || pH > 10) ? 1 : 0) * Math.min(1, h)); s.turb *= Math.exp(-h / 72);
+      if (s.dye > 0) s.dye *= Math.exp(-h * 0.693 / (14 * 24));   // สีน้ำเทียมสลายด้วยแสง/จุลินทรีย์ ครึ่งชีวิต ~14 วัน (ค่าประมาณ) — ใสขึ้นเองช้าๆ; ถ่ายน้ำเจือจางผ่าน mix()
       s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
       // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
       // การรับออกซิเจนผิวน้ำเพิ่มตามลม (Cole & Buchak: kL = 0.728·√U − 0.317·U + 0.0372·U² ม./วัน, U = ม./วิ) ไม่ต่ำกว่าฐาน 0.72 ม./วัน (0.03 ม./ชม.) เดิม — ลมแรง (>5 ม./วิ) เติมออกซิเจนได้มากขึ้นชัดเจน
@@ -223,7 +224,8 @@
     const out = { chem: s.chem ? { cl: s.chem.cl || 0, mn: s.chem.mn || 0, io: s.chem.io || 0, bk: s.chem.bk || 0, hp: s.chem.hp || 0 } : { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, tox: chemTox(s), do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
     let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
     for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
-    out.secchiRaw = 1.7 / (0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb) * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
+    out.dye = s.dye || 0; out.kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb + out.dye;
+    out.secchiRaw = 1.7 / out.kd * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
     const dep = c && c.depth > 0 ? c.depth * 100 : 1e9; out.secchi = Math.min(out.secchiRaw, dep); out.secchiBottom = out.secchiRaw >= dep;   // เห็นแผ่นวัดได้ไม่เกินความลึกน้ำ: ถ้าใสกว่านั้น = มองเห็นถึงก้นบ่อ
     const T = c && c.T != null ? c.T : 28, pH = c && c.pH != null ? c.pH : 8; out.nh3 = s.tan * nh3Frac(pH, T); out.sat = DOsat(T, c && c.sal || 0); out.Pt = Pt;
     return out;
