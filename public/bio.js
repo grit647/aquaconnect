@@ -104,12 +104,13 @@
     }
   }
   // ดัชนีความเป็นพิษต่อกุ้ง = Σ ความเข้มข้น ÷ LC50-96h (1.0 = กุ้งเริ่มตายราวครึ่งใน ~4 วัน)
-  function chemTox(s) { let t = 0; if (s.chem) for (const id in CHEMX) t += (s.chem[id] || 0) / CHEMX[id].lc; return t; }
+  const CR_LC = 20;   // มก./ล. โครเมียม(VI) ที่กุ้งเริ่มตายราวครึ่งใน ~4 วัน — ค่าประมาณของ Claude (ยังไม่มีข้อมูลจริงของกุ้งขาวที่ใช้ยืนยัน) ใช้กับโลหะหนักจากปูนซีเมนต์
+  function chemTox(s) { let t = (s.cr || 0) / CR_LC; if (s.chem) for (const id in CHEMX) t += (s.chem[id] || 0) / CHEMX[id].lc; return t; }
   function clone(s) { return JSON.parse(JSON.stringify(s)); }
   // ผสมน้ำ: เติม dv ลบ.ม. จากแหล่ง src เข้าบ่อปลายทางที่มีปริมาตรเดิม Vd ลบ.ม. (ความเข้มข้นเฉลี่ยตามปริมาตร) + ตัวอ่อนหอย/หนอนทะเลตกลงก้นบ่อ
   function mix(dst, src, Vd, dv, area) {
-    if (!(dv > 0)) return; if (!dst.chem) dst.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; ['urea', 'sug', 'cit', 'dye'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
-    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit', 'dye'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
+    if (!(dv > 0)) return; if (!dst.chem) dst.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; ['urea', 'sug', 'cit', 'dye', 'cr'].forEach((k) => { if (!(dst[k] >= 0)) dst[k] = 0; if (!(src[k] >= 0)) src[k] = 0; }); const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv), L = (a, b) => a + (b - a) * w;
+    ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'turb', 'bw', 'aob', 'nob', 'vib', 'ems', 'urea', 'sug', 'cit', 'dye', 'cr'].forEach((k) => { dst[k] = L(dst[k], src[k]); });
     for (const id in CHEMX) dst.chem[id] = L(dst.chem[id] || 0, (src.chem && src.chem[id]) || 0);
     Object.keys(dst.phy).forEach((k) => { dst.phy[k] = L(dst.phy[k], src.phy[k]); }); Object.keys(dst.zoo).forEach((k) => { dst.zoo[k] = L(dst.zoo[k], src.zoo[k]); });
     if (area > 0) { const dl = dv * 1000; ['poly', 'mol'].forEach((k) => { dst.ben[k] += src.larv[k] * dl * 0.3 / area; }); }
@@ -197,6 +198,7 @@
       // ----- ซากอินทรีย์ตกตะกอนลงก้นบ่อ + สารเคมี/ปูนช็อกจำ 3 วัน + ตะกอนดินขุ่นตกตะกอน -----
       const ks = 0.012; dDet -= s.det * ks; dBot += s.det * ks * z + botIn - benFeed * 0.5;
       s.chemMem = Math.min(1, Math.max(0, s.chemMem - h / 72) + ((c.chemShock || pH > 10) ? 1 : 0) * Math.min(1, h)); s.turb *= Math.exp(-h / 72);
+      if (s.cr > 0) s.cr *= Math.exp(-h * 0.693 / (10 * 24));   // Cr(VI) ถูกรีดิวซ์โดยสารอินทรีย์/เหล็ก + ดูดซับตะกอน ครึ่งชีวิต ~10 วัน (ค่าประมาณ)
       if (s.dye > 0) s.dye *= Math.exp(-h * 0.693 / (14 * 24));   // สีน้ำเทียมสลายด้วยแสง/จุลินทรีย์ ครึ่งชีวิต ~14 วัน (ค่าประมาณ) — ใสขึ้นเองช้าๆ; ถ่ายน้ำเจือจางผ่าน mix()
       s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
       // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
@@ -224,7 +226,7 @@
     const out = { chem: s.chem ? { cl: s.chem.cl || 0, mn: s.chem.mn || 0, io: s.chem.io || 0, bk: s.chem.bk || 0, hp: s.chem.hp || 0 } : { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, tox: chemTox(s), do: s.do, tan: s.tan, no2: s.no2, no3: s.no3, po4: s.po4, det: s.det, phy: {}, zoo: {}, ben: s.ben, urea: s.urea, sug: s.sug, cit: s.cit, bw: s.bw, vib: s.vib, ems: s.ems, aob: s.aob, nob: s.nob, botOrg: s.bot.org };
     let Pt = 0; for (const k in PHY) { out.phy[k] = s.phy[k] * 1e6 / PHY[k].pgC; Pt += s.phy[k]; }   // เซลล์/มล.
     for (const k in ZOO) out.zoo[k] = s.zoo[k] / 0.002 / 1000 * 1000 / 1;   // ตัว/ล. (โคพีพอด/โรติเฟอร์ ≈ 2 µg C ต่อตัว → มก.C/ล. ÷ 0.002)
-    out.dye = s.dye || 0; out.kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb + out.dye;
+    out.dye = s.dye || 0; out.cr = s.cr || 0; out.kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb + out.dye;
     out.secchiRaw = 1.7 / out.kd * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
     const dep = c && c.depth > 0 ? c.depth * 100 : 1e9; out.secchi = Math.min(out.secchiRaw, dep); out.secchiBottom = out.secchiRaw >= dep;   // เห็นแผ่นวัดได้ไม่เกินความลึกน้ำ: ถ้าใสกว่านั้น = มองเห็นถึงก้นบ่อ
     const T = c && c.T != null ? c.T : 28, pH = c && c.pH != null ? c.pH : 8; out.nh3 = s.tan * nh3Frac(pH, T); out.sat = DOsat(T, c && c.sal || 0); out.Pt = Pt;
