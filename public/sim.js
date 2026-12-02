@@ -893,10 +893,22 @@
   $('pkAmt').addEventListener('input', () => { $('pkAmtV').textContent = $('pkAmt').value; });
   $('pkChem').addEventListener('change', () => { fillChemUI(); });
   $('pkChemAmt').addEventListener('input', () => { fillChemUI(); });
-  $('pkChemAdd').addEventListener('click', () => {
-    const t = state.cfg.ptank, id = $('pkChem').value, X = Bio.CHEMX[id], g = Number($('pkChemAmt').value); t.chem[id] = (t.chem[id] || 0) + g * X.act * 1000;   // มก.สารออกฤทธิ์
+  function doChemAdd(id, g) {
+    const t = state.cfg.ptank, X = Bio.CHEMX[id]; t.chem[id] = (t.chem[id] || 0) + g * X.act * 1000;   // มก.สารออกฤทธิ์
     log('ใส่ ' + X.name + ' ' + g.toLocaleString('th-TH') + ' กรัม ลงถังหมัก (สารออกฤทธิ์ ' + Math.round(g * X.act) + ' ก.)'); if (t.prod && t.ncfu > 0) toast('⚠️ ในถังมีหัวเชื้อ — สารเคมีจะฆ่าเชื้อที่เลี้ยงไว้'); fillChemUI(); fillPTankUI();
+  }
+  // ป๊อปอัปกลางจอยืนยันก่อนใส่สารเคมี (เจ้าของสั่ง 2026-12-02 กันกดพลาด) — แสดงข้อเท็จจริงกลางๆ ไม่ห้าม ผู้เลี้ยงตัดสินใจเอง
+  $('pkChemAdd').addEventListener('click', () => {
+    const t = state.cfg.ptank, id = $('pkChem').value, X = Bio.CHEMX[id], u = CHEM_USE[id], g = Number($('pkChemAmt').value), V = chemPondM3(), dose = g * X.act / V, inTank = (t.chem[id] || 0) / 1000 / V, tot = dose + inTank, fd = (n) => n.toFixed(n < 1 ? 2 : 1), L = [];
+    L.push(['สาร', X.name]); L.push(['ปริมาณที่ใส่', g.toLocaleString('th-TH') + ' ก. (' + (g / 1000).toFixed(g >= 1000 ? 1 : 2) + ' กก.) • สารออกฤทธิ์ ' + Math.round(g * X.act).toLocaleString('th-TH') + ' ก.']);
+    L.push(['ถ้าปล่อยลงบ่อเลี้ยงหมด', '≈ ' + fd(dose) + ' มก./ล. (น้ำบ่อ ~' + Math.round(V).toLocaleString('th-TH') + ' ลบ.ม.)' + (inTank > 0 ? ' • รวมที่มีในถังอยู่แล้ว ≈ ' + fd(tot) + ' มก./ล.' : '')]);
+    L.push(['ช่วงที่ใช้ทั่วไป', u.dose + ' • กุ้งเริ่มตายที่ ~' + X.lc + ' มก./ล. (LC50 โมเดล) • ปริมาณนี้ ≈ ' + Math.round(tot / X.lc * 10) / 10 + ' เท่าของระดับนั้น']);
+    L.push(['วาล์วปล่อยลงบ่อ', t.valve ? '🟢 เปิดอยู่ — สารจะไหลลงบ่อเลี้ยงทันทีที่ผสม' : '⚪ ปิดอยู่ — สารค้างในถังจนกว่าจะเปิดวาล์ว']);
+    if (t.prod && t.ncfu > 0) L.push(['ในถังมีหัวเชื้อ', 'สารเคมีจะฆ่าเชื้อที่เลี้ยงไว้']);
+    const box = $('ccLines'); box.textContent = ''; L.forEach(([k, v]) => { const d = document.createElement('div'); d.className = 'cc-l'; const b = document.createElement('b'); b.textContent = k + ': '; d.append(b, document.createTextNode(v)); box.appendChild(d); });
+    $('chemCfBox').hidden = false; $('ccYes').onclick = () => { $('chemCfBox').hidden = true; doChemAdd(id, g); };
   });
+  $('ccNo').addEventListener('click', () => { $('chemCfBox').hidden = true; }); $('chemCfBox').addEventListener('click', (e) => { if (e.target === $('chemCfBox')) $('chemCfBox').hidden = true; });
   $('pkSug').addEventListener('input', () => { $('pkSugV').textContent = $('pkSug').value; });
   $('pkRate').addEventListener('input', () => { state.cfg.ptank.rate = Number($('pkRate').value); $('pkRateV').textContent = $('pkRate').value; });
   $('pkAdd').addEventListener('click', () => {

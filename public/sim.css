@@ -456,3 +456,9 @@ body {
 #pcAdj .btn { min-height: 52px; font-size: 1.1em; padding: 10px 18px; width: 100%; }
 
 #playBanner .pb-pill.temp { margin-left: 6px; border-color: var(--neon); color: var(--neon); }
+
+/* ป๊อปอัปยืนยันใส่สารเคมี */
+#chemCfBox .cc-lines { margin: 8px 0 12px; font-size: 1.05em; line-height: 1.55; }
+#chemCfBox .cc-l { padding: 6px 0; border-bottom: 1px dashed var(--line); }
+#chemCfBox .cc-l b { color: var(--neon); }
+#chemCfBox .row .btn { flex: 1; min-height: 52px; font-size: 1.05em; }
