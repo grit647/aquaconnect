@@ -302,7 +302,7 @@
       const room = Math.max(0, (pondTarget(k) - pondLevel(k)) * ar);
       if (vol >= room) { vol = room; why = 'ถึงระดับเป้าหมายแล้ว'; }
       if (k === 'culture') { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (vol >= avail) { vol = avail; why = 'น้ำในบ่อพักเหลือน้อย (ต่ำกว่า ' + SRC_MIN + ' ม.) สูบต่อไม่ได้'; } }
-      setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes(); bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol);
+      setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes(); bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol, k === 'culture' && window.__p3PortToward ? window.__p3PortToward('reservoir') : null);
       const sec = vol / qs; if (eq.lph) state.cost.fuelL += eq.lph * sec / 3600; else state.cost.kwh += eq.kw * sec / 3600;
       p.vol += vol; p.sec += sec; if (why) stopPump(k, why);
     });
@@ -395,11 +395,18 @@
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
   // % เทียบ feed ของสายพันธุ์ (std × %) ตั้งจากหลังบ้านแอดมิน — ดึงตอนเปิดเกม ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นในโค้ด
   if (window.Shrimp) fetch('/api/sim/strain-pct').then((r) => r.json()).then((j) => { if (j && j.cfg) Shrimp.setCfg(j.cfg); else if (j && j.pct) Shrimp.setPct(j.pct); }).catch(() => {});
-  function bioFlow(sk, dk, vol) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
+  function bioFlow(sk, dk, vol, port) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
     const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
     const dB = dk === 'culture' ? c.bio : c.rbio, dW = dk === 'culture' ? c.wq : c.rwq, area = dk === 'culture' ? c.rai * 1600 : aRes(), lvl = dk === 'culture' ? state.water : c.reservoir.level, Vd = Math.max(0, lvl * area - vol);
-    Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0); mixWq(dW, sW, Vd, vol);
+    Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0);   // ชีวภาพ (DO สารอาหาร แพลงก์ตอน) ผสมทั้งบ่อ — โมเดลชีวภาพยังเป็นบ่อเดียวผสมเท่ากัน
+    // ไอออนละลาย (Ca Mg ด่าง คาร์บอน ความเค็ม) ที่ต่างกันระหว่างน้ำเข้ากับน้ำในบ่อ: เข้าที่ปลายท่อเป็นก้อนน้ำ แล้วกระจายตามกระแส/การแพร่ (เจ้าของสั่ง 2026-12-02 — กฎ 3 ข้อ: สมจริง/ตามเวลาเกม/ไม่มีราคาเครื่องนอกจากค่าไฟ-น้ำมันที่คิดอยู่แล้ว)
+    // ค่าเฉลี่ยทั้งบ่อ = (ค่าเดิม×ปริมาตรเดิม + ก้อนน้ำเข้า) ÷ ปริมาตรใหม่ จึงลดค่าฐานเป็น Vd/(Vd+vol) แล้วใส่ก้อนน้ำเข้าเต็มจำนวน
+    if (dk === 'culture' && port && Vd > 1e-6 && window.__p3Inject) {
+      const dvL = vol * 1000, am = { ca: dvL * (sW.ca || 0), mg: dvL * (sW.mg || 0), alk: dvL * (sW.alk || 0), ct: dvL * (sW.ct || 0), tds: dvL * (sW.sal || 0) };
+      if (window.__p3Inject('chem', port.x, port.z, am)) { const sc = Vd / (Vd + vol); ['ca', 'mg', 'alk', 'ct', 'sal'].forEach((q) => { if (dW[q] != null) dW[q] *= sc; }); if (sW.k != null) { if (dW.k == null) dW.k = sW.k; dW.k += (sW.k - dW.k) * (vol / (Vd + vol)); } return; }
+    }
+    mixWq(dW, sW, Vd, vol);
   }
   function co2Relax(w, dt, T) {   // ดูดซับ/คายก๊าซ CO₂ กับอากาศ τ ≈ 2 วัน (ใช้กับบ่อพัก)
     const k = wqK(w.sal), H = Math.pow(10, -wqPH(w.alk, w.ct, w.sal)), Cteq = 0.030 * 420e-6 * (1 + k.K1 / H + k.K1 * k.K2 / (H * H)); w.ct += (Cteq - w.ct) * (1 - Math.exp(-dt / (2 * 86400)));
@@ -1151,7 +1158,12 @@
       if (!s0.inf) { const av = Math.max(0, (s0.get() - s0.min) * s0.area); if (vol >= av) { vol = av; why = 'น้ำต้นทางเหลือน้อยจนสูบต่อไม่ได้'; } }
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
       if (!s0.inf) { const lv0 = s0.get(); s0.set(lv0 - vol / s0.area); if ((e.src || k.fixedSrc) === 'culture' && vol > 0 && window.__p3FeedOutflow) { const lost = window.__p3FeedOutflow(vol / Math.max(1, s0.area * Math.max(0.1, lv0))); if (k === EQ_KINDS.subpump && window.__p3DrainSuck) { const frv = vol / Math.max(1, s0.area * Math.max(0.1, lv0)), lost2 = window.__p3DrainSuck(frv); if (lost2 > 20) { c.feedLostKg = (c.feedLostKg || 0) + lost2 / 1000; if (state.simSec - (c._drainLog || -1e9) > 600) { c._drainLog = state.simSec; log('ท่อระบายกลางบ่อดูดเม็ดอาหารที่นอนบนพื้นออก ~' + Math.round(lost2) + ' ก. (รวม ' + c.feedLostKg.toFixed(1) + ' กก.)'); } } }
-      if (lost > 0) { c.feedLostKg = (c.feedLostKg || 0) + lost / 1000; if (lost > 50 && state.simSec - (c._lostLog || -1e9) > 600) { c._lostLog = state.simSec; log('เม็ดอาหารลอยหลุดไปกับน้ำที่สูบออก ~' + Math.round(lost) + ' ก. (รวม ' + c.feedLostKg.toFixed(1) + ' กก.)'); } } } }   // เม็ดลอยหลุดไปกับน้ำที่สูบออก if (!d0.inf) d0.set(d0.get() + vol / d0.area); if (!d0.inf) bioFlow(e.src || k.fixedSrc || 'canal', e.dst, vol);
+      if (lost > 0) { c.feedLostKg = (c.feedLostKg || 0) + lost / 1000; if (lost > 50 && state.simSec - (c._lostLog || -1e9) > 600) { c._lostLog = state.simSec; log('เม็ดอาหารลอยหลุดไปกับน้ำที่สูบออก ~' + Math.round(lost) + ' ก. (รวม ' + c.feedLostKg.toFixed(1) + ' กก.)'); } } } }
+      // (แก้บั๊ก 2026-12-02: คอมเมนต์ท้ายบรรทัดเดิมกลืนโค้ดเติมน้ำปลายทาง+ผสมน้ำ ทำให้ปั๊มดูดน้ำต้นทางออกแต่ปลายทางไม่ได้น้ำ)
+      const srcKey = e.src || k.fixedSrc || 'canal';
+      if (srcKey === 'culture' && vol > 0 && window.__p3PlumeOut) window.__p3PlumeOut(vol / Math.max(1, s0.area * (s0.get() + vol / s0.area)));   // น้ำออก → ก้อนสารออกตามสัดส่วน
+      if (!d0.inf) d0.set(d0.get() + vol / d0.area);
+      if (!d0.inf) { const pp = e.dst === 'culture' && window.__p3PumpPorts ? window.__p3PumpPorts(e) : null; bioFlow(srcKey, e.dst, vol, pp && pp.pd ? pp.pd : null); }   // เติมเข้าบ่อเลี้ยง = ไหลเข้าที่ปลายท่อ
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
       if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนรอบตัวเครื่องลดลงเฉพาะที่ (กลางบ่อลดลงเรื่อยๆ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
         const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(0, 0, vol) : null;
