@@ -1138,7 +1138,8 @@
         const fc = document.createElement('canvas'); fc.width = 128; fc.height = 96; { const g2 = fc.getContext('2d'); g2.fillStyle = '#e63946'; g2.fillRect(4, 8, 120, 72); g2.strokeStyle = '#fff'; g2.lineWidth = 5; g2.strokeRect(4, 8, 120, 72); g2.fillStyle = '#fff'; g2.font = 'bold 64px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(String(e.no || '?'), 64, 46); }
         const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), depthTest: false, transparent: true })); fl.scale.set(2.2, 1.65, 1); fl.position.set(e.x + 0.55 + 1.1, yw + 2.45, e.z); fl.renderOrder = 22; wg.add(fl);
       }
-      const hh = v[1] * v[2], pr = Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + hh / 2, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
+      // จุดแตะเลือกอุปกรณ์ให้พอดีตัวเครื่อง (เจ้าของสั่ง 2026-12-02: ยอที่วางในวงเครื่องหว่านต้องแตะโดนยอ ไม่ใช่ไปเปิดตั้งค่าเครื่องหว่าน)
+      const hh = v[1] * v[2], pr = e.type === 'tray' ? 1.7 : e.type === 'feeder' ? 3.2 : Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, e.type === 'feeder' ? gy + 3.0 : e.type === 'tray' ? yw + 0.3 : gy + hh / 2, e.z); pick.userData.eqId = e.id; pick.userData.kind = e.type; wg.add(pick); S.picks.push(pick);
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
       const mk = (a2, b2) => {
@@ -1478,7 +1479,7 @@
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
-    const hit = tapRay.intersectObjects(S.picks, false)[0];
+    const hits = tapRay.intersectObjects(S.picks, false); let hit = hits[0]; const th = hits.find((q) => q.object.userData.kind === 'tray'); if (th) hit = th;   // ยอมีลำดับก่อน (วางอยู่ในวงเครื่องหว่าน/ใกล้เครื่องอื่นได้)
     if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
   }
   const up = (e) => { if (e.type === 'pointerup') tryTap(e); ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; stopWalk(); };

@@ -1031,10 +1031,21 @@
   $('boatGo').addEventListener('click', boatStart);
   setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderBoat(); }, 700);
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
+  // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): หว่านรอบละกี่ กก. • 1 ชม.หว่านได้กี่ กก. — อัตราไหล flow (ก./วิ) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก); ถ้าถังมีอาหารน้อยกว่า หว่านได้จริงไม่เกินที่มี
+  function feederSum(e, flow) {
+    const el = $('efSum'); if (!el) return; if (!(flow > 0) || !(e.cast > 0)) { el.textContent = ''; return; }
+    const kgf = (g) => g >= 1000 ? (g / 1000).toFixed(g >= 10000 ? 1 : 2) + ' กก.' : (g / 1000).toFixed(g >= 100 ? 2 : 3) + ' กก. (≈ ' + Math.round(g) + ' ก.)';
+    const cyc = e.cast + e.rest, rounds = 3600 / cyc, perRound = flow * e.cast, perHour = perRound * rounds, tankG = Math.max(0, e.tank || 0) * 1000, real = Math.min(perHour, tankG);
+    const mins = cyc >= 120 ? (cyc / 60).toFixed(cyc >= 600 ? 0 : 1) + ' นาที' : Math.round(cyc) + ' วินาที';
+    let t = '📊 สรุปที่ตั้งไว้: หว่านรอบละ ' + kgf(perRound) + ' (ไหล ' + flow.toFixed(1) + ' ก./วินาที × ' + e.cast + ' วินาที) • ครบรอบละ ' + mins + ' (หว่าน ' + e.cast + ' วิ + พัก) → ' + (rounds >= 10 ? Math.round(rounds) : rounds.toFixed(1)) + ' รอบ/ชม. • 1 ชม. หว่านได้ ≈ ' + kgf(perHour);
+    if (perHour > 0) { const hrs = tankG / perHour; t += ' • ถังที่มี ' + (e.tank || 0).toFixed(1) + ' กก. ' + (perHour > tankG ? 'หมดก่อนครบชั่วโมง (หว่านได้จริง ' + kgf(real) + ')' : 'ใช้ได้ ≈ ' + (hrs >= 100 ? Math.round(hrs) : hrs.toFixed(1)) + ' ชม.'); }
+    el.textContent = t;
+  }
   function feederInfo(e) {
     const s = feedSz(), flow = feederFlow(e, s);
     $('efHoleV').textContent = e.hole; $('efRadV').textContent = e.rad; $('efDia').textContent = '(กว้าง ' + (e.rad * 2) + ' ม.)'; $('efCastV').textContent = e.cast; $('efTankV').textContent = Math.round(e.tank);
     const useMin = e.restU === 60; $('efRestV').textContent = (useMin ? e.rest / 60 : e.rest) + (useMin ? ' นาที' : ' วินาที');
+    feederSum(e, flow);
     $('efInfo').textContent = flow <= 0 ? '⚠️ รูปล่อย ' + e.hole + ' มม. เล็กเกินไปสำหรับเม็ดเบอร์ ' + s.k + ' — อาหารสะพานติด ไม่ไหล (ต้องเปิดรูอย่างน้อย ~' + Math.ceil(6 * s.d) + ' มม.)' : '';
   }
   function feederUI(e) {
@@ -1055,7 +1066,7 @@
   setInterval(() => {   // แถบอาหารเหลือในถัง อัปเดตสดขณะเปิดการ์ดเครื่องหว่าน
     if ($('eqCard').hidden || !eqSel || !state.cfg || !state.cfg.equip) return; const e = state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'feeder' || e.tank == null) return;
     const fr = Math.min(1, Math.max(0, e.tank / EQ_KINDS.feeder.tank)); $('efTankBar').style.width = (fr * 100) + '%'; $('efTankBar').style.background = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444';
-    if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0);
+    if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0); feederSum(e, feederFlow(e, feedSz()));
   }, 500);
   // ===== ยอ (ถาดเช็คอาหาร): ยกดูจำนวนเม็ดอาหารที่ตกลงยอ =====
   function ensureTrayNos(c) { if (!c || !c.equip) return; let mx = 0; c.equip.forEach((e) => { if (e.type === 'tray' && e.no > mx) mx = e.no; }); c.equip.forEach((e) => { if (e.type === 'tray' && !(e.no > 0)) e.no = ++mx; }); }   // หมายเลขยอ 1–N คงที่ตามลำดับที่วาง
