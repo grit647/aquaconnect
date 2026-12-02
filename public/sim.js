@@ -550,14 +550,14 @@
   function popGrid() { if (window.__p3Tick && !window.__p3ShrimpGrid()) window.__p3Tick(0); return window.__p3ShrimpGrid ? window.__p3ShrimpGrid() : null; }
   function ensurePop() {   // โหลดเกมที่มีกุ้ง: สร้างประชากรกลับจากตัวอย่างที่เซฟไว้เมื่อตารางพื้นบ่อพร้อม
     if (state.pop || !state.popSaved || !window.Shrimp || state.water < 0.05) return !!state.pop; const g = popGrid(); if (!g) return false;
-    state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(8, Math.ceil(state.pop.n / 40000))); state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
+    state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(16, Math.ceil(state.pop.n / 20000))); state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
   }
   function releaseShrimp(strain, n) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
-    const p = Shrimp.create({ n, strain, w0: 0.01, seed: (c.bseed || 1) + 77, grid: g }); p.slices = Math.max(1, Math.min(8, Math.ceil(n / 40000))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * 0.01 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
+    const p = Shrimp.create({ n, strain, w0: 0.01, seed: (c.bseed || 1) + 77, grid: g }); p.slices = Math.max(1, Math.min(16, Math.ceil(n / 20000))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * 0.01 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
     log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   function shrimpTick(dt) {

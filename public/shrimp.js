@@ -40,11 +40,11 @@
   // ---------- ประชากร ----------
   function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function alloc(n) {
-    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), res: new Float32Array(n), y: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n) };
+    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), res: new Float32Array(n), y: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n), fam: new Int32Array(n).fill(-1), famS: new Float32Array(n), rest: new Float32Array(n) };   // fam = ช่องที่หากินคุ้นเคยของตัวเอง (-1 = ยังไม่มี) • famS = ความเคยชิน 0–1 • rest = ความกระวนกระวายหาอาหาร 0–1
   }
   // st: 0 = ระหว่างลอกคราบ (กินปกติ) • 1 = ก่อนลอกคราบ (กินน้อยลง) • 2 = ตัวนิ่ม (ลอกคราบแล้ว เปราะบาง)
   function create(o) {
-    const n = o.n | 0, rng = mulberry32(o.seed || 1), p = alloc(n); p.strain = o.strain || 'other'; p.rs = (o.seed || 1) >>> 0; p.slices = 1; p.lastT = new Float64Array(8); p.cursor = 0; p.t0 = o.t0 || 0;
+    const n = o.n | 0, rng = mulberry32(o.seed || 1), p = alloc(n); p.strain = o.strain || 'other'; p.rs = (o.seed || 1) >>> 0; p.slices = 1; p.lastT = new Float64Array(16); p.cursor = 0; p.t0 = o.t0 || 0;
     p.stats = { fed: 0, dead: 0, deadStarve: 0, deadDO: 0, deadWater: 0, deadMolt: 0, deadEaten: 0, deadDisease: 0, gain: 0, molts: 0, stocked: n };
     for (let i = 0; i < n; i++) {
       const g = o.grid, c = pickCellEdge(g, rng, (o.w0 || 0.01) < 0.5); p.x[i] = g.x0 + (c % g.nx) * g.cs + (rng() - 0.5) * g.cs; p.z[i] = g.z0 + Math.floor(c / g.nx) * g.cs + (rng() - 0.5) * g.cs;
@@ -96,12 +96,24 @@
       if (p.st[i] !== 2 && p.gut[i] < gTh) { cellHx[c] += Math.cos(p.hd[i]); cellHz[c] += Math.sin(p.hd[i]); cellHn[c] += nSlices; const doL = env.doL[c], fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; if (!env.floatFeed || p.y[i] >= 0.6 * D) cellD[c] += want0(i, p.w[i], p.st[i], fDO) * nSlices; }
     }
     { let Ft = 0, Dt = 0; for (let c = 0; c < N; c++) { Ft += env.feed[c]; Dt += cellD[c]; } scar = Dt > 0 ? clamp(1 - Ft / Dt, 0, 1) : 0; }
+    // ความหนาแน่นของผลผลิต (เจ้าของสั่ง 2026-12-02): ผลผลิตต่อไร่ ≥ 300 กก. กุ้งยิ่งมารวมกันกินที่เครื่องหว่านมาก — crowd = (กก./ไร่) ÷ 300 (0.2–1.6) • กุ้งต้องโต ≥ ~2.5 ก. ถึงจะเรียนรู้พฤติกรรมเข้ากินเครื่องหว่าน (learnF) และยิ่งโตยิ่งแย่งกัน จนลอยผิวน้ำรอกิน
+    let bioG = 0, nMask = 0; for (let c = 0; c < N; c++) { bioG += cellW[c]; if (g.mask[c]) nMask++; }
+    const crowd = env.crowd != null ? env.crowd : clamp(bioG / 1000 / Math.max(0.05, nMask * area / 1600) / 300, 0.2, 1.6);
+    const foundSlow = 1 - 0.8 * Math.sqrt(Math.min(1, crowd)), crowdCmp = Math.min(1.6, crowd), rivalK = 0.7 * (0.6 + 0.4 * crowdCmp);
     let digN = 0, roamN = 0;
-    // ความจำแหล่งอาหาร: กุ้งเรียนรู้จุดที่มีอาหารตกซ้ำๆ (เช่นเครื่องหว่านออโต้) แล้วมารอกิน/รวมฝูงที่นั่น — ค่า 0–1 ต่อเซลล์ เพิ่มเมื่อมีอาหารตกที่เซลล์นั้น (กุ้งจำเสียง/กลิ่นเครื่องหว่านได้ ไม่ต้องรอให้เจอตัวเอง) ลดลงช้าๆ (~2 วัน)
-    const spot = p.spot || (p.spot = new Float32Array(N)), edgeD = edgeMap(g);
-    if (slice === 0) { const dec = Math.exp(-dt / (2 * 86400)); let sm = 0; for (let c = 0; c < N; c++) { spot[c] *= dec; if (env.feed[c] > 0.2) spot[c] = Math.min(1, spot[c] + 0.35); if (spot[c] > sm) sm = spot[c]; } p.spotMax = sm; }   // spotMax: ไม่มีจุดอาหารที่จำได้ → ข้ามการค้นหาจุด (ประหยัดเวลา)
-    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    const findSpot = (c) => { if (!(p.spotMax > 0.15)) return null; const cx = c % nx, cz = (c / nx) | 0; let bs = 0.15, ba = null; for (const dr of DIRS) for (let r = 1; r <= 5; r++) { const x2 = cx + dr[0] * r, z2 = cz + dr[1] * r; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) break; const nc = z2 * nx + x2; if (!g.mask[nc]) break; const v = spot[nc] / (1 + 0.15 * r); if (v > bs) { bs = v; ba = Math.atan2(dr[1], dr[0]); } } return ba; };   // ทิศไปหาจุดที่รู้ว่ามีอาหาร (ในรัศมี 5 เซลล์ ~10 ม.)
+    // พฤติกรรมหาอาหาร (เจ้าของสั่ง 2026-12-02): (1) ความเคยชินรายตัว p.fam/p.famS — กินที่ไหนซ้ำๆ จำที่นั่น ไปหาตอนหิว มารอกิน ลืมช้าๆ (τ ~6 วัน) และเร็วขึ้นเมื่อไปแล้วไม่มีอาหาร (2) กลิ่นอาหารลอยไกลขึ้น: scent = อาหารบนพื้นที่กระจายออก (blur 12 รอบ ≈ รัศมี 8–10 ม.) กุ้งหิวไล่กลิ่น (3) ความกระวนกระวาย p.rest — หิวนานและไม่เจออาหาร ยิ่งว่ายเร็ว/ไกล/ล่องหา ได้กินแล้วลดลง
+    // อาหาร "พอให้รู้ว่ามี" ต่อช่อง (กรัม) — เศษอาหารที่ย่อยสลายเหลือน้อยกว่านี้ไม่นับว่าเจออาหาร (เดิมนับทุกค่า > 0 ทั้งที่อาหารสลายแบบเอ็กซ์โพเนนเชียลไม่เคยถึงศูนย์ → กุ้งรอที่เศษอาหารเรื่อยๆ)
+    const FOOD_MIN = 0.02, famDec = Math.exp(-dtd / 6), restDec = Math.exp(-dth * 1.5);
+    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], edgeD = edgeMap(g);
+    const scent = p.scent || (p.scent = new Float32Array(N)), scT = p.scentT || (p.scentT = new Float32Array(N)), scDir = p.scDir || (p.scDir = new Float32Array(N)), scV = p.scV || (p.scV = new Float32Array(N));
+    if (slice === 0) {
+      scent.set(env.feed);
+      for (let ps = 0; ps < 12; ps++) {
+        for (let c = 0; c < N; c++) { if (!g.mask[c]) { scT[c] = 0; continue; } const cx = c % nx, cz = (c / nx) | 0, s0 = scent[c], l = cx > 0 && g.mask[c - 1] ? scent[c - 1] : s0, r = cx < nx - 1 && g.mask[c + 1] ? scent[c + 1] : s0, u = cz > 0 && g.mask[c - nx] ? scent[c - nx] : s0, d = cz < g.nz - 1 && g.mask[c + nx] ? scent[c + nx] : s0; scT[c] = 0.28 * s0 + 0.18 * (l + r + u + d); }
+        scent.set(scT);
+      }
+      for (let c = 0; c < N; c++) { scDir[c] = 99; scV[c] = 0; if (!g.mask[c]) continue; const cx = c % nx, cz = (c / nx) | 0; let sv = scent[c] * 1.15 + 0.01; for (const dr of DIRS) { const x2 = cx + dr[0], z2 = cz + dr[1]; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) continue; const nc = z2 * nx + x2; if (g.mask[nc] && scent[nc] > sv) { sv = scent[nc]; scDir[c] = Math.atan2(dr[1], dr[0]); scV[c] = sv; } } }   // ทิศไล่กลิ่นของแต่ละช่อง คำนวณครั้งเดียวต่อรอบ (ไม่คำนวณรายตัว)
+    }
     const edgePull = (c, hd0) => { if (edgeD[c] <= 1) return hd0; const cx = c % nx, cz = (c / nx) | 0; let best = c, bd = edgeD[c]; for (const nc of [cx > 0 ? c - 1 : -1, cx < nx - 1 ? c + 1 : -1, cz > 0 ? c - nx : -1, cz < g.nz - 1 ? c + nx : -1]) if (nc >= 0 && g.mask[nc] && edgeD[nc] < bd) { bd = edgeD[nc]; best = nc; } return best === c ? hd0 : Math.atan2(((best / nx) | 0) - cz, (best % nx) - cx); };   // หันเข้าหาขอบบ่อ (กุ้งเล็ก)
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
     const S0 = STRAINS[p.strain] || STRAINS.other, spG = S0.gro / 100, spSens = S0.sen / 100, spMolt = 100 / S0.mol, Dm = Math.max(0.05, D * S0.hab / 100);   // Dm = เพดานความสูงที่สายพันธุ์นี้อาศัยได้ (ม.) — สายพันธุ์ที่อยู่พื้นขึ้นกินเม็ดลอย/ขึ้นผิวน้ำไม่ได้ และอัดแน่นต่อ ลบ.ม. ในชั้นล่าง   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
@@ -109,35 +121,42 @@
       if (!p.ok[i]) continue; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
       let stress = 0, stressB = 0;
+      let fam = p.fam[i], famS = p.famS[i], rest = p.rest[i]; famS *= famDec; if (famS < 0.02) { fam = -1; famS = 0; }
+      const learnF = clamp((w - 2.2) / 0.3, 0, 1);   // เรียนรู้พฤติกรรมเข้ากินเครื่องหว่านได้เมื่อกุ้งโต ≥ ~2.5 ก.
+      const ccx = c % nx, ccz = (c / nx) | 0, cdF = fam >= 0 ? Math.max(Math.abs(ccx - fam % nx), Math.abs(ccz - ((fam / nx) | 0))) : 99, famNear = cdF <= 1;
       // ออกซิเจนต่ำ (เจ้าของสั่งทบทวน 2026-12-01): พลังชีวิตลดต่อชั่วโมง rDO = 0.4·exp(−DO/0.45) (ค่าประมาณจากเวลาตายของกุ้งขาวที่ DO ต่ำ ไม่ใช่ตารางจริง): DO 2 ≈ 0.005/ชม. (อยู่ได้ ~8 วัน) • 1.5 ≈ 0.014 (3 วัน) • 1.0 ≈ 0.043 (~1 วัน) • 0.5 ≈ 0.13 (~8 ชม.) • 0 ≈ 0.4 (~2.5 ชม.) • ≥ 3.5 ไม่มีผล
       // อุณหภูมิสูงใช้ออกซิเจนมากขึ้น ทนต่ำได้น้อยลง (×e^(0.05·(T−28))) • ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ตายทยอยไม่พร้อมกัน • DO ที่ไม่ต่ำ (>3) เซลล์นี้กุ้งหนีไปเซลล์ที่ DO สูงกว่าได้ (ดูข้อ 1)
       const rDO = doL < 3.5 ? 0.4 * Math.exp(-doL / 0.45) * kT28 : 0, lossDO = rDO > 0 ? rDO * dth * spSens / Math.pow(Math.max(0.6, p.gene[i]), 1.5) : 0;
       if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T > 35) stress += Math.min(2, (T - 27.5) / 8 - 0.7); else if (T < 14) stress += Math.min(2, (14 - T) / 10);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
       if (tox > 0.02) stress += 0.04 * Math.pow(tox, 1.5) / Math.max(0.6, p.gene[i]);   // ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ได้การตายแบบ LC50 ที่ค่อยเป็นค่อยไป
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
-      let move = Math.min(5, 0.05 * dt * (0.4 + 0.6 * fDO)), dig = false, roam = false; if (st === 2) move *= 0.1;
+      let move = Math.min(5 * (1 + rest), 0.05 * dt * (0.4 + 0.6 * fDO) * (1 + rest)), dig = false, roam = false; if (st === 2) move *= 0.1;
       if (doL < 3) { let best = c, bv = doL; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.doL[nc] > bv) { bv = env.doL[nc]; best = nc; } } if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); } else hd += (rnd(p) - 0.5) * 1.5; }
       else if (st === 1 && cellN[c] > 2) {   // ก่อนลอกคราบ: หาที่ปลอดภัย — ไหลลงตามความหนาแน่น (ไปเซลล์ที่กุ้งน้อยกว่า) แต่ไม่ให้แห่ไปเซลล์เดียวกันหมด: โอกาสขยับ ∝ ผลต่างความหนาแน่น เลือกเซลล์ปลายทางสุ่มถ่วงน้ำหนักตามผลต่าง
         const dd = [0, 0, 0, 0], ncs = [c - 1, c + 1, c - nx, c + nx]; let tot = 0; for (let k = 0; k < 4; k++) { const nc = ncs[k]; if (nc >= 0 && nc < N && g.mask[nc] && cellN[nc] < cellN[c]) { dd[k] = cellN[c] - cellN[nc]; tot += dd[k]; } }
         if (tot > 0 && rnd(p) < Math.min(0.6, tot / (cellN[c] + 1))) { let r = rnd(p) * tot, k = 0; while (k < 3 && r > dd[k]) { r -= dd[k]; k++; } const nc = ncs[k]; hd = Math.atan2(g.z0 + ((nc / nx) | 0) * g.cs - z, g.x0 + (nc % nx) * g.cs - x); move = Math.min(move, g.cs * 0.9); }
         else { hd += (rnd(p) - 0.5) * 0.8; move *= 0.1; }   // ไม่มีที่โล่งกว่าแถวนี้ → หลบนิ่งๆ รอลอกคราบ
       }
-      else if (st !== 2 && gut < gTh && env.feed[c] > 0) { hd += (rnd(p) - 0.5) * 0.4; move *= 0.2; }   // เจออาหาร ขยับวนเล็กน้อยแล้วกิน
+      else if (st !== 2 && gut < gTh && env.feed[c] > FOOD_MIN) { hd += (rnd(p) - 0.5) * 0.4; move *= foundSlow; }   // เจออาหาร ขยับวนเล็กน้อยแล้วกิน
       else if (st !== 2 && gut < gTh) {   // หิวแต่ไม่มีอาหารที่เซลล์นี้
-        let best = -1, bv = 0; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.feed[nc] > bv) { bv = env.feed[nc]; best = nc; } }
+        let best = -1, bv = FOOD_MIN; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.feed[nc] > bv) { bv = env.feed[nc]; best = nc; } }
         if (best >= 0) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.6; }   // ตามกลิ่นอาหาร
         else {   // ไม่เจอเลย: อาหารไม่พอ → คุ้ยพื้นบ่อหาของกิน หรือล่องว่ายรอบบ่อ + รวมฝูงออกหากิน (ยิ่งขาดแคลน ยิ่งทำ)
-          const sd = findSpot(c);   // รู้จักจุดที่มีอาหาร → ไปรอกินที่นั่น (ไม่คุ้ย/ไม่ล่องไร้ทิศ)
-          if (sd !== null) { hd = sd + (rnd(p) - 0.5) * 0.4; move = Math.min(move, g.cs * 1.5); }
-          else if (rnd(p) < 0.15 + 0.5 * scar) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
+          // (2) กลิ่นอาหารลอยไกล: ไล่ความเข้มกลิ่นใน 8 ทิศ (3) ที่หากินคุ้นเคยของตัวเอง (4) ไม่งั้นค้นหา
+          if (fam >= 0 && cdF <= 1) famS = Math.max(0, famS - 0.5 * dtd);   // ไปที่หากินเดิมแล้วไม่เจออาหาร → ความเคยชินลดลง (ลดครึ่งใน ~1.4 วันถ้าไปซ้ำๆ)
+          let pulled = false, sb = scDir[c] < 50 ? scDir[c] : null, sv = scV[c];
+          if (sb !== null && rnd(p) < (0.3 + 0.7 * rest) * (sv / (sv + 0.1)) * learnF * Math.min(1, crowd)) { hd = sb + (rnd(p) - 0.5) * 0.5; move = Math.min(move, g.cs * (1.5 + rest)); pulled = true; }
+          else if (fam >= 0 && famS > 0.12 && cdF > 1 && rnd(p) < Math.min(1, 0.35 + famS + 0.4 * rest)) { hd = Math.atan2(g.z0 + ((fam / nx) | 0) * g.cs - z, g.x0 + (fam % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.3; move = Math.min(move, g.cs * (2 + rest)); pulled = true; }
+          if (pulled) { /* ถูกดึงไปหาอาหาร/ที่หากินเดิม */ }
+          else if (rnd(p) < (0.15 + 0.5 * scar) * (1 - 0.5 * rest)) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
           else { roam = true; move *= 1.3; hd += (rnd(p) - 0.5) * 0.5; if (w < 3 && rnd(p) < 0.5 * (1 - w / 3)) hd = edgePull(c, hd); }   // ล่องว่าย: เดินเป็นแนวตรงขึ้น ไกลขึ้น
-          if (sd === null && scar > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scar * 0.9); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
+          if (scar > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scar * 0.9) * (pulled ? 0.5 : 1); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
         }
       }
       else {   // อิ่ม/ลอกคราบเสร็จ: เดินเล่น ไม่อยู่นิ่ง (ตัวนิ่มหลบนิ่งๆ — move ลดลงข้างบนแล้ว)
         hd += (rnd(p) - 0.5) * 1.5;
-        if (st !== 2 && spot[c] > 0.3) move *= 0.3;   // อยู่แถวจุดให้อาหาร: ไม่ไปไหนไกล มารอกิน/รอรอบต่อไป (กุ้งมารอที่จุดอาหาร แม้ยังไม่หิวมาก)
-        else if (st !== 2 && rnd(p) < 0.4 && (() => { const sd2 = findSpot(c); if (sd2 === null) return false; hd = sd2 + (rnd(p) - 0.5) * 0.5; move = Math.min(move, g.cs * 1.5); return true; })()) { /* แวะเข้าหาจุดอาหารที่รู้จัก */ }
+        if (st !== 2 && famNear && famS > 0.3) move *= 0.3;   // อยู่แถวจุดให้อาหาร: ไม่ไปไหนไกล มารอกิน/รอรอบต่อไป (กุ้งมารอที่จุดอาหาร แม้ยังไม่หิวมาก)
+        else if (st !== 2 && fam >= 0 && famS > 0.3 && cdF > 1 && rnd(p) < 0.3 * famS) { hd = Math.atan2(g.z0 + ((fam / nx) | 0) * g.cs - z, g.x0 + (fam % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.5; move = Math.min(move, g.cs * 1.5); }   // แวะเข้าหาที่หากินคุ้นเคย
         else if (st !== 2 && w < 4 && rnd(p) < 0.5 * (1 - w / 4)) hd = edgePull(c, hd);   // กุ้งเล็กอยู่ริมขอบ โตขึ้นค่อยกระจายทั่วบ่อ
       }
       const nxp = x + Math.cos(hd) * move, nzp = z + Math.sin(hd) * move, ci = Math.round((nxp - g.x0) / g.cs), cj = Math.round((nzp - g.z0) / g.cs), nc2 = clamp(cj, 0, g.nz - 1) * nx + clamp(ci, 0, nx - 1);
@@ -146,9 +165,9 @@
       { let ty = night ? 0.4 * D : 0.12;
         if (st === 1 || st === 2) ty = 0.05;
         else if (doL < 3 || rDO > 0.002) ty = D;
-        else if (env.floatFeed && gut < gTh && env.feed[c] > 0) ty = D;
-        else if (env.floatFeed && gut < gTh && spot[c] > 0.1) ty = 0.8 * D;
-        else if (spot[c] > 0.3 && gut < 0.85) ty = 0.5 * D;
+        else if (env.floatFeed && gut < gTh && env.feed[c] > FOOD_MIN) ty = D;
+        else if (env.floatFeed && gut < gTh && famNear && famS > 0.1) ty = 0.8 * D;
+        else if (famNear && famS > 0.3 && gut < 0.85) ty = D * (0.5 + 0.5 * clamp(((w - 2.5) / 8) * crowd, 0, 1));   // รอกินที่เครื่องหว่าน: กลางน้ำ → ยิ่งโตและแออัด ยิ่งลอยขึ้นผิวน้ำรอกิน
         ty = Math.min(ty, Dm); const yy = p.y[i]; p.y[i] = clamp(yy + (ty - yy) * kY + (rnd(p) - 0.5) * 0.08 * D, 0, Dm); }
       // === 2) ลอกคราบ: นับถอยหลังตามอุณหภูมิ → ก่อนลอก (กินน้อยลง) → ลอก (ต้องมี Ca/Mg พอ) → ตัวนิ่ม ~6% ของรอบลอกคราบ (0.5–12 ชม.) (เปราะบาง กินไม่ได้) ===
       // อาหารสมบูรณ์ (กินได้เท่าความต้องการกิน) → รอบลอกคราบสั้นลงได้ถึง ×0.6 (กุ้งเล็กลอกได้ ~วันละครั้ง) • อดอาหาร/ไม่สมบูรณ์ → ยืดออกถึง ×1.3 • สายพันธุ์โตเร็วลอกถี่กว่า
@@ -163,9 +182,9 @@
         p.ing[i] *= Math.exp(-dtd);
         if (gut < gTh) {
           const canEat = !env.floatFeed || p.y[i] >= 0.6 * D, want = want0(i, w, st, fDO), scale = cellD[c] > 0 ? Math.min(1, env.feed[c] / cellD[c]) : 0;   // เม็ดลอย: ต้องขึ้นมาอยู่ผิวน้ำ (≥ 60% ของความลึก) ถึงจะกินได้
-          const rel = scale < 1 && cellN[c] > 0 ? clamp(Math.pow(w / Math.max(1e-6, cellW[c] / cellN[c]), 0.7), 0.5, 1.8) : 1;   // อาหารไม่พอ → แย่งกิน: ตัวใหญ่ได้ส่วนแบ่งมากกว่า ตัวเล็กได้น้อย
+          const rel = scale < 1 && cellN[c] > 0 ? clamp(Math.pow(w / Math.max(1e-6, cellW[c] / cellN[c]), rivalK), 0.5, 1.8) : 1;   // อาหารไม่พอ → แย่งกิน: ตัวใหญ่ได้ส่วนแบ่งมากกว่า ตัวเล็กได้น้อย
           let got = canEat ? Math.min(want * scale * rel, env.feed[c]) : 0; if (scale < 0.6 && env.feed[c] > 0) p.ant[i] = Math.max(0, p.ant[i] - dth * 0.02 * (1 - scale));   // แย่งกัน → หนวดขาด
-          if (got > 0) env.feed[c] = Math.max(0, env.feed[c] - got); ate = got; gut = Math.min(1, gut + ate / cap(w)); p.ing[i] += got; p.stats.fed += got;
+          if (got > 0) env.feed[c] = Math.max(0, env.feed[c] - got); ate = got; if (got > 0 && learnF > 0) { if (fam < 0) { fam = c; famS = 0.3 * clamp(got / (0.5 * cap(w)), 0.3, 1) * learnF; } else if (cdF <= 2) { fam = c; famS = Math.min(1, famS + 0.15 * clamp(got / (0.5 * cap(w)), 0.2, 1) * learnF); } else { famS *= 0.6; if (famS < 0.25) { fam = c; famS = 0.3; } } } gut = Math.min(1, gut + ate / cap(w)); p.ing[i] += got; p.stats.fed += got;
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         }
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
@@ -177,6 +196,8 @@
         gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && avail < 0.05 * pot && !(env.nat >= 0.02)) starving = true;   // อดอาหารจริง = ไม่มีอาหารเม็ด + ไม่มีพลังงานสำรอง (res) + ไม่มีอาหารธรรมชาติในบ่อ (เดิมเช็คแค่ nat===0 → กุ้งที่มีพลังงานสำรองจากมื้อก่อนถูกนับว่าอดอาหารและตายใน ~3 วัน)
       }
+      if (ate > 0) rest = Math.max(0, rest - 0.4); else if (st !== 2 && gut < gTh) rest = Math.min(1, rest + dth * 0.17 * (0.5 + 0.5 * scar)); else rest *= restDec;
+      p.fam[i] = fam; p.famS[i] = famS; p.rest[i] = rest;
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
       // สภาพร่างกาย (ใช้ตอนสุ่มตรวจ): ความสมบูรณ์ (ตับ/สะสมไขมัน) ตามอาหารที่ได้ & คุณภาพน้ำ • ความเครียดสะสม • หนวดขาดจากการแย่งกัน/หิว • เหงือกสกปรกจากน้ำมีของเสีย/ซากอินทรีย์
       { const fed = ate > 0 ? 1 : clamp(gut * 1.2, 0, 0.8); p.cond[i] += (fed * (0.4 + 0.6 * fWater) - p.cond[i]) * (1 - Math.exp(-dtd / 2.5)); p.str[i] += (Math.min(1, stress * 0.6 + stressB + Math.min(1, rDO * 6)) - p.str[i]) * (1 - Math.exp(-dth / 3));
@@ -220,11 +241,11 @@
   // ---------- เซฟ/โหลด: เก็บตัวอย่าง ≤ 3000 ตัว + ตัวนับ แล้วสร้างประชากรกลับจากสถิติ (localStorage จำกัดขนาด) ----------
   function save(p) {
     const k = Math.min(3000, p.alive), idx = renderSample(p, k), q = (a, f) => Array.from(idx, (i) => Math.round(a[i] * f)); const s = p.stats;
-    return { strain: p.strain, n: p.n, alive: p.alive, t0: p.t0, rs: p.rs, stats: { fed: +s.fed.toFixed(1), dead: s.dead, deadStarve: s.deadStarve, deadDO: s.deadDO, deadWater: s.deadWater, deadMolt: s.deadMolt, deadEaten: s.deadEaten, deadDisease: s.deadDisease, deadNat: s.deadNat || 0, gain: +s.gain.toFixed(1), molts: s.molts, stocked: s.stocked }, w: q(p.w, 1000), gut: q(p.gut, 100), hp: q(p.hp, 100), gene: q(p.gene, 100), st: Array.from(idx, (i) => p.st[i]), moltT: q(p.moltT, 10), cond: q(p.cond, 100), gill: q(p.gill, 100), ant: q(p.ant, 100), str: q(p.str, 100) };
+    return { strain: p.strain, n: p.n, alive: p.alive, t0: p.t0, rs: p.rs, stats: { fed: +s.fed.toFixed(1), dead: s.dead, deadStarve: s.deadStarve, deadDO: s.deadDO, deadWater: s.deadWater, deadMolt: s.deadMolt, deadEaten: s.deadEaten, deadDisease: s.deadDisease, deadNat: s.deadNat || 0, gain: +s.gain.toFixed(1), molts: s.molts, stocked: s.stocked }, w: q(p.w, 1000), gut: q(p.gut, 100), hp: q(p.hp, 100), gene: q(p.gene, 100), st: Array.from(idx, (i) => p.st[i]), moltT: q(p.moltT, 10), cond: q(p.cond, 100), gill: q(p.gill, 100), ant: q(p.ant, 100), str: q(p.str, 100), fam: Array.from(idx, (i) => p.fam[i]), famS: q(p.famS, 100), rest: q(p.rest, 100) };
   }
   function load(o, grid, seed) {
-    const rng = mulberry32(seed || 3), A = o.alive, p = alloc(A); p.strain = o.strain; p.rs = (o.rs || 1) >>> 0; p.lastT = new Float64Array(8); p.cursor = 0; p.t0 = o.t0 || 0; p.stats = Object.assign({}, o.stats); const m = o.w.length;
-    for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
+    const rng = mulberry32(seed || 3), A = o.alive, p = alloc(A); p.strain = o.strain; p.rs = (o.rs || 1) >>> 0; p.lastT = new Float64Array(16); p.cursor = 0; p.t0 = o.t0 || 0; p.stats = Object.assign({}, o.stats); const m = o.w.length;
+    for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; p.fam[i] = o.fam ? o.fam[j] : -1; p.famS[i] = o.famS ? o.famS[j] / 100 : 0; p.rest[i] = o.rest ? o.rest[j] / 100 : 0; }
     p.alive = A; p.n = A; return p;
   }
   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
