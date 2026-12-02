@@ -670,6 +670,7 @@
     if (t.pump && t.vol < TANK_CAP && state.water > 0.1) {   // ปั๊ม 2 นิ้วดูดน้ำบ่อเข้าถัง
       const dv = Math.min(TANK_CAP - t.vol, PUMP2_LPM * dt / 60, pondVolL(c) * 0.01); t.amt.ca += dv * w.ca; t.amt.mg += dv * w.mg; t.amt.alk += dv * w.alk; t.amt.ct += dv * w.ct; t.amt.tds += dv * w.sal; t.vol += dv; state.water = Math.max(0, state.water - dv / 1000 / area);
     }
+    if (t.pump && !t.valve && t.vol >= TANK_CAP - 0.5) { t.pump = false; log('ปั๊มถังผสมตัดอัตโนมัติ: ถังเต็ม และวาล์วน้ำออกปิดอยู่'); toast('🔌 ปั๊มตัดอัตโนมัติ — ถังเต็ม วาล์วน้ำออกปิดอยู่ (สารที่ใส่ไว้ยังละลายต่อตามเวลา)'); }   // เจ้าของสั่ง 2026-12-02: เปิดปั๊มแต่ปิดวาล์วออก → ตัดอัตโนมัติเมื่อเต็ม; สารที่ค้างอยู่ละลายต่อเองตามอัตราการแตกตัว (ไม่มีปั๊มกวน = ช้าลง); เปิดทั้งปั๊มเข้า+วาล์วออก = น้ำไหลผ่านถัง ละลาย/ปล่อยตามอัตราไหล
     if (t.vol > 1) {   // ละลายตามเวลา จนอิ่มตัว (เหลือเป็นตะกอน)
       const mix = t.pump ? 1 : 0.15;
       Object.keys(t.solids).forEach((id) => {
@@ -704,7 +705,7 @@
   function tankStatus(c) {
     const t = c.tank, ids = Object.keys(t.solids); let S = 0, D = 0;
     if ((t.pump || t.valve) && !state.speed) return '⏸ เวลาหยุด — กดเล่นเวลาก่อน'; ids.forEach((id) => { S += t.solids[id] || 0; }); Object.keys(t.dis).forEach((id) => { D += t.dis[id] || 0; });
-    if (t.valve && t.vol > 0.5) return 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที';
+    if (t.valve && t.vol > 0.5) return t.pump ? 'น้ำไหลผ่านถัง (เข้า ' + PUMP2_LPM + ' / ออก ' + t.rate + ' ล./นาที) — ละลายและปล่อยตามอัตราไหล' + (S >= 0.05 ? ' • ยังเหลือตะกอน ' + S.toFixed(1) + ' กก.' : '') : 'ปล่อยลงบ่อ ' + t.rate + ' ล./นาที';
     if (S < 0.05 && D < 0.05) return t.pump ? '⚠ ปั๊มเดินเปล่า ไม่มีวัสดุ' : '';
     if (t.vol < 1) return 'ใส่วัสดุแล้ว รอเปิดปั๊มน้ำ';
     let sat = false; ids.forEach((id) => { if ((t.solids[id] || 0) > 0.05) { const m = CHEM_BY[id]; if ((t.dis[id] || 0) >= 0.97 * m.sol * t.vol / 1000) sat = true; } });
