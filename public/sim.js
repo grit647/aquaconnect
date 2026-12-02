@@ -1182,10 +1182,13 @@
     } else if (!state.speed && nxt.length) card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • '));
   }
   let alPrevSpeed = 0;
+  // เวลาตั้งแบบ 24 ชั่วโมง 00:00–23:59 ตามนาฬิกาในเกม (ไม่ใช้ช่อง time ของเบราว์เซอร์ที่ขึ้น AM/PM)
+  function alSetTime(r, hhmm) { const hs = r.querySelector('.al-h'), ms = r.querySelector('.al-m'); if (!hs.options.length) { for (let h = 0; h < 24; h++) { const o = document.createElement('option'); o.value = o.textContent = String(h).padStart(2, '0'); hs.appendChild(o); } for (let m = 0; m < 60; m++) { const o = document.createElement('option'); o.value = o.textContent = String(m).padStart(2, '0'); ms.appendChild(o); } } const t = /^(\d{1,2}):(\d{2})/.exec(hhmm || '08:00') || ['', '08', '00']; hs.value = String(Math.min(23, Number(t[1]))).padStart(2, '0'); ms.value = String(Math.min(59, Number(t[2]))).padStart(2, '0'); }
+  const alGetTime = (r) => r.querySelector('.al-h').value + ':' + r.querySelector('.al-m').value;
   function alRow(a) {
     const d = document.createElement('div'); d.className = 'al-row'; d.dataset.id = a.id || ('a' + Date.now().toString(36) + Math.floor(Math.random() * 1e4)); d.dataset.lastKey = a.lastKey == null ? '' : a.lastKey;
-    d.innerHTML = '<input type="time" class="al-t"><select class="al-k"></select><input type="text" class="al-n" maxlength="120" placeholder="ข้อความเตือน เช่น หว่านรอบเช้า 5 กก."><label><input type="checkbox" class="al-d"> ทุกวัน</label><button type="button" class="btn small ghost al-x" title="ลบรายการนี้">🗑</button>';
-    d.querySelector('.al-t').value = a.time || '08:00'; const sel = d.querySelector('.al-k'); AL_TYPES.forEach(([k, lb]) => { const o = document.createElement('option'); o.value = k; o.textContent = lb; sel.appendChild(o); }); sel.value = a.type || 'feed';
+    d.innerHTML = '<span class="al-t"><select class="al-h" aria-label="ชั่วโมง"></select> : <select class="al-m" aria-label="นาที"></select> น.</span><select class="al-k"></select><input type="text" class="al-n" maxlength="120" placeholder="ข้อความเตือน เช่น หว่านรอบเช้า 5 กก."><label><input type="checkbox" class="al-d"> ทุกวัน</label><button type="button" class="btn small ghost al-x" title="ลบรายการนี้">🗑</button>';
+    alSetTime(d, a.time || '08:00'); const sel = d.querySelector('.al-k'); AL_TYPES.forEach(([k, lb]) => { const o = document.createElement('option'); o.value = k; o.textContent = lb; sel.appendChild(o); }); sel.value = a.type || 'feed';
     d.querySelector('.al-n').value = a.note || ''; d.querySelector('.al-d').checked = a.daily !== false; d.dataset.day = a.day == null ? '' : a.day; d.dataset.old = a.time || '';
     const n = alNow(); if (a.daily === false && a.day != null && a.day < n.day) d.classList.add('old');
     d.querySelector('.al-x').addEventListener('click', () => { d.remove(); if (!$('alList').querySelector('.al-row')) $('alList').innerHTML = '<div class="al-empty">ยังไม่มีรายการ — กด "เพิ่มรายการ"</div>'; });
@@ -1199,7 +1202,7 @@
   function closeAlBox(save) {
     if (save) {
       const n = alNow(), out = []; let bad = false;
-      qsa('.al-row', $('alList')).forEach((r) => { const tm = r.querySelector('.al-t').value; if (alTod(tm) == null) { bad = true; return; } const daily = r.querySelector('.al-d').checked, old = r.dataset.old === tm && r.dataset.lastKey !== '', a = { id: r.dataset.id, time: tm, type: r.querySelector('.al-k').value, note: r.querySelector('.al-n').value.trim(), daily, day: daily ? null : (r.dataset.day === '' ? n.day : Number(r.dataset.day)) };
+      qsa('.al-row', $('alList')).forEach((r) => { const tm = alGetTime(r); if (alTod(tm) == null) { bad = true; return; } const daily = r.querySelector('.al-d').checked, old = r.dataset.old === tm && r.dataset.lastKey !== '', a = { id: r.dataset.id, time: tm, type: r.querySelector('.al-k').value, note: r.querySelector('.al-n').value.trim(), daily, day: daily ? null : (r.dataset.day === '' ? n.day : Number(r.dataset.day)) };
         a.lastKey = old ? Number(r.dataset.lastKey) : (n.sec >= alTod(tm) ? n.day : null); out.push(a); });
       if (bad) { toast('มีรายการที่ยังไม่ได้ใส่เวลา'); return; }
       state.cfg.alarms = out; log('⏰ บันทึกตั้งเวลาแจ้งเตือน ' + out.length + ' รายการ'); toast('บันทึกแล้ว (' + out.length + ' รายการ)');

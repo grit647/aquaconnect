@@ -443,7 +443,7 @@ body {
 #playBanner .pb-card.next { border: 1px solid var(--line); font-size: .85em; color: var(--muted); }
 #playBanner .pb-card b { color: var(--neon); } #playBanner .pb-card .pb-act { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 #alList .al-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#alList .al-row input[type=time], #alList .al-row select, #alList .al-row input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; font: inherit; font-size: .95em; }
+#alList .al-row .al-t { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: .9em; } #alList .al-row select, #alList .al-row input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; font: inherit; font-size: .95em; }
 #alList .al-row input[type=text] { flex: 1 1 160px; min-width: 120px; } #alList .al-row label { font-size: .85em; color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 #alList .al-row.old { opacity: .55; } #alList .al-empty { color: var(--muted); padding: 10px 0; }
 #chipTimeBtn:hover { border-color: var(--neon); }
