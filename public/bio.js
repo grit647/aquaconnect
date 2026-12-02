@@ -199,7 +199,11 @@
       s.chemMem = Math.min(1, Math.max(0, s.chemMem - h / 72) + ((c.chemShock || pH > 10) ? 1 : 0) * Math.min(1, h)); s.turb *= Math.exp(-h / 72);
       s.bot.org = Math.max(0, s.bot.org + dBot * h); s.bot.bb = Math.max(0.01, s.bot.bb + dBb * h);
       // ----- ออกซิเจน: สังเคราะห์แสง − หายใจ − ย่อยสลาย + แลกเปลี่ยนกับอากาศ + เครื่องตีน้ำ -----
-      const reaer = 0.03 / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
+      // การรับออกซิเจนผิวน้ำเพิ่มตามลม (Cole & Buchak: kL = 0.728·√U − 0.317·U + 0.0372·U² ม./วัน, U = ม./วิ) ไม่ต่ำกว่าฐาน 0.72 ม./วัน (0.03 ม./ชม.) เดิม — ลมแรง (>5 ม./วิ) เติมออกซิเจนได้มากขึ้นชัดเจน
+      const Uw = c.wind || 0, kLh = Math.max(0.03, (0.728 * Math.sqrt(Uw) - 0.317 * Uw + 0.0372 * Uw * Uw) / 24);
+      // ตะกอนฟุ้งจากคลื่น: ความสูงคลื่น Hs ≈ 0.012·U, คลื่นสั้น T ≈ 1.5 วิ (ความยาวคลื่น ~3.5 ม.) → ความเร็ววงโคจรที่พื้น ub = π·Hs/(T·sinh(k·z)) ; เลนละเอียดเริ่มฟุ้งเมื่อ ub > ~0.03 ม./วิ (ค่าเดียวกับ ORG_UC) → ความขุ่น turb เพิ่ม ∝ (ub/0.03 − 1) ; บ่อตื้นฟุ้งง่ายกว่า
+      if (Uw > 0) { const Hs = 0.012 * Uw, ub = Math.PI * Hs / (1.5 * Math.sinh(Math.min(8, 1.8 * z))), ex = ub / 0.03 - 1; if (ex > 0) s.turb = Math.min(250, s.turb + 3 * ex * h * (c.mud == null ? 0.6 : Math.min(1, 0.2 + c.mud / 40))); }
+      const reaer = kLh / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
       const shO2 = c.shrimpO2 || 0, o2use = respL + benResp / z + botResp / z + dcO2 + nitO2 + shO2 + extraO2;   // + กุ้ง (หายใจ+ย่อยอาหาร) มก./ล./ชม.
       dTan += botTan / z + benTan / z + dcTan; dPo4 += dcPo4; dAlk += dcTan / 14; dTan += c.shrimpTan || 0; dDet += c.shrimpDet || 0; dPo4 += c.shrimpPo4 || 0;   // แอมโมเนีย/ขี้กุ้ง/ฟอสเฟตที่กุ้งขับ
       const vol = 0.03 * nh3Frac(pH, T) / z * s.tan; dTan -= vol; dAlk -= vol / 14;   // แอมโมเนียระเหยเป็น NH₃ (มากเมื่อ pH สูง)

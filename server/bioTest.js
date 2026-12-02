@@ -17,7 +17,7 @@ function run(p, days, o) {
   o = o || {}; const dt = o.dt || 300, N = Math.round(days * 86400 / dt), rec = [];
   for (let i = 0; i < N; i++) {
     const t = 6 + i * dt / 3600, hr = t % 24, wx = o.wx ? Bio.wxAt(o.wx, t) : Bio.wxAt(null, t), airT = o.airT != null ? o.airT : wx.T, T = o.T != null ? o.T : Bio.waterTemp(airT), par = Bio.parFromSw(o.sw != null ? o.sw : wx.sw);
-    const pH = wqPH(p.alk, p.ct, p.sal, T), ctx = { T, par, sal: p.sal, pH, depth: p.depth, area: p.area, aerKw: (o.aerNightOnly ? (hr >= 20 || hr < 6) : true) ? p.aerKw : 0, decompG: o.decompGph ? o.decompGph * dt / 3600 : 0, floorOrgGm2: o.floorOrg || 0, mud: 15, hour: hr, bacillus: o.bacillus || 0, chemShock: o.chemShock && i < o.chemShock };
+    const pH = wqPH(p.alk, p.ct, p.sal, T), ctx = { T, par, sal: p.sal, pH, depth: p.depth, area: p.area, aerKw: (o.aerNightOnly ? (hr >= 20 || hr < 6) : true) ? p.aerKw : 0, decompG: o.decompGph ? o.decompGph * dt / 3600 : 0, floorOrgGm2: o.floorOrg || 0, mud: 15, wind: o.wind || 0, hour: hr, bacillus: o.bacillus || 0, chemShock: o.chemShock && i < o.chemShock };
     const r = Bio.step(p.s, ctx, dt); p.alk += r.dAlk; p.ct += r.dCt;
     // ดูดซับ CO₂ จากอากาศ τ≈2 วัน (เหมือน chemTick)
     const k = wqK(p.sal, T), H = Math.pow(10, -pH), Cteq = 0.030 * 420e-6 * (1 + k.K1 / H + k.K1 * k.K2 / (H * H)); p.ct += (Cteq - p.ct) * (1 - Math.exp(-dt / (2 * 86400)));
@@ -114,6 +114,12 @@ const dayRec = (rec, d) => rec.filter((r) => Math.floor((r.t) / 24) === d);
   const ci = base((s) => { s.cit = 0.0005; }); ci.alk -= 3 * 0.0005; const a0 = ci.alk * 50000, rci = run(ci, 14, { dt: 900, sw: 0 }); const aEnd = rci[rci.length - 1].alk, aMin = Math.min.apply(null, rci.map((x) => x.alk));
   console.log('   กรดมะนาว 96 มก./ล.: ด่าง เริ่ม ' + a0.toFixed(0) + ' ต่ำสุด ' + aMin.toFixed(0) + ' → หลัง 14 วัน ' + aEnd.toFixed(0)); ok(a0 < 150 * 0.6, 'กรดมะนาวลดด่างทันที'); ok(aEnd > aMin + 30, 'จุลินทรีย์ย่อยกรดมะนาว คืนด่างตามเวลา'); }
 
+// 14c) ลม/คลื่น: ออกซิเจนจากผิวน้ำ (Cole–Buchak) และตะกอนฟุ้งจากคลื่น (บ่อตื้นฟุ้งง่าย)
+{ const mk = (d) => mkPond({ seed: 3, depth: d, mod: (s) => { s.do = 3.0; s.turb = 10; s.phy = { dia: 0.02, grn: 0.02, cya: 0.01, din: 0.01 }; s.det = 0.2; } });
+  const d0 = mk(1.2), d3 = mk(1.2), d8 = mk(1.2); run(d0, 0.25, { dt: 300, sw: 0, wind: 0 }); run(d3, 0.25, { dt: 300, sw: 0, wind: 3 }); run(d8, 0.25, { dt: 300, sw: 0, wind: 8 });
+  console.log('   DO หลัง 6 ชม. จาก 3.0 (ไม่มีแสง/ตีน้ำ): ลม 0 → ' + d0.s.do.toFixed(2) + ' • ลม 3 → ' + d3.s.do.toFixed(2) + ' • ลม 8 → ' + d8.s.do.toFixed(2)); ok(Math.abs(d3.s.do - d0.s.do) < 0.01 && d8.s.do > d0.s.do + 0.25, 'ลมเบา (3 ม./วิ) ไม่เปลี่ยนการรับออกซิเจน ลมแรง (8 ม./วิ) เติมออกซิเจนได้มากกว่าชัดเจน');
+  const t = (d, w) => { const p = mk(d); run(p, 0.25, { dt: 300, sw: 0, wind: w }); return p.s.turb; }; const tShal0 = t(0.6, 0), tShal = t(0.6, 9), tDeep = t(3.0, 9), tMid = t(1.2, 9);
+  console.log('   ความขุ่น (เริ่ม 10) หลังลม 9 ม./วิ 6 ชม.: บ่อลึก 0.6 ม. ' + tShal.toFixed(1) + ' (ไม่มีลม ' + tShal0.toFixed(1) + ') • ลึก 1.2 ม. ' + tMid.toFixed(1) + ' • ลึก 3.0 ม. ' + tDeep.toFixed(1)); ok(tShal > tShal0 + 8 && tShal > tMid && tMid >= tDeep && tDeep < 10, 'คลื่นทำให้ตะกอนฟุ้ง: บ่อตื้นขุ่นขึ้นมาก บ่อลึกแทบไม่ฟุ้ง'); }
 // 14b) ตะกอน Mg(OH)₂ ที่ pH สูง: Mg ตามสัดส่วนน้ำทะเล (39.1 มก./ล. ต่อ ppt)
 {
   // เปรียบเทียบด้วยฟังก์ชัน pH จำลองที่รู้ค่า: pH คงที่ = pHt (ไม่ขึ้นกับ x) → ตรวจเงื่อนไขอิ่มตัว Mg·OH² > Ksp

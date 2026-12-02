@@ -483,13 +483,14 @@
   // เมื่อเกิน u_c เม็ดกลิ้ง/กระโดดไปตามกระแส (saltation) ด้วยความเร็ว v_p = 0.5·(u_b − u_c) ทิศเดียวกับกระแสก้นบ่อ (upwind รักษามวลรวม) ชนคันแล้วกองที่ขอบ
   function pelletUc() { if (window.__p3UcOverride) return window.__p3UcOverride; const c = window.__pond3dCfg || {}, d = (c.feedD || 1.3); return 0.0905 * Math.sqrt(d / 2.4); }
   function fsMoveFeed(dt) {
-    const F = FS; if (!(F.feedTotal > 0)) return; const uc = pelletUc(), kd = fsKd(), { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N));
+    const F = FS; if (!(F.feedTotal > 0)) return; const wc = window.__pond3dCfg || {}, wsx = (wc.windU || 0) * 0.03, wsz = (wc.windV || 0) * 0.03, uc = pelletUc(), kd = fsKd(),   // ลมขับกระแสผิวน้ำ (≈3% ของลม) ก้นบ่อไหลย้อนทวนลม → เม็ดจมที่พื้นกลิ้งไปทวนลมเมื่อลมแรง
+     { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N));
     const ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns;
     for (let s = 0; s < ns; s++) {
       nxt.set(F.feed);
       for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
         const n = j * nx + i, m = F.feed[n]; if (m <= 0 || !mask[n]) continue;
-        const bx = -kd * F.u[n] + F.bfx[n], bz = -kd * F.v[n] + F.bfz[n], sp = Math.hypot(bx, bz); if (sp <= uc) continue;
+        const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); if (sp <= uc) continue;
         const vp = 0.5 * (sp - uc), fx = vp * (bx / sp) * h / cs, fz = vp * (bz / sp) * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), tx = n + (fx > 0 ? 1 : -1), tz = n + (fz > 0 ? nx : -nx);
         const mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz;
       }
@@ -515,6 +516,16 @@
   }
   // เม็ดลอยหลุดไปกับน้ำที่สูบ/ระบายออกจากบ่อเลี้ยง: ผิวน้ำถูกดูดออกมากกว่าสัดส่วนปริมาตร (×2) คืนจำนวนกรัมที่หลุด
   window.__p3FeedOutflow = (fr) => { const F = FS, c = window.__pond3dCfg || {}; if (!F || !c.floatFeed || !(fr > 0)) return 0; const k = Math.min(0.9, 2 * fr); let lost = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { F.feed[n] = m * (1 - k); lost += m * k; } } return lost; };
+  // ท่อระบายกลางบ่อ (จุดลึกสุดที่ x=0,z=0) ตอนระบายน้ำออก: ดูดน้ำก้นบ่อ → เม็ดอาหารจมและตะกอนอินทรีย์ที่นอนอยู่รอบท่อถูกดึงออก
+  // สัดส่วนที่หลุด ≈ 3 × (ปริมาตรที่ระบาย ÷ ปริมาตรบ่อ) × เกาส์เซียนรัศมี 4 ม. (ใกล้ท่อมาก ไกลออกไปน้อย) จำกัด 95% ต่อรอบ — คืนกรัมอาหารที่หลุด
+  window.__p3DrainSuck = (frVol) => {
+    const F = FS; if (!F || !(frVol > 0)) return 0; const R = 4, cs = F.cs, rc = Math.ceil(2 * R / cs), i0 = Math.round((0 - F.x0) / cs), j0 = Math.round((0 - F.z0) / cs); let lost = 0;
+    for (let j = j0 - rc; j <= j0 + rc; j++) for (let i = i0 - rc; i <= i0 + rc; i++) {
+      if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) continue; const n = j * F.nx + i; if (!F.mask[n]) continue; const d2 = (Math.pow(F.x0 + i * cs, 2) + Math.pow(F.z0 + j * cs, 2)) / (R * R); if (d2 > 4) continue;
+      const k = Math.min(0.95, 3 * frVol * Math.exp(-d2)); if (!(k > 0)) continue; lost += F.feed[n] * k; F.feed[n] *= (1 - k); F.pB[n] *= (1 - k); F.pK[n] *= (1 - k); F.pG[n] *= (1 - k);
+    }
+    return lost;
+  };
   window.__p3FeedStat = () => { if (!FS) return null; const F = FS; let sum = 0, cx = 0, cz = 0, mx = 0, vmax = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; sum += m; cx += m * x; cz += m * z; if (m > mx) mx = m; } const b = Math.hypot(-fsKd() * F.u[n] + F.bfx[n], -fsKd() * F.v[n] + F.bfz[n]); if (b > vmax) vmax = b; } return { totalG: sum, cx: sum ? cx / sum : 0, cz: sum ? cz / sum : 0, maxCellG: mx, uc: pelletUc(), maxBottom: vmax }; };
 
   // ===== สารอินทรีย์ที่พื้นบ่อ 3 กลุ่ม: 🟤 น้ำตาล (สดใหม่: ซากแพลงก์ตอน เศษอาหาร อาหารที่ตกพื้น) → ⚫ ดำ (กำลังย่อย/กลายเป็นเลนและของเสีย) → ⚪ เทา (ย่อยสลายสมบูรณ์ ไม่เป็นพิษ) =====
@@ -524,7 +535,8 @@
   const ORG_UC = 0.03;
   function fsBottomStep(dt) {
     const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(12, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
-    const velAt = (n) => { const bx = -kd * F.u[n] + F.bfx[n], bz = -kd * F.v[n] + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } return [vx, vz, sp]; };
+    const wcc = window.__pond3dCfg || {}, wsx = (wcc.windU || 0) * 0.03, wsz = (wcc.windV || 0) * 0.03;
+    const velAt = (n) => { const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } return [vx, vz, sp]; };
     const move = (arr, vxs, vzs) => {
       tmp.set(arr);
       for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
