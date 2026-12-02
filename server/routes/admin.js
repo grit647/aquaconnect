@@ -326,6 +326,49 @@ router.put('/sim-prices', async (req, res) => {
 });
 router.readSimPrices = readSimPrices;
 
+// ตารางราคา ปูน/แร่ธาตุ/ปุ๋ย/อินทรีย์/สารเคมี/อื่นๆ (฿/กก.) — เจ้าของจะกรอกราคาทีหลัง; ว่าง (null) = ยังไม่ตั้งราคา (ไม่เดาราคาแทน)
+// รายการตรงกับวัสดุถังผสมใน sim.js (id เดียวกัน) + สารเคมีใน bio.js CHEMX (chem_*) + สีน้ำเทียม/ซูเปอร์ฟอสเฟต (ที่แผนปรับความขุ่นใสใช้)
+const SIM_SUPPLIES = [
+  { key: 'cao', group: 'ปูน / แร่ธาตุ', name: 'ปูนขาว (ปูนเผา CaO)' }, { key: 'caoh2', group: 'ปูน / แร่ธาตุ', name: 'ปูนไฮเดรต Ca(OH)₂' },
+  { key: 'caco3', group: 'ปูน / แร่ธาตุ', name: 'ปูนมาร์ล/แคลเซียมคาร์บอเนต' }, { key: 'dolo', group: 'ปูน / แร่ธาตุ', name: 'โดโลไมท์ CaMg(CO₃)₂' },
+  { key: 'gyp', group: 'ปูน / แร่ธาตุ', name: 'ยิปซัม CaSO₄·2H₂O' }, { key: 'nahco3', group: 'ปูน / แร่ธาตุ', name: 'โซเดียมไบคาร์บอเนต (เบกกิ้งโซดา)' },
+  { key: 'na2co3', group: 'ปูน / แร่ธาตุ', name: 'โซดาแอช Na₂CO₃' }, { key: 'epsom', group: 'ปูน / แร่ธาตุ', name: 'เกลือเอปซัม MgSO₄·7H₂O' },
+  { key: 'kcl', group: 'ปูน / แร่ธาตุ', name: 'โพแทสเซียมคลอไรด์ KCl' }, { key: 'nacl', group: 'ปูน / แร่ธาตุ', name: 'เกลือแกง NaCl' },
+  { key: 'urea', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'ปุ๋ยยูเรีย 46-0-0' }, { key: 'npk', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'ปุ๋ยเคมี 16-16-16 (NPK)' },
+  { key: 'tsp', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'ซูเปอร์ฟอสเฟตสามเท่า (TSP 0-46-0)' }, { key: 'bran', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'รำละเอียด' },
+  { key: 'molasses', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'กากน้ำตาล' }, { key: 'sugar', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'น้ำตาลทราย (ซูโครส)' },
+  { key: 'citric', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'กรดมะนาว (กรดซิตริก)' },
+  { key: 'chem_cl', group: 'สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)', name: 'คลอรีน (แคลเซียมไฮโปคลอไรต์ 65%)' }, { key: 'chem_mn', group: 'สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)', name: 'ด่างทับทิม (โพแทสเซียมเปอร์แมงกาเนต)' },
+  { key: 'chem_io', group: 'สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)', name: 'ไอโอดีน (โพวิโดนไอโอดีน PVP-I 10%)' }, { key: 'chem_bk', group: 'สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)', name: 'BKC (เบนซาลโคเนียมคลอไรด์ 50%)' },
+  { key: 'chem_hp', group: 'สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)', name: 'ไฮโดรเจนเปอร์ออกไซด์ (H₂O₂ 35%)' },
+  { key: 'dye', group: 'อื่นๆ', name: 'สีน้ำเทียม (ปรับความขุ่นใส)' },
+];
+const SUPPLY_MAX = 100000;
+async function readSimSupplies() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_supplies'");
+  const saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  SIM_SUPPLIES.forEach((s) => { const n = saved[s.key] == null || saved[s.key] === '' ? NaN : Number(saved[s.key]); out[s.key] = Number.isFinite(n) && n >= 0 && n <= SUPPLY_MAX ? n : null; });
+  return out;
+}
+router.get('/sim-supplies', async (req, res) => {
+  try { const v = await readSimSupplies(); res.json({ items: SIM_SUPPLIES.map((s) => ({ key: s.key, group: s.group, name: s.name, value: v[s.key] })) }); }
+  catch (err) { console.error('admin sim-supplies error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-supplies', async (req, res) => {
+  try {
+    const b = (req.body && req.body.prices) || {}, next = await readSimSupplies(), names = {}; SIM_SUPPLIES.forEach((s) => { names[s.key] = s.name; });
+    for (const k of Object.keys(b)) {
+      if (!names[k]) return res.status(400).json({ error: 'ไม่มีรายการ ' + k });
+      if (b[k] === null || b[k] === '') { next[k] = null; continue; }
+      const n = Number(b[k]); if (!Number.isFinite(n) || n < 0 || n > SUPPLY_MAX) return res.status(400).json({ error: names[k] + ': ราคาต้องอยู่ระหว่าง 0 ถึง ' + SUPPLY_MAX });
+      next[k] = Math.round(n * 100) / 100;
+    }
+    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_supplies', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(next)]);
+    res.json({ ok: true });
+  } catch (err) { console.error('admin sim-supplies save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readSimSupplies = readSimSupplies;
+
 // ---------- เติมเครดิต: คิวรอตรวจสลิป ----------
 router.get('/topups', async (req, res) => {
   try {

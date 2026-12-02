@@ -67,6 +67,7 @@ app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')
 app.get('/api/sim/strain-pct', async (req, res) => { try { res.json({ pct: await adminRouter.readStrainPct(), cfg: await adminRouter.readStrainCfg() }); } catch (e) { res.json({ pct: null }); } });
 app.get('/api/sim/feed-sink', async (req, res) => { try { res.json({ sink: await adminRouter.readFeedSink() }); } catch (e) { res.json({ sink: null }); } });
 app.get('/api/sim/prices', async (req, res) => { try { res.json({ prices: await adminRouter.readSimPrices() }); } catch (e) { res.json({ prices: null }); } });
+app.get('/api/sim/supplies', async (req, res) => { try { res.json({ prices: await adminRouter.readSimSupplies() }); } catch (e) { res.json({ prices: null }); } });
 app.get('/sim', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sim.html')));
 // หน้าห้องสัมมนา/ประชุม (ลิงก์ที่ส่งให้คนอื่น — เปิดได้โดยไม่ต้องสมัคร)
 app.get('/meet/:code', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'meet.html')));

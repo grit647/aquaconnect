@@ -97,6 +97,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>ราคาในเกม — อาหาร / ค่าไฟ / ค่าน้ำมัน</h2>
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
+    <h2>ราคาปูน / สารเคมี / ปุ๋ย (฿ ต่อ กก.)</h2>
+    <div class="muted">กรอกราคาต่อ 1 กก. ของแต่ละรายการ เว้นว่าง = ยังไม่ตั้งราคา (เกมยังไม่คิดต้นทุนรายการนั้น) กด "บันทึกราคาทั้งหมด" ครั้งเดียวได้ทั้งตาราง • ตอนนี้เป็นตารางเก็บราคาไว้ก่อน — การเอาไปคิดต้นทุนในเกมจะต่อให้ภายหลังเมื่อกรอกครบ</div>
+    <div class="box tablewrap"><table id="simSupplies"></table></div>
+    <div class="box"><button class="act" id="simSupSave" type="button">บันทึกราคาทั้งหมด</button></div>
   </main>
   <main id="sysMain" hidden>
     <div id="alertbar" hidden></div>
@@ -237,7 +241,16 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       row.append(t, inp, btn, rs); box.appendChild(row);
     });
   }
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); } }
+  async function loadSimSupplies() {
+    const { items } = await api('GET', '/api/admin/sim-supplies'), tb = $('simSupplies'); tb.textContent = ''; const h = el('tr'); ['รายการ', 'ราคา (฿/กก.)'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    let g = null; items.forEach((s) => {
+      if (s.group !== g) { g = s.group; const gr = el('tr'), gt = el('td', g); gt.colSpan = 2; gt.style.fontWeight = '700'; gt.style.color = 'var(--neon)'; gr.appendChild(gt); tb.appendChild(gr); }
+      const r = el('tr'), inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 0; inp.placeholder = 'ยังไม่ตั้ง'; inp.dataset.key = s.key; inp.value = s.value == null ? '' : s.value; inp.style.width = '110px'; inp.className = 'supIn';
+      const td = el('td'); td.appendChild(inp); r.append(el('td', s.name), td); tb.appendChild(r);
+    });
+  }
+  $('simSupSave').addEventListener('click', async () => { try { const o = {}; document.querySelectorAll('#simSupplies .supIn').forEach((i) => { o[i.dataset.key] = i.value === '' ? null : i.value; }); await api('PUT', '/api/admin/sim-supplies', { prices: o }); toast('บันทึกราคาแล้ว'); } catch (e) { toast(e.message); } });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
