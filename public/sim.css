@@ -462,3 +462,11 @@ body {
 #chemCfBox .cc-l { padding: 6px 0; border-bottom: 1px dashed var(--line); }
 #chemCfBox .cc-l b { color: var(--neon); }
 #chemCfBox .row .btn { flex: 1; min-height: 52px; font-size: 1.05em; }
+
+/* สมุดบันทึก */
+.jr-list { max-height: 62vh; overflow-y: auto; margin-top: 8px; }
+.jr-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
+.jr-card.now { border-color: var(--neon); }
+.jr-h { font-weight: 800; color: var(--neon); margin-bottom: 4px; }
+.jr-w { font-size: .88em; line-height: 1.5; padding: 3px 0; border-bottom: 1px dashed var(--line); color: var(--text); } .jr-w b { color: var(--muted); }
+.jr-f { margin-top: 4px; font-weight: 700; color: #34d399; }

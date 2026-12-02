@@ -85,6 +85,7 @@
     if (b.dataset.act === 'feed') { renderFeedBox(); $('feedBox').hidden = false; return; }
     if (b.dataset.act === 'testwater') { openTwBox(); return; }
     if (b.dataset.act === 'tray') { openTrayBox(); return; }
+    if (b.dataset.act === 'journal') { renderJournal(); $('journalBox').hidden = false; return; }
     if (b.dataset.act === 'lime') { renderChemBox(); $('chemBox').hidden = false; return; }
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
@@ -514,6 +515,37 @@
   $('pcClose').addEventListener('click', () => { $('pcBox').hidden = true; pcKey = null; });
   $('pcBox').addEventListener('click', (e) => { if (e.target === $('pcBox')) { $('pcBox').hidden = true; pcKey = null; } });
   setInterval(() => { if (pcKey && !$('pcBox').hidden) drawParamChart(pcKey); }, 2000);
+  // ===== สมุดบันทึก (เจ้าของสั่ง 2026-12-02): บันทึกค่าน้ำ 06:00 และ 18:00 ทุกวัน + อาหารที่ให้รวมต่อวัน (ตัดรอบวันที่ 00:00) + อาหารสะสมตั้งแต่วันเตรียมน้ำ =====
+  // เก็บใน state.cfg.journal (ไปกับเซฟ): w[วัน] = { am, pm } ค่าน้ำของบ่อเลี้ยง (ถ้ายังไม่มีน้ำใช้บ่อพัก) • f[วัน] = กก.อาหารที่ให้ในวันนั้น • base = อาหารที่ให้ไปแล้วก่อนเริ่มสมุด (เซฟเก่า) • next = เวลา (ชม.เกม) ของการบันทึกครั้งถัดไป
+  // วัน 0 = วันเตรียมน้ำวันแรก (เกมเริ่ม 06:00); ถ้าเวลาเกมเดินข้ามจุดบันทึก (ความเร็วสูง) จะบันทึกค่า ณ ตอนนั้นแทน
+  // jr(): เกมใหม่ (เพิ่งผ่านเลยเวลา 06:00 ไม่เกิน 1 ชม.) บันทึกรอบ 06:00 วันแรกทันที; เซฟเก่ากลางวัน เริ่มรอบถัดไป (ย้อนบันทึกไม่ได้)
+  function jr() { const c = state.cfg; if (!c) return null; if (!c.journal) c.journal = { w: {}, f: {}, base: (state.cost && state.cost.feedKg) || 0, next: 6 + Math.max(0, Math.ceil(((6 * 3600 + state.simSec) / 3600 - 7) / 12)) * 12 }; return c.journal; }
+  function jrFeed(kg) { const j = jr(); if (!j || !(kg > 0)) return; const d = Math.floor((6 * 3600 + state.simSec) / 86400); j.f[d] = (j.f[d] || 0) + kg; }
+  function jrSnap() {
+    const c = state.cfg; if (!window.Bio || !c || c.airT == null) return null; const pk = state.water > 0.05 ? 'culture' : c.reservoir.level > 0.05 ? 'reservoir' : null; if (!pk) return null;
+    const sn = paramSnapshot(pk); if (!sn) return null; const r = { p: pk }; ['ph', 'alk', 'temp', 'ca', 'mg', 'sal', 'tan', 'no2', 'secchi', 'do'].forEach((k) => { r[k] = Math.round(sn[k] * 1000) / 1000; }); return r;
+  }
+  function jrTick() {
+    const j = jr(); if (!j) return; const hrs = (6 * 3600 + state.simSec) / 3600; let g = 0;
+    while (hrs >= j.next && g++ < 100) { const d = Math.floor(j.next / 24), slot = (j.next % 24) === 6 ? 'am' : 'pm'; (j.w[d] || (j.w[d] = {}))[slot] = jrSnap() || { p: null }; j.next += 12; }
+  }
+  function jrWaterText(r) {
+    if (r === undefined) return 'ยังไม่ถึงเวลา'; if (!r || !r.p) return 'ยังไม่มีน้ำในบ่อ'; const f = (n, d) => Number(n).toFixed(d);
+    return (r.p === 'reservoir' ? '[บ่อพัก] ' : '') + 'pH ' + f(r.ph, 2) + ' • ด่าง ' + f(r.alk, 0) + ' • ' + f(r.temp, 1) + ' °C • Ca ' + f(r.ca, 0) + ' • Mg ' + f(r.mg, 0) + ' • เค็ม ' + f(r.sal, 1) + ' • TAN ' + f(r.tan, 2) + ' • NO₂ ' + f(r.no2, 3) + ' • ใส ' + f(r.secchi, 0) + ' ซม. • DO ' + f(r.do, 1);
+  }
+  function renderJournal() {
+    const box = $('jrList'); if (!box || !state.cfg) return; const j = jr(); box.textContent = ''; const today = Math.floor((6 * 3600 + state.simSec) / 86400), stockDay = state.pop && state.pop.t0 != null ? Math.floor((6 * 3600 + state.pop.t0) / 86400) : null;
+    $('jrSum').textContent = 'บันทึกค่าน้ำ 06:00 และ 18:00 • อาหารรวมต่อวัน ตัดรอบ 00:00 • สะสมตั้งแต่วันเตรียมน้ำ = ' + (state.cost.feedKg || 0).toFixed(1) + ' กก.' + (j.base > 0.05 ? ' (ก่อนเริ่มสมุดนี้ ' + j.base.toFixed(1) + ' กก.)' : '');
+    const days = {}; Object.keys(j.w).forEach((k) => { days[k] = 1; }); Object.keys(j.f).forEach((k) => { days[k] = 1; }); days[today] = 1; const ds = Object.keys(days).map(Number).sort((a, b) => a - b), cum = {}; let run = j.base || 0; ds.forEach((d) => { run += j.f[d] || 0; cum[d] = run; });
+    ds.slice().reverse().forEach((d) => {
+      const card = document.createElement('div'); card.className = 'jr-card' + (d === today ? ' now' : ''); const w = j.w[d] || {};
+      const h = document.createElement('div'); h.className = 'jr-h'; h.textContent = 'วันที่ ' + (d + 1) + (d === today ? ' (วันนี้)' : '') + (stockDay != null && d === stockDay ? ' • 🦐 ปล่อยกุ้ง' : stockDay == null || d < stockDay ? ' • เตรียมน้ำ' : ''); card.appendChild(h);
+      [['am', '🌅 06:00'], ['pm', '🌇 18:00']].forEach(([k, lab]) => { const r = document.createElement('div'); r.className = 'jr-w'; const b = document.createElement('b'); b.textContent = lab + ' '; r.append(b, document.createTextNode(jrWaterText(w[k]))); card.appendChild(r); });
+      const f = document.createElement('div'); f.className = 'jr-f'; f.textContent = '🍤 อาหารที่ให้' + (d === today ? 'วันนี้ (ถึงตอนนี้)' : 'วันนี้') + ' ' + (j.f[d] || 0).toFixed(1) + ' กก. • สะสม ' + cum[d].toFixed(1) + ' กก.'; card.appendChild(f); box.appendChild(card);
+    });
+  }
+  $('jrClose').addEventListener('click', () => { $('journalBox').hidden = true; }); $('journalBox').addEventListener('click', (e) => { if (e.target === $('journalBox')) $('journalBox').hidden = true; });
+  setInterval(() => { if (!$('journalBox').hidden) renderJournal(); }, 2000);
   // ===== กุ้งรายตัว (public/shrimp.js): ปล่อยกุ้ง • ประมวลผลเป็นชุด • ผลต่อน้ำ (O₂ แอมโมเนีย ขี้กุ้ง ซาก) • สรุป/สุ่มชั่ง =====
   function popGrid() { if (window.__p3Tick && !window.__p3ShrimpGrid()) window.__p3Tick(0); return window.__p3ShrimpGrid ? window.__p3ShrimpGrid() : null; }
   function ensurePop() {   // โหลดเกมที่มีกุ้ง: สร้างประชากรกลับจากตัวอย่างที่เซฟไว้เมื่อตารางพื้นบ่อพร้อม
@@ -933,7 +965,7 @@
   const FEED_PRICE = { 45: 52, 42: 48, 38: 44, 35: 34, 32: 30 };   // ราคาอาหารเม็ด ฿/กก. ตามโปรตีน (เจ้าของกำหนด 2026-11-30) — คิดต้นทุนตั้งแต่วันเริ่มเกม ตามอาหารที่ใช้จริง (หว่าน/มือ/เครื่องหว่าน)
   // ราคาที่แอดมินตั้ง (หลังบ้าน → จำลองเลี้ยงกุ้ง) ดึงตอนเปิดเกม — ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นด้านบน/ด้านล่าง; ค่าไฟ/น้ำมันคิดจากหน่วยสะสม × ราคาปัจจุบัน (เปลี่ยนราคาระหว่างเกม ยอดสะสมเปลี่ยนตาม) ส่วนอาหารคิดตามราคา ณ ตอนใช้
   fetch('/api/sim/prices').then((r) => r.json()).then((j) => { const p = j && j.prices; if (!p) return; [45, 42, 38, 35, 32].forEach((k) => { if (p['feed' + k] > 0) FEED_PRICE[k] = p['feed' + k]; }); if (p.kwh > 0) PRICE.kwh = p.kwh; if (p.diesel > 0) PRICE.diesel = p.diesel; }).catch(() => {});
-  function feedCostAdd(kg) { if (!(kg > 0) || !state.cfg) return; const pr = FEED_PRICE[state.cfg.feed ? state.cfg.feed.protein : 38] || 44; state.cost.feedBaht = (state.cost.feedBaht || 0) + kg * pr; }
+  function feedCostAdd(kg) { if (!(kg > 0) || !state.cfg) return; const pr = FEED_PRICE[state.cfg.feed ? state.cfg.feed.protein : 38] || 44; state.cost.feedBaht = (state.cost.feedBaht || 0) + kg * pr; jrFeed(kg); }
   const FEED_T = [['01', 0.6, 0], ['02', 0.9, 0], ['02s', 1.1, 0], ['03', 1.3, 0], ['03s', 1.5, 0], ['03p', 1.7, 1], ['04s', 1.9, 1], ['04', 2.1, 1], ['05', 2.4, 1]];
   const FEED_RHO = 1.25;
   // อัตราจมน้ำ/ลอยน้ำของอาหารแต่ละเบอร์ ที่แอดมินตั้ง (หลังบ้าน → จำลองเลี้ยงกุ้ง → อาหารเม็ด); ว่าง = ใช้สูตรแรงต้านน้ำของฟิสิกส์ใน pond3d.js
@@ -1291,7 +1323,7 @@
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
-    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====

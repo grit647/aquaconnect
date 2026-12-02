@@ -53,6 +53,7 @@
         <button data-act="testwater">🧪 ตรวจน้ำ</button>
         <button data-act="tray">🔍 เช็คถาดอาหาร</button>
         <button data-act="sample">⚖️ สุ่มชั่งกุ้ง</button>
+        <button data-act="journal">📒 สมุดบันทึก</button>
         <button data-act="harvest" class="danger">🎣 จับกุ้ง</button>
       </section>
     </aside>
@@ -435,6 +436,14 @@
 
 <div id="eqBanner" class="eqbanner" hidden><div class="dial" id="eqDial" hidden title="ลากลูกบอลเพื่อหมุนทิศทางอุปกรณ์ 360°"><i id="eqDialBall"></i></div><span id="eqBannerTxt">✋ ลากในฉากเพื่อย้ายอุปกรณ์</span><button class="btn small" id="eqDone" type="button">✔ เสร็จ</button></div>
 
+<!-- สมุดบันทึก: ค่าน้ำ 06:00/18:00 + อาหารรายวัน (ตัดรอบ 00:00) -->
+<div id="journalBox" class="modal" hidden style="z-index:54">
+  <div class="card pump-card">
+    <div class="cat-head"><div class="card-t">📒 สมุดบันทึก</div><button class="btn small" id="jrClose" type="button">✕ ปิด</button></div>
+    <div class="muted tiny" id="jrSum"></div>
+    <div id="jrList" class="jr-list"></div>
+  </div>
+</div>
 <!-- ยืนยันใส่สารเคมีลงถัง (กันกดพลาด) -->
 <div id="chemCfBox" class="modal" hidden style="z-index:56">
   <div class="card pick-card">
