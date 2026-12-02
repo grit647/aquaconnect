@@ -69,7 +69,7 @@
   // env = { grid:{nx,nz,x0,z0,cs,N,mask}, doL (ออกซิเจนรายเซลล์), feed (กรัม/เซลล์ — แก้ไขตรงนี้เมื่อกุ้งกิน), T, sal, pH, nh3, no2, ca, mg, alk, protein (0.38), nat (อาหารธรรมชาติ), risk (โรค ต่อวัน) }
   // dt = วินาทีเกมนับจากรอบก่อนของชุดนี้ • คืนมวลที่ใช้/ปล่อย (o2, tan มก. • det, fed กรัม) — o2/tan/det ขยายเป็นทั้งประชากรแล้ว
   function stepSlice(p, env, dt, slice, nSlices) {
-    const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = Math.exp(-Math.pow((T - 29) / 5.5, 2)), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
+    const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = fTemp(T), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95);   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
     p.lastNat = env.nat;   // อาหารธรรมชาติล่าสุด (แสดงในแผงกุ้งให้ตรวจสอบ)
     const kT28 = Math.exp(0.05 * (T - 28)), kY = 1 - Math.exp(-dth / 0.25);   // ค่าคงที่ต่อรอบ (ไม่คำนวณซ้ำรายตัว)
@@ -226,7 +226,9 @@
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
     p.alive = A; p.n = A; return p;
   }
-  const fTemp = (T) => Math.exp(-Math.pow((T - 29) / 5.5, 2));   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (29 °C = 100%) — ค่าเดียวกับ fT ในโมเดล
-  const Shrimp = { fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
+  // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
+  function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
+    const Shrimp = { fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);
