@@ -1202,8 +1202,9 @@
   function updatePlayBanner() {
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; return; }
     const L = alList(), n = alNow(), msgs = state.alMsg || [], nxt = L.filter((a) => { const s = alTod(a.time); return s != null && (a.daily || a.day === n.day) && a.lastKey !== n.day; }).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
-    const key = [state.speed, msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|')].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false;
+    const wT = state.cfg.airT != null && window.Bio ? Bio.waterTemp(state.cfg.airT) : null, key = [state.speed, wT == null ? '' : wT.toFixed(1), msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|')].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false;
     const pill = document.createElement('span'); pill.className = 'pb-pill ' + (state.speed ? 'play' : 'stop'); pill.textContent = state.speed ? '▶ กำลังเล่น ×' + state.speed : '⏸ หยุดเกม'; el.appendChild(pill);
+    if (wT != null) { const tp = document.createElement('span'); tp.className = 'pb-pill temp'; tp.textContent = '🌡️ น้ำ ' + wT.toFixed(1) + ' °C'; el.appendChild(tp); }   // อุณหภูมิน้ำตอนนี้ (อากาศจริง − 2) แสดงข้างสถานะเล่น/หยุด (เจ้าของสั่ง 2026-12-02)
     const card = (cls, html) => { const d = document.createElement('div'); d.className = 'pb-card ' + cls; d.innerHTML = html; el.appendChild(d); return d; }, esc = (t) => String(t || '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
     if (!state.speed && msgs.length) {
       const d = card('', msgs.map((m) => '⏰ <b>' + esc(m.time) + ' ' + esc(alType(m.type)) + '</b>' + (m.note ? ' — ' + esc(m.note) : '')).join('<br>') + '<div class="pb-act"></div>'), act = d.querySelector('.pb-act'), seen = {};

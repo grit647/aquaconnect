@@ -454,3 +454,5 @@ body {
 #pcAdj select { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 #pcAdj .muted { font-size: .95em; line-height: 1.5; margin: 6px 0; }
 #pcAdj .btn { min-height: 52px; font-size: 1.1em; padding: 10px 18px; width: 100%; }
+
+#playBanner .pb-pill.temp { margin-left: 6px; border-color: var(--neon); color: var(--neon); }
