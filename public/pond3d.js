@@ -1125,9 +1125,10 @@
         if (e.on) { const fs = makeFeedCast(e, gy + v[1] * v[2] * 0.7, Math.max(gy, yw) + 0.25, rr); S.feeds.push(fs); wg.add(fs.pts); }
       }
       if (e.type === 'tray') {   // เสาธงเล็กๆ ที่ยอ พร้อมเลขยอกำกับ (ขนาดจริง: เสาสูง ~1.5 ม. ธงเล็ก)
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 })); pole.position.set(e.x + 0.55, yw + 0.75, e.z); wg.add(pole);
-        const fc = document.createElement('canvas'); fc.width = 128; fc.height = 96; { const g2 = fc.getContext('2d'); g2.fillStyle = '#e63946'; g2.fillRect(4, 8, 120, 72); g2.strokeStyle = '#fff'; g2.lineWidth = 5; g2.strokeRect(4, 8, 120, 72); g2.fillStyle = '#fff'; g2.font = 'bold 56px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(String(e.no || '?'), 64, 46); }
-        const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), depthTest: false, transparent: true })); fl.scale.set(1.0, 0.75, 1); fl.position.set(e.x + 0.55 + 0.5, yw + 1.45, e.z); fl.renderOrder = 22; wg.add(fl);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 })); pole.position.set(e.x + 0.55, yw + 1.4, e.z); wg.add(pole);   // ขยายเสา/ธงให้เห็นชัดบนมือถือ (เจ้าของสั่ง 2026-12-02)
+        { const rg = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28), new THREE.MeshBasicMaterial({ color: 0xff3b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, yw + 0.07, e.z); wg.add(rg); }   // วงแดงบอกตำแหน่งยอจริง (ถาดอยู่กลางวง ธงอยู่ข้างๆ)
+        const fc = document.createElement('canvas'); fc.width = 128; fc.height = 96; { const g2 = fc.getContext('2d'); g2.fillStyle = '#e63946'; g2.fillRect(4, 8, 120, 72); g2.strokeStyle = '#fff'; g2.lineWidth = 5; g2.strokeRect(4, 8, 120, 72); g2.fillStyle = '#fff'; g2.font = 'bold 64px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(String(e.no || '?'), 64, 46); }
+        const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), depthTest: false, transparent: true })); fl.scale.set(2.2, 1.65, 1); fl.position.set(e.x + 0.55 + 1.1, yw + 2.45, e.z); fl.renderOrder = 22; wg.add(fl);
       }
       const hh = v[1] * v[2], pr = Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, gy + hh / 2, e.z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
