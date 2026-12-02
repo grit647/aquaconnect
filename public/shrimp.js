@@ -71,6 +71,8 @@
   function stepSlice(p, env, dt, slice, nSlices) {
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = Math.exp(-Math.pow((T - 29) / 5.5, 2)), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95);   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
+    p.lastNat = env.nat;   // อาหารธรรมชาติล่าสุด (แสดงในแผงกุ้งให้ตรวจสอบ)
+    const kT28 = Math.exp(0.05 * (T - 28)), kY = 1 - Math.exp(-dth / 0.25);   // ค่าคงที่ต่อรอบ (ไม่คำนวณซ้ำรายตัว)
     const D = env.depth > 0.05 ? env.depth : 1.2, night = env.hour != null && (env.hour >= 18 || env.hour < 6);   // ความลึกน้ำ (ม.) • กลางคืนกุ้งขึ้นมาอยู่กลางน้ำมากขึ้น
     const out = { o2: 0, tan: 0, det: 0, fed: 0, dead: 0, molts: 0, alive: 0, deadOrg: null, dig: 0, roam: 0 };
     p.lastEnv = { fMin: clamp(Math.min(env.ca / (30 + 4 * env.sal), env.mg / (25 + 30 * env.sal)), 0, 1), fWater: 0, T: env.T, pH: env.pH, nh3: env.nh3, no2: env.no2 };
@@ -96,9 +98,9 @@
     let digN = 0, roamN = 0;
     // ความจำแหล่งอาหาร: กุ้งเรียนรู้จุดที่มีอาหารตกซ้ำๆ (เช่นเครื่องหว่านออโต้) แล้วมารอกิน/รวมฝูงที่นั่น — ค่า 0–1 ต่อเซลล์ เพิ่มเมื่อมีอาหารตกที่เซลล์นั้น (กุ้งจำเสียง/กลิ่นเครื่องหว่านได้ ไม่ต้องรอให้เจอตัวเอง) ลดลงช้าๆ (~2 วัน)
     const spot = p.spot || (p.spot = new Float32Array(N)), edgeD = edgeMap(g);
-    if (slice === 0) { const dec = Math.exp(-dt / (2 * 86400)); for (let c = 0; c < N; c++) { spot[c] *= dec; if (env.feed[c] > 0.2) spot[c] = Math.min(1, spot[c] + 0.35); } }
+    if (slice === 0) { const dec = Math.exp(-dt / (2 * 86400)); let sm = 0; for (let c = 0; c < N; c++) { spot[c] *= dec; if (env.feed[c] > 0.2) spot[c] = Math.min(1, spot[c] + 0.35); if (spot[c] > sm) sm = spot[c]; } p.spotMax = sm; }   // spotMax: ไม่มีจุดอาหารที่จำได้ → ข้ามการค้นหาจุด (ประหยัดเวลา)
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    const findSpot = (c) => { const cx = c % nx, cz = (c / nx) | 0; let bs = 0.15, ba = null; for (const dr of DIRS) for (let r = 1; r <= 5; r++) { const x2 = cx + dr[0] * r, z2 = cz + dr[1] * r; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) break; const nc = z2 * nx + x2; if (!g.mask[nc]) break; const v = spot[nc] / (1 + 0.15 * r); if (v > bs) { bs = v; ba = Math.atan2(dr[1], dr[0]); } } return ba; };   // ทิศไปหาจุดที่รู้ว่ามีอาหาร (ในรัศมี 5 เซลล์ ~10 ม.)
+    const findSpot = (c) => { if (!(p.spotMax > 0.15)) return null; const cx = c % nx, cz = (c / nx) | 0; let bs = 0.15, ba = null; for (const dr of DIRS) for (let r = 1; r <= 5; r++) { const x2 = cx + dr[0] * r, z2 = cz + dr[1] * r; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) break; const nc = z2 * nx + x2; if (!g.mask[nc]) break; const v = spot[nc] / (1 + 0.15 * r); if (v > bs) { bs = v; ba = Math.atan2(dr[1], dr[0]); } } return ba; };   // ทิศไปหาจุดที่รู้ว่ามีอาหาร (ในรัศมี 5 เซลล์ ~10 ม.)
     const edgePull = (c, hd0) => { if (edgeD[c] <= 1) return hd0; const cx = c % nx, cz = (c / nx) | 0; let best = c, bd = edgeD[c]; for (const nc of [cx > 0 ? c - 1 : -1, cx < nx - 1 ? c + 1 : -1, cz > 0 ? c - nx : -1, cz < g.nz - 1 ? c + nx : -1]) if (nc >= 0 && g.mask[nc] && edgeD[nc] < bd) { bd = edgeD[nc]; best = nc; } return best === c ? hd0 : Math.atan2(((best / nx) | 0) - cz, (best % nx) - cx); };   // หันเข้าหาขอบบ่อ (กุ้งเล็ก)
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
     const S0 = STRAINS[p.strain] || STRAINS.other, spG = S0.gro / 100, spSens = S0.sen / 100, spMolt = 100 / S0.mol, Dm = Math.max(0.05, D * S0.hab / 100);   // Dm = เพดานความสูงที่สายพันธุ์นี้อาศัยได้ (ม.) — สายพันธุ์ที่อยู่พื้นขึ้นกินเม็ดลอย/ขึ้นผิวน้ำไม่ได้ และอัดแน่นต่อ ลบ.ม. ในชั้นล่าง   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
@@ -108,7 +110,7 @@
       let stress = 0, stressB = 0;
       // ออกซิเจนต่ำ (เจ้าของสั่งทบทวน 2026-12-01): พลังชีวิตลดต่อชั่วโมง rDO = 0.4·exp(−DO/0.45) (ค่าประมาณจากเวลาตายของกุ้งขาวที่ DO ต่ำ ไม่ใช่ตารางจริง): DO 2 ≈ 0.005/ชม. (อยู่ได้ ~8 วัน) • 1.5 ≈ 0.014 (3 วัน) • 1.0 ≈ 0.043 (~1 วัน) • 0.5 ≈ 0.13 (~8 ชม.) • 0 ≈ 0.4 (~2.5 ชม.) • ≥ 3.5 ไม่มีผล
       // อุณหภูมิสูงใช้ออกซิเจนมากขึ้น ทนต่ำได้น้อยลง (×e^(0.05·(T−28))) • ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ตายทยอยไม่พร้อมกัน • DO ที่ไม่ต่ำ (>3) เซลล์นี้กุ้งหนีไปเซลล์ที่ DO สูงกว่าได้ (ดูข้อ 1)
-      const rDO = doL < 3.5 ? 0.4 * Math.exp(-doL / 0.45) * Math.exp(0.05 * (T - 28)) : 0, lossDO = rDO * dth * spSens / Math.pow(Math.max(0.6, p.gene[i]), 1.5);
+      const rDO = doL < 3.5 ? 0.4 * Math.exp(-doL / 0.45) * kT28 : 0, lossDO = rDO > 0 ? rDO * dth * spSens / Math.pow(Math.max(0.6, p.gene[i]), 1.5) : 0;
       if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T < 20 || T > 35) stress += Math.min(2, Math.abs(T - 27.5) / 8 - 0.7);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
       if (tox > 0.02) stress += 0.04 * Math.pow(tox, 1.5) / Math.max(0.6, p.gene[i]);   // ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ได้การตายแบบ LC50 ที่ค่อยเป็นค่อยไป
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
@@ -146,7 +148,7 @@
         else if (env.floatFeed && gut < gTh && env.feed[c] > 0) ty = D;
         else if (env.floatFeed && gut < gTh && spot[c] > 0.1) ty = 0.8 * D;
         else if (spot[c] > 0.3 && gut < 0.85) ty = 0.5 * D;
-        ty = Math.min(ty, Dm); const yy = p.y[i]; p.y[i] = clamp(yy + (ty - yy) * (1 - Math.exp(-dth / 0.25)) + (rnd(p) - 0.5) * 0.08 * D, 0, Dm); }
+        ty = Math.min(ty, Dm); const yy = p.y[i]; p.y[i] = clamp(yy + (ty - yy) * kY + (rnd(p) - 0.5) * 0.08 * D, 0, Dm); }
       // === 2) ลอกคราบ: นับถอยหลังตามอุณหภูมิ → ก่อนลอก (กินน้อยลง) → ลอก (ต้องมี Ca/Mg พอ) → ตัวนิ่ม ~6% ของรอบลอกคราบ (0.5–12 ชม.) (เปราะบาง กินไม่ได้) ===
       // อาหารสมบูรณ์ (กินได้เท่าความต้องการกิน) → รอบลอกคราบสั้นลงได้ถึง ×0.6 (กุ้งเล็กลอกได้ ~วันละครั้ง) • อดอาหาร/ไม่สมบูรณ์ → ยืดออกถึง ×1.3 • สายพันธุ์โตเร็วลอกถี่กว่า
       const apN = appetite(p.strain, w) * p.gene[i], satN = apN > 0 ? clamp(p.ing[i] / apN, 0, 1) : 1;   // กินได้พอแค่ไหนใน ~1 วันล่าสุด
@@ -172,7 +174,7 @@
         // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
         const avail = p.res[i] + (digst + nat) * FCE, use = Math.min(pot, avail); p.res[i] = Math.min(avail - use, 3 * adgRef(w) * GROWTH_CAL * spG);   // อาหารที่ย่อยแล้วเกินศักยภาพต่อก้าวเก็บไว้โตต่อ (เพดาน ~3 วันของศักยภาพ) — โตสม่ำเสมอตามที่กินจริง ไม่เป็นช่วงๆ ตามมื้อ
         gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
-        if (ate === 0 && gut < 0.05 && nat === 0) starving = true;   // อดอาหาร
+        if (ate === 0 && gut < 0.05 && avail < 0.05 * pot && !(env.nat >= 0.02)) starving = true;   // อดอาหารจริง = ไม่มีอาหารเม็ด + ไม่มีพลังงานสำรอง (res) + ไม่มีอาหารธรรมชาติในบ่อ (เดิมเช็คแค่ nat===0 → กุ้งที่มีพลังงานสำรองจากมื้อก่อนถูกนับว่าอดอาหารและตายใน ~3 วัน)
       }
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
       // สภาพร่างกาย (ใช้ตอนสุ่มตรวจ): ความสมบูรณ์ (ตับ/สะสมไขมัน) ตามอาหารที่ได้ & คุณภาพน้ำ • ความเครียดสะสม • หนวดขาดจากการแย่งกัน/หิว • เหงือกสกปรกจากน้ำมีของเสีย/ซากอินทรีย์
