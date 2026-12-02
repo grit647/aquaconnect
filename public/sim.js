@@ -461,7 +461,7 @@
   };
   let pcKey = null;
   function drawParamChart(key) {
-    const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key) || { key: 'alive', label: 'กุ้งที่ยังมีชีวิต', unit: 'ตัว' }, cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
+    const c = state.cfg, pk = state.pond, p = PARAMS.find((q) => q.key === key) || { label: 'กุ้งที่ยังมีชีวิต', unit: 'ตัว' }, cv = $('pcCanvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height, hrs = (6 * 3600 + state.simSec) / 3600, dec = PDEC[key] == null ? 1 : PDEC[key];
     $('pcTitle').textContent = '📈 ' + p.label + (p.unit ? ' (' + p.unit + ')' : '') + ' — ย้อนหลัง 24 ชม. • ' + PONDS[pk].replace(/^[^ ]+ /, '');
     pcAdjSync(key);
     const h = c.hist && c.hist[pk], pts = []; if (h && h.v[key]) for (let i = 0; i < h.t.length; i++) if (h.t[i] >= hrs - 24 && h.v[key][i] != null) pts.push([h.t[i], h.v[key][i]]);
