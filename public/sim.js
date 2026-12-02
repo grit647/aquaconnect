@@ -152,7 +152,7 @@
   const MIX_RAI = [3, 4, 5];
   function stockInfo() {
     const rai = Number($('fSize').value), max = rai * 300000, v = Number($('fStock').value) || 0;
-    $('fStockHint').textContent = 'ปล่อยได้ 50,000 – ' + fmt(max) + ' ตัว (ไม่เกิน 3 แสนตัว/ไร่) • ตอนนี้ ≈ ' + Math.round(v / (rai * 1600)) + ' ตัว/ตร.ม.';
+    $('fStockHint').textContent = 'ปล่อยได้ 50,000 – ' + fmt(max) + ' ตัว (ไม่เกิน 3 แสนตัว/ไร่) • ตอนนี้ ≈ ' + (v / (rai * 1600 * (Number($('fLevel').value) || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. (ที่ระดับน้ำ ' + (Number($('fLevel').value) || 1.2).toFixed(1) + ' ม.)';
     return { rai, max, v };
   }
   function applyRules() {
@@ -164,7 +164,7 @@
   }
   $('fSpecies').addEventListener('change', applyRules); $('fSize').addEventListener('change', applyRules);
   $('fStock').addEventListener('input', stockInfo);
-  $('fLevel').addEventListener('input', () => { $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); });
+  $('fLevel').addEventListener('input', () => { $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); if (typeof stockInfo === 'function') stockInfo(); });
   applyRules();
 
   // วาดหน้าจอเกมจากข้อมูลใน state.cfg (ใช้ทั้งตอนเริ่มเกมใหม่และตอนโหลดเกมที่บันทึกไว้)
@@ -173,7 +173,7 @@
     $('farmName').textContent = c.name;
     $('kvFarm').textContent = c.name; $('kvSpecies').textContent = sel('fSpecies'); $('kvSystem').textContent = sel('fSystem');
     $('kvSalinity').textContent = sel('fSalinity'); $('kvSize').textContent = sel('fSize'); $('kvStock').textContent = fmt(c.stock) + ' ตัว';
-    $('kvDensity').textContent = Math.round(c.stock / (c.rai * 1600)) + ' ตัว/ตร.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม. (ลึกสุด 3 ม.)';
+    $('kvDensity').textContent = (c.stock / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม. (ลึกสุด 3 ม.)';
     $('kvProvince').textContent = sel('fProvince');
     $('chipWx').textContent = sel('fProvince'); $('chipCash').textContent = '–';
     window.__pond3dCfg = { rai: c.rai, pe: c.system === 'pe', water: state.water, shrimp: 0, species: c.species };
@@ -482,7 +482,7 @@
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
     const p = Shrimp.create({ n, strain, w0: 0.01, seed: (c.bseed || 1) + 77, grid: g }); p.slices = Math.max(1, Math.min(8, Math.ceil(n / 40000))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true;
-    log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + Math.round(n / (c.rai * 1600)) + ' ตัว/ตร.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
+    log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   function shrimpTick(dt) {
     const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) return; const pop = state.pop; if (!pop) return; window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
@@ -496,7 +496,7 @@
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 1.25 * (0.5 * Math.min(1, vw.Pt / 2) + 0.3 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.1) + 0.2 * Math.min(1, bio / 5)));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
-      const fs = feedSz(), env = { tox: vw.tox || 0, grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
+      const fs = feedSz(), env = { depth: state.water, hour: ((6 * 3600 + state.simSec) / 3600) % 24, floatFeed: !!(c.feed && c.feed.type === 'float'), tox: vw.tox || 0, grid: pop.grid, doL: f.doL, feed: f.feed, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);
       trays.forEach((q) => { if (q.f0 > 1e-9) q.e.pel = (q.e.pel || 0) * Math.max(0, Math.min(1, f.feed[q.cc] / q.f0)); }); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
@@ -513,7 +513,7 @@
     $('bioNote').textContent = 'กุ้งแต่ละตัวมีชีวิตของตัวเอง (' + fmt(pop.n) + ' ตัว) — ' + Shrimp.STRAINS[pop.strain].name + ' • เลี้ยงมา ' + days.toFixed(1) + ' วัน • กินอาหารจริงจากพื้นบ่อ (ไม่แสดงตารางมาตรฐาน — ผู้เลี้ยงต้องรู้เอง)';
     row('กุ้งที่ยังมีชีวิต', fmt(sm.alive) + ' / ' + fmt(st.stocked) + ' ตัว', sm.survival, 'อัตรารอด ' + (sm.survival * 100).toFixed(1) + '% • ตาย ' + fmt(st.dead) + ' ตัว');
     row('น้ำหนักเฉลี่ย', sm.mean.toFixed(sm.mean < 1 ? 3 : 2) + ' กรัม', Math.min(1, sm.mean / 40), 'ไซส์ ' + (sm.mean > 0 ? Math.round(1000 / sm.mean).toLocaleString('th-TH') : '–') + ' ตัว/กก. • กระจายตัว (ซีวี) ' + (sm.cv * 100).toFixed(0) + '% (ไซส์แตกยิ่งสูง ยิ่งต่างกันมาก)');
-    row('ชีวมวลรวมในบ่อ', sm.biomassKg.toFixed(sm.biomassKg < 100 ? 1 : 0) + ' กก.', Math.min(1, sm.biomassKg / 3000), 'ความหนาแน่นชีวมวล ' + (sm.biomassKg / (c.rai * 1600)).toFixed(2) + ' กก./ตร.ม.');
+    row('ชีวมวลรวมในบ่อ', sm.biomassKg.toFixed(sm.biomassKg < 100 ? 1 : 0) + ' กก.', Math.min(1, sm.biomassKg / 3000), 'ความหนาแน่นชีวมวล ' + (sm.biomassKg / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(2) + ' กก./ลบ.ม. (กุ้งอยู่ได้ทั้งผิวน้ำ กลางน้ำ พื้นบ่อ)');
     row('ความหิว (ความต้องการกินที่ยังไม่ได้กิน)', Math.round(sm.hungry * 100) + '%', sm.hungry, 'เทียบกับความต้องการกินของกุ้งแต่ละไซส์/สายพันธุ์ (' + Shrimp.STRAINS[pop.strain].name + ') ตอนนี้ต้องการกิน ~' + sm.wantKg.toFixed(1) + ' กก./วัน (' + (sm.wantPct * 100).toFixed(1) + '% ของน้ำหนักตัว) • ตัวที่กระเพาะว่าง ' + Math.round(sm.gutEmpty * 100) + '% • ให้พอดีไม่ให้เหลือ');
     row('ช่วงลอกคราบ', 'ก่อนลอก ' + Math.round(sm.pre * 100) + '% • ตัวนิ่ม ' + (sm.soft * 100).toFixed(1) + '%', Math.min(1, sm.soft * 8), 'กินอาหารพอ → ลอกคราบถี่ขึ้น (กุ้งเล็กลอกได้ราววันละครั้ง) โตเร็ว • อดอาหารลอกช้า • สายพันธุ์โตเร็วลอกถี่กว่า • ตัวนิ่มเปราะบาง ถูกกินกันเองง่าย ต้องมีแคลเซียม/แมกนีเซียมพอ');
     row('พลังชีวิตเฉลี่ย', Math.round(sm.hp * 100) + '%', sm.hp, 'ลดเมื่อออกซิเจนต่ำ น้ำเสีย (แอมโมเนีย/ไนไตรท์/pH) อุณหภูมิสุดโต่ง หรืออดอาหาร • สายพันธุ์โตเร็ว (% สูง) ต้องการความพร้อม/ความสมบูรณ์มากกว่า น้ำหรืออาหารไม่ดีจะลดเร็วกว่า');
@@ -535,7 +535,7 @@
   $('spCancel').addEventListener('click', () => { if (spCancel) spCancel(); spCancel = null; $('spBanner').hidden = true; });
   $('spClose').addEventListener('click', () => { $('spBox').hidden = true; if (window.__p3SampleRing) window.__p3SampleRing(null); });
   function doSample(x, z) {
-    const pop = state.pop; if (!pop) return; if (window.__p3SampleRing) window.__p3SampleRing(x, z); const r = Shrimp.inspect(pop, x, z, 0.75), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null;
+    const pop = state.pop; if (!pop) return; if (window.__p3SampleRing) window.__p3SampleRing(x, z); const r = Shrimp.inspect(pop, x, z, 0.75, state.water), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null;
     const body = $('spBody'); body.textContent = ''; $('spTitle').textContent = '🎯 สุ่มตรวจกุ้ง — วงกลมกว้าง 1.5 ม. (' + clockText().hhmm + ')'; log('🎯 สุ่มตรวจกุ้งที่จุด (' + x.toFixed(0) + ', ' + z.toFixed(0) + ') พบ ' + r.n + ' ตัว');
     const G = '#22c55e', Y = '#fbbf24', Rd = '#ef4444', pc = (v) => Math.round(v * 100) + '%', col = (v, y, rr) => (v >= rr ? Rd : v >= y ? Y : G);
     if (!r.n) { body.innerHTML = '<div class="muted">ไม่พบกุ้งในวงนี้ (0 ตัว) — การเจอกุ้งขึ้นกับตำแหน่งที่กุ้งอยู่จริงตอนนี้ (นับทั้งผิวน้ำ กลางน้ำ และพื้นบ่อ) กุ้งหิวจะรวมกลุ่มตามจุดที่มีอาหาร กุ้งเล็กอยู่ริมขอบ ไม่ได้ขึ้นกับจำนวนที่ปล่อย — ลองแตะจุดอื่น หรือจุดที่มีอาหาร</div>'; $('spBox').hidden = false; return; }
@@ -546,6 +546,7 @@
     const img = document.createElement('div'); img.className = 'sp-img'; img.innerHTML = '<img src="/sim-assets/shrimp-anatomy.jpg" alt="กายวิภาคกุ้ง">'; org.forEach(([px, py, nm, c, tx]) => { const d = document.createElement('div'); d.className = 'sp-dot'; d.style.left = px + '%'; d.style.top = py + '%'; d.innerHTML = '<i></i><b></b>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = nm + (tx ? ' • ' + tx : ''); d.querySelector('b').style.color = c; img.appendChild(d); }); body.appendChild(img);
     const row = (c, t, s2) => { const d = document.createElement('div'); d.className = 'sp-row'; d.innerHTML = '<i></i><div><b></b><small></small></div>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = t; d.querySelector('small').textContent = s2 || ''; body.appendChild(d); };
     row('#22d3ee', 'พบกุ้งในวงนี้ ' + r.n + ' ตัว (นับทั้งผิวน้ำ กลางน้ำ และพื้นบ่อ)', 'น้ำหนักเฉลี่ย ' + r.meanW.toFixed(r.meanW < 1 ? 3 : 2) + ' ก. (เล็กสุด ' + r.minW.toFixed(2) + ' • ใหญ่สุด ' + r.maxW.toFixed(2) + ') • ไซส์แตก ซีวี ' + pc(r.cv));
+    row('#22d3ee', 'ชั้นน้ำที่เจอกุ้ง: ผิวน้ำ ' + r.layers.surf + ' • กลางน้ำ ' + r.layers.mid + ' • พื้นบ่อ ' + r.layers.bot + ' ตัว', 'กุ้งขาวอยู่พื้นเป็นหลัก ขึ้นกลางน้ำตอนกลางคืน/รอกินที่จุดอาหาร ขึ้นผิวน้ำเมื่อออกซิเจนต่ำ (ลอยหัว) หรือมีเม็ดลอย • ก่อนลอกคราบ/ตัวนิ่มหลบที่พื้น');
     row(gutC, 'อาหารในลำไส้: เฉลี่ย ' + pc(r.gutMean), 'ลำไส้ว่าง (ใส) ' + pc(r.gutEmpty) + ' • เต็ม ' + pc(r.gutFull) + (r.gutEmpty > 0.6 ? ' — กุ้งหิวเป็นส่วนใหญ่ (ให้ไม่พอ/เม็ดใหญ่เกิน/ยังไม่ถึงมื้อ)' : ''));
     row(col(r.antBroken, 0.15, 0.4), 'หนวด: ขาด/สั้น ' + pc(r.antBroken), r.antBroken > 0.15 ? 'กุ้งแย่งกัน/หนาแน่นสูง/หิว — หนวดงอกใหม่เมื่อลอกคราบ' : 'หนวดสมบูรณ์');
     row(r.liverOk >= 0.6 ? G : r.liverBad >= 0.3 ? Rd : Y, 'ตับและตับอ่อน (hepatopancreas): ปกติ ' + pc(r.liverOk) + ' • ซีด ' + pc(r.liverPale) + ' • ฝ่อ ' + pc(r.liverBad), r.liverOk < 0.6 ? 'ขาดอาหารต่อเนื่อง/น้ำเสีย/เครียด ทำให้ตับซีดฝ่อ' : 'ตับสีเข้มอ้วน สมบูรณ์');
@@ -571,7 +572,7 @@
     const wrap = document.createElement('div'); wrap.className = 'rel-shrimp';
     const lab1 = document.createElement('label'); lab1.className = 'blab'; lab1.textContent = 'สายพันธุ์กุ้งขาว'; const sel = document.createElement('select'); Object.keys(Shrimp.STRAINS).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = Shrimp.STRAINS[k].name; sel.appendChild(o); }); sel.value = c.shrimpStrain || 'cpf'; lab1.appendChild(sel);
     const lab2 = document.createElement('label'); lab2.className = 'blab'; const max = c.rai * 300000; lab2.textContent = 'จำนวนลูกกุ้ง (ตัว) สูงสุด ' + fmt(max); const inp = document.createElement('input'); inp.type = 'number'; inp.min = 1000; inp.max = max; inp.step = 10000; inp.value = Math.min(max, c.stock || 150000); lab2.appendChild(inp);
-    const info = document.createElement('div'); info.className = 'muted tiny'; const upd = () => { const n = Number(inp.value) || 0; info.textContent = 'ความหนาแน่น ' + (n / (c.rai * 1600)).toFixed(0) + ' ตัว/ตร.ม. • ลูกกุ้งตัวเล็กกินได้เฉพาะเม็ดเล็ก (เบอร์ 01–02) เม็ดใหญ่เกินปากจะกินไม่ได้ • ช่วงแรกพึ่งอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน) — เตรียมน้ำให้พร้อมก่อนปล่อย';  }; inp.addEventListener('input', upd); upd();
+    const info = document.createElement('div'); info.className = 'muted tiny'; const upd = () => { const n = Number(inp.value) || 0; info.textContent = 'ความหนาแน่น ' + (n / (c.rai * 1600 * Math.max(0.3, state.water || c.level || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. • ลูกกุ้งตัวเล็กกินได้เฉพาะเม็ดเล็ก (เบอร์ 01–02) เม็ดใหญ่เกินปากจะกินไม่ได้ • ช่วงแรกพึ่งอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน) — เตรียมน้ำให้พร้อมก่อนปล่อย';  }; inp.addEventListener('input', upd); upd();
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🦐 ปล่อยกุ้ง'; b.disabled = !wet; b.addEventListener('click', () => releaseShrimp(sel.value, Number(inp.value))); wrap.append(lab1, lab2, info, b); box.appendChild(wrap);
   }
   function bioTick(dt) {
@@ -868,7 +869,8 @@
   const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; if (e.tank > EQ_KINDS.feeder.tank) e.tank = EQ_KINDS.feeder.tank; if (e.rest > 3600) e.rest = 3600; };
   function renderFeedBox() {
     const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' }; renderBoat();
-    const pr = $('feedProt'), sz = $('feedSize'); pr.textContent = ''; sz.textContent = '';
+    const pr = $('feedProt'), sz = $('feedSize'), ft = $('feedType'); pr.textContent = ''; sz.textContent = ''; ft.textContent = '';
+    [['sink', 'เม็ดจม (จมถึงพื้นในไม่กี่วินาที กุ้งกินที่พื้น/กลางน้ำ)'], ['float', 'เม็ดลอย (ลอยที่ผิวน้ำ กุ้งต้องขึ้นมากิน เห็นกินชัด แต่เหลือลอยเน่า/ลมพัดออก)']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + ((c.feed.type || 'sink') === k ? ' on' : ''); b.textContent = lb; b.addEventListener('click', () => { c.feed.type = k; renderFeedBox(); log('เลือกอาหาร' + (k === 'float' ? 'เม็ดลอย' : 'เม็ดจม')); }); ft.appendChild(b); });
     FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '% • ' + FEED_PRICE[p] + ' ฿/กก.'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
     FEED_T.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.size === t[0] ? ' on' : ''); b.textContent = 'เบอร์ ' + t[0]; b.addEventListener('click', () => { c.feed.size = t[0]; renderFeedBox(); log('เลือกอาหารเบอร์ ' + t[0]); }); sz.appendChild(b); });
     const s = feedSz(); $('feedInfo').textContent = 'ตอนนี้: โปรตีน ' + c.feed.protein + '% • เบอร์ ' + s.k + ' (เม็ด ≈ ' + s.d + ' มม. แบบ' + (s.pellet ? 'เม็ดอัด' : 'บด crumble') + ') • ประมาณ ' + Math.round(s.ppg).toLocaleString('th-TH') + ' เม็ด/กรัม — ค่านี้คำนวณจากขนาดเม็ดสมมติ ไม่ใช่ตารางของผู้ผลิต (แต่ละยี่ห้อต่างกัน) • เครื่องหว่านใช้เบอร์นี้คิดการไหลและจำนวนเม็ด';
