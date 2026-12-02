@@ -40,7 +40,7 @@
   // ---------- ประชากร ----------
   function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function alloc(n) {
-    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n) };
+    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), res: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n) };
   }
   // st: 0 = ระหว่างลอกคราบ (กินปกติ) • 1 = ก่อนลอกคราบ (กินน้อยลง) • 2 = ตัวนิ่ม (ลอกคราบแล้ว เปราะบาง)
   function create(o) {
@@ -145,7 +145,7 @@
       // === 3) หาอาหาร + การโต ===
       let ate = 0, gain = 0, nat = 0, starving = false;
       if (st !== 2) {
-        gut = Math.max(0, gut - 0.35 * q10 * dth);   // ย่อยอาหาร (ว่างใน ~3 ชม.)
+        const gutB = gut; gut = Math.max(0, gut - 0.35 * q10 * dth); const digst = cap(w) * (gutB - gut);   // ย่อยอาหาร (ว่างใน ~3 ชม.) — digst = อาหารที่ย่อยดูดซึมในก้าวนี้ (กรัม) ใช้เป็นพลังงานการโต (เดิมใช้อาหารที่เพิ่งกิน ทำให้โตเฉพาะก้าวที่กำลังกินและเพดานต่อก้าวทิ้งส่วนเกิน → โตแค่ ~30% ของที่กินจริง)
         p.ing[i] *= Math.exp(-dtd);
         if (gut < 0.6) {
           const want = want0(i, w, st, fDO), scale = cellD[c] > 0 ? Math.min(1, env.feed[c] / cellD[c]) : 0;
@@ -157,9 +157,10 @@
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
         const pot = adgRef(w) * GROWTH_CAL * spG * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
-        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - ate) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize : 0;
+        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - digst - p.res[i] / FCE) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize : 0;
         // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
-        gain = Math.min(pot, (ate + nat) * FCE) * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
+        const avail = p.res[i] + (digst + nat) * FCE, use = Math.min(pot, avail); p.res[i] = Math.min(avail - use, 3 * adgRef(w) * GROWTH_CAL * spG);   // อาหารที่ย่อยแล้วเกินศักยภาพต่อก้าวเก็บไว้โตต่อ (เพดาน ~3 วันของศักยภาพ) — โตสม่ำเสมอตามที่กินจริง ไม่เป็นช่วงๆ ตามมื้อ
+        gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && nat === 0) starving = true;   // อดอาหาร
       }
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
@@ -212,6 +213,6 @@
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; }
     p.alive = A; p.n = A; return p;
   }
-  const Shrimp = { STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  const Shrimp = { FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);
