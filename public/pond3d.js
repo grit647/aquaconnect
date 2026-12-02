@@ -325,7 +325,7 @@
             const Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, dA = F.pAlk[n] / Vc * 50000, dM = F.pMic[n] / (Vc * 1000);
             if (dA > 0.5 || dM > 5) { if (dA / 60 >= dM / 1500) { r = 58; gg = 184; bb = 255; al = Math.min(0.8, dA / 120); } else { r = 255; gg = 140; bb = 40; al = Math.min(0.8, dM / 3000); } }
           }
-          else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs), fresh = (F.simT - F.fT[n]) < F.fTTL[n]; r = 255; gg = 190; bb = 60; al = gm2 <= 0 || !fresh ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }   // อาหารที่เหลือไปอยู่ในภาพรวมพื้นบ่อ/เลนแล้ว จึงซ่อนจุดอาหารเมื่อพ้นเวลา
+          else if (kind === 'feed') { const gm2 = F.feed[n] / (F.cs * F.cs), fresh = (F.simT - F.fT[n]) < F.fTTL[n]; r = 255; gg = 190; bb = 60; al = gm2 <= 0 || !fresh || (window.__pond3dCfg || {}).floatFeed ? 0 : Math.min(0.8, 0.12 + gm2 * 0.012); }   // อาหารที่เหลือไปอยู่ในภาพรวมพื้นบ่อ/เลนแล้ว จึงซ่อนจุดอาหารเมื่อพ้นเวลา
           else {
             const sp = Math.hypot(F.u[n], F.v[n]), edge = i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && (!F.mask[n - 1] || !F.mask[n + 1] || !F.mask[n - F.nx] || !F.mask[n + F.nx]);
             if (edge && sp > 0.06) { r = 255; gg = 122; bb = 61; al = Math.min(0.85, sp * 5); } else { r = 90; gg = 200; bb = 255; al = Math.max(0, Math.min(0.5, (sp - 0.025) * 3.2)); }
@@ -495,6 +495,16 @@
       F.feed.set(nxt);
     }
   }
+  // เม็ดอาหารลอย: ลอยที่ผิวน้ำ ถูกลมพัดพาด้วยความเร็ว ≈ 3% ของความเร็วลม (windage ของวัตถุลอยน้ำ) ไปทางที่ลมพัดไป ชนคันแล้วกองที่ขอบบ่อด้านใต้ลม (เน่าเร็วกว่ากลางบ่อ)
+  function fsFloatDrift(dt) {
+    const F = FS, c = window.__pond3dCfg || {}, wu = (c.windU || 0) * 0.03, wv = (c.windV || 0) * 0.03; if (Math.hypot(wu, wv) < 0.002) return;
+    const { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N)), ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, fx = wu * h / cs, fz = wv * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), dx = fx > 0 ? 1 : -1, dz = fz > 0 ? nx : -nx;
+    for (let s = 0; s < ns; s++) {
+      nxt.set(F.feed);
+      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i, m = F.feed[n]; if (m <= 1e-4 || !mask[n]) continue; const tx = n + dx, tz = n + dz, mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz; }
+      F.feed.set(nxt);
+    }
+  }
   window.__p3FeedStat = () => { if (!FS) return null; const F = FS; let sum = 0, cx = 0, cz = 0, mx = 0, vmax = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; sum += m; cx += m * x; cz += m * z; if (m > mx) mx = m; } const b = Math.hypot(-fsKd() * F.u[n] + F.bfx[n], -fsKd() * F.v[n] + F.bfz[n]); if (b > vmax) vmax = b; } return { totalG: sum, cx: sum ? cx / sum : 0, cz: sum ? cz / sum : 0, maxCellG: mx, uc: pelletUc(), maxBottom: vmax }; };
 
   // ===== สารอินทรีย์ที่พื้นบ่อ 3 กลุ่ม: 🟤 น้ำตาล (สดใหม่: ซากแพลงก์ตอน เศษอาหาร อาหารที่ตกพื้น) → ⚫ ดำ (กำลังย่อย/กลายเป็นเลนและของเสีย) → ⚪ เทา (ย่อยสลายสมบูรณ์ ไม่เป็นพิษ) =====
@@ -513,6 +523,7 @@
       }
       arr.set(tmp);
     };
+    const floatM = !!(window.__pond3dCfg || {}).floatFeed; if (!F.edgeC) { F.edgeC = new Uint8Array(N); for (let n = 0; n < N; n++) if (mask[n]) { const cx = n % nx; F.edgeC[n] = (cx === 0 || cx === nx - 1 || n < nx || n >= N - nx || !mask[n - 1] || !mask[n + 1] || !mask[n - nx] || !mask[n + nx]) ? 1 : 0; } }   // เม็ดลอยเปียกน้ำเปื่อยยุ่ย/เน่า: τ 3 ชม. (กองที่ขอบ 1.5 ชม.) เทียบเม็ดจมที่พื้น 6 ชม.
     const bacB = (window.__pond3dCfg || {}).bacBase || 0, VcmL = F.cs * F.cs * Math.max(0.1, F.depth) * 1e6;   // จุลินทรีย์ย่อยสลายในบ่อ เร่งการเปลี่ยนสี น้ำตาล→ดำ→เทา
     const vxs = F.tvx || (F.tvx = new Float32Array(N)), vzs = F.tvz || (F.tvz = new Float32Array(N)), spd = F.tsp || (F.tsp = new Float32Array(N));
     for (let s = 0; s < ns; s++) {
@@ -520,7 +531,7 @@
         if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
         const [vx, vz, sp] = velAt(n); vxs[n] = vx; vzs[n] = vz; spd[n] = sp;
         const fBn = Math.min(6, 1 + (bacB + F.pMic[n] / VcmL) / 1000), an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fBn;
-        const df = F.feed[n] * (1 - Math.exp(-h / (6 * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
+        const df = F.feed[n] * (1 - Math.exp(-h / ((floatM ? (F.edgeC[n] ? 1.5 : 3) : 6) * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
         F.decomp = (F.decomp || 0) + bk * 0.5 + kg;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
@@ -607,7 +618,8 @@
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
     if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
-    fsMoveFeed(dtG); fsBottomStep(dtG); fsPlumeStep(dtG);
+    if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG);
+    fsBottomStep(dtG); fsPlumeStep(dtG);
     if (!F.mudInit || F.simT - (F.tWt || 0) > 600) { F.tWt = F.simT; fsWeights(); }
     if (F.mudInit) { const am = 0.4 * dtG / 86400; for (let n = 0; n < F.N; n++) if (F.mask[n]) F.mud[n] = Math.min(300, F.mud[n] + am * F.w[n]); }   // เลนสะสมใหม่เรื่อยๆ ตามกระแสน้ำ/การตีน้ำ (ที่ไหนกระแสอ่อน/รวมตัว สะสมมากกว่า)
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
@@ -707,6 +719,16 @@
   const ZERO_MO = { dx: 0, dz: 0, dy: 0, yaw: 0, pitch: 0 };
   // ความยาวตัวกุ้งจริง (ม.) จากน้ำหนัก (ก.): L = 4.7·w^0.34 ซม. (0.01 ก. ≈ 1 ซม. • 1 ก. ≈ 4.7 • 10 ก. ≈ 10 • 40 ก. ≈ 16.5)
   const shrimpLenM = (w) => 0.047 * Math.pow(Math.max(0.005, w), 0.34);
+  function updateFloatPellets(time) {   // เม็ดอาหารลอยที่ผิวน้ำ (จุดสีส้มทอง) ตามปริมาณอาหารรายเซลล์ ลมพัดไปกองด้านใต้ลม
+    const c = window.__pond3dCfg || {}, F = FS; let P = S.fpPts;
+    if (!c.floatFeed || !F || !S.scene) { if (P) P.visible = false; return; }
+    if (!P) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 6000), 3)); P = S.fpPts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe8b050, size: 0.16, sizeAttenuation: true, depthWrite: false, transparent: true, opacity: 0.95 })); P.frustumCulled = false; P.renderOrder = 30; S.scene.add(P); }
+    if (S._fpT && time - S._fpT < 0.25) return; S._fpT = time; P.visible = true;
+    const pos = P.geometry.attributes.position.array, ys = -MAXD + (c.water || 1) + 0.03; let k = 0;
+    for (let n = 0; n < F.N && k < 6000; n++) { const m = F.feed[n]; if (!(m > 0.4) || !F.mask[n]) continue; const cnt = Math.max(2, Math.min(16, Math.round(2 + Math.sqrt(m))));
+      for (let q = 0; q < cnt && k < 6000; q++) { const h1 = Math.sin(n * 12.9898 + q * 78.233) * 43758.5453, h2 = Math.sin(n * 39.346 + q * 11.135) * 24634.6345, jx = (h1 - Math.floor(h1) - 0.5) * F.cs, jz = (h2 - Math.floor(h2) - 0.5) * F.cs; pos[k * 3] = F.x0 + (n % F.nx) * F.cs + jx; pos[k * 3 + 1] = ys + 0.012 * Math.sin(time * 2 + q + n); pos[k * 3 + 2] = F.z0 + Math.floor(n / F.nx) * F.cs + jz; k++; } }
+    P.geometry.setDrawRange(0, k); P.geometry.attributes.position.needsUpdate = true;
+  }
   function shrimpSlots(pop, time, dt, cam) {
     const N = S.sp.length, local = mode === 'explore' || (cam.position.y - floorY(cam.position.x, cam.position.z)) < 14;
     if (!S._shSelT || time - S._shSelT > 0.8) {   // เลือกกุ้งที่จะวาดใหม่: ใกล้กล้อง (ความหนาแน่นจริง รัศมีตามจำนวนช่อง) หรือสุ่มกระจายทั้งบ่อ (มองจากสูง)
@@ -722,7 +744,8 @@
     const nw = waterN(-MAXD + (S.cfg ? S.cfg.water : 1)), camDist = mode === 'explore' ? 1.2 : orb.dist, minL = 0.004;   // ขนาดจริงเสมอ (มองจากสูงจะเห็นเล็กมาก — ใช้ปุ่มสุ่มตรวจแทน)
     for (let k = 0; k < N; k++) {
       const s = S.sp[k], a = s.a; if (a < 0 || !pop.ok[a]) { s.hide = true; s.a = -1; continue; }
-      s.hide = false; s.ag = 1; const stt = pop.st[a], len = shrimpLenM(pop.w[a]); s.disp = Math.max(len, minL);
+      s.hide = false; s.ag = 1; { const surfY = -MAXD + (S.cfg ? S.cfg.water : 1), maxH = Math.max(0.03, surfY - floorY(s.x, s.z) - 0.06), yt = Math.min(pop.y ? pop.y[a] || 0 : 0, maxH); s.yh = s.yh == null ? yt : s.yh + (yt - s.yh) * Math.min(1, 2 * dt); }   // ความสูงจากพื้นตามความลึกรายตัวของโมเดล (ผิว/กลาง/พื้น)
+      const stt = pop.st[a], len = shrimpLenM(pop.w[a]); s.disp = Math.max(len, minL);
       const target = stt === 2 ? 0 : pop.gut[a] < 0.5 ? 0.5 : 0.22;   // ตัวนิ่มไม่ขยับ • หิวหาอาหารเคลื่อนมาก • อิ่มพักเดินช้า
       s.tx = pop.x[a]; s.tz = pop.z[a]; const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);
       if (d > 1.2) { const want = Math.atan2(dz, dx); s.r += Math.max(-1, Math.min(1, Math.atan2(Math.sin(want - s.r), Math.cos(want - s.r)))) * Math.min(1, 3 * dt); }   // ไปหาตำแหน่งจริงของกุ้ง
@@ -1324,17 +1347,17 @@
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
-    { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); }
+    { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); updateFloatPellets(time); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
-        set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
+        set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
         S.dummy2.scale.set(1, 1, 1); if (set.act) set.act.needsUpdate = true;
         set.mesh.instanceMatrix.needsUpdate = true;
       });
     }
     if (S.explSet && S.explSet.visible) {   // กุ้งภาพมุมข้าง หันหากล้องเสมอ (โหมดสำรวจ และโหมดมองรอบบ่อที่เอียงมาก)
       const face = mode === 'explore' ? view.yaw : orb.az, sz = mode === 'explore' ? 1 : Math.max(1, orb.dist / 45);
-      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = s.ag ? ZERO_MO : mo(i, time), se = s.hide ? 0.0001 : (s.ag ? s.disp / 0.62 : sz * (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + (s.ag ? 0.16 * s.disp : 0.2 * sz) + m.dy, s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const fl = s.ag ? (Math.sin(s.r - face) > 0 ? 1 : -1) : (i % 2 ? 1 : -1); S.dummy2.scale.set(fl * se, se, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); if (S.explAct) S.explAct.array[i] = s.act || 0; }
+      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = s.ag ? ZERO_MO : mo(i, time), se = s.hide ? 0.0001 : (s.ag ? s.disp / 0.62 : sz * (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + (s.ag ? 0.16 * s.disp : 0.2 * sz) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const fl = s.ag ? (Math.sin(s.r - face) > 0 ? 1 : -1) : (i % 2 ? 1 : -1); S.dummy2.scale.set(fl * se, se, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); if (S.explAct) S.explAct.array[i] = s.act || 0; }
       S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; if (S.explAct) S.explAct.needsUpdate = true;
     }
     if (mode === 'explore') {
