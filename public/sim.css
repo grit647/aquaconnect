@@ -434,3 +434,16 @@ body {
 .tray-list .fchip { padding: 6px 12px; } .tray-list .fchip small { display: block; font-weight: 400; color: var(--muted); font-size: .72em; }
 .tray-det { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); text-align: center; }
 .tray-det canvas { background: #0e1a30; border: 1px solid var(--line); border-radius: 50%; margin: 6px 0; }
+
+/* แถบสถานะการเล่นกลางจอด้านบน + ตั้งเวลาแจ้งเตือนงาน */
+#playBanner { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 58; max-width: min(92vw, 560px); text-align: center; pointer-events: none; }
+#playBanner .pb-pill { display: inline-block; pointer-events: auto; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px; font-weight: 800; font-size: .95em; color: var(--text); box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
+#playBanner .pb-pill.play { border-color: #34d399; color: #34d399; } #playBanner .pb-pill.stop { border-color: #fbbf24; color: #fbbf24; }
+#playBanner .pb-card { pointer-events: auto; margin-top: 6px; background: rgba(15, 22, 44, .96); border: 2px solid #fbbf24; border-radius: 14px; padding: 8px 14px; text-align: left; font-size: .95em; box-shadow: 0 6px 22px rgba(0, 0, 0, .5); }
+#playBanner .pb-card.next { border: 1px solid var(--line); font-size: .85em; color: var(--muted); }
+#playBanner .pb-card b { color: var(--neon); } #playBanner .pb-card .pb-act { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+#alList .al-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#alList .al-row input[type=time], #alList .al-row select, #alList .al-row input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; font: inherit; font-size: .95em; }
+#alList .al-row input[type=text] { flex: 1 1 160px; min-width: 120px; } #alList .al-row label { font-size: .85em; color: var(--muted); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+#alList .al-row.old { opacity: .55; } #alList .al-empty { color: var(--muted); padding: 10px 0; }
+#chipTimeBtn:hover { border-color: var(--neon); }

@@ -34,7 +34,7 @@
 
   <main class="grid">
     <div class="edge-lgroup"><button class="edge l" id="edgeL" type="button">☰ จัดการ</button><span class="chip hchip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
-    <div class="edge-group"><span class="chip hchip">🕒 เวลา <b id="chipTime">–</b></span><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button">📊 ค่า/ต้นทุน</button></div>
+    <div class="edge-group"><span class="chip hchip" id="chipTimeBtn" role="button" tabindex="0" title="ตั้งเวลาแจ้งเตือนงาน (เกมจะหยุดระหว่างตั้งค่า)" style="cursor:pointer">🕒 เวลา <b id="chipTime">–</b> ⏰</span><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button">📊 ค่า/ต้นทุน</button></div>
     <!-- ซ้าย: เลือกบ่อ + ปุ่มจัดการ -->
     <aside class="left">
       <div class="title side-title">🦐 <span id="farmName">ฟาร์มกุ้งจำลอง</span> <span class="proto">ต้นแบบหน้าจอ</span></div>
@@ -203,6 +203,20 @@
   <div class="card cat-card">
     <div class="cat-head"><div class="card-t">📜 บันทึก / เหตุการณ์</div><button class="btn small" id="logClose" type="button">✕ ปิด</button></div>
     <div class="log-body" id="logBody"><div class="muted">ยังไม่เริ่มเกม — กด "เริ่มเกม" ในหน้าตั้งค่า</div></div>
+  </div>
+</div>
+
+<!-- แถบสถานะการเล่นกลางจอด้านบน (เล่น/หยุด + ข้อความเตือนงาน) -->
+<div id="playBanner" hidden></div>
+
+<!-- ตั้งเวลาแจ้งเตือนงาน (เวลาเกม): เกมหยุดระหว่างตั้งค่า -->
+<div id="alBox" class="modal" hidden style="z-index:57">
+  <div class="card pump-card">
+    <div class="cat-head"><div class="card-t">⏰ ตั้งเวลาแจ้งเตือนงาน</div><button class="btn small" id="alClose" type="button">✕ ปิด</button></div>
+    <div class="muted tiny" id="alNow"></div>
+    <div id="alList"></div>
+    <div class="row"><button class="btn ghost" id="alAdd" type="button">➕ เพิ่มรายการ</button><button class="btn" id="alSave" type="button">💾 บันทึก</button></div>
+    <div class="muted tiny">ถึงเวลาที่ตั้งไว้ (เวลาในเกม) เกมจะหยุดและขึ้นข้อความเตือนกลางจอด้านบน ตั้งได้กี่ช่วงต่อวันก็ได้ • "ทุกวัน" = เตือนทุกวันในเกม ไม่ติ๊ก = เฉพาะวันนี้</div>
   </div>
 </div>
 
