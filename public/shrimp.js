@@ -76,7 +76,8 @@
     const D = env.depth > 0.05 ? env.depth : 1.2, night = env.hour != null && (env.hour >= 18 || env.hour < 6);   // ความลึกน้ำ (ม.) • กลางคืนกุ้งขึ้นมาอยู่กลางน้ำมากขึ้น
     const out = { o2: 0, tan: 0, det: 0, fed: 0, dead: 0, molts: 0, alive: 0, deadOrg: null, dig: 0, roam: 0 };
     p.lastEnv = { fMin: clamp(Math.min(env.ca / (30 + 4 * env.sal), env.mg / (25 + 30 * env.sal)), 0, 1), fWater: 0, T: env.T, pH: env.pH, nh3: env.nh3, no2: env.no2 };
-    const fSal = env.sal < 2 ? 0.55 : env.sal < 10 ? 0.75 + 0.025 * env.sal : env.sal <= 30 ? 1 : Math.max(0.5, 1 - 0.05 * (env.sal - 30));
+    // ความเค็มไม่มีผลต่อการกิน/การโตโดยตรง (เจ้าของสั่ง 2026-12-02): ความเค็มต่ำ → กุ้งลอกคราบต้องการแร่ธาตุ Ca/Mg/ด่างที่เหมาะสม ผู้เลี้ยงจัดการเอง ผลอยู่ที่เปลือก/การลอกคราบ (fMin ด้านล่าง) ไม่ใช่ตัวคูณการกิน
+    const fSal = 1;
     const fNH3 = env.nh3 <= 0.05 ? 1 : Math.exp(-(env.nh3 - 0.05) / 0.2), no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = env.no2 <= no2Tol ? 1 : Math.exp(-(env.no2 - no2Tol) / 5);
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
     const tox = env.tox || 0, fTox = Math.exp(-1.5 * tox);   // สารเคมีตกค้าง (ดัชนีพิษ 1.0 = LC50-96ชม.): กินน้อยลง/โตช้าลง และเครียดสะสมจนตาย
