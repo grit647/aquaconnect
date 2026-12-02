@@ -90,6 +90,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       <div class="muted" style="margin-top:10px">ความต้องการกินและอัตราการโต PDG ของสายพันธุ์นี้ — PDG = โตต่อวัน (ก./ตัว/วัน) เมื่อกินอาหารเม็ดครบตามตาราง (≈ กินกก./แสนตัว ÷ 100 แต่ไม่เกินศักยภาพการโต; ยังไม่รวมอาหารธรรมชาติที่ช่วยเพิ่ม)</div><div class="tablewrap"><table id="simFeedTbl"></table></div></div>
     <h2>สรุปทุกสายพันธุ์</h2>
     <div class="box tablewrap"><table id="simStrainAll"></table></div>
+    <h2>อาหารเม็ด — อัตราการจมน้ำ ตามเบอร์</h2>
+    <div class="muted">เลือกเบอร์เม็ดอาหาร แล้วตั้งความเร็วจม (ซม./วินาที) หรือให้เป็นเม็ดลอยน้ำ เว้นว่าง = ใช้ค่าตามสูตรแรงต้านน้ำ (ขึ้นกับขนาดเม็ด ความเค็ม และเม็ดอัด/บด) ความเร็วจมสูง → ตกถึงพื้นเร็ว ลมกับกระแสพาไปได้น้อย; ช้า → ถูกพัดไกลจากจุดโปรย • เม็ดลอย → กุ้งต้องขึ้นผิวน้ำกิน ลมพัดไปกองริมขอบ มีผลกับเกมที่เปิดใหม่หลังบันทึก</div>
+    <div class="box"><label class="muted" for="simFeedSel" style="display:block;margin-bottom:6px">เบอร์อาหาร</label><select id="simFeedSel" style="width:100%;max-width:340px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:15px"></select><div id="simFeedBody" style="margin-top:8px"></div></div>
+    <div class="box tablewrap" style="margin-top:10px"><table id="simFeedAll"></table></div>
     <h2>ราคาในเกม — อาหาร / ค่าไฟ / ค่าน้ำมัน</h2>
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
@@ -202,6 +206,27 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const tb = $('simStrainAll'); tb.textContent = ''; const h = el('tr'); ['สายพันธุ์'].concat(fields.map((f) => f.label.replace(/ \(.*\)/, ''))).forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     strains.forEach((s) => { const r = el('tr'); r.appendChild(el('td', s.name)); fields.forEach((f) => { const td = el('td', String(s.cfg[f.key])); if (s.cfg[f.key] !== s.def[f.key]) { td.style.color = 'var(--neon)'; td.style.fontWeight = '700'; } r.appendChild(td); }); tb.appendChild(r); });
   }
+  // ความเร็วจมตามสูตรแรงต้านน้ำ (ซ้ำกับ pelletVt ใน pond3d.js ที่ความเค็ม 15 ppt — ใช้แสดงค่าเริ่มต้นเท่านั้น)
+  function calcVt(dmm, pellet) { const d = dmm / 1000, rw = 1000 + 0.75 * 15, rp = 1120, nu = 1.0e-6, sh = pellet ? 1 : 1.3; let v = 0.05; for (let i = 0; i < 60; i++) { const Re = Math.max(0.05, v * d / nu), Cd = sh * (24 / Re * (1 + 0.15 * Math.pow(Re, 0.687)) + 0.42 / (1 + 42500 / Math.pow(Re, 1.16))); const vn = Math.sqrt(4 * 9.81 * d * (rp - rw) / (3 * Cd * rw)); v = 0.5 * v + 0.5 * vn; } return v * 100; }
+  let simFeedData = null;
+  function renderSimFeed() {
+    const key = $('simFeedSel').value, s = simFeedData.find((x) => x.key === key), box = $('simFeedBody'); box.textContent = ''; if (!s) return; const def = calcVt(s.d, s.pellet);
+    const r1 = el('div', undefined, 'set'), t1 = el('div', undefined, 't'); t1.appendChild(document.createTextNode('ความเร็วจม (ซม./วินาที)')); t1.appendChild(el('small', 'เว้นว่าง = ตามสูตร (เบอร์ ' + s.key + ' ขนาด ' + s.d + ' มม. ' + (s.pellet ? 'เม็ดอัด' : 'เม็ดบด') + ' ≈ ' + def.toFixed(1) + ' ซม./วินาที) • ช่วงที่ตั้งได้ 0.5 – 40'));
+    const vt = el('input'); vt.type = 'number'; vt.step = 'any'; vt.min = 0.5; vt.max = 40; vt.placeholder = def.toFixed(1); vt.value = s.cfg.vt == null ? '' : s.cfg.vt; r1.append(t1, vt, el('span', 'ซม./วิ'));
+    const r2 = el('div', undefined, 'set'), t2 = el('div', undefined, 't'); t2.appendChild(document.createTextNode('เม็ดลอยน้ำ (ไม่จม)')); t2.appendChild(el('small', 'ติ๊ก = เบอร์นี้เป็นเม็ดลอย กุ้งต้องขึ้นผิวน้ำกิน ลมพัดเม็ดไปกองริมขอบ เน่าเร็ว (ความเร็วจมไม่มีผล)'));
+    const fl = el('input'); fl.type = 'checkbox'; fl.checked = !!s.cfg.float; fl.style.cssText = 'width:22px;height:22px'; r2.append(t2, fl);
+    const bar = el('div', undefined, 'set'), save = el('button', 'บันทึกเบอร์นี้', 'act'), reset = el('button', 'คืนค่าเริ่มต้นของเบอร์นี้', 'act');
+    const send = async (v, f, msg) => { try { await api('PUT', '/api/admin/sim-feed-sink', { size: key, vt: v, float: f }); toast(msg); await loadSimFeed(key); } catch (e) { toast(e.message); } };
+    save.addEventListener('click', () => send(vt.value === '' ? null : vt.value, fl.checked, 'บันทึกเบอร์ ' + key + ' แล้ว')); reset.addEventListener('click', () => send(null, false, 'คืนค่าเบอร์ ' + key + ' แล้ว'));
+    bar.append(save, reset); box.append(r1, r2, bar);
+  }
+  async function loadSimFeed(keep) {
+    const { sizes } = await api('GET', '/api/admin/sim-feed-sink'); simFeedData = sizes; const sel = $('simFeedSel'), cur = keep || sel.value; sel.textContent = '';
+    sizes.forEach((s) => { const o = el('option', 'เบอร์ ' + s.key + ' (' + s.d + ' มม.)'); o.value = s.key; sel.appendChild(o); }); if (cur && sizes.some((s) => s.key === cur)) sel.value = cur; sel.onchange = renderSimFeed; renderSimFeed();
+    const tb = $('simFeedAll'); tb.textContent = ''; const h = el('tr'); ['เบอร์', 'ขนาด (มม.)', 'ชนิด', 'ค่าตามสูตร (ซม./วิ)', 'ที่ตั้งไว้', 'จมถึงพื้นที่ลึก 1.2 ม. (วินาที)'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    sizes.forEach((s) => { const r = el('tr'), def = calcVt(s.d, s.pellet), eff = s.cfg.float ? 0 : (s.cfg.vt == null ? def : s.cfg.vt), td = el('td', s.cfg.float ? 'ลอยน้ำ' : (s.cfg.vt == null ? 'ตามสูตร' : s.cfg.vt + ' ซม./วิ')); if (s.cfg.float || s.cfg.vt != null) { td.style.color = 'var(--neon)'; td.style.fontWeight = '700'; }
+      r.append(el('td', s.key), el('td', String(s.d)), el('td', s.pellet ? 'เม็ดอัด' : 'เม็ดบด'), el('td', def.toFixed(1)), td, el('td', s.cfg.float ? 'ลอย' : String(Math.round(1.2 / (eff / 100))))); tb.appendChild(r); });
+  }
   async function loadSimPrices() {
     const { prices } = await api('GET', '/api/admin/sim-prices'); const box = $('simPrices'); box.textContent = '';
     prices.forEach((s) => {
@@ -212,7 +237,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       row.append(t, inp, btn, rs); box.appendChild(row);
     });
   }
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); } }
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {

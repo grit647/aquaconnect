@@ -271,6 +271,29 @@ router.put('/sim-strains', async (req, res) => {
 });
 router.readStrainPct = readStrainPct; router.readStrainCfg = readStrainCfg;
 
+// อัตราการจมน้ำของเม็ดอาหารแต่ละเบอร์ (หน้า /admin → จำลองเลี้ยงกุ้ง → อาหารเม็ด): เก็บเฉพาะค่าที่แอดมินตั้งทับ { เบอร์: { vt: ซม./วินาที หรือ null = ใช้สูตรแรงต้านน้ำของฟิสิกส์, float: true = เม็ดลอยน้ำ } } key 'sim_feed_sink'
+// รายการเบอร์/ขนาด(มม.)/ชนิด ซ้ำกับ FEED_T ใน public/sim.js — แก้ที่หนึ่งต้องแก้ทั้งคู่
+const FEED_SIZES = [['01', 0.6, 0], ['02', 0.9, 0], ['02s', 1.1, 0], ['03', 1.3, 0], ['03s', 1.5, 0], ['03p', 1.7, 1], ['04s', 1.9, 1], ['04', 2.1, 1], ['05', 2.4, 1]];
+async function readFeedSink() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_feed_sink'"), saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  FEED_SIZES.forEach(([k]) => { const o = saved[k] || {}, v = Number(o.vt); out[k] = { vt: o.vt != null && Number.isFinite(v) && v >= 0.5 && v <= 40 ? v : null, float: !!o.float }; });
+  return out;
+}
+router.get('/sim-feed-sink', async (req, res) => {
+  try { const cfg = await readFeedSink(); res.json({ sizes: FEED_SIZES.map(([k, d, p]) => ({ key: k, d, pellet: !!p, cfg: cfg[k] })) }); }
+  catch (err) { console.error('admin sim-feed-sink error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-feed-sink', async (req, res) => {
+  try {
+    const b = req.body || {}, cur = await readFeedSink(), k = b.size; if (!FEED_SIZES.some((x) => x[0] === k)) return res.status(400).json({ error: 'ไม่มีเบอร์ ' + k });
+    const v = b.vt === null || b.vt === '' || b.vt === undefined ? null : Number(b.vt); if (v !== null && (!Number.isFinite(v) || v < 0.5 || v > 40)) return res.status(400).json({ error: 'ความเร็วจมต้องอยู่ระหว่าง 0.5 ถึง 40 ซม./วินาที (หรือเว้นว่างเพื่อใช้ค่าตามสูตร)' });
+    cur[k] = { vt: v === null ? null : Math.round(v * 10) / 10, float: !!b.float };
+    await query(`INSERT INTO app_settings (key, value) VALUES ('sim_feed_sink', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(cur)]);
+    res.json({ ok: true, cfg: cur });
+  } catch (err) { console.error('admin sim-feed-sink save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readFeedSink = readFeedSink;
+
 // ราคาในเกมจำลอง: อาหารเม็ดตามโปรตีน (฿/กก.), ค่าไฟ (฿/หน่วย), ดีเซล (฿/ลิตร) — แอดมินปรับได้ หน้า /sim อ่านตอนเปิด (ค่าเริ่มต้นเดียวกับใน sim.js)
 const SIM_PRICES = {
   feed45: { label: 'อาหารโปรตีน 45% (฿/กก.)', def: 52, min: 1, max: 500 }, feed42: { label: 'อาหารโปรตีน 42% (฿/กก.)', def: 48, min: 1, max: 500 },

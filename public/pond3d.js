@@ -393,16 +393,16 @@
   function geomEnsure(cfg) { if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } } }
   function feedLanding(e, force) {
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05) return null; geomEnsure(cfg); const F = fsEnsure(); F.feedW = F.feedW || {};
-    const key = [e.x.toFixed(1), e.z.toFixed(1), Number(e.rad || 5), cfg.water.toFixed(2), c.feedD, c.feedPellet, c.sal].join('|'), old = F.feedW[e.id];
+    const key = [e.x.toFixed(1), e.z.toFixed(1), Number(e.rad || 5), cfg.water.toFixed(2), c.feedD, c.feedPellet, c.sal, c.feedVt, c.floatFeed ? 1 : 0, (c.windU || 0).toFixed(1), (c.windV || 0).toFixed(1)].join('|'), old = F.feedW[e.id];
     if (!force && old && old.key === key && performance.now() - old.rt < 4000) return old;
-    const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), rad = Number(e.rad || 5), N = 220;
+    const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = c.feedVt > 0 ? c.feedVt : pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), rad = Number(e.rad || 5), N = 220, fl = !!c.floatFeed, wu = (c.windU || 0) * 0.03, wv = (c.windV || 0) * 0.03;   // vt = ความเร็วจม (แอดมินตั้งทับได้) • fl = เม็ดลอยไม่จม • wu,wv = กระแสผิวน้ำจากลม ≈ 3% ของความเร็วลม (ลดลงเมื่อจมลึก)
     const cnt = new Map(), paths = [], pts = []; let tot = 0, drift = 0, tsum = 0;
     for (let i = 0; i < N; i++) {
       const r = rad * Math.sqrt((i + 0.5) / N), a = i * 2.39996; let x = e.x + r * Math.cos(a), z = e.z + r * Math.sin(a); if (nrm(x, z) >= 0.97 * nw) continue;
       const x0 = x, z0 = z; let fallen = 0, t = 0, h = Math.max(0.05, yw - floorY(x, z)); const pth = (paths.length < 12 && i % 9 === 0) ? [[x, yw, z]] : null;
-      for (let it = 0; it < 4000 && fallen < h; it++) {
+      for (let it = 0; it < 4000 && fallen < h && !fl; it++) {
         const dt = 0.05, gi = (x - F.x0) / F.cs, gj = (z - F.z0) / F.cs, us = fsBil(F.u, gi, gj), vs = fsBil(F.v, gi, gj), ub = -kd * us + fsBil(F.bfx, gi, gj), vb = -kd * vs + fsBil(F.bfz, gi, gj), s = Math.min(1, fallen / h);
-        x += (us * (1 - s) + ub * s) * dt; z += (vs * (1 - s) + vb * s) * dt; fallen += vt * dt; t += dt; h = Math.max(0.05, yw - floorY(x, z));
+        x += (us * (1 - s) + ub * s + wu * (1 - s) * (1 - s)) * dt; z += (vs * (1 - s) + vb * s + wv * (1 - s) * (1 - s)) * dt; fallen += vt * dt; t += dt; h = Math.max(0.05, yw - floorY(x, z));
         if (pth && it % 10 === 0) pth.push([x, yw - fallen, z]);
       }
       if (pth) { pth.push([x, yw - fallen, z]); paths.push(pth); }
@@ -449,13 +449,13 @@
   window.__p3FeedFinish = () => { const F = FS; if (!F) return; for (let n = 0; n < F.N; n++) if (F.fT[n] === Infinity) F.fT[n] = F.simT; };   // หว่านด้วยเรือ/มือเสร็จ → เริ่มนับ 5 นาทีก่อนกราฟิกจุดอาหารหายไป
   window.__p3BoatCast = (x, z, hd, rad, grams) => {   // หว่านอาหาร grams ที่ (x,z) ทิศหัวเรือ hd เป็นครึ่งวงกลมรัศมี rad: เม็ดจมตามแรงจม+กระแสน้ำ (เหมือนเครื่องหว่าน) ตกบนคันหายไป → คืนสัดส่วนที่ตกน้ำ
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05 || !(grams > 0)) return 0; geomEnsure(cfg); const F = fsEnsure();
-    const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), N = 90, cnt = new Map(), pts = [], off = Math.random(); let tot = 0;
+    const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = c.feedVt > 0 ? c.feedVt : pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), fl = !!c.floatFeed, wu = (c.windU || 0) * 0.03, wv = (c.windV || 0) * 0.03, N = 90, cnt = new Map(), pts = [], off = Math.random(); let tot = 0;
     for (let i = 0; i < N; i++) {
       const r = rad * Math.sqrt((i + 0.5) / N), a = hd + (((i * 0.6180339 + off) % 1) - 0.5) * Math.PI; let x1 = x + r * Math.cos(a), z1 = z + r * Math.sin(a); if (nrm(x1, z1) >= 0.97 * nw) continue;
       let fallen = 0, h = Math.max(0.05, yw - floorY(x1, z1));
-      for (let it = 0; it < 4000 && fallen < h; it++) {
+      for (let it = 0; it < 4000 && fallen < h && !fl; it++) {
         const dt = 0.05, gi = (x1 - F.x0) / F.cs, gj = (z1 - F.z0) / F.cs, us = fsBil(F.u, gi, gj), vs = fsBil(F.v, gi, gj), ub = -kd * us + fsBil(F.bfx, gi, gj), vb = -kd * vs + fsBil(F.bfz, gi, gj), s2 = Math.min(1, fallen / h);
-        x1 += (us * (1 - s2) + ub * s2) * dt; z1 += (vs * (1 - s2) + vb * s2) * dt; fallen += vt * dt; h = Math.max(0.05, yw - floorY(x1, z1));
+        x1 += (us * (1 - s2) + ub * s2 + wu * (1 - s2) * (1 - s2)) * dt; z1 += (vs * (1 - s2) + vb * s2 + wv * (1 - s2) * (1 - s2)) * dt; fallen += vt * dt; h = Math.max(0.05, yw - floorY(x1, z1));
       }
       const ci = Math.round((x1 - F.x0) / F.cs), cj = Math.round((z1 - F.z0) / F.cs); if (ci < 1 || cj < 1 || ci >= F.nx - 1 || cj >= F.nz - 1) continue;
       pts.push([x1, z1]); const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++;
@@ -466,6 +466,7 @@
       (cfg.equip || []).forEach((t) => { if (t.type !== 'tray') return; let sm = 0; for (let i = 0; i < pts.length; i++) { const dx = pts[i][0] - t.x, dz = pts[i][1] - t.z, d2 = dx * dx + dz * dz; if (d2 < 9) sm += Math.exp(-d2 / (2 * sg * sg)); } t.pel = (t.pel || 0) + per * sm * inv * area; }); }
     return fr;
   };
+  window.__p3PelletVt = (dmm, pellet, sal) => pelletVt(dmm, pellet, sal);
   window.__p3FeedInfo = (e) => { const r = feedLanding(e); return r ? { vt: r.vt, sinkT: r.sinkT, drift: r.drift } : null; };
   window.__p3FeedDrop = (id, grams) => {   // อาหารที่ลงน้ำ (กรัม) ตกถึงพื้นตามจุดที่คำนวณจากแรงจม+กระแสน้ำ
     const cfg = getCfg(); const e = (cfg.equip || []).find((q) => q.id === id); if (!e || !(grams > 0)) return; const r = feedLanding(e); if (!r) return; const F = FS;
@@ -496,8 +497,15 @@
     }
   }
   // เม็ดอาหารลอย: ลอยที่ผิวน้ำ ถูกลมพัดพาด้วยความเร็ว ≈ 3% ของความเร็วลม (windage ของวัตถุลอยน้ำ) ไปทางที่ลมพัดไป ชนคันแล้วกองที่ขอบบ่อด้านใต้ลม (เน่าเร็วกว่ากลางบ่อ)
+  // คลื่นจากลม (บ่อเล็ก fetch สั้น): ความสูงคลื่นนัยสำคัญ Hs ≈ 0.012·U (ม., U = ม./วิ) เช่นลม 5 → 6 ซม. 8 → 10 ซม.
+  const waveHs = (U) => 0.012 * U;
+  window.__p3WaveHs = waveHs;
+  // เม็ดลอยถูกลมพัดด้วยความเร็ว ≈ 3% ของลม × (1 + คลื่น: Stokes drift เพิ่มได้ถึง 2 เท่าเมื่อ Hs ≥ 15 ซม.) ชนคันแล้วกองที่ขอบด้านใต้ลม
+  // คลื่นทำให้เม็ดลอยเปียก/ถูกกลืนจมก่อนเวลา: อัตรา 0.02·(U − 2)² ต่อชั่วโมง (ลม 3 → 2%/ชม., 5 → 18%/ชม., 8 → 72%/ชม.) เม็ดที่จมกลายเป็นของเสียที่พื้น (pB) กุ้งกินไม่ทัน
   function fsFloatDrift(dt) {
-    const F = FS, c = window.__pond3dCfg || {}, wu = (c.windU || 0) * 0.03, wv = (c.windV || 0) * 0.03; if (Math.hypot(wu, wv) < 0.002) return;
+    const F = FS, c = window.__pond3dCfg || {}, U = Math.hypot(c.windU || 0, c.windV || 0), boost = 1 + Math.min(1, waveHs(U) / 0.15), wu = (c.windU || 0) * 0.03 * boost, wv = (c.windV || 0) * 0.03 * boost;
+    const kSub = 0.02 * Math.pow(Math.max(0, U - 2), 2); if (kSub > 0) { const fr = 1 - Math.exp(-kSub * dt / 3600); for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const d = m * fr; F.feed[n] -= d; F.pB[n] += d; } } }
+    if (Math.hypot(wu, wv) < 0.002) return;
     const { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N)), ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, fx = wu * h / cs, fz = wv * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), dx = fx > 0 ? 1 : -1, dz = fz > 0 ? nx : -nx;
     for (let s = 0; s < ns; s++) {
       nxt.set(F.feed);
@@ -505,6 +513,8 @@
       F.feed.set(nxt);
     }
   }
+  // เม็ดลอยหลุดไปกับน้ำที่สูบ/ระบายออกจากบ่อเลี้ยง: ผิวน้ำถูกดูดออกมากกว่าสัดส่วนปริมาตร (×2) คืนจำนวนกรัมที่หลุด
+  window.__p3FeedOutflow = (fr) => { const F = FS, c = window.__pond3dCfg || {}; if (!F || !c.floatFeed || !(fr > 0)) return 0; const k = Math.min(0.9, 2 * fr); let lost = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { F.feed[n] = m * (1 - k); lost += m * k; } } return lost; };
   window.__p3FeedStat = () => { if (!FS) return null; const F = FS; let sum = 0, cx = 0, cz = 0, mx = 0, vmax = 0; for (let n = 0; n < F.N; n++) { const m = F.feed[n]; if (m > 0) { const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + Math.floor(n / F.nx) * F.cs; sum += m; cx += m * x; cz += m * z; if (m > mx) mx = m; } const b = Math.hypot(-fsKd() * F.u[n] + F.bfx[n], -fsKd() * F.v[n] + F.bfz[n]); if (b > vmax) vmax = b; } return { totalG: sum, cx: sum ? cx / sum : 0, cz: sum ? cz / sum : 0, maxCellG: mx, uc: pelletUc(), maxBottom: vmax }; };
 
   // ===== สารอินทรีย์ที่พื้นบ่อ 3 กลุ่ม: 🟤 น้ำตาล (สดใหม่: ซากแพลงก์ตอน เศษอาหาร อาหารที่ตกพื้น) → ⚫ ดำ (กำลังย่อย/กลายเป็นเลนและของเสีย) → ⚪ เทา (ย่อยสลายสมบูรณ์ ไม่เป็นพิษ) =====
@@ -726,7 +736,7 @@
     if (S._fpT && time - S._fpT < 0.25) return; S._fpT = time; P.visible = true;
     const pos = P.geometry.attributes.position.array, ys = -MAXD + (c.water || 1) + 0.03; let k = 0;
     for (let n = 0; n < F.N && k < 6000; n++) { const m = F.feed[n]; if (!(m > 0.4) || !F.mask[n]) continue; const cnt = Math.max(2, Math.min(16, Math.round(2 + Math.sqrt(m))));
-      for (let q = 0; q < cnt && k < 6000; q++) { const h1 = Math.sin(n * 12.9898 + q * 78.233) * 43758.5453, h2 = Math.sin(n * 39.346 + q * 11.135) * 24634.6345, jx = (h1 - Math.floor(h1) - 0.5) * F.cs, jz = (h2 - Math.floor(h2) - 0.5) * F.cs; pos[k * 3] = F.x0 + (n % F.nx) * F.cs + jx; pos[k * 3 + 1] = ys + 0.012 * Math.sin(time * 2 + q + n); pos[k * 3 + 2] = F.z0 + Math.floor(n / F.nx) * F.cs + jz; k++; } }
+      for (let q = 0; q < cnt && k < 6000; q++) { const h1 = Math.sin(n * 12.9898 + q * 78.233) * 43758.5453, h2 = Math.sin(n * 39.346 + q * 11.135) * 24634.6345, jx = (h1 - Math.floor(h1) - 0.5) * F.cs, jz = (h2 - Math.floor(h2) - 0.5) * F.cs; pos[k * 3] = F.x0 + (n % F.nx) * F.cs + jx; pos[k * 3 + 1] = ys + (0.012 + 0.5 * waveHs(Math.hypot(c.windU || 0, c.windV || 0))) * Math.sin(time * 2 + q + n); pos[k * 3 + 2] = F.z0 + Math.floor(n / F.nx) * F.cs + jz; k++; } }
     P.geometry.setDrawRange(0, k); P.geometry.attributes.position.needsUpdate = true;
   }
   function shrimpSlots(pop, time, dt, cam) {
