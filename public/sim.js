@@ -190,7 +190,7 @@
     if (!(i.v >= 50000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 50,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
-    state.cfg = { name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
+    state.cfg = { name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
     state.started = true;
     state.alMsg = null; state.pop = null; state.popSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();
@@ -704,7 +704,13 @@
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
     const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
-    c.airT = wx.T; stepWaterT(c, wx.T, dt); const T = wTc(c); c.wxSynth = !!wx.synthetic; { const wr = (wx.wd == null ? 225 : wx.wd) * Math.PI / 180, wsp = wx.ws == null ? 2 : wx.ws; c.wind = { u: -Math.sin(wr) * wsp, v: Math.cos(wr) * wsp, sp: wsp, dir: wx.wd == null ? 225 : wx.wd }; }   // ลม: เวกเตอร์ที่ลมพัดไป (x = ตะวันออก, z = ใต้) ใช้พัดเม็ดอาหารลอย WQ_T = T; if (c.wq) c.wq.temp = Math.round(T * 10) / 10;
+    c.airT = wx.T; stepWaterT(c, wx.T, dt);
+    if (c.tempMode === 'fixed') {
+      // โหมดทดสอบ: น้ำ 28–34 °C ตามรอบวัน — ต่ำสุด 06:00 (28) สูงสุด 14:00 (34) ค่อยๆ ขึ้น 8 ชม. ลง 16 ชม. (ไม่มีความเฉื่อย/ไม่ตามอากาศจริง)
+      const hh = hour < 6 ? hour + 24 : hour, ph = hh < 14 ? (hh - 6) / 8 : 1 + (hh - 14) / 16, frac = ph <= 1 ? 0.5 - 0.5 * Math.cos(Math.PI * ph) : 0.5 + 0.5 * Math.cos(Math.PI * (ph - 1)), Tw = 28 + 6 * frac;
+      c.airT = Tw + 2; c.waterTm = Tw; c.waterT = Tw; c.wxSynth = true;
+    }
+    const T = wTc(c); c.wxSynth = !!wx.synthetic || c.tempMode === 'fixed'; { const wr = (wx.wd == null ? 225 : wx.wd) * Math.PI / 180, wsp = wx.ws == null ? 2 : wx.ws; c.wind = { u: -Math.sin(wr) * wsp, v: Math.cos(wr) * wsp, sp: wsp, dir: wx.wd == null ? 225 : wx.wd }; }   // ลม: เวกเตอร์ที่ลมพัดไป (x = ตะวันออก, z = ใต้) ใช้พัดเม็ดอาหารลอย WQ_T = T; if (c.wq) c.wq.temp = Math.round(T * 10) / 10;
     if (!(dt > 0)) return;
     if (c.wq && c.wq.mic && c.wq.mic.nitrify > 0) { const m = c.wq.mic.nitrify / BIO_CELL_PER_MGC; c.bio.aob += m * 0.5; c.bio.nob += m * 0.5; c.wq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์เพิ่มเชื้อในบ่อ
     const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
