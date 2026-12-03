@@ -511,3 +511,6 @@ body.eq-busy .bio-row2 { display: none !important; }
 
 /* ป้ายสถานะ "กำลังเลี้ยง" โปร่งใส เห็นฉากหลัง */
 .stage-badge { background: rgba(19, 26, 48, .4); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+
+/* เมนูซ้าย (จัดการ) / ขวา (ค่า/ต้นทุน): พื้นแผงโปร่งใสเห็นฉากหลัง — ปุ่มและการ์ดข้างในคงพื้นเดิม */
+.left, .right { background: rgba(19, 26, 48, .38); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
