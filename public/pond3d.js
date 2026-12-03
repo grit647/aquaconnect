@@ -1100,10 +1100,10 @@
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
       const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: -B() * 0.78 + 5, gear: 'pumpGearR' }];
-      spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 12, hh = sz * 1.022;
+      spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 8.4, hh = sz * 1.022;
         wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022));
-        const pk = new THREE.Mesh(new THREE.SphereGeometry(6.5, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
-        const gg = new THREE.Sprite(gearMat()); gg.scale.set(3.4, 3.4, 1); gg.position.set(q.x, gy + hh + 2.0, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
+        const pk = new THREE.Mesh(new THREE.SphereGeometry(4.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
+        const gg = new THREE.Sprite(gearMat()); gg.scale.set(2.4, 2.4, 1); gg.position.set(q.x, gy + hh + 1.4, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
