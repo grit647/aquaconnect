@@ -526,7 +526,7 @@
     const sn = paramSnapshot(pk); if (!sn) return null; const r = { p: pk }; ['ph', 'alk', 'temp', 'ca', 'mg', 'sal', 'tan', 'no2', 'secchi', 'do'].forEach((k) => { r[k] = Math.round(sn[k] * 1000) / 1000; }); return r;
   }
   // ===== ไอคอนเตือนความเสี่ยงกุ้งตายยกบ่อ (เขียว/เหลือง/แดงกระพริบ) — เกณฑ์ผูกกับโมเดลกุ้ง: เหลือง = เริ่มกระทบการกิน/เครียด, แดง = ระดับที่ทำให้ตายจริงหรือเพิ่งตายหมู่ (ค่าประมาณของผู้พัฒนา)
-  let riskLast = 0, riskKey = '', riskRes = null;
+  let riskLast = 0, riskKey = '', riskRes = null, riskW = null;
   function riskEval() {
     const c = state.cfg, pop = state.pop; if (!c || !window.Bio || !c.bio || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
     const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water }), R = [];
@@ -538,6 +538,11 @@
     if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C'); else if (T > 33 || T < 18) add(1, 'อุณหภูมิน้ำ ' + T.toFixed(1) + ' °C เริ่มผิดปกติ');
     if (tox > 0.3) add(2, 'สารเคมีตกค้างพิษสูง (ดัชนี ' + tox.toFixed(2) + ')'); else if (tox > 0.05) add(1, 'มีสารเคมีตกค้าง (ดัชนี ' + tox.toFixed(2) + ')');
     if (pop.mass && pop.mass.s != null && state.simSec - pop.mass.s < 6 * 3600) add(2, 'เพิ่งเกิดกุ้งตายหมู่ ' + Math.round(pop.mass.dead).toLocaleString('th-TH') + ' ตัว/ชม. (' + pop.mass.at + ')');
+    { const fs = feedSz(), now = Date.now(); if (fs && fs.d > 0 && window.Shrimp) {
+        if (!riskW || now - riskW.t > 5000) { const ws = Shrimp.sampleWeigh(pop, 300, 11); let m = 0; ws.forEach((x) => { m += x; }); riskW = { t: now, ws, mean: ws.length ? m / ws.length : 0 }; }
+        const dk = 0.03 * Math.pow(fs.d, 3), n = riskW.ws.length; if (n) { let small = 0; riskW.ws.forEach((x) => { if (x < dk) small++; }); const fr = small / n;
+          const msg = 'อาหารเบอร์ ' + fs.k + ' (เม็ด ' + fs.d + ' มม.) ใหญ่เกินปากกุ้ง — กุ้งต้องหนักอย่างน้อย ' + dk.toFixed(2) + ' ก. แต่เฉลี่ย ' + riskW.mean.toFixed(2) + ' ก. (' + Math.round(fr * 100) + '% ของกุ้งกินได้น้อยมาก)';
+          if (fr >= 0.6) add(2, msg); else if (fr >= 0.2) add(1, msg); } } }
     let lv = 0; R.forEach((r) => { if (r[0] > lv) lv = r[0]; }); return { lv, R };
   }
   function riskRender() {
