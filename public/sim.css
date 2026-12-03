@@ -516,3 +516,8 @@ body.eq-busy .bio-row2 { display: none !important; }
 .left, .right { background: rgba(19, 26, 48, .38); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 
 #playBanner .pb-pill.ph { margin-left: 6px; border-color: #c4b5fd; color: #c4b5fd; }
+
+/* ป๊อปอัพเปิดอยู่: ซ่อนเมนูข้าง/ป้ายสถานะ และเลื่อนป๊อปอัพลงใต้แถบ เล่น/น้ำ/pH (ตัวแปร --pbh คำนวณจากตำแหน่งแถบจริง) */
+body.popup-open .left, body.popup-open .right, body.popup-open .stage-badge { display: none !important; }
+body.popup-open .modal { padding-top: var(--pbh, 96px); }
+body.popup-open .tankcard { max-height: min(78vh, calc(100% - var(--pbh, 96px) - var(--barh, 70px) - 12px)); }

@@ -1254,6 +1254,15 @@
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
+  // ป๊อปอัพ/การ์ดกลางจอขึ้น → ซ่อนเมนูข้าง + ป้ายกำลังเลี้ยง (ไม่ให้ข้อความทับกัน) และเลื่อนป๊อปอัพลงมาอยู่ใต้แถบสถานะ (เล่น/น้ำ/pH) — เจ้าของสั่ง 2026-12-03; เมนูข้างกลับมาเองเมื่อปิดป๊อปอัพ (สถานะ open ไม่ถูกแตะ)
+  (() => {
+    const ids = ['logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'picker'].map((id) => $(id)).filter(Boolean);
+    const upd = () => {
+      const open = ids.some((e) => !e.hidden); document.body.classList.toggle('popup-open', open);
+      if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { const r = pb.getBoundingClientRect(), pr = par.getBoundingClientRect(); document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(r.bottom - pr.top + 6)) + 'px'); } }
+    };
+    const mo = new MutationObserver(upd); ids.forEach((e) => mo.observe(e, { attributes: true, attributeFilter: ['hidden'] })); upd();
+  })();
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };
