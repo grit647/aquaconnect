@@ -554,3 +554,14 @@ body.kb-open #playBanner, body.kb-open .stage-badge { display: none !important; 
 .p3auto small { position: absolute; right: -2px; bottom: -2px; min-width: 16px; height: 16px; border-radius: 8px; background: #3b4766; color: #fff; font-size: .62em; font-weight: 800; line-height: 16px; text-align: center; }
 .p3auto.on small { background: var(--neon); color: #04202a; }
 body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
+
+/* ===== มือถือ/จอเตี้ย: แถบสถานะ (เล่น/น้ำ/pH) เรียงแถวเดียวบนสุดกลางแถบหัว; ป๊อปอัพชิดล่างกึ่งกลาง เหนือแถบปุ่มล่าง ไม่ทับของอื่น (เจ้าของสั่ง 2026-12-03) ===== */
+@media (max-width: 900px), (max-height: 540px) {
+  #playBanner { top: 6px; }
+  #playBanner .pb-pill { padding: 3px 10px; font-size: .8em; }
+  #playBanner .pb-pill.temp, #playBanner .pb-pill.ph { margin-left: 4px; }
+  body:not(.in-setup) .modal { align-items: flex-end; bottom: calc(var(--barh, 70px) + 6px); }
+  body:not(.in-setup).popup-open .modal { padding-top: 56px; padding-bottom: 4px; }
+  body.popup-open #playBanner .pb-card, body.popup-open .credit, body.popup-open .p3-bar, body.popup-open .p3alert { display: none !important; }
+  body:not(.in-setup) .modal .card { max-height: 100%; }
+}
