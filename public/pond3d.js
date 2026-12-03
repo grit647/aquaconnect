@@ -1097,6 +1097,13 @@
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
+    // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
+    { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
+      const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: -B() * 0.78 + 5, gear: 'pumpGearR' }];
+      spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 12, hh = sz * 1.022;
+        wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022));
+        const pk = new THREE.Mesh(new THREE.SphereGeometry(6.5, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
+        const gg = new THREE.Sprite(gearMat()); gg.scale.set(3.4, 3.4, 1); gg.position.set(q.x, gy + hh + 2.0, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
@@ -1362,6 +1369,7 @@
       drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'วัสดุยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
+    { const pc = window.__pond3dCfg || {}; if (S.pumpGearC) S.pumpGearC.visible = !!pc.pumpingRes; if (S.pumpGearR) S.pumpGearR.visible = !!pc.pumping; }   // ฟันเฟืองโรงสูบน้ำหมุนตอนสูบ (หมุนโดยรายการ S.gears)
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width / 2, H = b.c.height / 2, fr = Math.min(1, lv / 75); g2.setTransform(2, 0, 0, 2, 0, 0);
       g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.4)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();

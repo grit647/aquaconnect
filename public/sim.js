@@ -1232,6 +1232,8 @@
   function showEqCard(id) {
     const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
+    if (id === '__pumpC') { openPump('reservoir'); return; }   // โรงสูบน้ำริมคลอง → สูบคลองเข้าบ่อพัก
+    if (id === '__pumpR') { openPump('culture'); return; }   // โรงสูบน้ำมุมบ่อพัก → สูบบ่อพักเข้าบ่อเลี้ยง
     if (id === '__tank' || id === '__relC') { openTank(); return; }
     if (id === '__ptank' || id === '__relM') { openPTank(); return; }
     if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
