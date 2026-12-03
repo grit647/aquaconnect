@@ -1277,7 +1277,15 @@
     if (state.water > 0.1) { const mm = window.__p3MudMean ? window.__p3MudMean() : null; if (mm != null) c.sludge = Math.max(0, Math.min(100, mm)); else c.sludge = Math.min(100, (c.sludge == null ? 15 : c.sludge) + 0.4 * dt / 86400); }   // ถ้ามีแผนที่เลนจริงแล้ว ปริมาณเลนรวม = ค่าเฉลี่ยของแผนที่เลน
   }
 
+  let feedSubKey = '';
+  function feedMenuSubUpd() {
+    const el = $('feedMenuSub'), c = state.cfg; if (!el) return; let t = '';
+    if (c && state.started) { const parts = ['เรือ ' + (c.boatSet && c.boatSet.kg != null ? c.boatSet.kg : 10) + ' กก.'], fe = (c.equip || []).filter((e) => e.type === 'feeder' && e.tank != null);
+      if (fe.length) { let s = 0; fe.forEach((e) => { s += e.tank; }); parts.push('ถังเครื่อง ' + (s < 10 ? s.toFixed(1) : Math.round(s)) + ' กก.'); } t = parts.join(' • '); }
+    if (t !== feedSubKey) { feedSubKey = t; el.textContent = t; }
+  }
   function refreshSim() {
+    feedMenuSubUpd();
     if (!state.cfg) return;
     ensureEquip();
     const c = clockText(); $('chipTime').textContent = c.hhmm; { const pop = state.pop; if (pop) { const age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), prep = Math.floor((6 * 3600 + (pop.t0 || 0)) / 86400); $('chipDay').textContent = 'อายุกุ้ง ' + age + ' วัน (เตรียมน้ำ ' + prep + ' วัน)'; } else if (state.stocked) $('chipDay').textContent = 'เลี้ยงกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; else $('chipDay').textContent = 'ก่อนปล่อยกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; }   // หลังปล่อยกุ้ง: บอกอายุกุ้งเป็นหลัก วันเตรียมน้ำไว้ในวงเล็บด้านหลัง
@@ -1371,7 +1379,7 @@
   let lastT = performance.now();
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
-    if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
+    if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
     const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
