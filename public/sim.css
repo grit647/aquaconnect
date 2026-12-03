@@ -526,3 +526,7 @@ body.popup-open .tankcard { max-height: min(78vh, calc(100% - var(--pbh, 96px) -
 
 /* เมนูข้างเปิดอยู่: ซ่อนของลอยที่ซ้อนทับ */
 body.side-open .stage-badge, body.side-open .zoomsl, body.side-open .p3pan, body.side-open .bio-row2, body.side-open .p3-bar, body.side-open .p3alert { display: none !important; }
+
+/* ป๊อปอัพกลางจอ: ฉากหลังโปร่งใส เห็นฉาก 3 มิติด้านหลัง (เจ้าของสั่ง 2026-12-03) — ปุ่ม/ช่องกรอกข้างในคงพื้นเดิม */
+.modal { background: rgba(5, 8, 20, 0.16); }
+.modal .card { background: rgba(19, 26, 48, 0.55); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
