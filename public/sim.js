@@ -82,7 +82,7 @@
   qsa('[data-act]', $('actions')).forEach((b) => b.addEventListener('click', () => {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (b.dataset.act === 'pump') { if (state.pond === 'canal') { toast('คลองเป็นแหล่งน้ำธรรมชาติ — เลือก ② บ่อพัก หรือ ③ บ่อเลี้ยง แล้วกดสูบน้ำ'); return; } openPump(state.pond); return; }
-    if (b.dataset.act === 'feed') { renderFeedBox(); $('feedBox').hidden = false; return; }
+    if (b.dataset.act === 'feed') { renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; return; }
     if (b.dataset.act === 'testwater') { openTwBox(); return; }
     if (b.dataset.act === 'tray') { openTrayBox(); return; }
     if (b.dataset.act === 'journal') { renderJournal(); $('journalBox').hidden = false; return; }
@@ -323,7 +323,7 @@
   });
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
-    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '03' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
+    const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '01' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
     if (c && c.equip) ensureTrayNos(c);
     if (!c || c.equip) return;
     const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
@@ -1076,12 +1076,14 @@
   const FEED_SINK = {}; fetch('/api/sim/feed-sink').then((r) => r.json()).then((j) => { if (j && j.sink) Object.keys(j.sink).forEach((k) => { FEED_SINK[k] = j.sink[k]; }); }).catch(() => {});
   const feedIsFloat = () => { const f = state.cfg && state.cfg.feed; if (!f) return false; if (f.type === 'float') return true; const o = FEED_SINK[f.size]; return !!(o && o.float); };   // เม็ดลอย = ผู้เล่นเลือก "เม็ดลอย" หรือแอดมินตั้งเบอร์นั้นเป็นลอยน้ำ
   const feedPPG = (t) => 1 / (Math.PI / 4 * t[1] * t[1] * (1.2 * t[1]) * (t[2] ? 1 : 0.6) * 1e-3 * FEED_RHO);
-  const feedSz = () => { const f = (state.cfg && state.cfg.feed) || { size: '03' }, t = FEED_T.find((x) => x[0] === f.size) || FEED_T[3]; return { k: t[0], d: t[1], pellet: !!t[2], ppg: feedPPG(t) }; };
+  function feedSetBtnUpd() { const b = $('feedSetBtn'), c = state.cfg; if (!b) return; const f = c && c.feed ? c.feed : { protein: 38, size: '01' }; b.textContent = '🍤 เลือกอาหาร (' + f.protein + '% • เบอร์ ' + f.size + ') ' + ($('feedSet').hidden ? '▾' : '▴'); }
+  $('feedSetBtn').addEventListener('click', () => { $('feedSet').hidden = !$('feedSet').hidden; feedSetBtnUpd(); });
+  const feedSz = () => { const f = (state.cfg && state.cfg.feed) || { size: '01' }, t = FEED_T.find((x) => x[0] === f.size) || FEED_T[0]; return { k: t[0], d: t[1], pellet: !!t[2], ppg: feedPPG(t) }; };
   // อัตราไหลของอาหารผ่านรูล่างถัง (Beverloo): W = 0.58·ρ_bulk·√g·(D0 − 1.4·d)^2.5 ; รูเล็กกว่า ~6 เท่าของเม็ด = อาหารสะพานติด ไม่ไหล
   const feederFlow = (e, sz) => { const D0 = e.hole / 1000, d = sz.d / 1000; if (e.hole < 6 * sz.d) return 0; const eff = D0 - 1.4 * d; return eff <= 0 ? 0 : 0.58 * 600 * Math.sqrt(9.81) * Math.pow(eff, 2.5) * 1000; };
   const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = EQ_KINDS.feeder.tank; if (e.tank > EQ_KINDS.feeder.tank) e.tank = EQ_KINDS.feeder.tank; if (e.rest > 3600) e.rest = 3600; };
   function renderFeedBox() {
-    const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '03' }; renderBoat();
+    const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '01' }; renderBoat(); feedSetBtnUpd();
     const pr = $('feedProt'), sz = $('feedSize'), ft = $('feedType'); pr.textContent = ''; sz.textContent = ''; ft.textContent = '';
     [['sink', 'เม็ดจม (จมถึงพื้นในไม่กี่วินาที กุ้งกินที่พื้น/กลางน้ำ)'], ['float', 'เม็ดลอย (ลอยที่ผิวน้ำ กุ้งต้องขึ้นมากิน เห็นกินชัด แต่เหลือลอยเน่า/ลมพัดออก)']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + ((c.feed.type || 'sink') === k ? ' on' : ''); b.textContent = lb; b.addEventListener('click', () => { c.feed.type = k; renderFeedBox(); log('เลือกอาหาร' + (k === 'float' ? 'เม็ดลอย' : 'เม็ดจม')); }); ft.appendChild(b); });
     FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '% • ' + FEED_PRICE[p] + ' ฿/กก.'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
