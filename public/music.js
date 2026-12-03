@@ -94,7 +94,7 @@
     const item = st.list[st.track];
     let song; try { const res = await fetch('/music/' + encodeURIComponent(item.file)); song = parseMidi(await res.arrayBuffer()); } catch (e) { toast('เปิดเพลงไม่ได้: ' + item.title); return; }
     if (ctx.state === 'suspended') await ctx.resume();
-    const me = { stopped: false, t0: ctx.currentTime + 0.15, idx: 0, loop: 0, song }; st.cur = me;
+    const me = { stopped: false, t0: ctx.currentTime + 0.15, idx: 0, loop: 0, song }; st.cur = me; render();   // อัปเดตไอคอนปุ่มหลังเริ่มเล่นจริง (เดิม render ก่อนตั้ง st.cur → ไอคอนค้างเป็น 🔇 ทั้งที่เพลงเล่นอยู่)
     const period = song.length + 1.5;
     const tick = () => { if (!me.stopped) schedule(me, song, period, ctx.currentTime, 1.2, playNote); };
     st.timer = setInterval(tick, 250); tick();
