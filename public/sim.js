@@ -709,6 +709,7 @@
   let spCancel = null;
   function startSample() {
     if (!state.pop || !window.__p3PickPoint) return; $('bioBox').hidden = true; bioKey = null; if (!$('pond3d') || $('pond3d').hidden) { if (window.__openPond3d) window.__openPond3d(); }
+    { const pb = $('playBanner'); $('spBanner').style.top = (pb && !pb.hidden ? Math.round(pb.getBoundingClientRect().bottom + 6) : 56) + 'px'; }
     $('spBanner').hidden = false; if (spCancel) spCancel(); spCancel = window.__p3PickPoint((x, z) => { spCancel = null; $('spBanner').hidden = true; doSample(x, z); });
   }
   $('spCancel').addEventListener('click', () => { if (spCancel) spCancel(); spCancel = null; $('spBanner').hidden = true; });
