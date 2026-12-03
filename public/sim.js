@@ -1396,10 +1396,11 @@
   // ===== เครื่องหว่านอาหาร แมนนวล/ออโต้ (เจ้าของสั่ง 2026-12-03): ออโต้ = เปิด/ปิดเครื่องหว่านทุกเครื่องตามเวลาเกมที่ตั้ง (วันละรอบ) ไม่ขึ้นกับความเร็วเกม ปกติ/กลาง/เร็ว =====
   const feedAuto = () => { const c = state.cfg; if (!c) return null; if (!c.feedAuto) c.feedAuto = { mode: 'manual', start: '06:00', stop: '18:00' }; return c.feedAuto; };
   const hmH = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
+  const hmS = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
   function autoFeedTick() {
     const c = state.cfg, a = c && c.feedAuto; if (!a || a.mode !== 'auto' || !c.equip) return;
     const hh = ((6 * 3600 + state.simSec) / 3600) % 24, s = hmH(a.start), p = hmH(a.stop); if (s == null || p == null) return;
-    const want = s === p ? false : (s < p ? (hh >= s && hh < p) : (hh >= s || hh < p));
+    const want = hh >= s && hh < p;   // ภายในวันเดียว 00:00–24:00 ไม่ข้ามเที่ยงคืน (เจ้าของสั่ง 2026-12-03)
     c.equip.forEach((e) => {
       if (e.type !== 'feeder' || e._aw === want) return; e._aw = want;
       if (want) {
@@ -1415,11 +1416,15 @@
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
     [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลา']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
       b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); renderAutoBox(); autoBtnUpd(); if (k === 'auto') autoFeedTick(); }); m.appendChild(b); });
-    $('autoSched').hidden = a.mode !== 'auto'; $('autoStart').value = a.start; $('autoStop').value = a.stop;
+    { let s0 = hmH(a.start), p0 = hmH(a.stop); if (s0 == null || p0 == null || p0 <= s0) { s0 = 6; p0 = 18; a.start = '06:00'; a.stop = '18:00'; }   // ค่าเก่าที่ข้ามเที่ยงคืน/ผิดรูป → ตั้งใหม่
+      const fill = (el, from, to, cur) => { if (!el.options.length) for (let h = from; h <= to; h += 0.5) { const o = document.createElement('option'); o.value = hmS(h); o.textContent = hmS(h) + ' น.'; el.appendChild(o); } el.value = cur; };
+      fill($('autoStart'), 0, 23.5, a.start); fill($('autoStop'), 0.5, 24, a.stop); }
+    $('autoSched').hidden = a.mode !== 'auto';
     const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'feeder'), tank = fe.reduce((s, e) => s + (e.tank || 0), 0), on = fe.filter((e) => e.on).length;
     $('autoInfo').textContent = fe.length ? 'เครื่องหว่านในบ่อ ' + fe.length + ' เครื่อง • เปิดอยู่ ' + on + ' • อาหารในถังรวม ' + tank.toFixed(1) + ' กก.' + (a.mode === 'auto' ? ' • ทำงานตามเวลาในเกม ไม่ว่าจะเล่นความเร็วปกติ/ปานกลาง/เร็ว • อาหารหมดถังเครื่องจะหยุดเอง (ไม่เติมให้)' : '') : 'ยังไม่มีเครื่องหว่านอาหารในบ่อ — หยิบจากคลังอุปกรณ์มาวางก่อน';
   }
-  [['autoStart', 'start'], ['autoStop', 'stop']].forEach(([id, k]) => { $(id).addEventListener('change', () => { const a = feedAuto(); if (!a || !/^\d{1,2}:\d{2}$/.test($(id).value)) return; a[k] = $(id).value; (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoFeedTick(); renderAutoBox(); }); });
+  [['autoStart', 'start'], ['autoStop', 'stop']].forEach(([id, k]) => { $(id).addEventListener('change', () => { const a = feedAuto(); if (!a || !/^\d{1,2}:\d{2}$/.test($(id).value)) return; a[k] = $(id).value; { const s1 = hmH(a.start), p1 = hmH(a.stop); if (p1 <= s1) { if (k === 'start') a.stop = hmS(Math.min(24, s1 + 0.5)); else a.start = hmS(Math.max(0, p1 - 0.5)); } }   // ปิดต้องหลังเปิดเสมอ (ภายในวัน 00–24)
+      (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoFeedTick(); renderAutoBox(); }); });
   $('p3Auto').addEventListener('click', () => { if (!state.cfg) return; renderAutoBox(); $('autoBox').hidden = false; });
   $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
   $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });
