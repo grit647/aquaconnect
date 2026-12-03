@@ -1241,7 +1241,7 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
     if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(0, 0) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • ดูดเฉพาะหลุมกลางบ่อ (จุดที่เลนรวมตัว) ตอนนี้หลุมกลางเลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.3 ? ' — เลนในหลุมหมดแล้ว (ดูดได้แต่น้ำใส)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
@@ -1393,38 +1393,52 @@
       if (fe.length) { let s = 0; fe.forEach((e) => { s += e.tank; }); parts.push('ถังเครื่อง ' + (s < 10 ? s.toFixed(1) : Math.round(s)) + ' กก.'); } t = parts.join(' • '); }
     if (t !== feedSubKey) { feedSubKey = t; el.textContent = t; }
   }
-  // ===== เครื่องหว่านอาหาร แมนนวล/ออโต้ (เจ้าของสั่ง 2026-12-03): ออโต้ = เปิด/ปิดเครื่องหว่านทุกเครื่องตามเวลาเกมที่ตั้ง (วันละรอบ) ไม่ขึ้นกับความเร็วเกม ปกติ/กลาง/เร็ว =====
+  // ===== ออโต้ (เจ้าของสั่ง 2026-12-03): ปุ่ม 🍤 = สวิตช์รวม แมนนวล/ออโต้ ของทุกเครื่อง; เวลาเปิด-ปิดตั้งที่การ์ดของอุปกรณ์แต่ละตัว (e.auto) ภายในวันเดียว 00:00–24:00 ไม่ข้ามคืน — ตอนนี้ใช้กับเครื่องหว่านอาหาร เพิ่มชนิดอื่นได้ที่ AUTO_TYPES =====
+  const AUTO_TYPES = ['feeder'];
   const feedAuto = () => { const c = state.cfg; if (!c) return null; if (!c.feedAuto) c.feedAuto = { mode: 'manual', start: '06:00', stop: '18:00' }; return c.feedAuto; };
   const hmH = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
-  const hmS = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+  const hmS = (h) => String(Math.floor(h + 1e-9)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+  function devAuto(e) {   // เวลาของอุปกรณ์ (ค่าเริ่มต้น 06:00–18:00 หรือค่าที่เคยตั้งแบบรวมไว้)
+    const fa = feedAuto() || {}; if (!e.auto) e.auto = { start: fa.start || '06:00', stop: fa.stop || '18:00' };
+    let s = hmH(e.auto.start), p = hmH(e.auto.stop); if (s == null || p == null || p <= s || s < 0 || p > 24) { e.auto.start = '06:00'; e.auto.stop = '18:00'; }
+    return e.auto;
+  }
   function autoFeedTick() {
-    const c = state.cfg, a = c && c.feedAuto; if (!a || a.mode !== 'auto' || !c.equip) return;
-    const hh = ((6 * 3600 + state.simSec) / 3600) % 24, s = hmH(a.start), p = hmH(a.stop); if (s == null || p == null) return;
-    const want = hh >= s && hh < p;   // ภายในวันเดียว 00:00–24:00 ไม่ข้ามเที่ยงคืน (เจ้าของสั่ง 2026-12-03)
+    const c = state.cfg, g = c && c.feedAuto; if (!g || g.mode !== 'auto' || !c.equip) return;
+    const hh = ((6 * 3600 + state.simSec) / 3600) % 24;
     c.equip.forEach((e) => {
-      if (e.type !== 'feeder' || e._aw === want) return; e._aw = want;
+      if (AUTO_TYPES.indexOf(e.type) < 0) return; const a = devAuto(e), s = hmH(a.start), p = hmH(a.stop), want = hh >= s && hh < p;   // ภายในวันเดียว ไม่ข้ามเที่ยงคืน
+      if (e._aw === want) return; e._aw = want;
       if (want) {
         if (e.on) return; e.link = window.__p3Link ? window.__p3Link(e) : e.link;
-        if (!e.link || !e.link.ok) { log('🤖 ออโต้: เปิดเครื่องหว่าน ' + e.id + ' ไม่ได้ (ยังไม่ได้วางในน้ำของบ่อเลี้ยง)'); return; }
-        if (!(e.tank > 0.001)) { log('🤖 ออโต้: เครื่องหว่าน ' + e.id + ' ไม่เริ่ม — อาหารหมดถัง'); return; }
-        e.on = true; log('🤖 ออโต้ เปิดเครื่องหว่าน (' + e.id + ') ตามเวลา ' + a.start);
-      } else if (e.on) { e.on = false; log('🤖 ออโต้ ปิดเครื่องหว่าน (' + e.id + ') ตามเวลา ' + a.stop); }
+        if (!e.link || !e.link.ok) { log('🤖 ออโต้: เปิด ' + EQ_KINDS[e.type].name + ' ' + e.id + ' ไม่ได้ (ยังไม่ได้วางในน้ำของบ่อเลี้ยง)'); return; }
+        if (e.type === 'feeder' && !(e.tank > 0.001)) { log('🤖 ออโต้: เครื่องหว่าน ' + e.id + ' ไม่เริ่ม — อาหารหมดถัง'); return; }
+        e.on = true; log('🤖 ออโต้ เปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.start);
+      } else if (e.on) { e.on = false; log('🤖 ออโต้ ปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.stop); }
     });
   }
   function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
   function renderAutoBox() {
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
-    [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลา']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
-      b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); renderAutoBox(); autoBtnUpd(); if (k === 'auto') autoFeedTick(); }); m.appendChild(b); });
-    { let s0 = hmH(a.start), p0 = hmH(a.stop); if (s0 == null || p0 == null || p0 <= s0) { s0 = 6; p0 = 18; a.start = '06:00'; a.stop = '18:00'; }   // ค่าเก่าที่ข้ามเที่ยงคืน/ผิดรูป → ตั้งใหม่
-      const fill = (el, from, to, cur) => { if (!el.options.length) for (let h = from; h <= to; h += 0.5) { const o = document.createElement('option'); o.value = hmS(h); o.textContent = hmS(h) + ' น.'; el.appendChild(o); } el.value = cur; };
-      fill($('autoStart'), 0, 23.5, a.start); fill($('autoStop'), 0.5, 24, a.stop); }
-    $('autoSched').hidden = a.mode !== 'auto';
-    const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'feeder'), tank = fe.reduce((s, e) => s + (e.tank || 0), 0), on = fe.filter((e) => e.on).length;
-    $('autoInfo').textContent = fe.length ? 'เครื่องหว่านในบ่อ ' + fe.length + ' เครื่อง • เปิดอยู่ ' + on + ' • อาหารในถังรวม ' + tank.toFixed(1) + ' กก.' + (a.mode === 'auto' ? ' • ทำงานตามเวลาในเกม ไม่ว่าจะเล่นความเร็วปกติ/ปานกลาง/เร็ว • อาหารหมดถังเครื่องจะหยุดเอง (ไม่เติมให้)' : '') : 'ยังไม่มีเครื่องหว่านอาหารในบ่อ — หยิบจากคลังอุปกรณ์มาวางก่อน';
+    [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลาของแต่ละเครื่อง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
+      b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoBtnUpd(); if (k === 'auto') autoFeedTick(); renderAutoBox(); }); m.appendChild(b); });
+    const list = $('autoList'); list.textContent = ''; const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => AUTO_TYPES.indexOf(e.type) >= 0);
+    fe.forEach((e) => { const d = document.createElement('div'); d.className = 'al-dev'; const x = devAuto(e); d.textContent = '• ' + EQ_KINDS[e.type].name + ' ' + e.id + ' — เปิด ' + x.start + ' ปิด ' + x.stop + ' น. • ' + (e.on ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่') + (e.type === 'feeder' ? ' • อาหารในถัง ' + (e.tank || 0).toFixed(1) + ' กก.' : ''); list.appendChild(d); });
+    const n = document.createElement('div'); n.className = 'muted'; n.style.marginTop = '6px';
+    n.textContent = fe.length ? 'ตั้งเวลาเปิด-ปิดของแต่ละเครื่องที่การ์ดอุปกรณ์ (แตะที่เครื่อง → ตั้งค่า → ตั้งเวลาอัตโนมัติ) • ทำงานตามเวลาในเกม ไม่ว่าจะเล่นความเร็วปกติ/ปานกลาง/เร็ว • อาหารหมดถังเครื่องจะหยุดเอง (ไม่เติมให้)' : 'ยังไม่มีอุปกรณ์ที่ตั้งออโต้ได้ในบ่อ — หยิบเครื่องหว่านอาหารจากคลังอุปกรณ์มาวางก่อน'; list.appendChild(n);
   }
-  [['autoStart', 'start'], ['autoStop', 'stop']].forEach(([id, k]) => { $(id).addEventListener('change', () => { const a = feedAuto(); if (!a || !/^\d{1,2}:\d{2}$/.test($(id).value)) return; a[k] = $(id).value; { const s1 = hmH(a.start), p1 = hmH(a.stop); if (p1 <= s1) { if (k === 'start') a.stop = hmS(Math.min(24, s1 + 0.5)); else a.start = hmS(Math.max(0, p1 - 0.5)); } }   // ปิดต้องหลังเปิดเสมอ (ภายในวัน 00–24)
-      (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoFeedTick(); renderAutoBox(); }); });
+  // ช่องเวลาในการ์ดอุปกรณ์ (ชั่วโมง : นาที) — ปิดเลือกได้ถึง 24:00 ภายในวัน
+  function eqAutoUI(e) {
+    const a = devAuto(e), fill = (el, vals, cur) => { if (!el.options.length) vals.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); }); el.value = cur; };
+    const hrs = (n) => Array.from({ length: n }, (_, i) => String(i).padStart(2, '0')), mins = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
+    const [sh, sm] = a.start.split(':'), [eh, em] = a.stop.split(':'); fill($('eaSH'), hrs(24), sh); fill($('eaSM'), mins, sm); fill($('eaEH'), hrs(25), eh); fill($('eaEM'), mins, em);
+    const g = feedAuto(); $('eaInfo').textContent = 'โหมดรวมตอนนี้: ' + (g && g.mode === 'auto' ? '🤖 ออโต้ (ทำงานตามเวลานี้)' : '✋ แมนนวล (เวลานี้ยังไม่ทำงาน)') + ' — เปลี่ยนโหมดที่ปุ่ม 🍤 ข้างแถบซูม • ภายในวันเดียว 00:00–24:00';
+  }
+  ['eaSH', 'eaSM', 'eaEH', 'eaEM'].forEach((id) => $(id).addEventListener('change', () => {
+    const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return; const a = devAuto(e);
+    let s = Number($('eaSH').value) + Number($('eaSM').value) / 60, p = Number($('eaEH').value) + Number($('eaEM').value) / 60; if (p > 24) p = 24;
+    if (p <= s) { if (id === 'eaSH' || id === 'eaSM') p = Math.min(24, s + 5 / 60); else s = Math.max(0, p - 5 / 60); if (p <= s) { s = 0; p = 24; } }   // ปิดต้องหลังเปิดเสมอ
+    a.start = hmS(s); a.stop = hmS(p); delete e._aw; autoFeedTick(); eqAutoUI(e); }));
   $('p3Auto').addEventListener('click', () => { if (!state.cfg) return; renderAutoBox(); $('autoBox').hidden = false; });
   $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
   $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });

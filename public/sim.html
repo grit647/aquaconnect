@@ -424,6 +424,12 @@
     <div class="eq-note" id="efSum" style="font-weight:700;color:var(--neon);line-height:1.5"></div>
     <div class="eq-note muted" id="efInfo"></div>
   </div>
+  <div class="eq-feed eq-auto" id="eqAuto" hidden>
+    <div class="eqf-t">⏱️ ตั้งเวลาอัตโนมัติ</div>
+    <div class="efl">เปิดเครื่อง <span class="tsel"><select id="eaSH"></select> : <select id="eaSM"></select> น.</span></div>
+    <div class="efl">ปิดเครื่อง <span class="tsel"><select id="eaEH"></select> : <select id="eaEM"></select> น.</span></div>
+    <div class="eq-note muted" id="eaInfo"></div>
+  </div>
     <div class="eq-tray" id="eqTray" hidden>
       <div class="row"><button class="btn" id="trayLift" type="button">🧺 ยกยอดู</button></div>
       <canvas id="trayPic" width="240" height="150" hidden></canvas>
@@ -485,10 +491,7 @@
   <div class="card pick-card">
     <div class="cat-head"><div class="card-t">🍤 เครื่องหว่านอาหาร</div><button class="btn small" id="autoClose" type="button">✕ ปิด</button></div>
     <div class="fchips" id="autoMode"></div>
-    <div id="autoSched" hidden>
-      <div class="efl">เปิดเครื่องเวลา <select id="autoStart"></select></div>
-      <div class="efl">ปิดเครื่องเวลา <select id="autoStop"></select></div>
-    </div>
+    <div id="autoList" class="tiny"></div>
     <div class="muted tiny" id="autoInfo"></div>
   </div>
 </div>

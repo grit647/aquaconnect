@@ -565,3 +565,6 @@ body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
   body.popup-open #playBanner .pb-card, body.popup-open .credit, body.popup-open .p3-bar, body.popup-open .p3alert { display: none !important; }
   body:not(.in-setup) .modal .card { max-height: 100%; }
 }
+
+.tsel { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; } .tsel select { width: auto; min-width: 58px; }
+#autoList .al-dev { padding: 3px 0; border-bottom: 1px dashed var(--line); }
