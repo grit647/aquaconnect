@@ -1281,6 +1281,13 @@
     const tg = ev.target; if (!tg || !tg.closest || tg.closest('.left, .right, .edge, .edge-group, .edge-lgroup, .modal, .eqcard, .eqbanner, #playBanner, #toast, #picker')) return;
     closeSidePanels();
   }, true);
+  // คีย์บอร์ดมือถือขึ้น: ป๊อปอัพยกขึ้นเหนือคีย์บอร์ด (ใช้ visualViewport) + เลื่อนช่องที่กำลังพิมพ์เข้ากลางป๊อปอัพ เห็นข้อความที่พิมพ์ (เจ้าของสั่ง 2026-12-03)
+  (() => {
+    const vv = window.visualViewport; if (!vv) return;
+    const fit = () => { const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); document.documentElement.style.setProperty('--kb', kb + 'px'); document.body.classList.toggle('kb-open', kb > 80); };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    document.addEventListener('focusin', (ev) => { const e = ev.target; if (!e || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || !e.closest('.modal, .eqcard')) return; setTimeout(() => { fit(); if (e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 320); });
+  })();
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };
@@ -1479,7 +1486,7 @@
     $('alBox').hidden = true; pbKey = ''; if (alPrevSpeed > 0 && !state.speed && !(state.alMsg && state.alMsg.length)) setSpeed(alPrevSpeed); else updatePlayBanner(); alPrevSpeed = 0;
   }
   $('chipTimeBtn').addEventListener('click', openAlBox); $('chipTimeBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAlBox(); } });
-  $('alAdd').addEventListener('click', () => { const box = $('alList'), em = box.querySelector('.al-empty'); if (em) em.remove(); const n = alNow(), t = ((Math.floor(n.sec / 3600) + 1) % 24); box.appendChild(alRow({ time: String(t).padStart(2, '0') + ':00', type: 'feed', note: '', daily: true })); box.lastChild.querySelector('.al-n').focus(); });
+  $('alAdd').addEventListener('click', () => { const box = $('alList'), em = box.querySelector('.al-empty'); if (em) em.remove(); const n = alNow(), t = ((Math.floor(n.sec / 3600) + 1) % 24); box.appendChild(alRow({ time: String(t).padStart(2, '0') + ':00', type: 'feed', note: '', daily: true })); });   // ไม่โฟกัสช่องข้อความอัตโนมัติ — คีย์บอร์ดมือถือจะเด้งทันที (เจ้าของสั่ง 2026-12-03) ให้แตะช่องเองเมื่อจะพิมพ์
   $('alSave').addEventListener('click', () => closeAlBox(true)); $('alClose').addEventListener('click', () => closeAlBox(false)); $('alBox').addEventListener('click', (e) => { if (e.target === $('alBox')) closeAlBox(false); });
   let lastT = performance.now();
   setInterval(() => {

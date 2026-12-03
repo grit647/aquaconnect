@@ -538,3 +538,8 @@ body.side-open .stage-badge, body.side-open .zoomsl, body.side-open .p3pan, body
 
 /* ป๊อปอัพ/การ์ดอุปกรณ์/ถังผสมเปิดอยู่: ซ่อนปุ่มลอยล่างขวาและปุ่มมือที่ซ้อนทับการ์ด */
 body.popup-open .bio-row2, body.popup-open .p3pan { display: none !important; }
+
+/* คีย์บอร์ดมือถือเปิด: ป๊อปอัพหดตามพื้นที่เหนือคีย์บอร์ด ซ่อนแถบสถานะเพื่อให้พื้นที่พิมพ์พอ */
+body.kb-open .modal { bottom: var(--kb, 0px); padding-top: 8px; padding-bottom: 8px; }
+body.kb-open .eqcard { bottom: calc(var(--kb, 0px) + 6px); max-height: calc(100% - var(--kb, 0px) - 16px); }
+body.kb-open #playBanner, body.kb-open .stage-badge { display: none !important; }
