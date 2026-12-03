@@ -1082,6 +1082,7 @@
     feederDefaults(e); e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : (e.land == null ? 1 : e.land);
     if (e.restU == null) e.restU = (e.rest >= 120 && e.rest % 60 === 0) ? 60 : 1;
     if (e.restU === 60) e.rest = Math.min(60, Math.max(1, Math.round(e.rest / 60))) * 60; else e.rest = Math.min(60, Math.max(1, Math.round(e.rest)));
+    if (e.tank <= 0.001 && e.tankSet > 0) { e.tank = Math.min(e.tankSet, EQ_KINDS.feeder.tank); log('ถังอาหารว่าง — ตั้งปริมาณเท่าที่เคยตั้งไว้ ' + Math.round(e.tank) + ' กก. (' + e.id + ')'); }
     $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast; $('efRestU').value = String(e.restU); $('efRest').value = e.restU === 60 ? e.rest / 60 : e.rest; $('efTank').value = Math.round(e.tank); feederInfo(e);
   }
   (() => {
@@ -1091,7 +1092,14 @@
     $('efCast').addEventListener('input', () => { const e = cur(); if (e) { e.cast = Number($('efCast').value); upd(); } });
     const rest = () => { const e = cur(); if (e) { e.restU = Number($('efRestU').value); e.rest = Math.max(1, Math.min(60, Number($('efRest').value) || 1)) * e.restU; upd(); } };
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
-    $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); upd(); } });
+    $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); e.tankSet = e.tank; upd(); } });
+    // ปุ่ม −/＋ (กดค้างเพื่อปรับต่อเนื่อง) — แถบเลื่อนกดตรงๆ ไม่ได้ (pointer-events:none ใน CSS)
+    qsa('#eqFeed [data-stp]').forEach((b) => { let t1 = 0, t2 = 0; const inp = $(b.dataset.stp), d = Number(b.dataset.d);
+      const go = () => { const st = Number(inp.step) || 1, mn = Number(inp.min), mx = Number(inp.max); let v = Math.round((Number(inp.value) + d * st) / st) * st; v = Math.max(mn, Math.min(mx, v)); if (v !== Number(inp.value)) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } };
+      const stop = () => { clearTimeout(t1); clearInterval(t2); };
+      b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); stop(); go(); t1 = setTimeout(() => { t2 = setInterval(go, 110); }, 450); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => b.addEventListener(n, stop));
+      b.addEventListener('click', (ev) => { if (ev.detail === 0) go(); }); });
   })();
   setInterval(() => {   // แถบอาหารเหลือในถัง อัปเดตสดขณะเปิดการ์ดเครื่องหว่าน
     if ($('eqCard').hidden || !eqSel || !state.cfg || !state.cfg.equip) return; const e = state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'feeder' || e.tank == null) return;
@@ -1172,7 +1180,7 @@
   }
   window.__onEquipTap = showEqCard;
   window.__onEquipMove = (id, x, z) => { if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
-  $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
+  $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   function eqDialUpdate() {
