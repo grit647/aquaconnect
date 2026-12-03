@@ -589,11 +589,12 @@
   };
   window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
   // ===== สุ่มตรวจตามจุด: แตะผิวน้ำเพื่อวางวงกลมสุ่ม (กว้าง 1.5 ม.) =====
+  // หมายเหตุ: ใน pointerup ห้ามเรียก stopPropagation — pointerup จะไม่ถึงตัวจัดการกล้อง (ptrs/drag ค้าง → หมุน/เลื่อนภาพไม่ได้หลังออกจากโหมด) จึงใช้ธง __p3NoTap กันการแตะเลือกอุปกรณ์แทน
   window.__p3PickPoint = (cb) => {   // รอแตะ 1 ครั้งบนผิวน้ำ (ไม่ใช่การลาก) → cb(x, z); คืนฟังก์ชันยกเลิก
     const cv = R.renderer.domElement; let d0 = null; const off = () => { cv.removeEventListener('pointerdown', dn, true); cv.removeEventListener('pointerup', up, true); };
     const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };
     const up = (e) => { if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || performance.now() - d0.t > 700) return; const r = cv.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(nd, R.camera);
-      const yw = -MAXD + ((S && S.cfg) ? S.cfg.water : 1), hit = new THREE.Vector3(); if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), hit)) { if (nrm(hit.x, hit.z) < 0.97 * waterN(yw)) { off(); e.stopPropagation(); cb(hit.x, hit.z); } } };
+      const yw = -MAXD + ((S && S.cfg) ? S.cfg.water : 1), hit = new THREE.Vector3(); if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), hit)) { if (nrm(hit.x, hit.z) < 0.97 * waterN(yw)) { off(); window.__p3NoTap = true; setTimeout(() => { window.__p3NoTap = false; }, 0); cb(hit.x, hit.z); } } };
     cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
   };
   window.__p3SampleRing = (x, z) => {   // วงกลมเส้นผ่านศูนย์กลาง 1.5 ม. ที่จุดสุ่ม (x=null ซ่อน)
@@ -1486,7 +1487,7 @@
   }
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   function tryTap(e) {
-    if (!tapStart || !S || !S.picks) return;
+    if (window.__p3NoTap) return; if (!tapStart || !S || !S.picks) return;
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);

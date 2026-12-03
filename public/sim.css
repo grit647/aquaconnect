@@ -530,3 +530,8 @@ body.side-open .stage-badge, body.side-open .zoomsl, body.side-open .p3pan, body
 /* ป๊อปอัพกลางจอ: ฉากหลังโปร่งใส เห็นฉาก 3 มิติด้านหลัง (เจ้าของสั่ง 2026-12-03) — ปุ่ม/ช่องกรอกข้างในคงพื้นเดิม */
 .modal { background: rgba(5, 8, 20, 0.16); }
 .modal .card { background: rgba(19, 26, 48, 0.55); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+
+/* สุ่มตรวจกุ้ง: รูปเล็กลง แตะจุดค่อยแสดงรายละเอียด */
+.sp-img { max-width: 340px; margin: 6px auto; }
+.sp-dot { pointer-events: auto; cursor: pointer; } .sp-dot.on i { box-shadow: 0 0 0 3px #fff; transform: scale(1.15); }
+.sp-head { font-size: .88em; margin: 4px 0; color: var(--neon); } .sp-detail { margin-top: 4px; }
