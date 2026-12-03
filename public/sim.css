@@ -568,3 +568,12 @@ body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
 
 .tsel { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; } .tsel select { width: auto; min-width: 58px; }
 #autoList .al-dev { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+
+/* ป๊อปอัพข้อมูลสั้น (วันที่เลี้ยง / อุณหภูมิน้ำ / pH): กลางจอ ตัวอักษรใหญ่ แตะที่ไหนก็ปิด */
+.info-pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 70; width: min(360px, 82vw); padding: 14px 18px; border-radius: 16px; background: rgba(19, 26, 48, .94); border: 2px solid var(--neon); box-shadow: 0 8px 32px rgba(0, 0, 0, .6); font-size: 1.12em; line-height: 1.5; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.info-pop .ip-t { font-size: 1.2em; font-weight: 800; color: var(--neon); margin-bottom: 4px; }
+.info-pop .ip-big { font-size: 1.5em; font-weight: 800; margin: 2px 0 6px; }
+.info-pop .ip-r { padding: 2px 0; border-top: 1px dashed var(--line); }
+.info-pop .ip-ok { color: #34d399; } .info-pop .ip-warn { color: #fbbf24; } .info-pop .ip-bad { color: #f87171; }
+.info-pop .ip-hint { margin-top: 6px; font-size: .8em; color: var(--muted); text-align: right; }
+#chipDayWrap, #playBanner .pb-pill.temp, #playBanner .pb-pill.ph { cursor: pointer; }

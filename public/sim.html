@@ -33,7 +33,7 @@
   </header>
 
   <main class="grid">
-    <div class="edge-lgroup"><button class="edge l" id="edgeL" type="button">☰ จัดการ</button><span class="chip hchip">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
+    <div class="edge-lgroup"><button class="edge l" id="edgeL" type="button">☰ จัดการ</button><span class="chip hchip" id="chipDayWrap" role="button" tabindex="0">📅 วันที่เลี้ยง <b id="chipDay">–</b></span></div>
     <div class="edge-group"><span class="chip hchip" id="chipTimeBtn" role="button" tabindex="0" title="ตั้งเวลาแจ้งเตือนงาน (เกมจะหยุดระหว่างตั้งค่า)" style="cursor:pointer">🕒 เวลา <b id="chipTime">–</b> ⏰</span><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button">📊 ค่า/ต้นทุน</button></div>
     <!-- ซ้าย: เลือกบ่อ + ปุ่มจัดการ -->
     <aside class="left">
@@ -489,7 +489,7 @@
 <!-- เครื่องหว่านอาหาร: แมนนวล / ออโต้ -->
 <div id="autoBox" class="modal" hidden style="z-index:53">
   <div class="card pick-card">
-    <div class="cat-head"><div class="card-t">🍤 เครื่องหว่านอาหาร</div><button class="btn small" id="autoClose" type="button">✕ ปิด</button></div>
+    <div class="cat-head"><div class="card-t">🕒 ออโต้ / แมนนวล อุปกรณ์</div><button class="btn small" id="autoClose" type="button">✕ ปิด</button></div>
     <div class="fchips" id="autoMode"></div>
     <div id="autoList" class="tiny"></div>
     <div class="muted tiny" id="autoInfo"></div>
@@ -518,7 +518,7 @@
   <button class="btn ghost p3pan" id="p3Pan" type="button" title="เลื่อนภาพ: เปิดแล้วลากนิ้วเพื่อเลื่อนภาพ (หรือใช้สองนิ้วลาก / คลิกขวาลาก)">✋</button>
   <button class="p3alert lv0" id="p3Alert" type="button" hidden>✓</button>
   <div class="p3alert-box" id="p3AlertBox" hidden></div>
-  <button class="btn ghost p3pan p3auto" id="p3Auto" type="button" title="เครื่องหว่านอาหาร: เลือกแมนนวล / ออโต้ (ตั้งเวลาเปิด-ปิด)"><span>🍤</span><small id="p3AutoTag">M</small></button>
+  <button class="btn ghost p3pan p3auto" id="p3Auto" type="button" title="เครื่องหว่านอาหาร: เลือกแมนนวล / ออโต้ (ตั้งเวลาเปิด-ปิด)"><span>🕒</span><small id="p3AutoTag">M</small></button>
   <div class="p3-note" id="p3Note"></div>
 </div>
 
@@ -526,6 +526,7 @@
 <div id="picker" class="modal" hidden><div class="card pick-card"><div class="card-t" id="pickTitle"></div><div id="pickList"></div></div></div>
 
 <div id="rotHint" class="rot-hint" hidden>↻ หมุนมือถือเป็นแนวนอนเพื่อให้ภาพตรง</div>
+<div id="infoPop" class="info-pop" hidden></div>
 <div id="toast" class="toast" hidden></div>
 </div><!-- /stage -->
 <script src="/vendor/three.min.js"></script>

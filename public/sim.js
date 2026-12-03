@@ -1489,6 +1489,28 @@
     if (fired && state.speed) { state.speed = 0; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === 0)); toast('⏰ ถึงเวลาแจ้งเตือน — เกมหยุด'); refreshSim(); }
     if (fired) updatePlayBanner();
   }
+  // ===== ป๊อปอัพข้อมูลสั้นกลางจอ: แตะ "วันที่เลี้ยง" / "น้ำ °C" / "pH" (เจ้าของสั่ง 2026-12-03) — การ์ดเล็ก ตัวใหญ่ แตะที่ใดก็ได้เพื่อปิด =====
+  let infoKey = '', infoClosedAt = 0;
+  function infoShow(key) {
+    const c = state.cfg, el = $('infoPop'); if (!c || !state.started) return; if (infoKey === key && Date.now() - infoClosedAt < 600) return;   // แตะซ้ำที่เดิมตอนกำลังปิด = ปิดเฉยๆ
+    const rows = [], row = (txt, cls) => { rows.push([txt, cls || '']); }; let title = '', big = '';
+    if (key === 'day') {
+      title = '📅 วันที่เลี้ยง'; big = ($('chipDay') || {}).textContent || '–'; const k = clockText(), day = Math.floor((6 * 3600 + state.simSec) / 86400) + 1;
+      row('วันที่ในเกม: วันที่ ' + day + ' • เวลา ' + k.hhmm); if (state.pop) row('ปล่อยกุ้ง ' + fmt(c.stock || state.pop.alive || 0) + ' ตัว • ยังมีชีวิต ' + fmt(state.pop.alive || 0) + ' ตัว'); else row('ยังไม่ได้ปล่อยกุ้ง — เตรียมบ่อ → เตรียมน้ำ → ปล่อยกุ้ง', 'ip-warn');
+    } else if (key === 'temp') {
+      const T = window.Bio && c.airT != null ? wTc(c) : null; title = '🌡️ อุณหภูมิน้ำ'; if (T == null) { big = '–'; row('ยังไม่มีข้อมูลอากาศ'); } else {
+        big = T.toFixed(1) + ' °C'; const f = window.Shrimp ? Shrimp.fTemp(T) : 1, pct = Math.round(f * 100); row('อากาศ ' + c.airT.toFixed(1) + ' °C (' + (c.tempMode === 'fixed' ? 'โหมดทดสอบ 28–34 °C' : c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ')');
+        row('กุ้งกินได้ ' + pct + '% ของปกติที่อุณหภูมินี้' + (pct === 0 ? ' (ไม่กิน)' : ''), pct >= 100 ? 'ip-ok' : pct >= 70 ? 'ip-warn' : 'ip-bad'); row('กินเต็มที่ 28–31 °C • ต่ำกว่า 18 °C ไม่กิน'); } 
+    } else if (key === 'ph') {
+      const p = bannerPH(); title = '⚗️ ค่า pH'; if (!p) { big = '–'; row('ยังไม่มีน้ำในบ่อ'); } else {
+        big = p.v.toFixed(2); const ok = p.v >= 7.5 && p.v <= 8.5, bad = p.v < 7.3 || p.v > 8.9; row((p.t ? 'น้ำใน' + p.t.trim() : 'น้ำในบ่อเลี้ยง') + (ok ? ' — อยู่ในช่วงเหมาะ' : bad ? ' — นอกช่วง กุ้งเริ่มเครียด' : ' — เริ่มนอกช่วงเหมาะ'), ok ? 'ip-ok' : bad ? 'ip-bad' : 'ip-warn');
+        row('ช่วงเหมาะ 7.5–8.5 • เครียดเมื่อต่ำกว่า 7.3 หรือสูงกว่า 8.9'); if (!p.t && c.wq) { const bk = wqBulk(); row('ด่าง ' + Math.max(0, Math.round(bk.alk * 50000)) + ' มก./ล.'); } } }
+    el.textContent = ''; const t1 = document.createElement('div'); t1.className = 'ip-t'; t1.textContent = title; el.appendChild(t1); const b1 = document.createElement('div'); b1.className = 'ip-big'; b1.textContent = big; el.appendChild(b1);
+    rows.forEach(([x, cls]) => { const d = document.createElement('div'); d.className = 'ip-r ' + cls; d.textContent = x; el.appendChild(d); }); const hint = document.createElement('div'); hint.className = 'ip-hint'; hint.textContent = 'แตะที่จอเพื่อปิด'; el.appendChild(hint);
+    infoKey = key; el.hidden = false;
+  }
+  document.addEventListener('pointerdown', () => { const el = $('infoPop'); if (el && !el.hidden) { el.hidden = true; infoClosedAt = Date.now(); } }, true);
+  document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; if (tg.closest('#chipDayWrap')) infoShow('day'); else if (tg.closest('#playBanner .pb-pill.temp')) infoShow('temp'); else if (tg.closest('#playBanner .pb-pill.ph')) infoShow('ph'); });
   let pbKey = '';
   function bannerPH() { const c = state.cfg; if (!c || !c.wq || !window.Bio) return null; if (state.water > 0.05) return { v: pondPH(), t: '' }; if (c.rwq && c.reservoir && c.reservoir.level > 0.05) return { v: wqPH(c.rwq.alk, c.rwq.ct, c.rwq.sal), t: 'บ่อพัก ' }; return null; }
   function updatePlayBanner() {
