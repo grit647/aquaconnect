@@ -153,7 +153,7 @@
   const MIX_RAI = [3, 4, 5];
   function stockInfo() {
     const rai = Number($('fSize').value), max = rai * 300000, v = Number($('fStock').value) || 0;
-    $('fStockHint').textContent = 'ปล่อยได้ 50,000 – ' + fmt(max) + ' ตัว (ไม่เกิน 3 แสนตัว/ไร่) • ตอนนี้ ≈ ' + (v / (rai * 1600 * (Number($('fLevel').value) || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. (ที่ระดับน้ำ ' + (Number($('fLevel').value) || 1.2).toFixed(1) + ' ม.)';
+    $('fStockHint').textContent = 'ปล่อยได้ 100,000 – ' + fmt(max) + ' ตัว (ไม่เกิน 3 แสนตัว/ไร่) • ตอนนี้ ≈ ' + (v / (rai * 1600 * (Number($('fLevel').value) || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. (ที่ระดับน้ำ ' + (Number($('fLevel').value) || 1.2).toFixed(1) + ' ม.)';
     return { rai, max, v };
   }
   function applyRules() {
@@ -187,7 +187,7 @@
     if (window.__p3Import) window.__p3Import(null);
     const sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
     const i = stockInfo();
-    if (!(i.v >= 50000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 50,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
+    if (!(i.v >= 100000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 100,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
     state.cfg = { name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
