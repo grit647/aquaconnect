@@ -600,6 +600,5 @@ body.bio-menu-open .zoomsl, body.bio-menu-open .p3pan, body.bio-menu-open .p3aut
 body:not(.in-3d) #edgeL, body:not(.in-3d) #edgeR, body:not(.in-3d) #hSave, body:not(.in-3d) .bio-row2, body:not(.in-3d) .left, body:not(.in-3d) .right { display: none !important; }
 
 /* หน้าภาพรวมฟาร์ม: เหลือแต่การ์ดบ่อ + เฟืองสูบน้ำ + ปุ่มย้อนกลับ (เจ้าของสั่ง 2026-12-03: เอาออกทั้งหมด รวมแถบเล่นด้านล่าง) */
-body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #playBanner, body:not(.in-3d) .credit, body:not(.in-3d) .stage-badge, body:not(.in-3d) header.top > :not(#backBtn) { display: none !important; }
-body:not(.in-3d) header.top { background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
-body:not(.in-3d) header.top #backBtn { pointer-events: auto; }
+/* (เจ้าของสั่งคืน แถบล่างกับโปรไฟล์ "ทดลองใช้งาน" ไว้บนหน้านี้) */
+body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #playBanner, body:not(.in-3d) .stage-badge { display: none !important; }
