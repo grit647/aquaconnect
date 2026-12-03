@@ -535,3 +535,6 @@ body.side-open .stage-badge, body.side-open .zoomsl, body.side-open .p3pan, body
 .sp-img { max-width: 340px; margin: 6px auto; }
 .sp-dot { pointer-events: auto; cursor: pointer; } .sp-dot.on i { box-shadow: 0 0 0 3px #fff; transform: scale(1.15); }
 .sp-head { font-size: .88em; margin: 4px 0; color: var(--neon); } .sp-detail { margin-top: 4px; }
+
+/* ป๊อปอัพ/การ์ดอุปกรณ์/ถังผสมเปิดอยู่: ซ่อนปุ่มลอยล่างขวาและปุ่มมือที่ซ้อนทับการ์ด */
+body.popup-open .bio-row2, body.popup-open .p3pan { display: none !important; }
