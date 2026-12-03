@@ -500,3 +500,8 @@ body {
 /* ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย และทำการ์ดให้เตี้ยลงบนมือถือ เพื่อให้เห็นกิจกรรมในบ่อ */
 body.eq-busy .bio-row2 { display: none !important; }
 @media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: 42vh; } }
+
+/* การ์ดอุปกรณ์: ย้ายไปมุมขวาล่าง (ที่เดิมของปุ่มกระแสน้ำ/คลัง/สิ่งมีชีวิต) พื้นโปร่งใสให้เห็นกราฟิกด้านหลัง ไม่บังกลางจอ (เจ้าของสั่ง 2026-12-03) */
+.eqcard { left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); transform: none; width: min(300px, 56vw); background: rgba(19, 26, 48, .42); backdrop-filter: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+@media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: 58vh; } }
+.eqcard .btn.ghost, .eqcard select, .eqcard .stp .btn { background: rgba(19, 26, 48, .6); }
