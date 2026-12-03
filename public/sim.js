@@ -1269,6 +1269,12 @@
   (() => { const ps = [document.querySelector('.left'), document.querySelector('.right')].filter(Boolean); if (!ps.length) return;
     const upd = () => { document.body.classList.toggle('side-open', ps.some((p) => p.classList.contains('open'))); };
     const mo = new MutationObserver(upd); ps.forEach((p) => mo.observe(p, { attributes: true, attributeFilter: ['class'] })); upd(); })();
+  // แตะ/คลิกที่ฉาก (นอกเมนู) → ปิดเมนูข้างที่เปิดอยู่ เหมือนกดปุ่มปิด (เจ้าของสั่ง 2026-12-03)
+  document.addEventListener('pointerdown', (ev) => {
+    const open = ['.left', '.right'].some((s) => { const e = document.querySelector(s); return e && e.classList.contains('open'); }); if (!open) return;
+    const tg = ev.target; if (!tg || !tg.closest || tg.closest('.left, .right, .edge, .edge-group, .edge-lgroup, .modal, .eqcard, .eqbanner, #playBanner, #toast, #picker')) return;
+    closeSidePanels();
+  }, true);
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };

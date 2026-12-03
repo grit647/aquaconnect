@@ -664,3 +664,6 @@ Render ดึงจาก GitHub `grit647/aquaconnect` branch main อัตโ�
 
 ### ต่อ 61 — ป๊อปอัพกลางจอพื้นโปร่งใส (2026-12-03)
 - `.modal` ม่านดำ alpha .82 → .16 และ `.modal .card` พื้น alpha .55 + เงาตัวอักษร (ครอบคลุมป๊อปอัพทั้ง 21 แบบที่ใช้ `.modal`) — override ท้าย sim.css ยังไม่ได้ลองบนหน้าจอจริง ถ้าอ่านยากให้ขยับ alpha ของ `.modal .card` ขึ้น
+
+### ต่อ 62 — แตะที่ฉากปิดเมนูข้าง (2026-12-03)
+- `pointerdown` (capture) ที่ document: ถ้า `.left`/`.right` เปิดอยู่และแตะนอก `.left .right .edge .edge-group .edge-lgroup .modal .eqcard .eqbanner #playBanner #toast #picker` → `closeSidePanels()` (ข้อความปุ่มกลับเป็น "☰ จัดการ"/"📊 ค่า/ต้นทุน" เอง) — แตะผ่านไปถึงฉากตามปกติด้วย (เลือกอุปกรณ์/หมุนมุมมองได้ในแตะเดียว) ทดสอบแล้วทั้ง 4 กรณี
