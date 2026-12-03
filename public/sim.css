@@ -543,3 +543,7 @@ body.popup-open .bio-row2, body.popup-open .p3pan { display: none !important; }
 body.kb-open .modal { bottom: var(--kb, 0px); padding-top: 8px; padding-bottom: 8px; }
 body.kb-open .eqcard { bottom: calc(var(--kb, 0px) + 6px); max-height: calc(100% - var(--kb, 0px) - 16px); }
 body.kb-open #playBanner, body.kb-open .stage-badge { display: none !important; }
+
+/* กล่องยืนยัน/เกมที่บันทึกไว้: พื้นทึบ อ่านข้อความได้ชัด (ไม่ซ้อนกับหน้าที่อยู่ด้านหลัง) */
+#resumeBox, #confirmBox, #chemCfBox { background: rgba(5, 8, 20, 0.82); }
+#resumeBox .card, #confirmBox .card, #chemCfBox .card { background: var(--panel); text-shadow: none; }
