@@ -577,3 +577,6 @@ body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
 .info-pop .ip-ok { color: #34d399; } .info-pop .ip-warn { color: #fbbf24; } .info-pop .ip-bad { color: #f87171; }
 .info-pop .ip-hint { margin-top: 6px; font-size: .8em; color: var(--muted); text-align: right; }
 #chipDayWrap, #playBanner .pb-pill.temp, #playBanner .pb-pill.ph { cursor: pointer; }
+
+/* เมนูสิ่งมีชีวิตในน้ำเปิดอยู่: ซ่อนของลอยด้านหลังที่ซ้อนทับ */
+body.bio-menu-open .zoomsl, body.bio-menu-open .p3pan, body.bio-menu-open .p3auto, body.bio-menu-open .stage-badge, body.bio-menu-open .p3-bar, body.bio-menu-open .p3alert, body.bio-menu-open .left, body.bio-menu-open .right { display: none !important; }

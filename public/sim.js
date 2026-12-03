@@ -1288,6 +1288,8 @@
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
     document.addEventListener('focusin', (ev) => { const e = ev.target; if (!e || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || !e.closest('.modal, .eqcard')) return; setTimeout(() => { fit(); if (e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 320); });
   })();
+  // เมนูสิ่งมีชีวิตในน้ำ (กุ้ง/แพลงก์ตอน/สัตว์หน้าดิน/แบคทีเรีย) เปิด → ซ่อนของลอยด้านหลัง (แถบซูม ปุ่มมือ ปุ่มนาฬิกา ป้ายสถานะ เมนูข้าง) แต่คงปุ่มเมนูไว้ (เจ้าของสั่ง 2026-12-03)
+  (() => { const m = $('bioMenu'); if (!m) return; const upd = () => { document.body.classList.toggle('bio-menu-open', !m.hidden); }; new MutationObserver(upd).observe(m, { attributes: true, attributeFilter: ['hidden'] }); upd(); })();
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };
