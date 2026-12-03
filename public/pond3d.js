@@ -572,7 +572,12 @@
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
         F.decomp = (F.decomp || 0) + bk * 0.5 + kg;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
       }
-      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); const kw = Math.exp(-h / (60 * 86400)); for (let n = 0; n < N; n++) F.pW[n] *= kw;   // ตะกอนปูนละลายช้ามากที่พื้น
+      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs);
+      // ตะกอนปูนที่พื้น (CaCO₃/Mg(OH)₂) ละลายช้ามากเมื่อ pH ปกติ (~60 วัน) แต่ละลายเร็วเมื่อ pH ในเซลล์นั้นต่ำ (ตรงที่กรดไหลผ่าน) — Ca/CO₂/ด่างที่ได้กลับลงน้ำในเซลล์เดียวกัน (กรัมตะกอน ÷ 100.09 = โมล) ค่าคงที่เป็นค่าประมาณ (เจ้าของสั่ง 2026-12-03)
+      { const wb = (window.__pond3dCfg || {}).wqBase, Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, kb = h / (60 * 86400);
+        for (let n = 0; n < N; n++) { const wgt = F.pW[n]; if (!(wgt > 1e-6) || !F.mask[n]) continue; let k = kb;
+          if (wb && window.__wqPH) { const ph = window.__wqPH(wb.alk + F.pAlk[n] / Vc, wb.ct + F.pCt[n] / Vc, wb.sal + F.pSal[n] / Vc), f = Math.max(0, Math.min(1, (7.6 - ph) / 1.6)); if (f > 0) k += f * h / (0.5 * 86400); }
+          const dm = wgt * (1 - Math.exp(-k)); F.pW[n] -= dm; const mol = dm / 100.09; F.pCa[n] += mol; F.pCt[n] += mol; F.pAlk[n] += 2 * mol; if (mol > 0) F.plumeAny = true; } }
     }
   }
   // ===== สิ่งแวดล้อมของกุ้งรายตัว (ตารางเซลล์เดียวกับกระแสน้ำ/พื้นบ่อ): ออกซิเจนรายเซลล์ + อาหารบนพื้น =====

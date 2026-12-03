@@ -765,8 +765,10 @@
     if (t.vol > 1) {   // ละลายตามเวลา จนอิ่มตัว (เหลือเป็นตะกอน)
       const mix = t.pump ? 1 : 0.15;
       Object.keys(t.solids).forEach((id) => {
-        const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000, tgt = Math.min(s + dis, sat);
-        let dd = (tgt - dis) * (1 - Math.exp(-dt * mix / (m.tau * 60))); if (dd <= 0) return; dd = Math.min(dd, s); t.solids[id] = s - dd; t.dis[id] = dis + dd;
+        const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000;
+        // ปูนคาร์บอเนตถูกกรดกัดละลายได้ (CaCO₃ + 2H⁺ → Ca²⁺ + CO₂ + H₂O): ถ้าในถังมีกรดเหลือ (ด่างรวมของสารละลายติดลบ) ละลายได้เกินพิกัดปกติเท่าที่กรดเหลือจะกินหมด และเร็วขึ้นมาก (เจ้าของสั่ง 2026-12-03) — Ca/Mg/CO₂ ออกมาตามเดิม ด่างที่ได้หักล้างกรดเอง จึงใช้กรดหมดเป็นขีดจำกัด
+        const acidF = (id === 'caco3' || id === 'dolo' || id === 'cement') && m.alk > 0 ? Math.max(0, -t.amt.alk) : 0, tgt = Math.min(s + dis, Math.max(dis, sat) + acidF / m.alk * m.M / 1000), tauE = acidF > 0 ? m.tau * 0.02 : m.tau;
+        let dd = (tgt - dis) * (1 - Math.exp(-dt * mix / (tauE * 60))); if (dd <= 0) return; dd = Math.min(dd, s); t.solids[id] = s - dd; t.dis[id] = dis + dd;
         const mol = dd * 1000 / m.M; t.amt.ca += mol * m.ca; t.amt.mg += mol * m.mg; t.amt.alk += mol * m.alk; t.amt.ct += mol * m.ct; t.amt.tds += mol * m.dm;
         if (m.bio) { t.bio = t.bio || {}; Object.keys(m.bio).forEach((k3) => { t.bio[k3] = (t.bio[k3] || 0) + dd * 1000 * m.bio[k3]; }); }   // ปุ๋ย/น้ำตาล/กรด ที่ละลายแล้ว (กรัมของสาร)
       });
