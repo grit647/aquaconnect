@@ -1290,6 +1290,8 @@
   })();
   // เมนูสิ่งมีชีวิตในน้ำ (กุ้ง/แพลงก์ตอน/สัตว์หน้าดิน/แบคทีเรีย) เปิด → ซ่อนของลอยด้านหลัง (แถบซูม ปุ่มมือ ปุ่มนาฬิกา ป้ายสถานะ เมนูข้าง) แต่คงปุ่มเมนูไว้ (เจ้าของสั่ง 2026-12-03)
   (() => { const m = $('bioMenu'); if (!m) return; const upd = () => { document.body.classList.toggle('bio-menu-open', !m.hidden); }; new MutationObserver(upd).observe(m, { attributes: true, attributeFilter: ['hidden'] }); upd(); })();
+  // หน้าภาพรวมฟาร์ม (ไม่ได้เปิดมุมมอง 3 มิติ): ใช้ class นี้ซ่อนป้ายสถานะที่ทับการ์ดบ่อบนมือถือ (เจ้าของแจ้ง 2026-12-03)
+  (() => { const p = $('pond3d'); if (!p) return; const upd = () => { document.body.classList.toggle('in-3d', !p.hidden); }; new MutationObserver(upd).observe(p, { attributes: true, attributeFilter: ['hidden'] }); upd(); })();
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };

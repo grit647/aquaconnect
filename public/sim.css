@@ -586,3 +586,12 @@ body.bio-menu-open .zoomsl, body.bio-menu-open .p3pan, body.bio-menu-open .p3aut
   .edge { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1em; }
   .edge .lb { display: none; }
 }
+
+/* มือถือ/จอเตี้ย: เมนูข้าง (จัดการ / ค่า-ต้นทุน) เริ่มใต้แถวบน (ปุ่มกลม/แถบสถานะ/เวลา) และจบเหนือแถบปุ่มล่าง ไม่ซ้อนกัน; การ์ด "ที่ตั้งไว้" ซ่อนตอนเมนูเปิด (เจ้าของสั่ง 2026-12-03) */
+@media (max-width: 900px), (max-height: 540px) {
+  .left, .right { top: 60px; bottom: calc(var(--barh, 70px) + 6px); padding-top: 8px; overflow-y: auto; }
+  body.side-open #playBanner .pb-card { display: none !important; }
+}
+
+/* มือถือ/จอเตี้ย หน้าภาพรวมฟาร์ม: ซ่อนป้าย "กำลังเตรียมบ่อ/เลี้ยง + ระดับน้ำ" มุมขวาบนที่ทับการ์ด ③ บ่อเลี้ยง (ข้อมูลเดียวกันอยู่ในการ์ดบ่อแล้ว) — ในมุมมอง 3 มิติยังแสดงเหมือนเดิม */
+@media (max-width: 900px), (max-height: 540px) { body:not(.in-3d) .stage-badge { display: none !important; } }
