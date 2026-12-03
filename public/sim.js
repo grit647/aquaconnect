@@ -122,7 +122,7 @@
     const el = document.querySelector(side === 'l' ? '.left' : '.right'); const btn = $(side === 'l' ? 'edgeL' : 'edgeR');
     const open = !el.classList.contains('open');
     el.classList.toggle('open', open);
-    btn.textContent = open ? '✕ ปิด' : (side === 'l' ? '☰ จัดการ' : '📊 ค่า/ต้นทุน');
+    btn.innerHTML = open ? '<span class="ico">✕</span><span class="lb"> ปิด</span>' : (side === 'l' ? '<span class="ico">☰</span><span class="lb"> จัดการ</span>' : '<span class="ico">📊</span><span class="lb"> ค่า/ต้นทุน</span>');
   }
   $('edgeL').addEventListener('click', () => togglePanel('l'));
   $('edgeR').addEventListener('click', () => togglePanel('r'));

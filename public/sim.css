@@ -580,3 +580,9 @@ body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
 
 /* เมนูสิ่งมีชีวิตในน้ำเปิดอยู่: ซ่อนของลอยด้านหลังที่ซ้อนทับ */
 body.bio-menu-open .zoomsl, body.bio-menu-open .p3pan, body.bio-menu-open .p3auto, body.bio-menu-open .stage-badge, body.bio-menu-open .p3-bar, body.bio-menu-open .p3alert, body.bio-menu-open .left, body.bio-menu-open .right { display: none !important; }
+
+/* มือถือ/จอเตี้ย: ปุ่ม ☰ จัดการ และ 📊 ค่า/ต้นทุน เป็นวงกลมเล็ก (ใช้บ่อย) — ซ่อนข้อความ เหลือไอคอน (เจ้าของสั่ง 2026-12-03) */
+@media (max-width: 900px), (max-height: 540px) {
+  .edge { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1em; }
+  .edge .lb { display: none; }
+}
