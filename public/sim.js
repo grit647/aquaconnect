@@ -404,8 +404,11 @@
     // ไอออนละลาย (Ca Mg ด่าง คาร์บอน ความเค็ม) ที่ต่างกันระหว่างน้ำเข้ากับน้ำในบ่อ: เข้าที่ปลายท่อเป็นก้อนน้ำ แล้วกระจายตามกระแส/การแพร่ (เจ้าของสั่ง 2026-12-02 — กฎ 3 ข้อ: สมจริง/ตามเวลาเกม/ไม่มีราคาเครื่องนอกจากค่าไฟ-น้ำมันที่คิดอยู่แล้ว)
     // ค่าเฉลี่ยทั้งบ่อ = (ค่าเดิม×ปริมาตรเดิม + ก้อนน้ำเข้า) ÷ ปริมาตรใหม่ จึงลดค่าฐานเป็น Vd/(Vd+vol) แล้วใส่ก้อนน้ำเข้าเต็มจำนวน
     if (dk === 'culture' && port && Vd > 1e-6 && window.__p3Inject) {
-      const dvL = vol * 1000, am = { ca: dvL * (sW.ca || 0), mg: dvL * (sW.mg || 0), alk: dvL * (sW.alk || 0), ct: dvL * (sW.ct || 0), tds: dvL * (sW.sal || 0) };
-      if (window.__p3Inject('chem', port.x, port.z, am)) { const sc = Vd / (Vd + vol); ['ca', 'mg', 'alk', 'ct', 'sal'].forEach((q) => { if (dW[q] != null) dW[q] *= sc; }); if (sW.k != null) { if (dW.k == null) dW.k = sW.k; dW.k += (sW.k - dW.k) * (vol / (Vd + vol)); } return; }
+      // ก้อนน้ำเก็บเฉพาะ "ส่วนที่เข้มกว่าค่าเฉลี่ยใหม่" (ค่าเฉลี่ยทั้งบ่อ M = ผสมตามปริมาตร) แล้วหักส่วนนั้นออกจากค่าฐานเท่าๆ กันทั้งบ่อ → ค่าเฉลี่ยทั้งบ่อ = M เสมอ
+      // ถ้าก้อนสารหายไป (เช่นเซลล์ริมตลิ่งแห้ง) ค่าที่ผิดไปมีแค่ส่วนต่างเล็กน้อย ไม่ใช่ไอออนทั้งก้อนที่เข้ามา (เดิมค่าฐานถูกลดตามสัดส่วนน้ำใหม่ แล้วไอออนทั้งหมดไปอยู่ในก้อนสารที่ต้องไม่หาย — ถ้าหายความเค็ม/Ca/Mg/ด่างตกเกือบเป็น 0)
+      const keys = ['ca', 'mg', 'alk', 'ct', 'sal'], M = {}, ex = {}, VtL = (Vd + vol) * 1000;
+      keys.forEach((q) => { const dv0 = dW[q] != null ? dW[q] : (sW[q] || 0), sv = sW[q] || 0; M[q] = (dv0 * Vd + sv * vol) / (Vd + vol); ex[q] = Math.max(0, (sv - M[q]) * vol * 1000); });
+      if (window.__p3Inject('chem', port.x, port.z, { ca: ex.ca, mg: ex.mg, alk: ex.alk, ct: ex.ct, tds: ex.sal })) { keys.forEach((q) => { if (dW[q] != null) dW[q] = M[q] - ex[q] / VtL; }); if (sW.k != null) { if (dW.k == null) dW.k = sW.k; dW.k += (sW.k - dW.k) * (vol / (Vd + vol)); } return; }
     }
     mixWq(dW, sW, Vd, vol);
   }
@@ -866,7 +869,7 @@
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
     let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = wTc(c); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
     qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
-      if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.round(w.alk * 50000); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : wTc(c).toFixed(1);
+      if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.max(0, Math.round(w.alk * 50000)); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : wTc(c).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
       if (k === 'temp' && window.Shrimp) { const tw = wTc(state.cfg), ft = Shrimp.fTemp(tw); d.title = 'อุณหภูมิน้ำ ' + tw.toFixed(1) + ' °C • กุ้งกินได้ ' + Math.round(ft * 100) + '% ของปกติ (ลดลง ' + Math.round((1 - ft) * 100) + '%) • ตาราง: 28–31 °C 100% • 32–33 90% • 34 ขึ้นไป 80% • 25–27 80% • 21–24 70% • 18–20 50% • ต่ำกว่า 18 ไม่กิน'; }

@@ -247,8 +247,14 @@
   window.__p3Import = (o) => { window.__p3Pending = o || null; if (!o) FS = null; else if (FS) applyPending(); };
   const fsKd = () => 0.7 / (1 + 0.6 * FS.depth);
   function fsMask(nw) {
-    const F = FS; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; F.pCa[n] = 0; F.pMg[n] = 0; F.pAlk[n] = 0; F.pCt[n] = 0; F.pSal[n] = 0; F.pMic[n] = 0; F.pLm[n] = 0; F.pW[n] = 0; }
+    const F = FS, lost = []; for (let j = 0; j < F.nz; j++) for (let i = 0; i < F.nx; i++) { const n = j * F.nx + i, x = F.x0 + i * F.cs, z = F.z0 + j * F.cs, f = (i > 0 && j > 0 && i < F.nx - 1 && j < F.nz - 1 && nrm(x, z) < 0.97 * nw) ? 1 : 0; F.mask[n] = f; if (!f) { if (F.pCa[n] || F.pMg[n] || F.pAlk[n] || F.pCt[n] || F.pSal[n]) lost.push(n, F.pCa[n], F.pMg[n], F.pAlk[n], F.pCt[n], F.pSal[n]); F.u[n] = 0; F.v[n] = 0; F.avg[n] = 0; F.pB[n] = 0; F.pK[n] = 0; F.pG[n] = 0; F.gdx[n] = 0; F.gdz[n] = 0; F.pCa[n] = 0; F.pMg[n] = 0; F.pAlk[n] = 0; F.pCt[n] = 0; F.pSal[n] = 0; F.pMic[n] = 0; F.pLm[n] = 0; F.pW[n] = 0; }
       else { const hx = (floorY(x + F.cs, z) - floorY(x - F.cs, z)) / (2 * F.cs), hz = (floorY(x, z + F.cs) - floorY(x, z - F.cs)) / (2 * F.cs), mg = Math.hypot(hx, hz); if (mg > 1e-4) { const sc = 0.01 * Math.min(1, mg / 0.1) / mg; F.gdx[n] = -hx * sc; F.gdz[n] = -hz * sc; } else { F.gdx[n] = 0; F.gdz[n] = 0; } } }
+    // น้ำลดลงจนเซลล์ริมตลิ่งแห้ง: ไอออนในก้อนสารที่อยู่ตรงนั้นต้องไม่หายไปเฉยๆ (ความเค็ม/Ca/Mg/ด่างจะตกเอง) — ย้ายไปเซลล์ที่ยังเปียกใกล้สุด (ไม่เกิน 4 เซลล์)
+    for (let q = 0; q < lost.length; q += 6) {
+      const n0 = lost[q], i0 = n0 % F.nx, j0 = Math.floor(n0 / F.nx); let best = -1, bd = 1e9;
+      for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) { const ii = i0 + di, jj = j0 + dj; if (ii < 0 || jj < 0 || ii >= F.nx || jj >= F.nz) continue; const m = jj * F.nx + ii; if (!F.mask[m]) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = m; } }
+      if (best >= 0) { F.pCa[best] += lost[q + 1]; F.pMg[best] += lost[q + 2]; F.pAlk[best] += lost[q + 3]; F.pCt[best] += lost[q + 4]; F.pSal[best] += lost[q + 5]; }
+    }
   }
   function fsForces(cfg, nw) {
     const F = FS, { nx, nz, cs } = F; F.fx.fill(0); F.fz.fill(0); F.bfx.fill(0); F.bfz.fill(0); F.hasForce = false;
