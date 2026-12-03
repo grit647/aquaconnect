@@ -570,8 +570,53 @@
     if (r === undefined) return 'ยังไม่ถึงเวลา'; if (!r || !r.p) return 'ยังไม่มีน้ำในบ่อ'; const f = (n, d) => Number(n).toFixed(d);
     return (r.p === 'reservoir' ? '[บ่อพัก] ' : '') + 'pH ' + f(r.ph, 2) + ' • ด่าง ' + f(r.alk, 0) + ' • ' + f(r.temp, 1) + ' °C • Ca ' + f(r.ca, 0) + ' • Mg ' + f(r.mg, 0) + ' • เค็ม ' + f(r.sal, 1) + ' • TAN ' + f(r.tan, 2) + ' • NO₂ ' + f(r.no2, 3) + ' • ใส ' + f(r.secchi, 0) + ' ซม. • DO ' + f(r.do, 1);
   }
+  // ===== บัญชีธาตุ C-H-O-N ที่ใส่เข้าบ่อ (เจ้าของสั่ง 2026-12-03: "สิ่งที่เราต้องเพิ่มคือความเป็น C H O N ในระบบ") =====
+  // นับจากสูตรเคมีจริงของสารที่ใส่ผ่านถังผสม/ถังหมัก (ตอนปล่อยลงบ่อ) — กากน้ำตาลใช้ค่าคาร์บอน 0.31 ก./ก. ที่เกมตั้งไว้แล้ว แล้วสัดส่วน H/O ตามซูโครส; NPK ใช้ N 16% ตามชื่อสูตร; ปูนก่อฉาบ/รำ ไม่มีสูตรแน่นอน → ไม่นับ (แจ้งในการ์ด)
+  const ATM = { C: 12.011, H: 1.008, O: 15.999, N: 14.007, Ca: 40.078, Mg: 24.305, Na: 22.99, K: 39.098, S: 32.06, Cl: 35.45 };
+  function parseFormula(f) {
+    const s = String(f || '').replace(/[₀-₉]/g, (ch) => String(ch.charCodeAt(0) - 8320)); if (/[^A-Za-z0-9()·]/.test(s)) return null; const out = {};
+    s.split('·').forEach((part) => {
+      let lead = 1; const mm = part.match(/^(\d+)(.*)$/); if (mm) { lead = Number(mm[1]); part = mm[2]; }
+      const stack = [{}]; let i = 0;
+      while (i < part.length) {
+        const ch = part[i];
+        if (ch === '(') { stack.push({}); i++; }
+        else if (ch === ')') { i++; let n = ''; while (/\d/.test(part[i] || '')) n += part[i++]; const top = stack.pop(), mul = n ? Number(n) : 1, par = stack[stack.length - 1]; Object.keys(top).forEach((k) => { par[k] = (par[k] || 0) + top[k] * mul; }); }
+        else if (/[A-Z]/.test(ch)) { let el = ch; i++; if (/[a-z]/.test(part[i] || '')) el += part[i++]; let n = ''; while (/\d/.test(part[i] || '')) n += part[i++]; const top = stack[stack.length - 1]; top[el] = (top[el] || 0) + (n ? Number(n) : 1); }
+        else return;
+      }
+      const base = stack[0]; Object.keys(base).forEach((k) => { out[k] = (out[k] || 0) + base[k] * lead; });
+    });
+    return out;
+  }
+  const _elemFrac = {};
+  function elemFrac(id) {   // กรัมของ C/H/O/N ต่อกรัมสาร (false = ไม่รู้สูตร)
+    if (_elemFrac[id] !== undefined) return _elemFrac[id]; let r = false;
+    if (id === 'npk') r = { C: 0, H: 0, O: 0, N: 0.16 };
+    else if (id === 'molasses') { const s = elemFrac('sugar'); if (s) { const k = 0.31 / s.C; r = { C: 0.31, H: k * s.H, O: k * s.O, N: 0 }; } }
+    else { const m = CHEM_BY[id], e = m && parseFormula(m.f); if (e) { let M = 0; Object.keys(e).forEach((k) => { M += e[k] * (ATM[k] || 0); }); if (M > 0) r = { C: (e.C || 0) * ATM.C / M, H: (e.H || 0) * ATM.H / M, O: (e.O || 0) * ATM.O / M, N: (e.N || 0) * ATM.N / M }; } }
+    return (_elemFrac[id] = r);
+  }
+  function elemAdd(id, kg) {
+    const c = state.cfg; if (!c || !(kg > 0)) return; const e = c.elem || (c.elem = { by: {}, skip: {} }), fr = elemFrac(id);
+    if (!fr) { e.skip[id] = (e.skip[id] || 0) + kg; return; }
+    const b = e.by[id] || (e.by[id] = { kg: 0, C: 0, H: 0, O: 0, N: 0 }); b.kg += kg; ['C', 'H', 'O', 'N'].forEach((k) => { b[k] += kg * 1000 * fr[k]; });
+  }
+  function elemCard(box) {
+    const e = state.cfg && state.cfg.elem; const card = document.createElement('div'); card.className = 'jr-card'; const h = document.createElement('div'); h.className = 'jr-h'; h.textContent = '🧬 ธาตุ C-H-O-N ที่ใส่เข้าบ่อ (สะสม)'; card.appendChild(h);
+    const line = (txt) => { const d = document.createElement('div'); d.className = 'tiny'; d.textContent = txt; card.appendChild(d); };
+    if (!e || !Object.keys(e.by).length) { line('ยังไม่มีสารที่ใส่ผ่านถังผสม/ถังหมักลงบ่อ'); }
+    else {
+      const tot = { C: 0, H: 0, O: 0, N: 0 }; Object.keys(e.by).forEach((id) => { ['C', 'H', 'O', 'N'].forEach((k) => { tot[k] += e.by[id][k]; }); });
+      const f = (g) => (g >= 1000 ? (g / 1000).toFixed(2) + ' กก.' : g.toFixed(0) + ' ก.');
+      line('รวม: C ' + f(tot.C) + ' • H ' + f(tot.H) + ' • O ' + f(tot.O) + ' • N ' + f(tot.N));
+      Object.keys(e.by).forEach((id) => { const b = e.by[id], m = CHEM_BY[id]; line('• ' + (m ? m.name : id) + ' ' + b.kg.toFixed(2) + ' กก. → C ' + f(b.C) + ' H ' + f(b.H) + ' O ' + f(b.O) + ' N ' + f(b.N)); });
+    }
+    const sk = e && e.skip ? Object.keys(e.skip) : []; line('นับเฉพาะสารที่ปล่อยจากถังลงบ่อ' + (sk.length ? ' • ยังไม่นับ (ไม่มีสูตรแน่นอน): ' + sk.map((id) => (CHEM_BY[id] ? CHEM_BY[id].name : id)).join(', ') : '') + ' • ยังไม่นับอาหารกุ้ง/สารเคมีฆ่าเชื้อ');
+    box.appendChild(card);
+  }
   function renderJournal() {
-    const box = $('jrList'); if (!box || !state.cfg) return; const j = jr(); box.textContent = ''; const today = Math.floor((6 * 3600 + state.simSec) / 86400), stockDay = state.pop && state.pop.t0 != null ? Math.floor((6 * 3600 + state.pop.t0) / 86400) : null;
+    const box = $('jrList'); if (!box || !state.cfg) return; const j = jr(); box.textContent = ''; elemCard(box); const today = Math.floor((6 * 3600 + state.simSec) / 86400), stockDay = state.pop && state.pop.t0 != null ? Math.floor((6 * 3600 + state.pop.t0) / 86400) : null;
     $('jrSum').textContent = 'บันทึกค่าน้ำ 06:00 และ 18:00 • อาหารรวมต่อวัน ตัดรอบ 00:00 • สะสมตั้งแต่วันเตรียมน้ำ = ' + (state.cost.feedKg || 0).toFixed(1) + ' กก.' + (j.base > 0.05 ? ' (ก่อนเริ่มสมุดนี้ ' + j.base.toFixed(1) + ' กก.)' : '');
     const days = {}; Object.keys(j.w).forEach((k) => { days[k] = 1; }); Object.keys(j.f).forEach((k) => { days[k] = 1; }); days[today] = 1; const ds = Object.keys(days).map(Number).sort((a, b) => a - b), cum = {}; let run = j.base || 0; ds.forEach((d) => { run += j.f[d] || 0; cum[d] = run; });
     ds.slice().reverse().forEach((d) => {
@@ -767,7 +812,7 @@
       Object.keys(t.solids).forEach((id) => {
         const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000;
         // ปูนคาร์บอเนตถูกกรดกัดละลายได้ (CaCO₃ + 2H⁺ → Ca²⁺ + CO₂ + H₂O): ถ้าในถังมีกรดเหลือ (ด่างรวมของสารละลายติดลบ) ละลายได้เกินพิกัดปกติเท่าที่กรดเหลือจะกินหมด และเร็วขึ้นมาก (เจ้าของสั่ง 2026-12-03) — Ca/Mg/CO₂ ออกมาตามเดิม ด่างที่ได้หักล้างกรดเอง จึงใช้กรดหมดเป็นขีดจำกัด
-        const acidF = (id === 'caco3' || id === 'dolo' || id === 'cement') && m.alk > 0 ? Math.max(0, -t.amt.alk) : 0, tgt = Math.min(s + dis, Math.max(dis, sat) + acidF / m.alk * m.M / 1000), tauE = acidF > 0 ? m.tau * 0.02 : m.tau;
+        const acidF = (id === 'caco3' || id === 'dolo' || id === 'cement') && m.alk > 0 ? Math.max(0, -t.amt.alk) : 0, tgt = Math.min(s + dis, Math.max(dis, sat) + (acidF > 0 ? acidF / m.alk * m.M / 1000 : 0)), tauE = acidF > 0 ? m.tau * 0.02 : m.tau;
         let dd = (tgt - dis) * (1 - Math.exp(-dt * mix / (tauE * 60))); if (dd <= 0) return; dd = Math.min(dd, s); t.solids[id] = s - dd; t.dis[id] = dis + dd;
         const mol = dd * 1000 / m.M; t.amt.ca += mol * m.ca; t.amt.mg += mol * m.mg; t.amt.alk += mol * m.alk; t.amt.ct += mol * m.ct; t.amt.tds += mol * m.dm;
         if (m.bio) { t.bio = t.bio || {}; Object.keys(m.bio).forEach((k3) => { t.bio[k3] = (t.bio[k3] || 0) + dd * 1000 * m.bio[k3]; }); }   // ปุ๋ย/น้ำตาล/กรด ที่ละลายแล้ว (กรัมของสาร)
@@ -778,7 +823,7 @@
         const wb = c.wq;   // ปล่อยที่จุดปล่อย (วงสีฟ้า) เป็นก้อนสารที่ไหลตามกระแสน้ำและกระจายตัว — ถ้ายังไม่มีฉากให้ผสมทั้งบ่อทันที
         const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.8 : 0.05, bioAdd = {}; let limeG = 0;   // น้ำที่ถูกปั๊มกวนเป็นสารละลายข้น (slurry) ผงปูนที่ยังไม่ละลายแขวนลอยอยู่ในน้ำ ปล่อยวาล์วแล้วหลุดลงบ่อไปด้วยมาก; ถ้าไม่กวน ผงจะนอนก้นถัง
         Object.keys(t.solids).forEach((id) => {   // ผงละเอียดที่ยังไม่ละลายถูกพาออกไปกับน้ำ (ยิ่งกวนยิ่งหลุดมาก): ปูนไฮดรอกไซด์/ยิปซัมละลายต่อในบ่อทันที ส่วนปูนคาร์บอเนต/โดโลไมท์ละลายยากกลายเป็นตะกอนขาว
-          const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr;
+          const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr; elemAdd(id, cr);
           if (id === 'caco3' || id === 'dolo' || id === 'cement') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; if (m.bio) Object.keys(m.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + cr * 1000 * m.bio[k3]; }); }
         });
         if (t.bio) Object.keys(t.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + t.bio[k3] * fr; t.bio[k3] *= (1 - fr); });
@@ -787,7 +832,7 @@
         if (!(window.__p3Inject && window.__p3Inject('chem', c.rel.chem.x, c.rel.chem.z, am))) {
           wb.ca = (wb.ca * Vp + t.amt.ca * fr) / (Vp + dv); wb.mg = (wb.mg * Vp + t.amt.mg * fr) / (Vp + dv); wb.alk = (wb.alk * Vp + t.amt.alk * fr) / (Vp + dv); wb.ct = (wb.ct * Vp + t.amt.ct * fr) / (Vp + dv); wb.sal = (wb.sal * Vp + t.amt.tds * fr) / (Vp + dv);
         }
-        Object.keys(t.amt).forEach((k2) => { t.amt[k2] *= (1 - fr); }); Object.keys(t.dis).forEach((k2) => { t.dis[k2] *= (1 - fr); }); t.vol -= dv; state.water += dv / 1000 / area;
+        Object.keys(t.dis).forEach((k2) => { elemAdd(k2, (t.dis[k2] || 0) * fr); }); Object.keys(t.amt).forEach((k2) => { t.amt[k2] *= (1 - fr); }); Object.keys(t.dis).forEach((k2) => { t.dis[k2] *= (1 - fr); }); t.vol -= dv; state.water += dv / 1000 / area;
       }
     }
   }
@@ -909,6 +954,7 @@
       const dv = Math.min(t.vol, t.rate * dt / 60), fr = dv / t.vol, Vp = c.rai * 1600 * Math.max(0, state.water) * 1000;
       if (Vp > 1 && t.chem && c.bio) { if (!c.bio.chem) c.bio.chem = { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }; Object.keys(t.chem).forEach((k) => { const mg = (t.chem[k] || 0) * fr; if (mg > 0) { c.bio.chem[k] = (c.bio.chem[k] || 0) + mg / Vp; t.chem[k] -= mg; } }); }   // ผสมทั้งบ่อทันที (มก./ล.)
       if (Vp > 1 && t.prod) { const cf = t.ncfu * fr; if (!(t.prod === 'bacillus' && window.__p3Inject && window.__p3Inject('mic', c.rel.mic.x, c.rel.mic.z, { mic: cf }))) w.mic[t.prod] = (w.mic[t.prod] || 0) + cf / (Vp * 1000); }
+      if (Vp > 1 && t.sugar > 0) { elemAdd('sugar', t.sugar * fr / 1000); applyBioAdd(c, { sug: t.sugar * fr * 0.421 }, Vp); }   // น้ำตาลที่เหลือในถังหมักไหลลงบ่อไปกับน้ำ (เดิมหายไปเฉยๆ) เป็นคาร์บอนอินทรีย์ในบ่อ (C 42.1% ของซูโครส)
       t.ncfu *= (1 - fr); t.sugar *= (1 - fr); t.vol -= dv; state.water += dv / 1000 / area;
     }
     { let kb = 0; if (c.bio && c.bio.chem && window.Bio) Object.keys(c.bio.chem).forEach((k) => { if (Bio.CHEMX[k]) kb += (c.bio.chem[k] || 0) * Bio.CHEMX[k].k.bw; }); if (kb > 0) Object.keys(w.mic).forEach((k) => { w.mic[k] *= Math.exp(-kb * dt / 3600); }); }   // สารเคมีในบ่อฆ่าจุลินทรีย์ดีที่ใส่ไว้ด้วย
