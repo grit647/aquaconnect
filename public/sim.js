@@ -1094,7 +1094,7 @@
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
     $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); e.tankSet = e.tank; upd(); } });
     // ปุ่ม −/＋ (กดค้างเพื่อปรับต่อเนื่อง) — แถบเลื่อนกดตรงๆ ไม่ได้ (pointer-events:none ใน CSS)
-    qsa('#eqFeed [data-stp]').forEach((b) => { let t1 = 0, t2 = 0; const inp = $(b.dataset.stp), d = Number(b.dataset.d);
+    qsa('[data-stp]').forEach((b) => { let t1 = 0, t2 = 0; const inp = $(b.dataset.stp), d = Number(b.dataset.d);
       const go = () => { const st = Number(inp.step) || 1, mn = Number(inp.min), mx = Number(inp.max); let v = Math.round((Number(inp.value) + d * st) / st) * st; v = Math.max(mn, Math.min(mx, v)); if (v !== Number(inp.value)) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } };
       const stop = () => { clearTimeout(t1); clearInterval(t2); };
       b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); stop(); go(); t1 = setTimeout(() => { t2 = setInterval(go, 110); }, 450); });

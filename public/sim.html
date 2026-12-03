@@ -304,16 +304,16 @@
   <div class="eq-h"><div><b>🧫 ถังหมักจุลินทรีย์ (ใบเล็ก)</b><div class="muted" id="pkState"></div></div><button type="button" id="pkX" style="position:sticky;top:0;float:right;background:#27345c;color:#fff;border:0;border-radius:8px;width:30px;height:30px;font-size:18px">✕</button></div>
   <div class="tk-sec"><div class="tk-t">① หัวเชื้อ</div>
     <select id="pkProd"></select>
-    <label>ปริมาณหัวเชื้อ <b id="pkAmtV"></b> กรัม<input type="range" id="pkAmt" min="50" max="2000" step="50" value="500"></label>
+    <div class="efl">ปริมาณหัวเชื้อ <b id="pkAmtV"></b> กรัม<div class="stp"><button type="button" class="btn small ghost" data-stp="pkAmt" data-d="-1">−</button><input type="range" id="pkAmt" min="50" max="2000" step="50" value="500"><button type="button" class="btn small ghost" data-stp="pkAmt" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn" id="pkAdd" type="button">➕ ใส่หัวเชื้อ</button></div>
   </div>
   <div class="tk-sec"><div class="tk-t">② อาหารจุลินทรีย์ (กากน้ำตาล)</div>
-    <label>กากน้ำตาล <b id="pkSugV"></b> กก.<input type="range" id="pkSug" min="0.5" max="10" step="0.5" value="2"></label>
+    <div class="efl">กากน้ำตาล <b id="pkSugV"></b> กก.<div class="stp"><button type="button" class="btn small ghost" data-stp="pkSug" data-d="-1">−</button><input type="range" id="pkSug" min="0.5" max="10" step="0.5" value="2"><button type="button" class="btn small ghost" data-stp="pkSug" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn ghost" id="pkSugAdd" type="button">➕ ใส่กากน้ำตาล</button></div>
   </div>
   <div class="tk-sec" id="pkChemSec"><div class="tk-t">🧪 สารเคมี (ฆ่าเชื้อ / คุมแพลงก์ตอน)</div>
     <select id="pkChem"></select>
-    <label>ปริมาณผลิตภัณฑ์ <b id="pkChemV"></b> กรัม (ของเหลว ≈ มล.)<input type="range" id="pkChemAmt" min="1" max="1000" step="1" value="100"></label>
+    <div class="efl">ปริมาณผลิตภัณฑ์ <b id="pkChemV"></b> กรัม (ของเหลว ≈ มล.)<div class="stp"><button type="button" class="btn small ghost" data-stp="pkChemAmt" data-d="-1">−</button><input type="range" id="pkChemAmt" min="1" max="1000" step="1" value="100"><button type="button" class="btn small ghost" data-stp="pkChemAmt" data-d="1">＋</button></div></div>
     <div class="muted tiny" id="pkChemInfo"></div>
     <div class="row"><button class="btn ghost" id="pkChemAdd" type="button">➕ ใส่สารเคมีลงถัง</button></div>
   </div>
@@ -327,7 +327,7 @@
     <div class="tk-warn" id="pkWarn"></div>
   </div>
   <div class="tk-sec"><div class="tk-t">⑤ วาล์วปล่อยลงบ่อ</div>
-    <label>อัตราปล่อย <b id="pkRateV"></b> ลิตร/นาที<input type="range" id="pkRate" min="1" max="100" step="1" value="20"></label>
+    <div class="efl">อัตราปล่อย <b id="pkRateV"></b> ลิตร/นาที<div class="stp"><button type="button" class="btn small ghost" data-stp="pkRate" data-d="-1">−</button><input type="range" id="pkRate" min="1" max="100" step="1" value="20"><button type="button" class="btn small ghost" data-stp="pkRate" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn ghost" id="pkRel" type="button">📍 ย้ายจุดปล่อย (จุดสีส้ม)</button></div>
     <div class="row"><button class="btn" id="pkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
   </div>
@@ -339,7 +339,7 @@
   <div class="eq-h"><div><b>🛢 ถังผสมปูน/สารเคมี</b><div class="muted" id="tkState"></div></div><button type="button" id="tkX" style="position:sticky;top:0;float:right;background:#27345c;color:#fff;border:0;border-radius:8px;width:30px;height:30px;font-size:18px">✕</button></div>
   <div class="tk-sec"><div class="tk-t">① ใส่วัสดุลงถัง</div>
     <select id="tkMat"></select>
-    <label>ปริมาณ <b id="tkAmtV"></b> กก.<input type="range" id="tkAmt" min="1" max="200" step="1" value="20"></label>
+    <div class="efl">ปริมาณ <b id="tkAmtV"></b> กก.<div class="stp"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="-1">−</button><input type="range" id="tkAmt" min="1" max="200" step="1" value="20"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn" id="tkAdd" type="button">➕ ใส่ลงถัง</button></div>
     <div class="tk-list" id="tkSolids"></div>
   </div>
@@ -352,7 +352,7 @@
     <div class="tk-warn" id="tkWarn"></div>
   </div>
   <div class="tk-sec"><div class="tk-t">④ วาล์วปล่อยลงบ่อ</div>
-    <label>อัตราปล่อย <b id="tkRateV"></b> ลิตร/นาที<input type="range" id="tkRate" min="5" max="333" step="1" value="60"></label>
+    <div class="efl">อัตราปล่อย <b id="tkRateV"></b> ลิตร/นาที<div class="stp"><button type="button" class="btn small ghost" data-stp="tkRate" data-d="-1">−</button><input type="range" id="tkRate" min="5" max="333" step="1" value="60"><button type="button" class="btn small ghost" data-stp="tkRate" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn ghost" id="tkRel" type="button">📍 ย้ายจุดปล่อย (วงสีฟ้า)</button></div>
     <div class="row"><button class="btn" id="tkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
   </div>
@@ -369,8 +369,8 @@
     <div class="muted tiny" id="feedInfo"></div>
     <div class="sec-t">③ หว่านอาหารด้วยเรือ / มือ <small class="muted">(เทอาหารใส่เรือแล้วหว่านเอง)</small></div>
     <div class="fchips" id="boatMode"></div>
-    <label class="blab">อาหารที่หว่านรอบนี้ <b id="boatKgV"></b> กก. (สูงสุด 30)<input type="range" id="boatKg" min="1" max="30" step="1" value="10"></label>
-    <label class="blab">รัศมีหว่าน <b id="boatRadV"></b> ม. <small class="muted" id="boatRadHint">(ครึ่งวงกลมหน้าเรือ)</small><input type="range" id="boatRad" min="3" max="15" step="1" value="8"></label>
+    <div class="efl blab">อาหารที่หว่านรอบนี้ <b id="boatKgV"></b> กก. (สูงสุด 30)<div class="stp"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="-1">−</button><input type="range" id="boatKg" min="1" max="30" step="1" value="10"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="1">＋</button></div></div>
+    <div class="efl blab">รัศมีหว่าน <b id="boatRadV"></b> ม. <small class="muted" id="boatRadHint">(ครึ่งวงกลมหน้าเรือ)</small><div class="stp"><button type="button" class="btn small ghost" data-stp="boatRad" data-d="-1">−</button><input type="range" id="boatRad" min="3" max="15" step="1" value="8"><button type="button" class="btn small ghost" data-stp="boatRad" data-d="1">＋</button></div></div>
     <div class="muted tiny">เลือกด้านที่หว่าน (เลือกได้หลายด้าน):</div>
     <div class="boat-sides"><div class="fchips" id="boatSides"></div>
       <div class="boat-map"><span class="bm-pond"></span><b class="bm-a" id="bmA">A</b><b class="bm-b" id="bmB">B</b><b class="bm-c" id="bmC">C</b><b class="bm-d" id="bmD">D</b></div></div>
