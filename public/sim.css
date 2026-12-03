@@ -508,3 +508,6 @@ body.eq-busy .bio-row2 { display: none !important; }
 
 /* แถบย้ายอุปกรณ์: ไปมุมขวาล่างจุดเดียวกับการ์ดอุปกรณ์ */
 .eqbanner { left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); transform: none; }
+
+/* ป้ายสถานะ "กำลังเลี้ยง" โปร่งใส เห็นฉากหลัง */
+.stage-badge { background: rgba(19, 26, 48, .4); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }

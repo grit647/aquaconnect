@@ -1314,13 +1314,13 @@
       q.cd.visible = !!e.on && !casting;
       if (q.cd.visible) {   // เวลาที่เหลือก่อนรอบหว่านถัดไป (นับถอยหลังตามเวลาเกม)
         const left = Math.max(0, Math.ceil(cyc - ((e.ph || 0) % cyc))), txt = left >= 60 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' น.' : left + ' วิ';
-        if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.setTransform(2, 0, 0, 2, 0, 0); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.85)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
+        if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.setTransform(2, 0, 0, 2, 0, 0); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.4)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
       }
     });
     const drawLbl = (lb, lines, warn, bar, bar2) => {   // ป้ายหลายบรรทัดเหนือถัง + แถบระดับน้ำ (ย่อตัวอักษรอัตโนมัติไม่ให้ล้นกรอบ)
       const key = lines.join('|') + (warn ? '!' : '') + (bar ? '|' + Math.round(bar.frac * 200) + bar.text : '') + (bar2 ? '|' + Math.round(bar2.frac * 200) + bar2.text : ''); if (key === lb.last) return; lb.last = key; const g = lb.c.getContext('2d'), W = lb.c.width, H = lb.c.height; g.clearRect(0, 0, W, H);
       if (!lines.length) { lb.tx.needsUpdate = true; return; }
-      g.fillStyle = 'rgba(11,15,30,.9)'; g.fillRect(3, 3, W - 6, H - 6); g.strokeStyle = warn ? '#ff9a3c' : '#3b4766'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
+      g.fillStyle = 'rgba(11,15,30,.4)'; g.fillRect(3, 3, W - 6, H - 6); g.strokeStyle = warn ? '#ff9a3c' : '#3b4766'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
       g.textAlign = 'center';
       lines.forEach((ln, i) => { let px = i === 0 ? 22 : 20; const wt = i === 0 ? 'bold ' : ''; g.font = wt + px + 'px sans-serif'; while (g.measureText(ln).width > W - 24 && px > 11) { px -= 1; g.font = wt + px + 'px sans-serif'; } g.fillStyle = i === 0 ? (warn ? '#ffb454' : '#7fe3ff') : '#e8eefc'; g.fillText(ln, W / 2, 27 + i * 25); });
       if (bar) {   // แถบระดับน้ำในถัง
@@ -1338,7 +1338,7 @@
       const pc = window.__pond3dCfg || {}, pa = window.__p3PlumeAt ? window.__p3PlumeAt(lb.r.x, lb.r.z) : null; let txt = '';
       if (pa && lb.kind === '__relC' && pa.alk * 50000 > 2 && pc.wqBase && window.__wqPH) { const b = pc.wqBase; txt = 'pH Mix ' + window.__wqPH(b.alk + pa.alk, b.ct + pa.ct, b.sal + pa.sal).toFixed(1); }
       else if (pa && lb.kind === '__relM' && pa.mic > 20) txt = 'เชื้อ ' + fmtE(pa.mic) + '/มล.';
-      if (txt !== lb.last) { lb.last = txt; const g6 = lb.cv.getContext('2d'); g6.clearRect(0, 0, 190, 50); if (txt) { g6.fillStyle = 'rgba(11,15,30,.88)'; g6.fillRect(3, 5, 184, 40); g6.strokeStyle = lb.kind === '__relC' ? '#3ab8ff' : '#ff8a1f'; g6.lineWidth = 2; g6.strokeRect(3, 5, 184, 40); g6.fillStyle = '#e8eefc'; g6.font = 'bold 20px sans-serif'; g6.textAlign = 'center'; g6.fillText(txt, 95, 32); } lb.tx.needsUpdate = true; lb.sp.visible = !!txt; }
+      if (txt !== lb.last) { lb.last = txt; const g6 = lb.cv.getContext('2d'); g6.clearRect(0, 0, 190, 50); if (txt) { g6.fillStyle = 'rgba(11,15,30,.4)'; g6.fillRect(3, 5, 184, 40); g6.strokeStyle = lb.kind === '__relC' ? '#3ab8ff' : '#ff8a1f'; g6.lineWidth = 2; g6.strokeRect(3, 5, 184, 40); g6.fillStyle = '#e8eefc'; g6.font = 'bold 20px sans-serif'; g6.textAlign = 'center'; g6.fillText(txt, 95, 32); } lb.tx.needsUpdate = true; lb.sp.visible = !!txt; }
     });
     if (S.ptankLbl) {   // ป้ายถังหมักจุลินทรีย์ + ฟันเฟืองเมื่อปั๊ม/ลมทำงาน
       const pv = (window.__pond3dCfg || {}).ptankView, on = !!(pv && (pv.vol > 1 || pv.pump || pv.aer || pv.n > 0)), run = !!(pv && (pv.pump || pv.aer));
@@ -1352,7 +1352,7 @@
     }
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width / 2, H = b.c.height / 2, fr = Math.min(1, lv / 75); g2.setTransform(2, 0, 0, 2, 0, 0);
-      g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.88)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();
+      g2.clearRect(0, 0, W, H); g2.fillStyle = 'rgba(11,15,30,.4)'; g2.beginPath(); g2.roundRect ? g2.roundRect(2, 2, W - 4, H - 4, 12) : g2.rect(2, 2, W - 4, H - 4); g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#3b4766'; g2.stroke();
       g2.fillStyle = '#27345c'; g2.fillRect(10, 30, W - 20, 12); g2.fillStyle = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444'; g2.fillRect(10, 30, (W - 20) * fr, 12);
       g2.fillStyle = '#e8eefc'; g2.font = 'bold 20px sans-serif'; g2.textAlign = 'center'; g2.fillText('อาหาร ' + lv.toFixed(lv < 10 ? 1 : 0) + ' กก.', W / 2, 24); b.tx.needsUpdate = true;
     });
