@@ -496,3 +496,7 @@ body {
 .efl { margin: 6px 0 2px; }
 
 .actions .msub { float: right; color: var(--neon); font-weight: 700; margin-top: 2px; }
+
+/* ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย และทำการ์ดให้เตี้ยลงบนมือถือ เพื่อให้เห็นกิจกรรมในบ่อ */
+body.eq-busy .bio-row2 { display: none !important; }
+@media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: 42vh; } }

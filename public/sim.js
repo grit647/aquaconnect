@@ -1183,12 +1183,17 @@
   $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
+  // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
+  function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
+  (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
+    const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };
+    const mo = new MutationObserver(upd); mo.observe(card, { attributes: true, attributeFilter: ['hidden'] }); mo.observe(bn, { attributes: true, attributeFilter: ['hidden'] }); upd(); })();
   function eqDialUpdate() {
     const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const az = window.__p3Az ? window.__p3Az() : 0, rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
     const kx = hx * Math.cos(az) + hz * -Math.sin(az), ky = hx * -Math.sin(az) + hz * -Math.cos(az), ball = $('eqDialBall'); ball.style.left = (50 + kx * 36) + '%'; ball.style.top = (50 - ky * 36) + '%';
   }
   function startMove(id) {
-    const e = state.cfg.equip.find((q) => q.id === id); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id);
+    const e = state.cfg.equip.find((q) => q.id === id); eqMove = id; selPush(); closeSidePanels(); $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id);
     const dir = e && EQ_KINDS[e.type].dir; $('eqDial').hidden = !dir; $('eqBannerTxt').textContent = dir ? '✋ ลากย้ายในฉาก • หมุนลูกบอลเพื่อเปลี่ยนทิศ' : '✋ ลากในฉากเพื่อย้ายอุปกรณ์'; if (dir) eqDialUpdate();
   }
   (() => {
