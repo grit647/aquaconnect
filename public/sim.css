@@ -523,3 +523,6 @@ body.popup-open .modal { padding-top: var(--pbh, 96px); }
 body.popup-open .tankcard { max-height: min(78vh, calc(100% - var(--pbh, 96px) - var(--barh, 70px) - 12px)); }
 
 .fh-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+
+/* เมนูข้างเปิดอยู่: ซ่อนของลอยที่ซ้อนทับ */
+body.side-open .stage-badge, body.side-open .zoomsl, body.side-open .p3pan, body.side-open .bio-row2, body.side-open .p3-bar, body.side-open .p3alert { display: none !important; }

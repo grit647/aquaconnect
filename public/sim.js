@@ -1265,6 +1265,10 @@
     };
     const mo = new MutationObserver(upd); ids.forEach((e) => mo.observe(e, { attributes: true, attributeFilter: ['hidden'] })); upd();
   })();
+  // เมนูข้าง (☰ จัดการ / 📊 ค่า/ต้นทุน) เปิดอยู่ → ซ่อนองค์ประกอบลอยที่ซ้อนทับ (ป้ายกำลังเลี้ยง แถบซูม ปุ่มมือ ปุ่มกระแสน้ำ/คลัง/สิ่งมีชีวิต แถบมุมมอง ไอคอนเตือน) ให้หน้าเล่นสะอาด (เจ้าของสั่ง 2026-12-03)
+  (() => { const ps = [document.querySelector('.left'), document.querySelector('.right')].filter(Boolean); if (!ps.length) return;
+    const upd = () => { document.body.classList.toggle('side-open', ps.some((p) => p.classList.contains('open'))); };
+    const mo = new MutationObserver(upd); ps.forEach((p) => mo.observe(p, { attributes: true, attributeFilter: ['class'] })); upd(); })();
   function closeSidePanels() { ['l', 'r'].forEach((s) => { const el = document.querySelector(s === 'l' ? '.left' : '.right'); if (el && el.classList.contains('open')) togglePanel(s); }); }
   (() => { const card = $('eqCard'), bn = $('eqBanner'); if (!card || !bn) return; let was = false;
     const upd = () => { const busy = !card.hidden || !bn.hidden; document.body.classList.toggle('eq-busy', busy); if (busy && !was) closeSidePanels(); was = busy; };
