@@ -505,3 +505,6 @@ body.eq-busy .bio-row2 { display: none !important; }
 .eqcard { left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); transform: none; width: min(300px, 56vw); background: rgba(19, 26, 48, .42); backdrop-filter: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 @media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: 58vh; } }
 .eqcard .btn.ghost, .eqcard select, .eqcard .stp .btn { background: rgba(19, 26, 48, .6); }
+
+/* แถบย้ายอุปกรณ์: ไปมุมขวาล่างจุดเดียวกับการ์ดอุปกรณ์ */
+.eqbanner { left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); transform: none; }
