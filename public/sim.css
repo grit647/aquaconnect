@@ -595,3 +595,6 @@ body.bio-menu-open .zoomsl, body.bio-menu-open .p3pan, body.bio-menu-open .p3aut
 
 /* มือถือ/จอเตี้ย หน้าภาพรวมฟาร์ม: ซ่อนป้าย "กำลังเตรียมบ่อ/เลี้ยง + ระดับน้ำ" มุมขวาบนที่ทับการ์ด ③ บ่อเลี้ยง (ข้อมูลเดียวกันอยู่ในการ์ดบ่อแล้ว) — ในมุมมอง 3 มิติยังแสดงเหมือนเดิม */
 @media (max-width: 900px), (max-height: 540px) { body:not(.in-3d) .stage-badge { display: none !important; } }
+
+/* หน้าภาพรวมฟาร์ม (เปิดน้ำเข้าบ่อเลี้ยง — ไม่ใช่หน้าเล่น/จัดการ): ตัดปุ่มควบคุมออก เหลือข้อมูล (วันที่เลี้ยง/น้ำ/pH/เวลา/การ์ดตั้งเวลา) + แถบล่าง (ย้อนกลับ/ความเร็ว) + ปุ่มเฟืองสูบน้ำ — ปุ่มจัดการอื่นๆ อยู่ในมุมมอง 3 มิติ (เจ้าของสั่ง 2026-12-03) */
+body:not(.in-3d) #edgeL, body:not(.in-3d) #edgeR, body:not(.in-3d) #hSave, body:not(.in-3d) .bio-row2, body:not(.in-3d) .left, body:not(.in-3d) .right { display: none !important; }
