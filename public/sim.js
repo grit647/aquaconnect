@@ -597,6 +597,19 @@
     else { const m = CHEM_BY[id], e = m && parseFormula(m.f); if (e) { let M = 0; Object.keys(e).forEach((k) => { M += e[k] * (ATM[k] || 0); }); if (M > 0) r = { C: (e.C || 0) * ATM.C / M, H: (e.H || 0) * ATM.H / M, O: (e.O || 0) * ATM.O / M, N: (e.N || 0) * ATM.N / M }; } }
     return (_elemFrac[id] = r);
   }
+  // อาหารกุ้งคำนวณจากโปรตีนที่ผู้เล่นเลือก (เจ้าของสั่ง 2026-12-03): โปรตีน N = 16% (ที่มาของตัวคูณ 6.25), C/H/O ของโปรตีนค่าทั่วไป 53/7/23 (+S 1%), ไขมัน 8% = ไตรโอลีอิน C₅₇H₁₀₄O₆, ขี้เถ้า 11%, ความชื้น 10% = H₂O, ที่เหลือเป็นคาร์โบไฮเดรต (รวมเส้นใย) = แป้ง C₆H₁₀O₅ — ค่าไขมัน/ขี้เถ้า/ความชื้นเป็นค่ากลางจากอาหารกุ้งขาวเชิงพาณิชย์/งานวิจัย (ดู CLAUDE.md ต่อ 57)
+  const FEED_FIX = { lipid: 8, ash: 11, moist: 10 }, PROT_EL = { C: 0.53, H: 0.07, O: 0.23, N: 0.16 }, _feedFrac = {};
+  function feedElemFrac(prot) {
+    prot = Math.round(Number(prot) || 38); if (_feedFrac[prot]) return _feedFrac[prot];
+    const el = (f) => { const e = parseFormula(f); let M = 0; Object.keys(e).forEach((k) => { M += e[k] * (ATM[k] || 0); }); return { C: (e.C || 0) * ATM.C / M, H: (e.H || 0) * ATM.H / M, O: (e.O || 0) * ATM.O / M, N: 0 }; };
+    const lip = el('C57H104O6'), carb = el('C6H10O5'), wat = el('H2O'), cp = prot / 100, lp = FEED_FIX.lipid / 100, mw = FEED_FIX.moist / 100, cb = Math.max(0, 1 - cp - lp - mw - FEED_FIX.ash / 100), r = { C: 0, H: 0, O: 0, N: 0 };
+    ['C', 'H', 'O', 'N'].forEach((k) => { r[k] = cp * PROT_EL[k] + lp * (lip[k] || 0) + cb * (carb[k] || 0) + mw * (wat[k] || 0); });
+    return (_feedFrac[prot] = r);
+  }
+  function elemAddFeed(kg) {
+    const c = state.cfg; if (!c || !(kg > 0)) return; const e = c.elem || (c.elem = { by: {}, skip: {} }), fr = feedElemFrac(c.feed ? c.feed.protein : 38), b = e.by.feed || (e.by.feed = { kg: 0, C: 0, H: 0, O: 0, N: 0 });
+    b.kg += kg; ['C', 'H', 'O', 'N'].forEach((k) => { b[k] += kg * 1000 * fr[k]; });
+  }
   function elemAdd(id, kg) {
     const c = state.cfg; if (!c || !(kg > 0)) return; const e = c.elem || (c.elem = { by: {}, skip: {} }), fr = elemFrac(id);
     if (!fr) { e.skip[id] = (e.skip[id] || 0) + kg; return; }
@@ -610,9 +623,9 @@
       const tot = { C: 0, H: 0, O: 0, N: 0 }; Object.keys(e.by).forEach((id) => { ['C', 'H', 'O', 'N'].forEach((k) => { tot[k] += e.by[id][k]; }); });
       const f = (g) => (g >= 1000 ? (g / 1000).toFixed(2) + ' กก.' : g.toFixed(0) + ' ก.');
       line('รวม: C ' + f(tot.C) + ' • H ' + f(tot.H) + ' • O ' + f(tot.O) + ' • N ' + f(tot.N));
-      Object.keys(e.by).forEach((id) => { const b = e.by[id], m = CHEM_BY[id]; line('• ' + (m ? m.name : id) + ' ' + b.kg.toFixed(2) + ' กก. → C ' + f(b.C) + ' H ' + f(b.H) + ' O ' + f(b.O) + ' N ' + f(b.N)); });
+      Object.keys(e.by).forEach((id) => { const b = e.by[id], m = CHEM_BY[id]; line('• ' + (id === 'feed' ? 'อาหารกุ้งที่ตกลงบ่อ (คำนวณจากโปรตีน)' : m ? m.name : id) + ' ' + b.kg.toFixed(2) + ' กก. → C ' + f(b.C) + ' H ' + f(b.H) + ' O ' + f(b.O) + ' N ' + f(b.N)); });
     }
-    const sk = e && e.skip ? Object.keys(e.skip) : []; line('นับเฉพาะสารที่ปล่อยจากถังลงบ่อ' + (sk.length ? ' • ยังไม่นับ (ไม่มีสูตรแน่นอน): ' + sk.map((id) => (CHEM_BY[id] ? CHEM_BY[id].name : id)).join(', ') : '') + ' • ยังไม่นับอาหารกุ้ง/สารเคมีฆ่าเชื้อ');
+    const sk = e && e.skip ? Object.keys(e.skip) : []; line('นับเฉพาะสารที่ปล่อยจากถังลงบ่อ' + (sk.length ? ' • ยังไม่นับ (ไม่มีสูตรแน่นอน): ' + sk.map((id) => (CHEM_BY[id] ? CHEM_BY[id].name : id)).join(', ') : '') + ' • ยังไม่นับสารเคมีฆ่าเชื้อ • อาหาร: โปรตีน N 16% + ไขมัน 8% ขี้เถ้า 11% ความชื้น 10% ที่เหลือคาร์โบไฮเดรต (ค่ากลางประมาณ)');
     box.appendChild(card);
   }
   function renderJournal() {
@@ -1082,7 +1095,7 @@
   function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; if (window.__p3FeedFinish) window.__p3FeedFinish(); b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
   function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
     if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
-    state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); b.thrown = (b.thrown || 0) + g / 1000;
+    state.cfg.feedPond = (state.cfg.feedPond || 0) + g / 1000 * fr; elemAddFeed(g / 1000 * fr); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); b.thrown = (b.thrown || 0) + g / 1000;
   }
   function boatTick(dt) {
     const c = state.cfg, b = c && c.boat; if (!b || !b.active) return;
@@ -1310,7 +1323,7 @@
           if (flow <= 0) { stop('รูปล่อยอาหารเล็กเกินไปสำหรับเม็ดเบอร์ ' + sz.k + ' (อาหารสะพานติด)'); return; }
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
           let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
-          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
+          e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); elemAddFeed(g / 1000 * (e.land == null ? 1 : e.land)); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
           if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
         }
         if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
