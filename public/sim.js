@@ -525,6 +525,35 @@
     const c = state.cfg; if (!window.Bio || !c || c.airT == null) return null; const pk = state.water > 0.05 ? 'culture' : c.reservoir.level > 0.05 ? 'reservoir' : null; if (!pk) return null;
     const sn = paramSnapshot(pk); if (!sn) return null; const r = { p: pk }; ['ph', 'alk', 'temp', 'ca', 'mg', 'sal', 'tan', 'no2', 'secchi', 'do'].forEach((k) => { r[k] = Math.round(sn[k] * 1000) / 1000; }); return r;
   }
+  // ===== ไอคอนเตือนความเสี่ยงกุ้งตายยกบ่อ (เขียว/เหลือง/แดงกระพริบ) — เกณฑ์ผูกกับโมเดลกุ้ง: เหลือง = เริ่มกระทบการกิน/เครียด, แดง = ระดับที่ทำให้ตายจริงหรือเพิ่งตายหมู่ (ค่าประมาณของผู้พัฒนา)
+  let riskLast = 0, riskKey = '', riskRes = null;
+  function riskEval() {
+    const c = state.cfg, pop = state.pop; if (!c || !window.Bio || !c.bio || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
+    const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water }), R = [];
+    const add = (lv, t) => { R.push([lv, t]); }, no2Tol = bk.sal < 5 ? 0.4 : 2.0, tox = vw.tox || 0;
+    if (vw.do < 2) add(2, 'ออกซิเจนต่ำมาก DO ' + vw.do.toFixed(1) + ' มก./ล.'); else if (vw.do < 4) add(1, 'ออกซิเจนค่อนข้างต่ำ DO ' + vw.do.toFixed(1) + ' มก./ล.');
+    if (vw.nh3 > 0.3) add(2, 'แอมโมเนียพิษสูง NH₃ ' + vw.nh3.toFixed(2)); else if (vw.nh3 > 0.1) add(1, 'แอมโมเนียเริ่มสูง NH₃ ' + vw.nh3.toFixed(2));
+    if (vw.no2 > no2Tol * 4) add(2, 'ไนไทรต์สูงมาก NO₂ ' + vw.no2.toFixed(2)); else if (vw.no2 > no2Tol) add(1, 'ไนไทรต์เริ่มสูง NO₂ ' + vw.no2.toFixed(2));
+    if (pH < 7 || pH > 9.3) add(2, 'pH อันตราย ' + pH.toFixed(2)); else if (pH < 7.3 || pH > 8.9) add(1, 'pH นอกช่วงเหมาะ ' + pH.toFixed(2));
+    if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C'); else if (T > 33 || T < 18) add(1, 'อุณหภูมิน้ำ ' + T.toFixed(1) + ' °C เริ่มผิดปกติ');
+    if (tox > 0.3) add(2, 'สารเคมีตกค้างพิษสูง (ดัชนี ' + tox.toFixed(2) + ')'); else if (tox > 0.05) add(1, 'มีสารเคมีตกค้าง (ดัชนี ' + tox.toFixed(2) + ')');
+    if (pop.mass && pop.mass.s != null && state.simSec - pop.mass.s < 6 * 3600) add(2, 'เพิ่งเกิดกุ้งตายหมู่ ' + Math.round(pop.mass.dead).toLocaleString('th-TH') + ' ตัว/ชม. (' + pop.mass.at + ')');
+    let lv = 0; R.forEach((r) => { if (r[0] > lv) lv = r[0]; }); return { lv, R };
+  }
+  function riskRender() {
+    const b = $('p3Alert'); if (!b) return; const r = riskRes;
+    if (!r) { b.hidden = true; $('p3AlertBox').hidden = true; return; }
+    b.hidden = false; b.className = 'p3alert lv' + r.lv; b.textContent = r.lv === 0 ? '✓' : '!';
+    const box = $('p3AlertBox'); if (box.hidden) return; box.textContent = '';
+    const t = document.createElement('div'); t.className = 'al-t'; t.textContent = r.lv === 2 ? '🔴 อันตราย — เสี่ยงกุ้งตายยกบ่อ' : r.lv === 1 ? '🟡 เฝ้าระวัง' : '🟢 ปกติ ไม่พบความเสี่ยง'; box.appendChild(t);
+    r.R.sort((x, y) => y[0] - x[0]).forEach((q) => { const d = document.createElement('div'); d.className = 'al-r' + q[0]; d.textContent = '• ' + q[1]; box.appendChild(d); });
+  }
+  function riskTick(force) {
+    const now = Date.now(); if (!force && now - riskLast < 1000) return; riskLast = now; riskRes = riskEval();
+    const k = riskRes ? riskRes.lv + '|' + riskRes.R.map((q) => q[1]).join(';') : ''; if (k === riskKey && !force) return; riskKey = k; riskRender();
+  }
+  { const ab = $('p3Alert'); if (ab) ab.addEventListener('click', () => { const bx = $('p3AlertBox'); bx.hidden = !bx.hidden; riskTick(true); }); }
+  window.__riskTick = riskTick;
   function jrTick() {
     const j = jr(); if (!j) return; const hrs = (6 * 3600 + state.simSec) / 3600; let g = 0;
     while (hrs >= j.next && g++ < 100) { const d = Math.floor(j.next / 24), slot = (j.next % 24) === 6 ? 'am' : 'pm'; (j.w[d] || (j.w[d] = {}))[slot] = jrSnap() || { p: null }; j.next += 12; }
@@ -576,7 +605,7 @@
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);
       { const m = pop.massAcc || (pop.massAcc = { dead: 0, t0: state.simSec }); m.dead += r.dead || 0;   // บันทึกเหตุการณ์ตายหมู่ (≥1% ของกุ้งใน 1 ชม.เกม) พร้อมค่าน้ำ ณ ตอนนั้น — ไว้ไล่สาเหตุเมื่อกุ้งตายพรวด (เจ้าของ 2026-12-02: วันที่ 15 หายไปทั้งบ่อ)
-        if (state.simSec - m.t0 >= 3600) { if (m.dead >= 0.01 * pop.n) { const sx = pop.stats; pop.mass = { at: clockText().hhmm, dead: m.dead, T: T, pH: pH, nh3: vw.nh3, tan: vw.tan, no2: vw.no2, doBulk: vw.do, sal: bk.sal, tox: vw.tox || 0, alive: pop.alive, water: sx.deadWater || 0, doDead: sx.deadDO || 0, starve: sx.deadStarve || 0 }; log('⚠️ กุ้งตายหมู่ ' + Math.round(m.dead).toLocaleString('th-TH') + ' ตัวใน 1 ชม. (' + clockText().hhmm + ') • น้ำ ' + T.toFixed(1) + ' °C pH ' + pH.toFixed(2) + ' NH₃ ' + vw.nh3.toFixed(2) + ' TAN ' + vw.tan.toFixed(2) + ' NO₂ ' + vw.no2.toFixed(3) + ' DO ' + vw.do.toFixed(1)); } pop.massAcc = { dead: 0, t0: state.simSec }; } }
+        if (state.simSec - m.t0 >= 3600) { if (m.dead >= 0.01 * pop.n) { const sx = pop.stats; pop.mass = { s: state.simSec, at: clockText().hhmm, dead: m.dead, T: T, pH: pH, nh3: vw.nh3, tan: vw.tan, no2: vw.no2, doBulk: vw.do, sal: bk.sal, tox: vw.tox || 0, alive: pop.alive, water: sx.deadWater || 0, doDead: sx.deadDO || 0, starve: sx.deadStarve || 0 }; log('⚠️ กุ้งตายหมู่ ' + Math.round(m.dead).toLocaleString('th-TH') + ' ตัวใน 1 ชม. (' + clockText().hhmm + ') • น้ำ ' + T.toFixed(1) + ' °C pH ' + pH.toFixed(2) + ' NH₃ ' + vw.nh3.toFixed(2) + ' TAN ' + vw.tan.toFixed(2) + ' NO₂ ' + vw.no2.toFixed(3) + ' DO ' + vw.do.toFixed(1)); } pop.massAcc = { dead: 0, t0: state.simSec }; } }
       trays.forEach((q) => { if (q.f0 > 1e-9) q.e.pel = (q.e.pel || 0) * Math.max(0, Math.min(1, f.feed[q.cc] / q.f0)); }); pop.envCellN = env.cellN; pop.envCellD = env.cellD; pop.lastT[k] = last + dts; pop.cursor++; ran++;
       if (r.dig > 0 && pop.alive > 0 && c.bio) c.bio.turb += Math.min(1, r.dig / pop.alive) * 0.3 * dts / 3600;   // กุ้งคุ้ยพื้นหาอาหาร → โคลนฟุ้ง น้ำขุ่นขึ้น
       if (r.deadOrg && window.__p3AddOrganic) for (let i = 0; i < r.deadOrg.length; i += 2) window.__p3AddOrganic(r.deadOrg[i], r.deadOrg[i + 1]);
@@ -1329,8 +1358,8 @@
   let lastT = performance.now();
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
-    if (!state.started) return; if (!state.speed) { shrimpTick(0); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
-    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
+    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====

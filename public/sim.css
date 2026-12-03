@@ -470,3 +470,15 @@ body {
 .jr-h { font-weight: 800; color: var(--neon); margin-bottom: 4px; }
 .jr-w { font-size: .88em; line-height: 1.5; padding: 3px 0; border-bottom: 1px dashed var(--line); color: var(--text); } .jr-w b { color: var(--muted); }
 .jr-f { margin-top: 4px; font-weight: 700; color: #34d399; }
+
+/* ไอคอนเตือนความเสี่ยงกุ้งตายยกบ่อ (กลางจอด้านซ้าย) เขียว/เหลือง/แดง กระพริบ */
+.p3alert { position: absolute; left: calc(var(--lx, 8px) + env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); z-index: 47; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-size: 1.5em; font-weight: 800; line-height: 1; padding: 0; cursor: pointer; }
+.p3alert.lv0 { background: #1fa34a; box-shadow: 0 0 0 0 rgba(31, 163, 74, .7); animation: p3al0 2.4s ease-in-out infinite; }
+.p3alert.lv1 { background: #e0a800; color: #111; box-shadow: 0 0 0 0 rgba(224, 168, 0, .8); animation: p3al1 1.2s ease-in-out infinite; }
+.p3alert.lv2 { background: #d62828; box-shadow: 0 0 0 0 rgba(214, 40, 40, .9); animation: p3al2 .55s ease-in-out infinite; }
+@keyframes p3al0 { 0%, 100% { opacity: .75; box-shadow: 0 0 0 0 rgba(31, 163, 74, .5); } 50% { opacity: 1; box-shadow: 0 0 0 8px rgba(31, 163, 74, 0); } }
+@keyframes p3al1 { 0%, 100% { opacity: .55; box-shadow: 0 0 0 0 rgba(224, 168, 0, .8); } 50% { opacity: 1; box-shadow: 0 0 0 10px rgba(224, 168, 0, 0); } }
+@keyframes p3al2 { 0%, 100% { opacity: .35; box-shadow: 0 0 0 0 rgba(214, 40, 40, .9); } 50% { opacity: 1; box-shadow: 0 0 0 14px rgba(214, 40, 40, 0); } }
+.p3alert-box { position: absolute; left: calc(var(--lx, 8px) + 56px + env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); z-index: 48; max-width: min(300px, 62vw); padding: 10px 12px; border-radius: 10px; background: rgba(13, 19, 38, .92); border: 1px solid var(--neon); font-size: .95em; line-height: 1.5; }
+.p3alert-box .al-t { font-weight: 700; margin-bottom: 4px; }
+.p3alert-box .al-r2 { color: #ff6b6b; } .p3alert-box .al-r1 { color: #ffd34d; }
