@@ -1264,7 +1264,7 @@
   // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
   // ป๊อปอัพ/การ์ดกลางจอขึ้น → ซ่อนเมนูข้าง + ป้ายกำลังเลี้ยง (ไม่ให้ข้อความทับกัน) และเลื่อนป๊อปอัพลงมาอยู่ใต้แถบสถานะ (เล่น/น้ำ/pH) — เจ้าของสั่ง 2026-12-03; เมนูข้างกลับมาเองเมื่อปิดป๊อปอัพ (สถานะ open ไม่ถูกแตะ)
   (() => {
-    const ids = ['logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'picker'].map((id) => $(id)).filter(Boolean);
+    const ids = ['logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'picker'].map((id) => $(id)).filter(Boolean);
     const upd = () => {
       const open = ids.some((e) => !e.hidden); document.body.classList.toggle('popup-open', open);
       if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { const r = pb.getBoundingClientRect(), pr = par.getBoundingClientRect(); document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(r.bottom - pr.top + 6)) + 'px'); } }
@@ -1393,7 +1393,38 @@
       if (fe.length) { let s = 0; fe.forEach((e) => { s += e.tank; }); parts.push('ถังเครื่อง ' + (s < 10 ? s.toFixed(1) : Math.round(s)) + ' กก.'); } t = parts.join(' • '); }
     if (t !== feedSubKey) { feedSubKey = t; el.textContent = t; }
   }
+  // ===== เครื่องหว่านอาหาร แมนนวล/ออโต้ (เจ้าของสั่ง 2026-12-03): ออโต้ = เปิด/ปิดเครื่องหว่านทุกเครื่องตามเวลาเกมที่ตั้ง (วันละรอบ) ไม่ขึ้นกับความเร็วเกม ปกติ/กลาง/เร็ว =====
+  const feedAuto = () => { const c = state.cfg; if (!c) return null; if (!c.feedAuto) c.feedAuto = { mode: 'manual', start: '06:00', stop: '18:00' }; return c.feedAuto; };
+  const hmH = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Number(m[1]) + Number(m[2]) / 60 : null; };
+  function autoFeedTick() {
+    const c = state.cfg, a = c && c.feedAuto; if (!a || a.mode !== 'auto' || !c.equip) return;
+    const hh = ((6 * 3600 + state.simSec) / 3600) % 24, s = hmH(a.start), p = hmH(a.stop); if (s == null || p == null) return;
+    const want = s === p ? false : (s < p ? (hh >= s && hh < p) : (hh >= s || hh < p));
+    c.equip.forEach((e) => {
+      if (e.type !== 'feeder' || e._aw === want) return; e._aw = want;
+      if (want) {
+        if (e.on) return; e.link = window.__p3Link ? window.__p3Link(e) : e.link;
+        if (!e.link || !e.link.ok) { log('🤖 ออโต้: เปิดเครื่องหว่าน ' + e.id + ' ไม่ได้ (ยังไม่ได้วางในน้ำของบ่อเลี้ยง)'); return; }
+        if (!(e.tank > 0.001)) { log('🤖 ออโต้: เครื่องหว่าน ' + e.id + ' ไม่เริ่ม — อาหารหมดถัง'); return; }
+        e.on = true; log('🤖 ออโต้ เปิดเครื่องหว่าน (' + e.id + ') ตามเวลา ' + a.start);
+      } else if (e.on) { e.on = false; log('🤖 ออโต้ ปิดเครื่องหว่าน (' + e.id + ') ตามเวลา ' + a.stop); }
+    });
+  }
+  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
+  function renderAutoBox() {
+    const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
+    [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลา']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
+      b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); renderAutoBox(); autoBtnUpd(); if (k === 'auto') autoFeedTick(); }); m.appendChild(b); });
+    $('autoSched').hidden = a.mode !== 'auto'; $('autoStart').value = a.start; $('autoStop').value = a.stop;
+    const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'feeder'), tank = fe.reduce((s, e) => s + (e.tank || 0), 0), on = fe.filter((e) => e.on).length;
+    $('autoInfo').textContent = fe.length ? 'เครื่องหว่านในบ่อ ' + fe.length + ' เครื่อง • เปิดอยู่ ' + on + ' • อาหารในถังรวม ' + tank.toFixed(1) + ' กก.' + (a.mode === 'auto' ? ' • ทำงานตามเวลาในเกม ไม่ว่าจะเล่นความเร็วปกติ/ปานกลาง/เร็ว • อาหารหมดถังเครื่องจะหยุดเอง (ไม่เติมให้)' : '') : 'ยังไม่มีเครื่องหว่านอาหารในบ่อ — หยิบจากคลังอุปกรณ์มาวางก่อน';
+  }
+  [['autoStart', 'start'], ['autoStop', 'stop']].forEach(([id, k]) => { $(id).addEventListener('change', () => { const a = feedAuto(); if (!a || !/^\d{1,2}:\d{2}$/.test($(id).value)) return; a[k] = $(id).value; (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoFeedTick(); renderAutoBox(); }); });
+  $('p3Auto').addEventListener('click', () => { if (!state.cfg) return; renderAutoBox(); $('autoBox').hidden = false; });
+  $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
+  $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });
   function refreshSim() {
+    autoBtnUpd();
     feedMenuSubUpd();
     if (!state.cfg) return;
     ensureEquip();
@@ -1492,7 +1523,7 @@
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
-    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====

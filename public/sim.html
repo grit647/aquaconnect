@@ -480,6 +480,19 @@
   </div>
 </div>
 
+<!-- เครื่องหว่านอาหาร: แมนนวล / ออโต้ -->
+<div id="autoBox" class="modal" hidden style="z-index:53">
+  <div class="card pick-card">
+    <div class="cat-head"><div class="card-t">🍤 เครื่องหว่านอาหาร</div><button class="btn small" id="autoClose" type="button">✕ ปิด</button></div>
+    <div class="fchips" id="autoMode"></div>
+    <div id="autoSched" hidden>
+      <div class="efl">เปิดเครื่องเวลา <input type="time" id="autoStart" value="06:00"></div>
+      <div class="efl">ปิดเครื่องเวลา <input type="time" id="autoStop" value="18:00"></div>
+    </div>
+    <div class="muted tiny" id="autoInfo"></div>
+  </div>
+</div>
+
 <!-- เพลงประกอบ -->
 <div id="musicBox" class="modal" hidden style="z-index:50">
   <div class="card pick-card">
@@ -502,6 +515,7 @@
   <button class="btn ghost p3pan" id="p3Pan" type="button" title="เลื่อนภาพ: เปิดแล้วลากนิ้วเพื่อเลื่อนภาพ (หรือใช้สองนิ้วลาก / คลิกขวาลาก)">✋</button>
   <button class="p3alert lv0" id="p3Alert" type="button" hidden>✓</button>
   <div class="p3alert-box" id="p3AlertBox" hidden></div>
+  <button class="btn ghost p3pan p3auto" id="p3Auto" type="button" title="เครื่องหว่านอาหาร: เลือกแมนนวล / ออโต้ (ตั้งเวลาเปิด-ปิด)"><span>🍤</span><small id="p3AutoTag">M</small></button>
   <div class="p3-note" id="p3Note"></div>
 </div>
 
