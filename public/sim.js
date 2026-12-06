@@ -411,9 +411,13 @@
     }
     mixWq(dW, sW, Vd, vol);
   }
-  function co2Relax(w, dt, T) {   // ดูดซับ/คายก๊าซ CO₂ กับอากาศ τ ≈ 2 วัน (ใช้กับบ่อพัก)
-    const k = wqK(w.sal), H = Math.pow(10, -wqPH(w.alk, w.ct, w.sal)), Cteq = 0.030 * 420e-6 * (1 + k.K1 / H + k.K1 * k.K2 / (H * H)); w.ct += (Cteq - w.ct) * (1 - Math.exp(-dt / (2 * 86400)));
+  // แลก CO₂ กับอากาศ (เจ้าของสั่ง 2026-12-06: กุ้งมากขึ้น คาร์บอนในระบบมากขึ้น pH ควรลดลง แต่บ่อเลี้ยงไม่เคยมีการแลกก๊าซกับอากาศเลย — ระบบปิด) ฟลักซ์ของ CO₂ ที่ละลายอยู่ (CO₂aq = Ct·α0): dCt/dt = (kL/z)·E·(CO₂eq − CO₂aq)
+  // kL = ความเร็วถ่ายโอนก๊าซ (สูตรลมเดียวกับการเติม O₂ ผิวน้ำใน bio.js ×0.9 สำหรับ CO₂) • E = ตัวคูณจากปฏิกิริยาเคมีของ CO₂ กับ OH⁻ ที่ pH สูง (1 → 10 เท่า ที่ pH 8.5 → 10.5; ค่าประมาณ) • CO₂eq = 0.030 โมล/ล./บรรยากาศ × 420 ppm • ขีดจำกัดต่อก้าวไม่ให้ข้ามจุดสมดุล
+  function co2Exchange(w, dt, depth, kLd) {
+    if (!(depth > 0.05) || !(dt > 0)) return; const k = wqK(w.sal), pH = wqPH(w.alk, w.ct, w.sal), H = Math.pow(10, -pH), d0 = H * H + k.K1 * H + k.K1 * k.K2, a0 = H * H / d0, co2eq = 0.030 * 420e-6, E = 1 + 9 * Math.max(0, Math.min(1, (pH - 8.5) / 2));
+    const gap = co2eq - w.ct * a0; let dC = (kLd / (depth * 86400)) * E * gap * dt, lim = Math.abs(gap / a0) * 0.5; dC = Math.max(-lim, Math.min(lim, dC)); w.ct = Math.max(1e-6, w.ct + dC);
   }
+  const windKLd = (U) => Math.max(0.72, 0.728 * Math.sqrt(U || 0) - 0.317 * (U || 0) + 0.0372 * (U || 0) * (U || 0)) * 0.9;   // ม./วัน
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
     if (!force && c.wx && c.wx.prov === prov && Date.now() - (c.wx.at || 0) < 6 * 3600e3) return; if (!force && Date.now() - (wxEnsure._try || 0) < 10 * 60e3) return;
@@ -791,7 +795,7 @@
     let rem = dt, first = true;
     while (rem > 1e-6) {
       const d = Math.min(rem, 21600); rem -= d;
-      { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), aerKw: 0, decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Relax(w, d, T); } }
+      { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), aerKw: 0, decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Exchange(w, d, L, windKLd((c.wind && c.wind.sp) || 0)); } }
       if (state.water >= 0.05 && c.wq) {
         const bk = wqBulk(), w = c.wq; let aerKw = 0; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aerKw += EQ_KINDS.aerator.kw; });
         const decompG = first && window.__p3TakeDecomp ? window.__p3TakeDecomp() : 0;
@@ -799,6 +803,7 @@
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.0267 * 3600 / VL : 0 }, d);
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
+        co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * (aerKw > 0 ? 1.5 : 1));   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
       first = false;
