@@ -64,6 +64,8 @@ app.use(express.static(PUBLIC_DIR, { index: 'ai.html' }));
 app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 // หน้าโมเดลจำลองการเลี้ยงกุ้ง (แนวนอน แยกจากหน้าเลขา) — ต้นแบบหน้าจอ
 // ค่า % เทียบ feed ของสายพันธุ์กุ้ง (ตั้งจากหลังบ้านแอดมิน) — อ่านได้ทุกคน ไม่มีข้อมูลส่วนตัว
+// ค่าที่ตั้งจากหลังบ้านต้องตรงกันทุกเครื่อง (มือถือ/คอม) — ห้ามให้เบราว์เซอร์/พร็อกซีจำค่าเก่า (เจ้าของสั่ง 2026-12-06)
+app.use('/api/sim', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.get('/api/sim/strain-pct', async (req, res) => { try { res.json({ pct: await adminRouter.readStrainPct(), cfg: await adminRouter.readStrainCfg() }); } catch (e) { res.json({ pct: null }); } });
 app.get('/api/sim/feed-sink', async (req, res) => { try { res.json({ sink: await adminRouter.readFeedSink() }); } catch (e) { res.json({ sink: null }); } });
 app.get('/api/sim/prices', async (req, res) => { try { res.json({ prices: await adminRouter.readSimPrices() }); } catch (e) { res.json({ prices: null }); } });

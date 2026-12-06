@@ -47,6 +47,7 @@ th { color:var(--muted); font-size:12px; font-weight:600; }
 .box input[type=file] { color:var(--muted); font-size:13px; margin-right:8px; }
 .pill { display:inline-block; padding:1px 9px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
 .pill.ok { color:var(--ok); border-color:var(--ok); } .pill.bad { color:var(--danger); border-color:var(--danger); }
+input.locked { background:#2b303c !important; color:#98a2b8 !important; border-color:#3a4252 !important; cursor:not-allowed; }
 button.act { border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:999px; padding:5px 12px; font:inherit; font-size:13px; cursor:pointer; }
 button.act.danger { color:var(--danger); border-color:var(--danger); }
 .bars { display:flex; align-items:flex-end; gap:8px; height:110px; }
@@ -98,9 +99,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
     <h2>ราคาปูน / สารเคมี / ปุ๋ย (฿ ต่อ กก.)</h2>
-    <div class="muted">กรอกราคาต่อ 1 กก. ของแต่ละรายการ เว้นว่าง = ยังไม่ตั้งราคา (เกมยังไม่คิดต้นทุนรายการนั้น) กด "บันทึกราคาทั้งหมด" ครั้งเดียวได้ทั้งตาราง • ตอนนี้เป็นตารางเก็บราคาไว้ก่อน — การเอาไปคิดต้นทุนในเกมจะต่อให้ภายหลังเมื่อกรอกครบ</div>
+    <div class="muted">กรอกราคาต่อ 1 กก. ของแต่ละรายการ เว้นว่าง = ยังไม่ตั้งราคา (เกมยังไม่คิดต้นทุนรายการนั้น) ช่องเป็นสีเทา (ล็อก) — กด ✏️ แก้ไข ที่แถวนั้น แก้ตัวเลข แล้วกด บันทึก • ตอนนี้เป็นตารางเก็บราคาไว้ก่อน — การเอาไปคิดต้นทุนในเกมจะต่อให้ภายหลังเมื่อกรอกครบ</div>
     <div class="box tablewrap"><table id="simSupplies"></table></div>
-    <div class="box"><button class="act" id="simSupSave" type="button">บันทึกราคาทั้งหมด</button></div>
   </main>
   <main id="sysMain" hidden>
     <div id="alertbar" hidden></div>
@@ -166,6 +166,15 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     sh.appendChild(el('div', 'คำขอเข้าถึง — ' + (o.accessRequests.length ? o.accessRequests.map((r) => (REQ[r.status] || r.status) + ' ' + r.n).join(' · ') : 'ยังไม่มี')));
   }
 
+  // ช่องกรอกถูกล็อก (สีเทา) จนกด "✏️ แก้ไข" — แก้แล้วกด บันทึก (หรือ ยกเลิก = คืนค่าเดิม) แล้วล็อกกลับ (เจ้าของสั่ง 2026-12-06) — ใช้กับค่าตั้งทุกช่องในหน้านี้
+  function lockable(inputs, editOnly) {
+    const ed = el('button', '✏️ แก้ไข', 'act'), cn = el('button', 'ยกเลิก', 'act'); let orig = [], locked = true;
+    const snap = () => inputs.map((i) => (i.type === 'checkbox' ? i.checked : i.value));
+    const apply = () => { inputs.forEach((i) => { if (i.type === 'checkbox') i.disabled = locked; else i.readOnly = locked; i.classList.toggle('locked', locked); }); editOnly.forEach((b) => { b.hidden = locked; }); cn.hidden = locked; ed.hidden = !locked; };
+    ed.addEventListener('click', () => { orig = snap(); locked = false; apply(); });
+    cn.addEventListener('click', () => { inputs.forEach((i, k) => { if (i.type === 'checkbox') i.checked = orig[k]; else i.value = orig[k]; i.dispatchEvent(new Event('input')); }); locked = true; apply(); });
+    const lk = { ed, cn, lock() { orig = snap(); locked = true; apply(); } }; lk.lock(); return lk;
+  }
   async function loadSettings() {
     const { settings } = await api('GET', '/api/admin/settings');
     const box = $('settings'); box.textContent = '';
@@ -175,10 +184,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.value = s.value === null ? '' : s.value;
       const btn = el('button', 'บันทึก', 'act');
       btn.addEventListener('click', async () => {
-        try { await api('PATCH', '/api/admin/settings/' + encodeURIComponent(s.key), { value: inp.value }); toast('บันทึกแล้ว'); }
+        try { await api('PATCH', '/api/admin/settings/' + encodeURIComponent(s.key), { value: inp.value }); toast('บันทึกแล้ว'); lk.lock(); }
         catch (e) { toast(e.message); }
       });
-      row.append(t, inp, btn); box.appendChild(row);
+      const lk = lockable([inp], [btn]); row.append(t, inp, lk.ed, btn, lk.cn); box.appendChild(row);
     });
   }
 
@@ -197,7 +206,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const viz = el('div', undefined, 'habviz'); viz.innerHTML = '<div class="hv-col"><div class="hv-fill" id="hvFill"></div><i style="bottom:100%">100%</i><i style="bottom:75%">75%</i><i style="bottom:50%">50%</i><i style="bottom:25%">25%</i><i style="bottom:10%">10%</i></div><div class="hv-txt muted" id="hvTxt"></div>';
     const drawHab = () => { const v = Math.max(10, Math.min(100, Number(inputs.hab ? inputs.hab.value : 100) || 100)); $('hvFill').style.height = v + '%'; $('hvTxt').textContent = 'การอาศัยอยู่ของกุ้ง / ลูกบาศก์เมตร: กุ้งสายพันธุ์นี้อยู่ได้ตั้งแต่พื้นบ่อขึ้นมาถึง ' + v + '% ของความลึกน้ำ' + (v >= 100 ? ' (ทั้งคอลัมน์น้ำ)' : ''); };
     if (inputs.hab) { inputs.hab.addEventListener('input', drawHab); const rowH = inputs.hab.closest('.set'); if (rowH) rowH.after(viz); else box.appendChild(viz); drawHab(); }
-    bar.append(save, reset); box.appendChild(bar); drawFeedTbl(s.cfg.feed, s.cfg.growth);
+    const lk = lockable(simFields.map((f) => inputs[f.key]), [save, reset]); bar.append(lk.ed, save, reset, lk.cn); box.appendChild(bar); drawFeedTbl(s.cfg.feed, s.cfg.growth);
   }
   function drawFeedTbl(feedPct, growPct) {
     const tb = $('simFeedTbl'); tb.textContent = ''; const W = [0.01, 0.1, 0.5, 1, 3, 5, 10, 20, 30, 40], m = Number(feedPct) / 100, gm = Number(growPct) / 100, h = el('tr'), r = el('tr'), r2 = el('tr');
@@ -222,7 +231,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const bar = el('div', undefined, 'set'), save = el('button', 'บันทึกเบอร์นี้', 'act'), reset = el('button', 'คืนค่าเริ่มต้นของเบอร์นี้', 'act');
     const send = async (v, f, msg) => { try { await api('PUT', '/api/admin/sim-feed-sink', { size: key, vt: v, float: f }); toast(msg); await loadSimFeed(key); } catch (e) { toast(e.message); } };
     save.addEventListener('click', () => send(vt.value === '' ? null : vt.value, fl.checked, 'บันทึกเบอร์ ' + key + ' แล้ว')); reset.addEventListener('click', () => send(null, false, 'คืนค่าเบอร์ ' + key + ' แล้ว'));
-    bar.append(save, reset); box.append(r1, r2, bar);
+    const lk = lockable([vt, fl], [save, reset]); bar.append(lk.ed, save, reset, lk.cn); box.append(r1, r2, bar);
   }
   async function loadSimFeed(keep) {
     const { sizes } = await api('GET', '/api/admin/sim-feed-sink'); simFeedData = sizes; const sel = $('simFeedSel'), cur = keep || sel.value; sel.textContent = '';
@@ -236,20 +245,21 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     prices.forEach((s) => {
       const row = el('div', undefined, 'set'); const t = el('div', undefined, 't'); t.appendChild(document.createTextNode(s.label)); t.appendChild(el('small', 'ค่าเริ่มต้น ' + s.def + ' (ช่วงที่ตั้งได้ ' + s.min + ' – ' + s.max + ')'));
       const inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = s.min; inp.max = s.max; inp.value = s.value;
-      const btn = el('button', 'บันทึก', 'act'); btn.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value; await api('PUT', '/api/admin/sim-prices', { prices: o }); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
-      const rs = el('button', 'คืนค่าเริ่มต้น', 'act'); rs.addEventListener('click', async () => { try { const o = {}; o[s.key] = s.def; await api('PUT', '/api/admin/sim-prices', { prices: o }); inp.value = s.def; toast('คืนค่าแล้ว'); } catch (e) { toast(e.message); } });
-      row.append(t, inp, btn, rs); box.appendChild(row);
+      const btn = el('button', 'บันทึก', 'act'); btn.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value; await api('PUT', '/api/admin/sim-prices', { prices: o }); toast('บันทึกแล้ว'); lk.lock(); } catch (e) { toast(e.message); } });
+      const rs = el('button', 'คืนค่าเริ่มต้น', 'act'); rs.addEventListener('click', async () => { try { const o = {}; o[s.key] = s.def; await api('PUT', '/api/admin/sim-prices', { prices: o }); inp.value = s.def; toast('คืนค่าแล้ว'); lk.lock(); } catch (e) { toast(e.message); } });
+      const lk = lockable([inp], [btn, rs]); row.append(t, inp, lk.ed, btn, rs, lk.cn); box.appendChild(row);
     });
   }
   async function loadSimSupplies() {
-    const { items } = await api('GET', '/api/admin/sim-supplies'), tb = $('simSupplies'); tb.textContent = ''; const h = el('tr'); ['รายการ', 'ราคา (฿/กก.)'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    const { items } = await api('GET', '/api/admin/sim-supplies'), tb = $('simSupplies'); tb.textContent = ''; const h = el('tr'); ['รายการ', 'ราคา (฿/กก.)', 'แก้ไข'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     let g = null; items.forEach((s) => {
-      if (s.group !== g) { g = s.group; const gr = el('tr'), gt = el('td', g); gt.colSpan = 2; gt.style.fontWeight = '700'; gt.style.color = 'var(--neon)'; gr.appendChild(gt); tb.appendChild(gr); }
+      if (s.group !== g) { g = s.group; const gr = el('tr'), gt = el('td', g); gt.colSpan = 3; gt.style.fontWeight = '700'; gt.style.color = 'var(--neon)'; gr.appendChild(gt); tb.appendChild(gr); }
       const r = el('tr'), inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 0; inp.placeholder = 'ยังไม่ตั้ง'; inp.dataset.key = s.key; inp.value = s.value == null ? '' : s.value; inp.style.width = '110px'; inp.className = 'supIn';
-      const td = el('td'); td.appendChild(inp); r.append(el('td', s.name), td); tb.appendChild(r);
+      const td = el('td'); td.appendChild(inp); const sv = el('button', 'บันทึก', 'act');
+      sv.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value === '' ? null : inp.value; await api('PUT', '/api/admin/sim-supplies', { prices: o }); toast('บันทึกแล้ว'); lk.lock(); } catch (e) { toast(e.message); } });
+      const lk = lockable([inp], [sv]), td2 = el('td'); td2.append(lk.ed, sv, lk.cn); r.append(el('td', s.name), td, td2); tb.appendChild(r);
     });
   }
-  $('simSupSave').addEventListener('click', async () => { try { const o = {}; document.querySelectorAll('#simSupplies .supIn').forEach((i) => { o[i.dataset.key] = i.value === '' ? null : i.value; }); await api('PUT', '/api/admin/sim-supplies', { prices: o }); toast('บันทึกราคาแล้ว'); } catch (e) { toast(e.message); } });
   function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;

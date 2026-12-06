@@ -395,7 +395,6 @@
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
   // % เทียบ feed ของสายพันธุ์ (std × %) ตั้งจากหลังบ้านแอดมิน — ดึงตอนเปิดเกม ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นในโค้ด
-  if (window.Shrimp) fetch('/api/sim/strain-pct').then((r) => r.json()).then((j) => { if (j && j.cfg) Shrimp.setCfg(j.cfg); else if (j && j.pct) Shrimp.setPct(j.pct); }).catch(() => {});
   function bioFlow(sk, dk, vol, port) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
     const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
@@ -1074,12 +1073,20 @@
   const FEED_P = [32, 35, 38, 42, 45];
   const FEED_PRICE = { 45: 52, 42: 48, 38: 44, 35: 34, 32: 30 };   // ราคาอาหารเม็ด ฿/กก. ตามโปรตีน (เจ้าของกำหนด 2026-11-30) — คิดต้นทุนตั้งแต่วันเริ่มเกม ตามอาหารที่ใช้จริง (หว่าน/มือ/เครื่องหว่าน)
   // ราคาที่แอดมินตั้ง (หลังบ้าน → จำลองเลี้ยงกุ้ง) ดึงตอนเปิดเกม — ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นด้านบน/ด้านล่าง; ค่าไฟ/น้ำมันคิดจากหน่วยสะสม × ราคาปัจจุบัน (เปลี่ยนราคาระหว่างเกม ยอดสะสมเปลี่ยนตาม) ส่วนอาหารคิดตามราคา ณ ตอนใช้
-  fetch('/api/sim/prices').then((r) => r.json()).then((j) => { const p = j && j.prices; if (!p) return; [45, 42, 38, 35, 32].forEach((k) => { if (p['feed' + k] > 0) FEED_PRICE[k] = p['feed' + k]; }); if (p.kwh > 0) PRICE.kwh = p.kwh; if (p.diesel > 0) PRICE.diesel = p.diesel; }).catch(() => {});
   function feedCostAdd(kg) { if (!(kg > 0) || !state.cfg) return; const pr = FEED_PRICE[state.cfg.feed ? state.cfg.feed.protein : 38] || 44; state.cost.feedBaht = (state.cost.feedBaht || 0) + kg * pr; jrFeed(kg); }
   const FEED_T = [['01', 0.6, 0], ['02', 0.9, 0], ['02s', 1.1, 0], ['03', 1.3, 0], ['03s', 1.5, 0], ['03p', 1.7, 1], ['04s', 1.9, 1], ['04', 2.1, 1], ['05', 2.4, 1]];
   const FEED_RHO = 1.25;
   // อัตราจมน้ำ/ลอยน้ำของอาหารแต่ละเบอร์ ที่แอดมินตั้ง (หลังบ้าน → จำลองเลี้ยงกุ้ง → อาหารเม็ด); ว่าง = ใช้สูตรแรงต้านน้ำของฟิสิกส์ใน pond3d.js
-  const FEED_SINK = {}; fetch('/api/sim/feed-sink').then((r) => r.json()).then((j) => { if (j && j.sink) Object.keys(j.sink).forEach((k) => { FEED_SINK[k] = j.sink[k]; }); }).catch(() => {});
+  const FEED_SINK = {};
+  // ค่าจากหลังบ้านแอดมิน (สายพันธุ์/ราคา/ความเร็วจมอาหาร) ดึงใหม่ทุกครั้งแบบไม่แคช: ตอนเปิดหน้า, ตอนกดเริ่ม/เล่นต่อเกม, ตอนกลับมาที่แท็บ/แอป และทุก 5 นาที — มือถือกับคอมจะได้ค่าเดียวกัน ไม่ค้างค่าเก่าที่โหลดไว้ตั้งแต่เปิดหน้า (เจ้าของสั่ง 2026-12-06)
+  const NOSTORE = { cache: 'no-store' };
+  function syncServerCfg() {
+    if (window.Shrimp) fetch('/api/sim/strain-pct', NOSTORE).then((r) => r.json()).then((j) => { if (j && j.cfg) Shrimp.setCfg(j.cfg); else if (j && j.pct) Shrimp.setPct(j.pct); }).catch(() => {});
+    fetch('/api/sim/prices', NOSTORE).then((r) => r.json()).then((j) => { const p = j && j.prices; if (!p) return; [45, 42, 38, 35, 32].forEach((k) => { if (p['feed' + k] > 0) FEED_PRICE[k] = p['feed' + k]; }); if (p.kwh > 0) PRICE.kwh = p.kwh; if (p.diesel > 0) PRICE.diesel = p.diesel; }).catch(() => {});
+    fetch('/api/sim/feed-sink', NOSTORE).then((r) => r.json()).then((j) => { if (j && j.sink) { Object.keys(FEED_SINK).forEach((k) => { delete FEED_SINK[k]; }); Object.keys(j.sink).forEach((k) => { FEED_SINK[k] = j.sink[k]; }); } }).catch(() => {});
+  }
+  syncServerCfg(); setInterval(syncServerCfg, 5 * 60 * 1000); $('startBtn').addEventListener('click', syncServerCfg);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncServerCfg(); });
   const feedIsFloat = () => { const f = state.cfg && state.cfg.feed; if (!f) return false; if (f.type === 'float') return true; const o = FEED_SINK[f.size]; return !!(o && o.float); };   // เม็ดลอย = ผู้เล่นเลือก "เม็ดลอย" หรือแอดมินตั้งเบอร์นั้นเป็นลอยน้ำ
   const feedPPG = (t) => 1 / (Math.PI / 4 * t[1] * t[1] * (1.2 * t[1]) * (t[2] ? 1 : 0.6) * 1e-3 * FEED_RHO);
   function feedSetBtnUpd() { const b = $('feedSetBtn'), c = state.cfg; if (!b) return; const f = c && c.feed ? c.feed : { protein: 38, size: '01' }; b.textContent = '🍤 เลือกอาหาร (' + f.protein + '% • เบอร์ ' + f.size + ') ' + ($('feedSet').hidden ? '▾' : '▴'); }
