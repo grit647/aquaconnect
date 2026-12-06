@@ -506,11 +506,23 @@
     const dPt = dKd / 0.7, needN = dPt * PC_N, needP = dPt * PC_P, haveN = x.b.tan + x.b.no2 + x.b.no3 + (x.b.urea || 0), haveP = x.b.po4, shN = Math.max(0, needN - haveN), shP = Math.max(0, needP - haveP), gUrea = shN * V / 0.46, gPg = shP * V, gTsp = gPg / 0.20;
     return { ok: true, mode: 'phy', dPt, shN, shP, gUrea, gP: gPg, msg: 'ต้องเพิ่มแพลงก์ตอน ≈ ' + dPt.toFixed(1) + ' มก.C/ล. ใช้ N ' + needN.toFixed(2) + ' + P ' + needP.toFixed(2) + ' มก./ล. • ในน้ำมี N ' + haveN.toFixed(2) + ' P ' + haveP.toFixed(3) + ' → ' + (shN > 0 || shP > 0 ? 'ใส่ยูเรีย ' + fm(gUrea / 1000) + ' กก. + ซูเปอร์ฟอสเฟตสามเท่า ' + fm(gTsp / 1000) + ' กก.' : 'ธาตุอาหารพอแล้ว ใส่ปุ๋ยไม่ช่วยเพิ่ม') + ' • แพลงก์ตอนจะค่อยบานใน ~5–10 วันตามแสง/อุณหภูมิ/pH (ไม่ทันที) • ยูเรียเพิ่มแอมโมเนีย • แพลงก์ตอนมากทำให้ DO กลางวัน-กลางคืนแกว่ง และ pH กลางวันสูงขึ้น' };
   }
+  // วินิจฉัยว่าทำไมแพลงก์ตอน/ความใสเป็นแบบนี้: ใครบังแสง + อะไรจำกัดการโต (จากสถานะ/ตัวคูณจริงของ Bio.step)
+  function pcDiagText(x) {
+    if (!x) return ''; const b = x.b, Pt = x.vw.Pt, parts = [['น้ำพื้นฐาน/ตะกอนแขวนลอย', 0.8], ['แพลงก์ตอน', 0.7 * Pt], ['ซากอินทรีย์', 0.3 * b.det], ['ตะกอนดินขุ่น', 0.04 * b.turb], ['สีน้ำเทียม', b.dye || 0]], tot = parts.reduce((a, q) => a + q[1], 0) || 1;
+    let t = '🔎 แสงใต้น้ำถูกบังโดย: ' + parts.filter((q) => q[1] / tot >= 0.02).sort((a, q) => q[1] - a[1]).map((q) => q[0] + ' ' + Math.round(q[1] / tot * 100) + '%').join(' • ') + ' • แพลงก์ตอนรวม ' + Pt.toFixed(2) + ' มก.C/ล.';
+    const lm = x.isC && state.cfg && state.cfg.cnFlow && state.cfg.cnFlow.lim;
+    if (lm && Pt > 0.02) {
+      const fs = [['แสง', lm.L], ['ไนโตรเจน', lm.N], ['ฟอสฟอรัส', lm.P], ['pH', lm.pH], ['อุณหภูมิ', lm.T]], w = fs.slice().sort((a, q) => a[1] - q[1])[0];
+      t += '\n🌱 ตัวคูณการโตของแพลงก์ตอน (100% = ไม่ถูกจำกัด): ' + fs.map((q) => q[0] + ' ' + Math.round(q[1] * 100) + '%').join(' • ') + ' → ตัวที่จำกัดสุดตอนนี้: ' + w[0] + ' • สุทธิ ' + (lm.net >= 0 ? '+' : '') + (lm.net * 100).toFixed(0) + '%/วัน (ถูกกิน ' + (lm.graz * 100).toFixed(0) + '% • ตาย/จม ' + (lm.mort * 100).toFixed(0) + '%)';
+    } else if (Pt <= 0.02) t += '\nแพลงก์ตอนเกือบหมดบ่อ — ถ้าอยากให้กลับมาต้องมีธาตุอาหาร (N, P) pH 7.5–9 และแสงพอ';
+    return t;
+  }
   function pcAdjSync(key) {
     const x = key === 'secchi' ? pcCtx() : null, box = $('pcAdj'); box.hidden = !(key === 'secchi' && (state.pond === 'culture' || state.pond === 'reservoir')); if (box.hidden) return;
     if (!$('pcTarget').dataset.pk || $('pcTarget').dataset.pk !== state.pond) { $('pcTarget').dataset.pk = state.pond; $('pcTarget').value = x ? Math.max(10, Math.min(45, Math.round(x.vw.secchiRaw * 0.5))) : 40; }
-    $('pcPlan').textContent = pcPlan().msg; $('pcApply').disabled = !pcPlan().ok;
+    $('pcPlan').textContent = pcPlan().msg; $('pcDiag').textContent = pcDiagText(x); $('pcApply').disabled = !pcPlan().ok;
   }
+  setInterval(() => { if (!$('pcAdj').hidden) $('pcDiag').textContent = pcDiagText(pcCtx()); }, 2000);
   $('pcTarget').addEventListener('input', () => pcAdjSync('secchi')); $('pcMode').addEventListener('change', () => pcAdjSync('secchi'));
   $('pcApply').addEventListener('click', () => {
     const pl = pcPlan(), x = pcCtx(); if (!pl.ok || !x) { toast(pl.msg); return; } const b = x.b, f = 1000 / x.V;
@@ -802,9 +814,9 @@
         if (!bioTick._fs || performance.now() - bioTick._fsT > 2000) { bioTick._fsT = performance.now(); bioTick._fs = window.__p3FloorStat ? window.__p3FloorStat() : null; }
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.0267 * 3600 / VL : 0 }, d);
-        if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); f.o2Def = r.o2Def; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
+        if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); f.o2Def = r.o2Def; if (r.lim) f.lim = r.lim; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
-        co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * (aerKw > 0 ? 1.5 : 1));   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
+        { const ct0 = w.ct; co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * (aerKw > 0 ? 1.5 : 1)); if (d > 0) { const f = c.cnFlow || (c.cnFlow = {}), v = (w.ct - ct0) * 12000 / (d / 3600); f.air = f.air == null ? v : f.air + (v - f.air) * 0.2; } }   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
       first = false;
@@ -1483,6 +1495,7 @@
     const shO2 = (sh.o2 || 0) * 3600 / VL, shTan = (sh.tan || 0) * 3600 / VL, shDet = (sh.det || 0) * 1000 * 0.4 * 3600 / VL;
     const nodes = isC ? [
       { id: 'dic', t: 'CO₂/ไบคาร์บอเนต', x: 180, y: 40, v: c.wq.ct * 12000, col: '#5fb0ff' },
+      { id: 'air', t: 'อากาศ (CO₂)', x: 310, y: 40, v: null, col: '#7a8aa8' },
       { id: 'phy', t: 'แพลงก์ตอนพืช', x: 60, y: 120, v: Pt, col: '#4cc36a' },
       { id: 'zoo', t: 'แพลงก์ตอนสัตว์', x: 60, y: 215, v: Zt, col: '#e0b24a' },
       { id: 'shr', t: 'กุ้ง', x: 300, y: 120, v: shC, col: '#ff9966' },
@@ -1501,12 +1514,12 @@
     const O = 2.67, r = (k) => (f[k] || 0);
     // รายการการไหล: [จาก, ถึง, มก./ล./ชม., ป้าย]
     const L = isC ? [
-      ['dic', 'phy', r('photo'), 'สังเคราะห์แสง'], ['phy', 'dic', r('phyResp'), 'หายใจ'], ['phy', 'det', r('phyDet'), 'ตาย'], ['phy', 'bot', r('phySink'), 'จม'], ['phy', 'zoo', r('graze'), 'ถูกกิน'],
+      ['dic', 'phy', r('photo'), 'สังเคราะห์แสง'], ['air', 'dic', Math.max(0, r('air')), 'ดูดจากอากาศ'], ['dic', 'air', Math.max(0, -r('air')), 'คายสู่อากาศ'], ['phy', 'dic', r('phyResp'), 'หายใจ'], ['phy', 'det', r('phyDet'), 'ตาย'], ['phy', 'bot', r('phySink'), 'จม'], ['phy', 'zoo', r('graze'), 'ถูกกิน'],
       ['zoo', 'det', r('zooDet'), 'ขี้/ตาย'], ['zoo', 'dic', r('zooResp'), 'หายใจ'], ['det', 'bac', r('bacEat'), 'ถูกย่อย'], ['bac', 'dic', r('bacResp'), 'หายใจ'],
       ['det', 'bot', r('settle'), 'ตกตะกอน'], ['bot', 'dic', r('botResp') + r('benResp'), 'ย่อยก้นบ่อ'], ['shr', 'dic', shO2 / O, 'หายใจ'], ['shr', 'det', shDet, 'ขี้กุ้ง']
     ] : [
       ['air', 'phy', r('nFix'), 'ตรึง N₂'], ['tan', 'phy', r('upTan'), 'ดูดแอมโมเนีย'], ['no3', 'phy', r('upNo3'), 'ดูดไนเตรต'], ['tan', 'no2', r('nit1'), 'ไนตริฟาย 1'], ['no2', 'no3', r('nit2'), 'ไนตริฟาย 2'],
-      ['tan', 'air', r('vol'), 'ระเหย NH₃'], ['det', 'tan', r('minTan') - shTan, 'ย่อยสลาย'], ['shr', 'tan', shTan, 'กุ้งขับ'], ['shr', 'det', shDet / 8, 'ขี้กุ้ง']
+      ['tan', 'air', r('vol'), 'ระเหย NH₃'], ['no3', 'air', r('denit'), 'ดีไนตริฟาย (N₂)'], ['det', 'tan', r('minTan') - shTan, 'ย่อยสลาย'], ['shr', 'tan', shTan, 'กุ้งขับ'], ['shr', 'det', shDet / 8, 'ขี้กุ้ง']
     ];
     const P = {}; nodes.forEach((n) => { P[n.id] = n; });
     let svg = '<svg viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg"><defs><marker id="cyA" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#8fa6d8"/></marker></defs>';

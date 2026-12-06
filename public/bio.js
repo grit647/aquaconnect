@@ -128,7 +128,7 @@
     const n = clamp(Math.ceil(dtSec / 900), 1, 24), h = dtSec / 3600 / n, z = Math.max(0.1, c.depth), VL = c.area * z * 1000, sal = c.sal || 0;
     const gph = dtSec > 0 ? (c.decompG || 0) / (dtSec / 3600) : 0;   // กรัมอินทรีย์วัตถุจากพื้นบ่อที่ย่อยสลาย ต่อชั่วโมง
     const dcO2 = gph * 1.2 * 1000 / VL, dcTan = gph * 0.06 * 1000 / VL, dcPo4 = gph * 0.012 * 1000 / VL;   // มก./ล./ชม. (1 ก. อินทรีย์ใช้ O₂ ~1.2 ก., ให้ N 6%, P 1.2%)
-    let sumDCt = 0, sumDAlk = 0, aerO2 = 0, photoO2 = 0, respO2 = 0, nFixT = 0, cExtT = 0, hAcc = 0; const defAcc = [0, 0, 0, 0], fx = {}, F = (k, v) => { fx[k] = (fx[k] || 0) + v * h; };   // fx = ปริมาณการไหลของคาร์บอน/ไนโตรเจนระหว่างถัง (มก./ล. ต่อก้าวรวม) ไว้แสดงแผงวัฏจักร
+    let sumDCt = 0, sumDAlk = 0, aerO2 = 0, photoO2 = 0, respO2 = 0, nFixT = 0, cExtT = 0, hAcc = 0, nOutT = 0; const defAcc = [0, 0, 0, 0], fx = {}, F = (k, v) => { fx[k] = (fx[k] || 0) + v * h; }, lim = { w: 0, L: 0, N: 0, P: 0, pH: 0, T: 0, net: 0, graz: 0, mort: 0 };   // fx = ปริมาณการไหลของคาร์บอน/ไนโตรเจนระหว่างถัง (มก./ล. ต่อก้าวรวม) ไว้แสดงแผงวัฏจักร
     for (let it = 0; it < n; it++) {
       const T = c.T, pH = c.pH, sat = DOsat(T, sal), fT2 = q10(T, 28, 2);
       let Pt = 0; for (const k in s.phy) Pt += s.phy[k];
@@ -146,7 +146,7 @@
         const g = PHY[k], P = s.phy[k], fpH = phyFpH(g, pH), fN = g.fix ? Math.max(fNraw, g.fix) : fNraw, fL = Iavg / (g.Ik + Iavg);
         const gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, resp = 0.004 * fT2, mort = 0.0025 + 0.0012 * Pt + 0.03 * Math.pow(1 - fpH, 2) * (fpH < 0.4 ? 1 : 0.2), sink = g.v / z;   // + ตายเพิ่มตามความหนาแน่น (แย่งแสง/ไวรัส/ถูกกิน) กันบานเกินจริง
         let graz = 0; for (const zk in ZOO) graz += s.zoo[zk] * zo[zk].per * (zk === 'cop' && k === 'cya' ? 0.2 : 1);
-        dPhy[k] = P * (gross - resp - mort - sink - graz); photoL += gross * P * O2C; respL += resp * P * O2C; rPhy += resp * P * O2C; botIn += sink * P * z; F('phyDet', mort * P); F('phyResp', resp * P); F('phySink', sink * P);
+        dPhy[k] = P * (gross - resp - mort - sink - graz); lim.w += P; lim.L += P * fL; lim.N += P * fN; lim.P += P * fP; lim.pH += P * fpH; lim.T += P * phyFT(g, T); lim.net += dPhy[k]; lim.graz += P * graz; lim.mort += P * (mort + sink); photoL += gross * P * O2C; respL += resp * P * O2C; rPhy += resp * P * O2C; botIn += sink * P * z; F('phyDet', mort * P); F('phyResp', resp * P); F('phySink', sink * P);
         const upN = gross * P / 5.7 * (1 - g.fix * (1 - fN)), frT = s.tan / Math.max(1e-9, din), no3Share = s.no3 / Math.max(1e-9, s.no3 + s.no2);
         F('upTan', upN * frT); F('upNo3', upN * (1 - frT)); F('nFix', gross * P / 5.7 - upN); nFixT += (gross * P / 5.7 - upN) * h; dTan += -upN * frT + resp * P / 5.7 + (mort + sink) * P * (1 / 5.7 - 1 / 8); dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
         dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
@@ -179,6 +179,11 @@
       const oxA = muA * s.aob / 0.10, oxN = muN * s.nob / 0.05;   // มก.N/ล./ชม. (ผลผลิตเชื้อ AOB 0.10, NOB 0.05 มก.C/มก.N)
       dTan -= oxA; dNo2 += oxA - oxN; dNo3 += oxN; dAlk -= 2 * oxA / 14; dAob = muA * s.aob - 0.003 * s.aob; dNob = muN * s.nob - 0.003 * s.nob;
       F('nit1', oxA); F('nit2', oxN); const nitO2 = 3.43 * oxA + 1.14 * oxN, nitG = muA * s.aob + muN * s.nob; dTan -= nitG / 5; extraCt -= nitG / 12000; dDet += 0.003 * (s.aob + s.nob); dTan += 0.003 * (s.aob + s.nob) * (1 / 5 - 1 / 8);   // เชื้อไนตริไฟเออร์สร้างเซลล์: ดูด CO₂ (คาร์บอน) + แอมโมเนีย (N) ; ตายแล้วเป็นซากอินทรีย์
+      // ----- ดีไนตริฟิเคชัน (ก้นบ่อขาดออกซิเจน): แบคทีเรียใช้ไนเตรต/ไนไตรท์แทนออกซิเจนย่อยตะกอนอินทรีย์ → N₂ ออกสู่อากาศ (ทางออกของไนโตรเจน) • ใช้คาร์บอนตะกอน 1.07 มก.C ต่อ มก.N • คืนด่าง 1 eq/N
+      // ค่าคงที่ (0.004/ชม. ที่ 28°C, ต้องมีตะกอนอินทรีย์ ≥ ~3 ก.C/ตร.ม., DO <3) เป็นค่าประมาณของ Claude — ไม่มีข้อมูลอ้างอิงจริง
+      let denN = 0;
+      { const anox = clamp(1 - s.do / 3, 0, 1), cAvail = s.bot.org / (s.bot.org + 3), nOx = s.no3 + s.no2; denN = Math.min(nOx / Math.max(h, 1e-6) * 0.5, 0.004 * fT2 * anox * cAvail * nOx, s.bot.org / z / 1.07 / Math.max(h, 1e-6) * 0.3);
+        const dn3 = denN * (s.no3 / Math.max(1e-12, nOx)); dNo3 -= dn3; dNo2 -= denN - dn3; const cUse = denN * 1.07; dBot -= cUse * z; dTan += cUse / 8; dAlk += denN / 14; extraCt += cUse / 12000; F('denit', denN); nOutT += denN * h; }
       // ----- วิบริโอ (ต้องมีความเค็ม ชอบอุ่น กินซากอินทรีย์ ถูกบาซิลลัสแย่งที่) -----
       { const fS = clamp((sal - 2) / 10, 0, 1), fTv = Math.exp(-Math.pow((T - 33) / 6, 2)), K = 2e5 / (1 + (c.bacillus || 0) / 5e5), mu = 0.35 * fTv * fS * s.det / (0.5 + s.det) * (s.do > 1 ? 1 : 1.3);
         s.vib = Math.max(0, s.vib + s.vib * (mu * Math.max(0, 1 - s.vib / K) - 0.12 * (1 - 0.7 * fS)) * h); s.ems = Math.max(0, s.ems + s.ems * (0.2 * fS * fTv * Math.max(0, 1 - s.vib / K) - 0.18) * h); }
@@ -236,7 +241,8 @@
       // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)
       sumDCt += (respL + benResp / z + botResp / z + dcO2 + shO2 - photoL - (dem[1] - giv[1] + dem[2] - giv[2] + dem[3] - giv[3] - nitO2 * dfc[3] + (dem[0] - giv[0]) * (shO2 + dcO2) / Math.max(1e-12, dem[0]))) / 32000 * h + extraCt * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += (giv[0] + giv[1] + giv[2] + giv[3]) * h;
     }
-    return { dCt: sumDCt, dAlk: sumDAlk, aerO2, photoO2, respO2, nFix: nFixT, cExt: cExtT, fx: Object.assign(fx, { photo: photoO2 / O2C, minTan: (fx.minTan || 0) + (fx.upTan || 0) + (fx.nit1 || 0) }), o2Def: defAcc.map((v) => (hAcc > 0 ? v / hAcc : 0)) };   // o2Def = สัดส่วนที่ขาดออกซิเจนเฉลี่ย [กุ้ง/พื้นบ่อ, สัตว์น้ำเล็ก, แพลงก์ตอนพืช, แบคทีเรีย]
+    // lim = ตัวคูณจำกัดการโตถ่วงน้ำหนักตามมวลแพลงก์ตอน (1 = ไม่จำกัด) • net/graz/mort = อัตราต่อวัน : null
+    return { dCt: sumDCt, dAlk: sumDAlk, aerO2, photoO2, respO2, nFix: nFixT, nOut: nOutT, cExt: cExtT, lim: lim.w > 0 ? { L: lim.L / lim.w, N: lim.N / lim.w, P: lim.P / lim.w, pH: lim.pH / lim.w, T: lim.T / lim.w, net: lim.net / lim.w * 24, graz: lim.graz / lim.w * 24, mort: lim.mort / lim.w * 24 } : null, fx: Object.assign(fx, { photo: photoO2 / O2C, minTan: (fx.minTan || 0) + (fx.upTan || 0) + (fx.nit1 || 0) }), o2Def: defAcc.map((v) => (hAcc > 0 ? v / hAcc : 0)) };   // o2Def = สัดส่วนที่ขาดออกซิเจนเฉลี่ย [กุ้ง/พื้นบ่อ, สัตว์น้ำเล็ก, แพลงก์ตอนพืช, แบคทีเรีย]
   }
 
   // ---------- ค่าสำหรับแสดงผล ----------
