@@ -768,13 +768,20 @@
     if (dt > 0) c.waterTm += (Bio.waterTemp(airT) - c.waterTm) * (1 - Math.exp(-dt / 3600 / 30));
     c.waterT = Math.min(c.waterTm + 3.5, Math.max(c.waterTm - 3.5, c.waterTm + 0.3 * (Bio.waterTemp(airT) - c.waterTm)));
   }
+  // อุณหภูมิน้ำโหมดทดสอบ (สุ่มรายวัน อยู่ใน 28–34 °C): วัน d เริ่ม 06:00 → ขึ้นจาก min(d) ถึง max(d) ที่ชั่วโมงสูงสุด pk(d) (13–15 น.) แล้วลงไปหา min(d+1) ตอน 06:00 วันถัดไป (ต่อเนื่องไม่กระโดด)
+  function fixedWaterT(seed, hrs) {
+    const r = (d, k) => { let x = Math.imul((seed | 0) ^ Math.imul(d + 1000, 0x9E3779B1) ^ Math.imul(k, 0x85EBCA6B), 0x27d4eb2d); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; return ((x >>> 0) % 100000) / 100000; };
+    const mn = (d) => 28 + 1.6 * r(d, 1), mx = (d) => 32.4 + 1.6 * r(d, 2), t6 = hrs - 6, di = Math.floor(t6 / 24), ph = t6 - di * 24, rise = 7 + 2 * r(di, 3);
+    const frac = ph < rise ? 0.5 - 0.5 * Math.cos(Math.PI * ph / rise) : 0.5 + 0.5 * Math.cos(Math.PI * (ph - rise) / (24 - rise));
+    return ph < rise ? mn(di) + (mx(di) - mn(di)) * frac : mn(di + 1) + (mx(di) - mn(di + 1)) * frac;
+  }
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
     const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
     c.airT = wx.T; stepWaterT(c, wx.T, dt);
     if (c.tempMode === 'fixed') {
-      // โหมดทดสอบ: น้ำ 28–34 °C ตามรอบวัน — ต่ำสุด 06:00 (28) สูงสุด 14:00 (34) ค่อยๆ ขึ้น 8 ชม. ลง 16 ชม. (ไม่มีความเฉื่อย/ไม่ตามอากาศจริง)
-      const hh = hour < 6 ? hour + 24 : hour, ph = hh < 14 ? (hh - 6) / 8 : 1 + (hh - 14) / 16, frac = ph <= 1 ? 0.5 - 0.5 * Math.cos(Math.PI * ph) : 0.5 + 0.5 * Math.cos(Math.PI * (ph - 1)), Tw = 28 + 6 * frac;
+      // โหมดทดสอบ: น้ำอยู่ในช่วง 28–34 °C เสมอ แต่ "ไม่เหมือนกันทุกวัน" (เจ้าของสั่ง 2026-12-06) — ต่ำสุดประจำวัน 28–29.6, สูงสุด 32.4–34, เวลาที่ร้อนสุด 13–15 น. สุ่มจาก seed ของเกม+เลขวัน (เซฟ/โหลดแล้วได้ค่าเดิม); ไม่มีความเฉื่อย/ไม่ตามอากาศจริง
+      const Tw = fixedWaterT(c.bseed || 1, hrs);
       c.airT = Tw + 2; c.waterTm = Tw; c.waterT = Tw; c.wxSynth = true;
     }
     const T = wTc(c); c.wxSynth = !!wx.synthetic || c.tempMode === 'fixed'; { const wr = (wx.wd == null ? 225 : wx.wd) * Math.PI / 180, wsp = wx.ws == null ? 2 : wx.ws; c.wind = { u: -Math.sin(wr) * wsp, v: Math.cos(wr) * wsp, sp: wsp, dir: wx.wd == null ? 225 : wx.wd }; }   // ลม: เวกเตอร์ที่ลมพัดไป (x = ตะวันออก, z = ใต้) ใช้พัดเม็ดอาหารลอย WQ_T = T; if (c.wq) c.wq.temp = Math.round(T * 10) / 10;
