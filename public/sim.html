@@ -487,6 +487,16 @@
   </div>
 </div>
 
+<!-- วัฏจักรคาร์บอน / ไนโตรเจน (แสดงผลอย่างเดียว จากสถานะแบบจำลองบ่อเลี้ยง) -->
+<div id="cycleBox" class="modal" hidden style="z-index:53">
+  <div class="card pick-card cyc-card">
+    <div class="cat-head"><div class="card-t">♻️ วัฏจักรของบ่อเลี้ยง</div><button class="btn small" id="cycClose" type="button">✕ ปิด</button></div>
+    <div class="fchips" id="cycTabs"><button class="chip on" data-cy="C" type="button">คาร์บอน (C)</button><button class="chip" data-cy="N" type="button">ไนโตรเจน (N)</button></div>
+    <div id="cycBody"></div>
+    <div class="muted tiny" id="cycNote"></div>
+  </div>
+</div>
+
 <!-- เครื่องหว่านอาหาร: แมนนวล / ออโต้ -->
 <div id="autoBox" class="modal" hidden style="z-index:53">
   <div class="card pick-card">
@@ -520,6 +530,7 @@
   <button class="p3alert lv0" id="p3Alert" type="button" hidden>✓</button>
   <div class="p3alert-box" id="p3AlertBox" hidden></div>
   <button class="btn ghost p3pan p3auto" id="p3Auto" type="button" title="เครื่องหว่านอาหาร: เลือกแมนนวล / ออโต้ (ตั้งเวลาเปิด-ปิด)"><span>🕒</span><small id="p3AutoTag">M</small></button>
+  <button class="btn ghost p3pan p3cyc" id="p3Cyc" type="button" title="วัฏจักรคาร์บอน / ไนโตรเจนของบ่อเลี้ยง (ตัวเลขจากแบบจำลองจริง)"><span>♻️</span></button>
   <div class="p3-note" id="p3Note"></div>
 </div>
 

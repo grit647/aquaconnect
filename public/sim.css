@@ -613,3 +613,10 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 .p3auto.on { border: 3px solid #fff; }
 .p3auto.on.run { animation: p3AutoBlink .9s ease-in-out infinite; }
 @keyframes p3AutoBlink { 0%, 100% { border-color: #fff; box-shadow: 0 0 0 0 rgba(34, 211, 238, .9); } 50% { border-color: #0b1220; box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); } }
+
+/* ปุ่ม/ป๊อปอัพวัฏจักรคาร์บอน-ไนโตรเจน */
+.p3cyc { top: calc(50% + max(60px, min(17%, 115px)) + 27px); font-size: 1.15em; }
+.cyc-card { max-width: 560px; width: 96vw; }
+#cycBody svg { width: 100%; height: auto; max-height: 62vh; display: block; }
+#cycBody text { font-family: inherit; fill: #dfe8ff; }
+.cyc-flows { margin: 4px 0 0; font-size: .78em; line-height: 1.5; color: #b9c6e8; }

@@ -802,6 +802,7 @@
         if (!bioTick._fs || performance.now() - bioTick._fsT > 2000) { bioTick._fsT = performance.now(); bioTick._fs = window.__p3FloorStat ? window.__p3FloorStat() : null; }
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.0267 * 3600 / VL : 0 }, d);
+        if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); f.o2Def = r.o2Def; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
         co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * (aerKw > 0 ? 1.5 : 1));   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
@@ -1287,7 +1288,7 @@
   // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
   // ป๊อปอัพ/การ์ดกลางจอขึ้น → ซ่อนเมนูข้าง + ป้ายกำลังเลี้ยง (ไม่ให้ข้อความทับกัน) และเลื่อนป๊อปอัพลงมาอยู่ใต้แถบสถานะ (เล่น/น้ำ/pH) — เจ้าของสั่ง 2026-12-03; เมนูข้างกลับมาเองเมื่อปิดป๊อปอัพ (สถานะ open ไม่ถูกแตะ)
   (() => {
-    const ids = ['logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'picker'].map((id) => $(id)).filter(Boolean);
+    const ids = ['cycleBox', 'logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'picker'].map((id) => $(id)).filter(Boolean);
     const upd = () => {
       const open = ids.some((e) => !e.hidden); document.body.classList.toggle('popup-open', open);
       if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { const r = pb.getBoundingClientRect(), pr = par.getBoundingClientRect(); document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(r.bottom - pr.top + 6)) + 'px'); } }
@@ -1469,6 +1470,66 @@
     let s = Number($('eaSH').value) + Number($('eaSM').value) / 60, p = Number($('eaEH').value) + Number($('eaEM').value) / 60; if (p > 24) p = 24;
     if (p <= s) { if (id === 'eaSH' || id === 'eaSM') p = Math.min(24, s + 5 / 60); else s = Math.max(0, p - 5 / 60); if (p <= s) { s = 0; p = 24; } }   // ปิดต้องหลังเปิดเสมอ
     a.start = hmS(s); a.stop = hmS(p); delete e._aw; autoFeedTick(); eqAutoUI(e); }));
+  // ---------- วัฏจักรคาร์บอน / ไนโตรเจน (แสดงผลอย่างเดียว) — ถังและลูกศรมาจากสถานะ/การไหลจริงของ Bio.step บ่อเลี้ยง ----------
+  let cycTab = 'C';
+  function renderCycle() {
+    const c = state.cfg, body = $('cycBody'); if (!c || !c.bio || !c.wq || !window.Bio) { body.textContent = 'ยังไม่มีบ่อเลี้ยง'; return; }
+    const b = c.bio, z = Math.max(0.1, state.water || 1), area = (c.rai || 1) * 1600, VL = area * z * 1000, f = c.cnFlow || {}, sh = c.shr || {};
+    let Pt = 0; for (const k in b.phy) Pt += b.phy[k]; let Zt = 0; for (const k in b.zoo) Zt += b.zoo[k];
+    let shKg = 0; try { if (window.__shrimpPop && window.Shrimp) shKg = Shrimp.summary(window.__shrimpPop).biomassKg || 0; } catch (e) { shKg = 0; }
+    const shL = shKg * 1e6 / VL;   // มก. (น้ำหนักสด) ต่อ ล.
+    const kg = (v) => v * VL / 1e6, fmt = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
+    const isC = cycTab === 'C', S = 0.12, shC = shL * 0.11, shN = shL * 0.025;   // กุ้งสด: C ≈ 11% • N ≈ 2.5% ของน้ำหนักสด (ค่าประมาณทั่วไป)
+    const shO2 = (sh.o2 || 0) * 3600 / VL, shTan = (sh.tan || 0) * 3600 / VL, shDet = (sh.det || 0) * 1000 * 0.4 * 3600 / VL;
+    const nodes = isC ? [
+      { id: 'dic', t: 'CO₂/ไบคาร์บอเนต', x: 180, y: 40, v: c.wq.ct * 12000, col: '#5fb0ff' },
+      { id: 'phy', t: 'แพลงก์ตอนพืช', x: 60, y: 120, v: Pt, col: '#4cc36a' },
+      { id: 'zoo', t: 'แพลงก์ตอนสัตว์', x: 60, y: 215, v: Zt, col: '#e0b24a' },
+      { id: 'shr', t: 'กุ้ง', x: 300, y: 120, v: shC, col: '#ff9966' },
+      { id: 'bac', t: 'แบคทีเรีย/ฟล็อก', x: 300, y: 215, v: b.bw, col: '#c58cff' },
+      { id: 'det', t: 'ซากอินทรีย์ในน้ำ', x: 180, y: 170, v: b.det, col: '#b08a5a' },
+      { id: 'bot', t: 'ตะกอนก้นบ่อ', x: 180, y: 275, v: (b.bot.org + b.bot.bb) / z, col: '#8a6a45' }
+    ] : [
+      { id: 'air', t: 'อากาศ (N₂/NH₃)', x: 180, y: 28, v: null, col: '#7a8aa8' },
+      { id: 'tan', t: 'แอมโมเนีย (TAN)', x: 60, y: 110, v: b.tan, col: '#ff6b6b' },
+      { id: 'no2', t: 'ไนไตรท์', x: 60, y: 195, v: b.no2, col: '#ffb347' },
+      { id: 'no3', t: 'ไนเตรต', x: 60, y: 275, v: b.no3, col: '#5fd6c0' },
+      { id: 'phy', t: 'แพลงก์ตอน (พืช+สัตว์)', x: 300, y: 110, v: (Pt + Zt) / 5.7, col: '#4cc36a' },
+      { id: 'shr', t: 'กุ้ง', x: 300, y: 195, v: shN, col: '#ff9966' },
+      { id: 'det', t: 'ซาก+แบคทีเรีย+ตะกอน', x: 300, y: 275, v: b.det / 8 + b.bw / 5 + (b.bot.org / 8 + b.bot.bb / 5) / z, col: '#b08a5a' }
+    ];
+    const O = 2.67, r = (k) => (f[k] || 0);
+    // รายการการไหล: [จาก, ถึง, มก./ล./ชม., ป้าย]
+    const L = isC ? [
+      ['dic', 'phy', r('photo'), 'สังเคราะห์แสง'], ['phy', 'dic', r('phyResp'), 'หายใจ'], ['phy', 'det', r('phyDet'), 'ตาย'], ['phy', 'bot', r('phySink'), 'จม'], ['phy', 'zoo', r('graze'), 'ถูกกิน'],
+      ['zoo', 'det', r('zooDet'), 'ขี้/ตาย'], ['zoo', 'dic', r('zooResp'), 'หายใจ'], ['det', 'bac', r('bacEat'), 'ถูกย่อย'], ['bac', 'dic', r('bacResp'), 'หายใจ'],
+      ['det', 'bot', r('settle'), 'ตกตะกอน'], ['bot', 'dic', r('botResp') + r('benResp'), 'ย่อยก้นบ่อ'], ['shr', 'dic', shO2 / O, 'หายใจ'], ['shr', 'det', shDet, 'ขี้กุ้ง']
+    ] : [
+      ['air', 'phy', r('nFix'), 'ตรึง N₂'], ['tan', 'phy', r('upTan'), 'ดูดแอมโมเนีย'], ['no3', 'phy', r('upNo3'), 'ดูดไนเตรต'], ['tan', 'no2', r('nit1'), 'ไนตริฟาย 1'], ['no2', 'no3', r('nit2'), 'ไนตริฟาย 2'],
+      ['tan', 'air', r('vol'), 'ระเหย NH₃'], ['det', 'tan', r('minTan') - shTan, 'ย่อยสลาย'], ['shr', 'tan', shTan, 'กุ้งขับ'], ['shr', 'det', shDet / 8, 'ขี้กุ้ง']
+    ];
+    const P = {}; nodes.forEach((n) => { P[n.id] = n; });
+    let svg = '<svg viewBox="0 0 360 320" xmlns="http://www.w3.org/2000/svg"><defs><marker id="cyA" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#8fa6d8"/></marker></defs>';
+    const mx = Math.max(1e-9, ...L.map((q) => q[2]));
+    const off = {};
+    L.forEach((q) => {
+      const A = P[q[0]], B = P[q[1]]; if (!A || !B) return; const key = [q[0], q[1]].sort().join(), k = off[key] = (off[key] || 0) + 1, dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, sh2 = (k === 1 ? 0 : 7) + (A.id > B.id ? 4 : -4);
+      const x1 = A.x + dx / len * 24 + nx * sh2, y1 = A.y + dy / len * 20 + ny * sh2, x2 = B.x - dx / len * 28 + nx * sh2, y2 = B.y - dy / len * 22 + ny * sh2, w = 0.8 + 3.2 * Math.sqrt(Math.max(0, q[2]) / mx), on = q[2] > 1e-9;
+      svg += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + (on ? '#8fa6d8' : '#3b4766') + '" stroke-width="' + w.toFixed(1) + '" marker-end="url(#cyA)" opacity="' + (on ? 0.9 : 0.4) + '"/>';
+      svg += '<text x="' + ((x1 + x2) / 2).toFixed(1) + '" y="' + ((y1 + y2) / 2 - 2).toFixed(1) + '" font-size="7.5" text-anchor="middle" paint-order="stroke" stroke="#0d1326" stroke-width="2.5">' + q[3] + '</text>';
+    });
+    nodes.forEach((n) => {
+      svg += '<rect x="' + (n.x - 50) + '" y="' + (n.y - 19) + '" width="100" height="38" rx="9" fill="#141c36" stroke="' + n.col + '" stroke-width="2"/><text x="' + n.x + '" y="' + (n.y - 5) + '" font-size="9" text-anchor="middle" font-weight="700">' + n.t + '</text>';
+      svg += '<text x="' + n.x + '" y="' + (n.y + 10) + '" font-size="9.5" text-anchor="middle" fill="' + n.col + '" style="fill:' + n.col + '">' + (n.v == null ? '' : fmt(n.v) + ' มก.' + (isC ? 'C' : 'N') + '/ล. • ' + fmt(kg(n.v)) + ' กก.') + '</text>';
+    });
+    body.innerHTML = svg + '</svg><div class="cyc-flows">' + L.filter((q) => q[2] > 1e-9).sort((a, c2) => c2[2] - a[2]).map((q) => (P[q[0]] ? P[q[0]].t : q[0]) + ' → ' + (P[q[1]] ? P[q[1]].t : q[1]) + ' (' + q[3] + '): <b>' + fmt(kg(q[2]) * 24) + ' กก./วัน</b>').join('<br>') + '</div>';
+    const d = c.cnFlow && c.cnFlow.o2Def; $('cycNote').textContent = (isC ? 'คาร์บอนทั้งหมดในน้ำ+ก้นบ่อ ไม่หายไปไหน — แค่ย้ายถังและกลับเป็น CO₂ ตอนหายใจ' : 'ไนโตรเจนวนจากแอมโมเนีย → ไนไตรท์ → ไนเตรต → แพลงก์ตอน/กุ้ง → ซาก → แอมโมเนียอีกครั้ง') + ' • กุ้งคิดเป็นน้ำหนักสด (C≈11%, N≈2.5% ค่าประมาณ)' + (d && (d[1] > 0.05 || d[2] > 0.05 || d[3] > 0.05) ? ' • ⚠️ ออกซิเจนไม่พอ: ตัวเล็กตายก่อน (แบคทีเรีย ' + Math.round(d[3] * 100) + '%, แพลงก์ตอนพืช ' + Math.round(d[2] * 100) + '%)' : '');
+  }
+  $('p3Cyc').addEventListener('click', () => { if (!state.cfg) return; renderCycle(); $('cycleBox').hidden = false; });
+  $('cycClose').addEventListener('click', () => { $('cycleBox').hidden = true; });
+  $('cycleBox').addEventListener('click', (e) => { if (e.target === $('cycleBox')) $('cycleBox').hidden = true; });
+  $('cycTabs').addEventListener('click', (e) => { const t = e.target.closest('[data-cy]'); if (!t) return; cycTab = t.dataset.cy; $('cycTabs').querySelectorAll('[data-cy]').forEach((x) => x.classList.toggle('on', x === t)); renderCycle(); });
+  setInterval(() => { if (!$('cycleBox').hidden) renderCycle(); }, 2000);
   $('p3Auto').addEventListener('click', () => { if (!state.cfg) return; renderAutoBox(); $('autoBox').hidden = false; });
   $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
   $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });

@@ -1,7 +1,7 @@
 // ตรวจสมดุลมวลคาร์บอน/ไนโตรเจนของ Bio.step (ไม่มีกุ้ง ไม่มีใส่อะไรเพิ่ม) — รัน: node server/cnBudgetAudit.js [วัน]
 const Bio = require('../public/bio.js');
 const z = 1.2, area = 1000, days = +process.argv[2] || 30;
-const s = Bio.newWater(7, { sal: 5, T: 29 });
+const s = Bio.newWater(7, { sal: 5, T: 29 }); if (process.env.STRESS) { s.det = 25; s.do = 1; s.bw = 3; s.bot.org = 40; }
 const O2C = 2.67;
 function pools(s) {
   let phy = 0, zoo = 0; for (const k in s.phy) phy += s.phy[k]; for (const k in s.zoo) zoo += s.zoo[k];
@@ -13,7 +13,7 @@ function pools(s) {
 }
 let cext = 0, dic = 0, vol = 0, fix = 0, p0 = pools(s), dt = +process.argv[3] || 600, steps = days * 86400 / dt, ctx;
 for (let i = 0; i < steps; i++) {
-  const hr = (i * dt / 3600) % 24, par = Math.max(0, 1500 * Math.sin(Math.PI * (hr - 6) / 12));
+  const hr = (i * dt / 3600) % 24, par = process.env.STRESS ? 0 : Math.max(0, 1500 * Math.sin(Math.PI * (hr - 6) / 12));
   ctx = { T: 29, par, sal: 5, pH: 8.0, depth: z, area, aerKw: 0, decompG: 0, floorOrgGm2: 0, mud: 15, hour: hr };
   const tan0 = s.tan, r = Bio.step(s, ctx, dt); dic += r.dCt * 12000; fix += r.nFix; cext += r.cExt;   // mg C/L
   vol += 0.03 * Bio.nh3Frac(8.0, 29) / z * tan0 * dt / 3600;   // ประมาณ N ที่ระเหย
