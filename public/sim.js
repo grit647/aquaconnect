@@ -1159,7 +1159,9 @@
     const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? -1.5 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
     let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { toast('เส้นทางสั้นเกินไป'); return; }
     c.boat = { active: true, mode: s.mode, kg: s.kg, rad: s.mode === 'hand' ? Math.min(s.rad, 10) : s.rad, sides: s.sides.slice(), route, seg: 0, off: 0, x: route[0][0], z: route[0][1], hd: 0, casting: false, acc: 0, thrown: 0, gpm: s.kg * 1000 / Lc, len: Lc };
-    log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); $('feedBox').hidden = true; renderBoat();   // กดเริ่มหว่านแล้วปิดหน้าต่างอาหารกุ้งทันที (เจ้าของสั่ง 2026-12-02) เพื่อดูเรือ/มือหว่าน
+    log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); $('feedBox').hidden = true; renderBoat();
+    if (!state.speed) setSpeed(1);   // เกมหยุดอยู่ (เช่นเด้งเตือนเวลาให้อาหาร) → กดเริ่มหว่านแล้วเดินเวลาต่อเอง ไม่ต้องกด ▶ เล่นต่อซ้ำ (เจ้าของสั่ง 2026-12-06)
+      // กดเริ่มหว่านแล้วปิดหน้าต่างอาหารกุ้งทันที (เจ้าของสั่ง 2026-12-02) เพื่อดูเรือ/มือหว่าน
   }
   function renderBoat() {
     const c = state.cfg; if (!c) return; const s = boatCfg(), b = c.boat, act = !!(b && b.active);
