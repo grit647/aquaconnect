@@ -602,3 +602,14 @@ body:not(.in-3d) #edgeL, body:not(.in-3d) #edgeR, body:not(.in-3d) #hSave, body:
 /* หน้าภาพรวมฟาร์ม: เหลือแต่การ์ดบ่อ + เฟืองสูบน้ำ + ปุ่มย้อนกลับ (เจ้าของสั่ง 2026-12-03: เอาออกทั้งหมด รวมแถบเล่นด้านล่าง) */
 /* (เจ้าของสั่งคืน แถบล่างกับโปรไฟล์ "ทดลองใช้งาน" ไว้บนหน้านี้) */
 body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #playBanner, body:not(.in-3d) .stage-badge { display: none !important; }
+
+/* การ์ดเล็กด้านบนการ์ดเครื่องหว่าน: อาหารที่ออก กก./ชม. ติดขอบบนตอนเลื่อน (เจ้าของสั่ง 2026-12-06) */
+.ef-top { position: sticky; top: -10px; z-index: 5; margin: -10px -12px 8px; padding: 8px 12px; background: rgba(11, 18, 38, .97); border-bottom: 2px solid var(--neon); border-radius: 14px 14px 0 0; font-size: 1.2em; font-weight: 800; color: #34d399; text-align: center; text-shadow: none; }
+.ef-top b { font-size: 1.3em; color: #fff; }
+/* ช่องเวลาตั้งออโต้: ตัวหนังสือสว่าง ชัด */
+.tsel select { background: #0b1220; color: #fff; border: 2px solid #22d3ee; border-radius: 8px; font-size: 1.1em; font-weight: 800; padding: 3px 4px; text-shadow: none; }
+.tsel select option { background: #0b1220; color: #fff; }
+/* ปุ่มนาฬิกา: โหมดออโต้ = ขอบหนาขาว; เครื่องกำลังทำงาน = ขอบกระพริบ */
+.p3auto.on { border: 3px solid #fff; }
+.p3auto.on.run { animation: p3AutoBlink .9s ease-in-out infinite; }
+@keyframes p3AutoBlink { 0%, 100% { border-color: #fff; box-shadow: 0 0 0 0 rgba(34, 211, 238, .9); } 50% { border-color: #0b1220; box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); } }

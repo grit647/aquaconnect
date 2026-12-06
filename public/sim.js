@@ -1145,8 +1145,9 @@
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
   // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): แสดงเฉพาะตัวเลข "1 ชม. หว่านได้กี่ กก." ไม่มีคำอธิบาย — อัตราไหล (ก./วิ จาก feederFlow) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก)
   function feederSum(e, flow) {
-    const el = $('efSum'); if (!el) return; if (!(flow > 0) || !(e.cast > 0)) { el.textContent = ''; return; }
+    const el = $('efSum'); if (!el) return; if (!(flow > 0) || !(e.cast > 0)) { el.textContent = ''; if ($('efTop')) $('efTop').hidden = true; return; }
     const kg = flow * e.cast * (3600 / (e.cast + e.rest)) / 1000;
+    if ($('efTop')) { $('efTop').hidden = false; $('efTopV').textContent = kg >= 10 ? kg.toFixed(1) : kg >= 1 ? kg.toFixed(2) : kg.toFixed(3); }   // การ์ดเล็กด้านบน (ติดขอบบนตอนเลื่อน) ไม่ต้องเลื่อนลงไปดูตัวเลขตอนปรับค่า
     el.textContent = '📊 1 ชม. หว่านได้ ' + (kg >= 10 ? kg.toFixed(1) : kg >= 1 ? kg.toFixed(2) : kg.toFixed(3)) + ' กก.';
   }
   function feederInfo(e) {
@@ -1243,7 +1244,7 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
+    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
     if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(0, 0) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • ดูดเฉพาะหลุมกลางบ่อ (จุดที่เลนรวมตัว) ตอนนี้หลุมกลางเลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.3 ? ' — เลนในหลุมหมดแล้ว (ดูดได้แต่น้ำใส)' : ''); }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
@@ -1414,16 +1415,19 @@
     const hh = ((6 * 3600 + state.simSec) / 3600) % 24;
     c.equip.forEach((e) => {
       if (AUTO_TYPES.indexOf(e.type) < 0) return; const a = devAuto(e), s = hmH(a.start), p = hmH(a.stop), want = hh >= s && hh < p;   // ภายในวันเดียว ไม่ข้ามเที่ยงคืน
-      if (e._aw === want) return; e._aw = want;
+      if (e._aw === want) return;
       if (want) {
-        if (e.on) return; e.link = window.__p3Link ? window.__p3Link(e) : e.link;
-        if (!e.link || !e.link.ok) { log('🤖 ออโต้: เปิด ' + EQ_KINDS[e.type].name + ' ' + e.id + ' ไม่ได้ (ยังไม่ได้วางในน้ำของบ่อเลี้ยง)'); return; }
-        if (e.type === 'feeder' && !(e.tank > 0.001)) { log('🤖 ออโต้: เครื่องหว่าน ' + e.id + ' ไม่เริ่ม — อาหารหมดถัง'); return; }
-        e.on = true; log('🤖 ออโต้ เปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.start);
-      } else if (e.on) { e.on = false; log('🤖 ออโต้ ปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.stop); }
+        if (e.on) { e._aw = true; return; }
+        // เปิดไม่สำเร็จ → ไม่ตั้ง _aw ให้ลองใหม่ทุกรอบจนสำเร็จ (บั๊กเดิม: ตั้ง _aw ก่อนเปิด แล้วถ้าฉาก 3 มิติยังไม่ถูกสร้าง/ยังไม่ได้วางในน้ำ จะไม่ลองอีกทั้งช่วงเวลา) — บันทึกเตือนครั้งเดียว
+        const lk = window.__p3Link ? window.__p3Link(e) : null, noScene = !!(lk && !lk.ok && /3 มิติ/.test(lk.reason || '')), ok = noScene ? !!(e.link && e.link.ok) : !!(lk && lk.ok);
+        const warn = (m) => { if (!e._awWarn) { e._awWarn = 1; log('🤖 ออโต้: ' + EQ_KINDS[e.type].name + ' ' + e.id + ' ยังไม่เริ่ม — ' + m + ' (ลองใหม่อัตโนมัติ)'); } };
+        if (!ok) { warn(noScene ? 'รอเปิดมุมมอง 3 มิติ 1 ครั้ง' : 'ยังไม่ได้วางในน้ำของบ่อเลี้ยง'); return; }
+        if (e.type === 'feeder' && !(e.tank > 0.001)) { warn('อาหารหมดถัง'); return; }
+        if (!noScene) e.link = lk; e.on = true; e._aw = true; e._awWarn = 0; log('🤖 ออโต้ เปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.start);
+      } else { e._aw = false; e._awWarn = 0; if (e.on) { e.on = false; log('🤖 ออโต้ ปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.stop); } }
     });
   }
-  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
+  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
   function renderAutoBox() {
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
     [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลาของแต่ละเครื่อง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
