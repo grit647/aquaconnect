@@ -332,7 +332,7 @@ const SIM_SUPPLIES = [
   { key: 'cao', group: 'ปูน / แร่ธาตุ', name: 'ปูนขาว (ปูนเผา CaO)' }, { key: 'caoh2', group: 'ปูน / แร่ธาตุ', name: 'ปูนไฮเดรต Ca(OH)₂' },
   { key: 'caco3', group: 'ปูน / แร่ธาตุ', name: 'ปูนมาร์ล/แคลเซียมคาร์บอเนต' },
   { key: 'cement', group: 'ปูน / แร่ธาตุ', name: 'ปูนก่อฉาบ (ซีเมนต์ผสม)' }, { key: 'dolo', group: 'ปูน / แร่ธาตุ', name: 'โดโลไมท์ CaMg(CO₃)₂' },
-  { key: 'gyp', group: 'ปูน / แร่ธาตุ', name: 'ยิปซัม CaSO₄·2H₂O' }, { key: 'nahco3', group: 'ปูน / แร่ธาตุ', name: 'โซเดียมไบคาร์บอเนต (เบกกิ้งโซดา)' },
+  { key: 'gyp', group: 'ปูน / แร่ธาตุ', name: 'ยิปซัม CaSO₄·2H₂O' }, { key: 'cacl2', group: 'ปูน / แร่ธาตุ', name: 'แคลเซียมคลอไรด์ CaCl₂' }, { key: 'nahco3', group: 'ปูน / แร่ธาตุ', name: 'โซเดียมไบคาร์บอเนต (เบกกิ้งโซดา)' },
   { key: 'na2co3', group: 'ปูน / แร่ธาตุ', name: 'โซดาแอช Na₂CO₃' }, { key: 'epsom', group: 'ปูน / แร่ธาตุ', name: 'เกลือเอปซัม MgSO₄·7H₂O' },
   { key: 'kcl', group: 'ปูน / แร่ธาตุ', name: 'โพแทสเซียมคลอไรด์ KCl' }, { key: 'nacl', group: 'ปูน / แร่ธาตุ', name: 'เกลือแกง NaCl' },
   { key: 'urea', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'ปุ๋ยยูเรีย 46-0-0' }, { key: 'npk', group: 'ปุ๋ย / อินทรีย์ / กรด', name: 'ปุ๋ยเคมี 16-16-16 (NPK)' },
