@@ -8,7 +8,7 @@
   const q10 = (T, T0, q) => Math.pow(q || 2, (T - T0) / 10);
   const O2C = 2.67;   // มก.O₂ ต่อ มก.C ที่ถูกออกซิไดซ์/สร้างขึ้น (32/12)
   // ---------- โมดูลย่อย (ไฟล์แยกใน public/bio-mods/ — เบราว์เซอร์โหลดผ่าน <script> ก่อน bio.js, Node ผ่าน require) ----------
-  const MOD = (typeof module !== 'undefined' && module.exports) ? { sediment: require('./bio-mods/sediment.js'), chemicals: require('./bio-mods/chemicals.js'), optics: require('./bio-mods/optics.js'), nitrify: require('./bio-mods/nitrify.js'), additives: require('./bio-mods/additives.js'), denitrify: require('./bio-mods/denitrify.js'), vibrio: require('./bio-mods/vibrio.js'), benthos: require('./bio-mods/benthos.js') } : root.BioMod;
+  const MOD = (typeof module !== 'undefined' && module.exports) ? { sediment: require('./bio-mods/sediment.js'), chemicals: require('./bio-mods/chemicals.js'), optics: require('./bio-mods/optics.js'), nitrify: require('./bio-mods/nitrify.js'), additives: require('./bio-mods/additives.js'), denitrify: require('./bio-mods/denitrify.js'), vibrio: require('./bio-mods/vibrio.js'), benthos: require('./bio-mods/benthos.js'), phyto: require('./bio-mods/phyto.js'), zoo: require('./bio-mods/zoo.js'), floc: require('./bio-mods/floc.js') } : root.BioMod;
 
   // ---------- ตัวช่วยฟิสิกส์/เคมี ----------
   function DOsat(T, S) {   // ออกซิเจนอิ่มตัว มก./ล. (APHA 1992 / Weiss 1970) T °C, S ppt (คลอรินิตี้ ≈ S/1.80655)
@@ -19,21 +19,8 @@
   }
   const nh3Frac = (pH, T) => 1 / (1 + Math.pow(10, 0.09018 + 2729.92 / (T + 273.15) - pH));   // สัดส่วน NH₃ (ไม่แตกตัว) ใน TAN
 
-  // ---------- กลุ่มแพลงก์ตอนพืช ----------
-  // mu = อัตราโตสูงสุด /ชม. ที่อุณหภูมิเหมาะสม • Ik = แสงที่โตครึ่งหนึ่ง (µmol/ตร.ม./วินาที) • pHo = pH เหมาะสม, sl/sh = ความกว้างด้านต่ำ/สูง
-  // pgC = มวลคาร์บอนต่อเซลล์ (พิโคกรัม) แปลงเป็นเซลล์/มล. • v = ความเร็วจม ม./ชม. • fix = สัดส่วนที่ตรึงไนโตรเจนเองได้ (ไซยาโนแบคทีเรีย)
-  const PHY = {
-    dia: { name: 'ไดอะตอม', mu: 0.110, Ik: 100, Topt: 28, Tw: 9, pHo: 8.2, sl: 0.9, sh: 0.9, pgC: 100, v: 0.008, fix: 0 },
-    grn: { name: 'สาหร่ายเขียว', mu: 0.105, Ik: 160, Topt: 30, Tw: 9, pHo: 7.65, sl: 0.7, sh: 0.9, pgC: 40, v: 0.003, fix: 0 },   // ชอบ pH 7.5–7.8
-    cya: { name: 'ไซยาโนแบคทีเรีย', mu: 0.085, Ik: 100, Topt: 32, Tw: 8, pHo: 9.0, sl: 0.7, sh: 1.5, pgC: 10, v: 0, fix: 0.35 },   // ไม่ชอบ pH ต่ำ
-    din: { name: 'ไดโนแฟลเจลเลต', mu: 0.050, Ik: 80, Topt: 28, Tw: 7, pHo: 8.0, sl: 0.7, sh: 0.7, pgC: 1000, v: 0, fix: 0 }
-  };
-  const ZOO = {
-    cop: { name: 'โคพีพอด', Imax: 0.022, K: 0.35, salLo: 3, salHi: 45, salOpt: [8, 30] },   // ชอบน้ำกร่อย-เค็ม
-    rot: { name: 'โรติเฟอร์', Imax: 0.060, K: 0.25, salLo: 0, salHi: 25, salOpt: [0, 8] }     // ชอบน้ำจืด-กร่อยอ่อน
-  };
-  const phyFpH = (g, pH) => Math.exp(-0.5 * Math.pow((pH - g.pHo) / (pH < g.pHo ? g.sl : g.sh), 2));
-  const phyFT = (g, T) => Math.exp(-Math.pow((T - g.Topt) / g.Tw, 2));
+  // ---------- กลุ่มแพลงก์ตอนพืช/สัตว์ + แบคทีเรียฟล็อก: ค่าคงที่และสูตรอยู่ใน bio-mods/phyto.js, zoo.js, floc.js ----------
+  const PHY = MOD.phyto.PHY, ZOO = MOD.zoo.ZOO, phyFpH = MOD.phyto.phyFpH, phyFT = MOD.phyto.phyFT;
   const salWin = (S, lo, hi, opt) => S < lo || S > hi ? 0.02 : S < opt[0] ? clamp(0.3 + 0.7 * (S - lo) / Math.max(0.1, opt[0] - lo), 0.1, 1) : S > opt[1] ? clamp(1 - 0.9 * (S - opt[1]) / Math.max(0.1, hi - opt[1]), 0.05, 1) : 1;
 
   // ---------- สร้างสถานะ ----------
@@ -78,7 +65,7 @@
   }
 
   // ---------- ตัวคูณสภาพแวดล้อมของแบคทีเรีย ----------
-  const bacEnv = (T, DO, pH, sal) => q10(T, 28, 2) * (DO / (0.5 + DO)) * (1 / (1 + Math.exp(-(pH - 6.0) * 2))) * (1 / (1 + Math.exp((pH - 9.8) * 2))) * (sal > 45 ? 0.3 : 1);
+  const bacEnv = MOD.floc.bacEnv;
 
   // ---------- โมดูลย่อย (ไฟล์แยกใน public/bio-mods/) ----------
   const U = { clamp, q10, salWin, O2C, DOsat };   // ตัวช่วยที่ส่งให้ทุกโมดูล
@@ -99,33 +86,12 @@
       const kd = 0.8 + 0.7 * Pt + 0.3 * s.det + 0.04 * s.turb + (s.dye || 0), Iavg = c.par * (1 - Math.exp(-kd * z)) / (kd * z);
       const din = s.tan + s.no2 + s.no3, fNraw = din / (0.06 + din), fP = s.po4 / (0.01 + s.po4);
       let rPhy = 0, rZoo = 0, rBw = 0, respL = 0, photoL = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0;   // dAlk = มิลลิอีควิวาเลนต์/ล./ชม.
-      // ----- แพลงก์ตอนสัตว์: อัตรากินต่อหน่วยอาหาร (แพลงก์ตอนพืช + แบคทีเรียฟล็อก + ซากอินทรีย์) -----
-      const zo = {}; let grazeBw = 0, grazeDet = 0;
-      for (const k in ZOO) { const zp = ZOO[k], sf = salWin(sal, zp.salLo, zp.salHi, zp.salOpt), detPref = k === 'rot' ? 0.3 : 0.1, food = Pt + 0.5 * s.bw + detPref * s.det, per = zp.Imax * fT2 * sf / (zp.K + food), Z = s.zoo[k];
-        zo[k] = { sf, per, food, ing: per * food, ingA: per * (food - (k === 'cop' ? 0.8 * s.phy.cya : 0)), detPref }; grazeBw += Z * per * 0.5 * s.bw; grazeDet += Z * per * detPref * s.det; }
-      // ----- แพลงก์ตอนพืช -----
-      const dPhy = {}; let botIn = 0;
-      for (const k in PHY) {
-        const g = PHY[k], P = s.phy[k], fpH = phyFpH(g, pH), fN = g.fix ? Math.max(fNraw, g.fix) : fNraw, fL = Iavg / (g.Ik + Iavg);
-        const gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, resp = 0.004 * fT2, mort = 0.0025 + 0.0012 * Pt + 0.03 * Math.pow(1 - fpH, 2) * (fpH < 0.4 ? 1 : 0.2), sink = g.v / z;   // + ตายเพิ่มตามความหนาแน่น (แย่งแสง/ไวรัส/ถูกกิน) กันบานเกินจริง
-        let graz = 0; for (const zk in ZOO) graz += s.zoo[zk] * zo[zk].per * (zk === 'cop' && k === 'cya' ? 0.2 : 1);
-        dPhy[k] = P * (gross - resp - mort - sink - graz); lim.w += P; lim.L += P * fL; lim.N += P * fN; lim.P += P * fP; lim.pH += P * fpH; lim.T += P * phyFT(g, T); lim.net += dPhy[k]; lim.graz += P * graz; lim.mort += P * (mort + sink); photoL += gross * P * O2C; respL += resp * P * O2C; rPhy += resp * P * O2C; botIn += sink * P * z; F('phyDet', mort * P); F('phyResp', resp * P); F('phySink', sink * P);
-        const upN = gross * P / 5.7 * (1 - g.fix * (1 - fN)), frT = s.tan / Math.max(1e-9, din), no3Share = s.no3 / Math.max(1e-9, s.no3 + s.no2);
-        F('upTan', upN * frT); F('upNo3', upN * (1 - frT)); F('nFix', gross * P / 5.7 - upN); nFixT += (gross * P / 5.7 - upN) * h; dTan += -upN * frT + resp * P / 5.7 + (mort + sink) * P * (1 / 5.7 - 1 / 8); dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
-        dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
-      }
-      // ----- แพลงก์ตอนสัตว์: โต/ตาย -----
-      const dZoo = {};
-      for (const k in ZOO) { const Zc = s.zoo[k], z0 = zo[k], mort = 0.004 + (s.do < 1.5 ? 0.1 * (1.5 - s.do) / 1.5 : 0) + 0.02 * (1 - z0.sf);
-        dZoo[k] = Zc * (0.3 * z0.ingA - 0.005 * fT2 - mort); dDet += Zc * (0.35 * z0.ingA + mort); respL += Zc * (0.005 * fT2 + 0.35 * z0.ingA) * O2C; rZoo += Zc * (0.005 * fT2 + 0.35 * z0.ingA) * O2C;
-        // ไนโตรเจน: ที่กินเข้า (แพลงก์ตอนพืช/5.7 + แบคทีเรีย/5 + ซาก/8) − ที่เข้าเนื้อโต − ที่ออกเป็นขี้ (ซาก/8) = ขับเป็นแอมโมเนีย (ปิดบัญชีพอดี)
-        F('graze', Zc * z0.ingA); F('zooResp', Zc * (0.005 * fT2 + 0.35 * z0.ingA)); F('zooDet', Zc * (0.35 * z0.ingA + mort)); { let ingN = 0; for (const pk in PHY) ingN += s.phy[pk] * (k === 'cop' && pk === 'cya' ? 0.2 : 1) / 5.7; ingN = Zc * z0.per * (ingN + 0.5 * s.bw / 5 + z0.detPref * s.det / 8); dTan += ingN - dZoo[k] / 5.7 - Zc * (0.35 * z0.ingA + mort) / 8; } }   // กิน 100% = โต 30% + ขี้ 35% + หายใจ 35% (คาร์บอนครบ)
-      dDet -= grazeDet;
-      // ----- แบคทีเรียแบบฟล็อกในน้ำ (3 ส่วน: ที่อยู่อาศัย = พื้นผิวฟล็อก/ซากอินทรีย์/แพลงก์ตอน • อาหาร = ซากอินทรีย์ • สภาพแวดล้อม = อุณหภูมิ pH ออกซิเจน ความเค็ม) -----
-      const boost = 1 + 1.5 * (c.bacillus || 0) / ((c.bacillus || 0) + 2e5), envW = bacEnv(T, s.do, pH, sal), hab = 0.5 + 3 * s.det + 1.5 * Pt + 0.03 * s.turb;
-      let dBw, dAob, dNob;
-      { const S = s.det, mu0 = 0.30 * S / (2 + S) * envW * Math.max(0, 1 - s.bw / hab); let q = mu0 * s.bw / 0.35 * boost, mu = mu0 * s.bw; const sc = q * h > 0 ? Math.min(1, 0.5 * (s.det + 1e-9) / (q * h)) : 1; q *= sc; mu *= sc;
-        dBw = mu - 0.01 * s.bw - grazeBw; F('bacEat', q); F('bacResp', q - mu + 0.006 * s.bw); dDet += -q + 0.004 * s.bw; respL += (q - mu + 0.006 * s.bw) * O2C; rBw += (q - mu + 0.006 * s.bw) * O2C; dTan += q / 8 - mu / 5 + s.bw * (0.01 / 5 - 0.004 / 8); dPo4 += q / 100 - mu / 40; }
+      // ----- แพลงก์ตอนสัตว์ (โมดูล zoo): อัตรากิน + โต/ตาย (ต้องมาก่อน เพราะแพลงก์ตอนพืชถูกกิน และแบคทีเรียฟล็อกถูกกิน) -----
+      const zy = MOD.zoo.step(s, { h, sal, fT2, Pt, F }, U), zo = zy.zo, grazeBw = zy.grazeBw, dZoo = zy.dZoo; dDet += zy.dDet; dTan += zy.dTan; respL += zy.respL; rZoo += zy.respL;
+      // ----- แพลงก์ตอนพืช (โมดูล phyto) -----
+      const py = MOD.phyto.step(s, { h, z, T, pH, Iavg, fNraw, fP, fT2, Pt, din, zo, lim, F, ZOO }, U), dPhy = py.dPhy, botIn = py.botIn; photoL += py.photoL; respL += py.respL; rPhy += py.rPhy; nFixT += py.nFix; dTan += py.dTan; dNo2 += py.dNo2; dNo3 += py.dNo3; dPo4 += py.dPo4; dDet += py.dDet; dAlk += py.dAlk;
+      // ----- แบคทีเรียแบบฟล็อกในน้ำ (โมดูล floc) -----
+      const fl = MOD.floc.step(s, { h, T, pH, sal, Pt, bacillus: c.bacillus, grazeBw, F }, U), boost = fl.boost, envW = fl.envW, dBw0 = fl.dBw; let dBw, dAob, dNob; dBw = dBw0; dDet += fl.dDet; respL += fl.resp; rBw += fl.resp; dTan += fl.dTan; dPo4 += fl.dPo4;
       // ----- วัสดุที่ใส่ลงบ่อจากถังผสม: ยูเรีย (ย่อยเป็นแอมโมเนียด้วยแบคทีเรีย ได้ด่าง+CO₂) • น้ำตาล/กากน้ำตาล (แบคทีเรียกินเร็ว ใช้ O₂ ดูดแอมโมเนียไปสร้างเซลล์ = ฟล็อก) • กรดมะนาว (ลดด่างทันที แล้วจุลินทรีย์ย่อยคืนด่างเป็นวัน) -----
       const ad = MOD.additives.step(s, { h, envW, boost }, U); dTan += ad.dTan; dAlk += ad.dAlk; dBw += ad.dBw; dNo3 += ad.dNo3; respL += ad.resp; rBw += ad.resp;
       let extraO2 = ad.extraO2, extraCt = ad.extraCt;   // วัสดุจากถังผสม (โมดูล additives)
@@ -238,9 +204,9 @@
   // เทสต์ server/bioModulesTest.js เช็คว่าทุกช่องของ newWater() มีเจ้าของ 1 โมดูลพอดี — เพิ่มช่อง state ใหม่ต้องลงทะเบียนที่นี่ด้วย
   const MODULES = [
     { id: 'core', name: 'ถังกลางของน้ำ (ออกซิเจน แอมโมเนีย ไนไตรท์ ไนเตรต ฟอสเฟต ซากอินทรีย์) + ตัวแปรระบบ', pools: ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'rs', 'lastPH', 'tAcc'], where: 'bio.js step()', settings: [] },
-    { id: 'phyto', name: 'แพลงก์ตอนพืช 4 กลุ่ม (ไดอะตอม เขียว ไซยาโน ไดโนฯ)', pools: ['phy'], where: 'bio.js PHY + step()', settings: [] },
-    { id: 'zoo', name: 'แพลงก์ตอนสัตว์ (โคพีพอด โรติเฟอร์)', pools: ['zoo'], where: 'bio.js ZOO + step()', settings: [] },
-    { id: 'floc', name: 'แบคทีเรียฟล็อกในน้ำ', pools: ['bw'], where: 'bio.js step()', settings: [] },
+    { id: 'phyto', name: 'แพลงก์ตอนพืช 4 กลุ่ม (ไดอะตอม เขียว ไซยาโน ไดโนฯ)', pools: ['phy'], where: 'bio-mods/phyto.js', settings: [] },
+    { id: 'zoo', name: 'แพลงก์ตอนสัตว์ (โคพีพอด โรติเฟอร์)', pools: ['zoo'], where: 'bio-mods/zoo.js', settings: [] },
+    { id: 'floc', name: 'แบคทีเรียฟล็อกในน้ำ', pools: ['bw'], where: 'bio-mods/floc.js', settings: [] },
     { id: 'nitrify', name: 'ไนตริไฟเออร์ (AOB, NOB)', pools: ['aob', 'nob'], where: 'bio-mods/nitrify.js', settings: [] },
     { id: 'vibrio', name: 'วิบริโอ/เชื้อก่อโรคและเชื้อแย่งที่', pools: ['vib', 'ems'], where: 'bio-mods/vibrio.js', settings: [] },
     { id: 'benthos', name: 'สัตว์หน้าดิน (หนอนทะเล หอย หนอนแดง) และตัวอ่อน', pools: ['ben', 'larv'], where: 'bio-mods/benthos.js', settings: [] },
