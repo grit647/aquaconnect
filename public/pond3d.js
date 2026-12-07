@@ -40,7 +40,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0, hitchFlowMs = 0, adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())   // hitch* = ตัวจับภาพสะดุด (ดู frame())
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, frameT = 0, adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -1328,18 +1328,17 @@
 
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame);
-    const _gap = hitchT ? t - hitchT : 0; hitchT = t;
+    const _gap = frameT ? t - frameT : 0; frameT = t;
     // ปรับความละเอียดภาพอัตโนมัติ (2026-12-07): ภาพค้างที่เจอส่วนใหญ่เป็นการรอการ์ดจอวาด (วาดฝั่งโค้ดเร็ว แต่เฟรมห่าง 130–400 ms) → ถ้าเฉลี่ยเฟรมห่างเกิน ~45 ms ต่อเนื่อง ลดความละเอียดลงทีละ 20% (ต่ำสุด 0.5×) ภาพหยาบลงนิดแต่ลื่นขึ้น และจำค่าไว้ใช้ครั้งหน้า
     if (_gap > 0 && _gap < 2000 && document.visibilityState === 'visible') adaptEma = adaptEma ? adaptEma * 0.92 + Math.min(_gap, 400) * 0.08 : _gap;
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = adaptEma > 45 ? adaptBad + 1 : 0;   // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
-      if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } if (window.__p3Quality) window.__p3Quality(np); } } const _p0 = performance.now(); hitchBuildMs = 0;   // ตัวจับภาพสะดุด: วัดช่องว่างระหว่างเฟรม + เวลาที่ใช้สร้างฉาก/เตรียม/วาด
+      if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom();
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0;
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
-      const _b0 = performance.now(); if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
+      if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
       else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== S.eqSigStr) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
-      hitchBuildMs = performance.now() - _b0;
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
@@ -1396,7 +1395,7 @@
       g2.fillStyle = '#e8eefc'; g2.font = 'bold 20px sans-serif'; g2.textAlign = 'center'; g2.fillText('อาหาร ' + lv.toFixed(lv < 10 ? 1 : 0) + ' กก.', W / 2, 24); b.tx.needsUpdate = true;
     });
     { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
-    const _f0 = performance.now(); fsFrame(dtRun); hitchFlowMs = performance.now() - _f0;
+    fsFrame(dtRun);
     if (window.__p3FlowMode === 'floor') floorOnlyApply();
     { const dtp = dtRun;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < (sp.yf != null ? sp.yf : sp.y - 0.05)) sp.reset(i, Math.random() * 0.5); } if (sp.e && sp.e.disch) sp.mat.color.setRGB(sp.e.disch.r / 255, sp.e.disch.g / 255, sp.e.disch.b / 255); sp.pts.geometry.attributes.position.needsUpdate = true; });
@@ -1448,8 +1447,7 @@
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
     }
-    const _p1 = performance.now(); R.renderer.render(S.scene, c); const _p2 = performance.now();
-    if (_gap > 120 && hitchN < 40 && window.__p3Hitch) { hitchN++; window.__p3Hitch({ gap: Math.round(_gap), build: Math.round(hitchBuildMs), prep: Math.round(_p1 - _p0 - hitchBuildMs), flow: Math.round(hitchFlowMs), draw: Math.round(_p2 - _p1) }); }   // เฟรมค้าง >120 มิลลิวินาที → รายงานว่าเวลาหายไปกับส่วนไหน
+    R.renderer.render(S.scene, c);
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
 
@@ -1457,7 +1455,7 @@
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
     $('pond3d').hidden = false; open = true; setBack(true); { const fb = document.getElementById('p3Flow'); if (fb) fb.classList.add('vis'); }
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
-    resize(); setMode(btnKey); cancelAnimationFrame(raf); hitchT = 0; raf = requestAnimationFrame(frame);
+    resize(); setMode(btnKey); cancelAnimationFrame(raf); frameT = 0; raf = requestAnimationFrame(frame);
   }
   function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });

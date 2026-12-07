@@ -54,9 +54,6 @@
     const t = $('toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2600);
   }
-  // ตัวจับภาพสะดุดของมุมมอง 3 มิติ (2026-12-07): ลงบันทึก 📜 ว่าเฟรมค้างกี่ ms แบ่งเป็น สร้างฉากใหม่ / เตรียมภาพ / วาด — ไว้หาสาเหตุภาพกระตุก
-  window.__p3Quality = (pr) => { try { log('🎞️ เครื่องวาดภาพ 3 มิติไม่ทัน — ลดความละเอียดภาพอัตโนมัติเหลือ ' + pr.toFixed(2) + '× เพื่อให้ลื่นขึ้น (จำค่าไว้ครั้งหน้า)'); } catch (e) { /* ข้าม */ } };
-  window.__p3Hitch = (o) => { try { log('⚠️ ภาพค้าง ' + o.gap + ' ms (สร้างฉากใหม่ ' + o.build + ' • เตรียม ' + o.prep + ' (เส้นกระแสน้ำ ' + (o.flow || 0) + ') • วาด ' + o.draw + ' — ที่เหลือคือเวลารอ/งานอื่นของเบราว์เซอร์)'); } catch (e) { /* ข้าม */ } };
   function log(msg) {
     const b = $('logBody');
     if (b.firstChild && b.firstChild.classList && b.firstChild.classList.contains('muted')) b.textContent = '';
@@ -1709,12 +1706,8 @@
   let lastT = performance.now();
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
-    if (!state.started) return; if (!state.speed) { const _q = [], _n = (n, f) => { const t0 = performance.now(); f(); _q.push([n, performance.now() - t0]); }; _n('shrimp', () => shrimpTick(0)); _n('risk', () => riskTick()); _n('feedMenu', () => feedMenuSubUpd()); { const tot = _q.reduce((u, x) => u + x[1], 0); if (tot > 40 && (window.__tickHitchN = (window.__tickHitchN || 0) + 1) <= 30) log('⚠️ รอบคำนวณ (เวลาหยุด) ใช้ ' + Math.round(tot) + ' ms: ' + _q.filter((x) => x[1] >= 8).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + Math.round(x[1])).join(' • ')); } return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
-    const dt = dtReal * state.speed; state.simSec += dt;
-    // จับเวลารายส่วนของรอบคำนวณ 250 ms (2026-12-07): ถ้ารวมเกิน 60 ms รายงานลงบันทึก 📜 ว่าส่วนไหนกินเวลา — ไว้หาสาเหตุภาพกระตุก
-    const _T = [], _m = (n, f) => { const t0 = performance.now(); f(); _T.push([n, performance.now() - t0]); };
-    _m('alarm', () => alarmCheck()); _m('pump', () => pumpTick(dt)); _m('equip', () => equipTick(dt)); _m('autoFeed', () => autoFeedTick()); _m('boat', () => boatTick(dt)); _m('tank', () => tankTick(dt)); _m('ptank', () => ptankTick(dt)); _m('chem', () => chemTick(dt)); _m('bio', () => bioTick(dt)); _m('shrimp', () => shrimpTick(dt)); _m('journal', () => jrTick()); _m('risk', () => riskTick()); _m('refresh', () => refreshSim()); _m('flow3d', () => { if (window.__p3Tick) window.__p3Tick(dt); });
-    { const tot = _T.reduce((q, x) => q + x[1], 0); if (tot > 60 && (window.__tickHitchN = (window.__tickHitchN || 0) + 1) <= 30) log('⚠️ รอบคำนวณใช้ ' + Math.round(tot) + ' ms: ' + _T.filter((x) => x[1] >= 8).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + Math.round(x[1])).join(' • ')); }
+    if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
+    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====
