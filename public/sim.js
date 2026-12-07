@@ -903,9 +903,12 @@
     return 'กำลังละลาย ' + Math.round(D / (S + D) * 100) + '%';
   }
   const tankView = () => { const c = state.cfg; if (!c || !c.tank) return null; const sl = tankSol(); return { solid: Object.keys(c.tank.solids).reduce((a, k2) => a + (c.tank.solids[k2] || 0), 0), diss: Object.keys(c.tank.dis).reduce((a, k2) => a + (c.tank.dis[k2] || 0), 0), vol: c.tank.vol, ph: sl ? sl.ph : null, alk: sl ? sl.alk : null, ca: sl ? sl.ca : null, mg: sl ? sl.mg : null, sal: sl ? sl.sal : null, pump: !!c.tank.pump, valve: !!c.tank.valve, status: tankStatus(c), kwh: c.tank.kwh || 0, baht: (c.tank.kwh || 0) * PRICE.kwh }; };
+  // หมวดในคลัง (จัดหน้าตาเท่านั้น ไม่กระทบสูตร): ปูน • ด่างอ่อน/บัฟเฟอร์ (เบกกิ้งโซดา ไม่ใช่ปูน) • เกลือแร่/แร่ธาตุ • ปุ๋ย/อินทรีย์/กรด
+  const CHEM_CAT = { cao: 0, caoh2: 0, cement: 0, caco3: 0, dolo: 0, nahco3: 1, na2co3: 1, gyp: 2, cacl2: 2, epsom: 2, kcl: 2, nacl: 2 }, CHEM_CAT_NAME = ['ปูน', 'ด่างอ่อน / บัฟเฟอร์ (ไม่ใช่ปูน)', 'เกลือแร่ / แร่ธาตุ', 'ปุ๋ย / อินทรีย์ / กรด'];
   function renderChemBox() {
-    const box = $('chemList'); box.textContent = '';
-    CHEM.forEach((m) => {
+    const box = $('chemList'); box.textContent = ''; let lastCat = -1;
+    CHEM.slice().sort((x, y) => (CHEM_CAT[x.id] == null ? 3 : CHEM_CAT[x.id]) - (CHEM_CAT[y.id] == null ? 3 : CHEM_CAT[y.id])).forEach((m) => {
+      const cg = CHEM_CAT[m.id] == null ? 3 : CHEM_CAT[m.id]; if (cg !== lastCat) { lastCat = cg; const h = document.createElement('div'); h.className = 'tk-t'; h.style.margin = '10px 0 4px'; h.textContent = CHEM_CAT_NAME[cg]; box.appendChild(h); }
       const r = document.createElement('div'); r.className = 'chem-item';
       const mn = document.createElement('div'); mn.className = 'ci-main'; const b = document.createElement('b'); b.textContent = m.name + ' (' + m.f + ')'; const sm = document.createElement('small'); sm.textContent = 'ละลายได้ ~' + m.sol + ' ก./ล.' + (m.ph ? ' • pH ของสาร: ' + m.ph : '') + ' • ' + m.tip; mn.append(b, sm);
       const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = '➕ ใส่ถัง'; bt.addEventListener('click', () => { $('chemBox').hidden = true; openTank(m.id); });
