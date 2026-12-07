@@ -40,7 +40,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0;
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0;   // hitch* = ตัวจับภาพสะดุด (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -1327,12 +1327,14 @@
 
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame);
+    const _gap = hitchT ? t - hitchT : 0; hitchT = t; const _p0 = performance.now(); hitchBuildMs = 0;   // ตัวจับภาพสะดุด: วัดช่องว่างระหว่างเฟรม + เวลาที่ใช้สร้างฉาก/เตรียม/วาด
     const c = R.camera, time = t / 1000; syncZoom();
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0;
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
-      if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
+      const _b0 = performance.now(); if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
       else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== S.eqSigStr) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
+      hitchBuildMs = performance.now() - _b0;
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
@@ -1441,7 +1443,8 @@
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
     }
-    R.renderer.render(S.scene, c);
+    const _p1 = performance.now(); R.renderer.render(S.scene, c); const _p2 = performance.now();
+    if (_gap > 120 && hitchN < 40 && window.__p3Hitch) { hitchN++; window.__p3Hitch({ gap: Math.round(_gap), build: Math.round(hitchBuildMs), prep: Math.round(_p1 - _p0 - hitchBuildMs), draw: Math.round(_p2 - _p1) }); }   // เฟรมค้าง >120 มิลลิวินาที → รายงานว่าเวลาหายไปกับส่วนไหน
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
 
@@ -1449,7 +1452,7 @@
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
     $('pond3d').hidden = false; open = true; setBack(true); { const fb = document.getElementById('p3Flow'); if (fb) fb.classList.add('vis'); }
     try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
-    resize(); setMode(btnKey); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    resize(); setMode(btnKey); cancelAnimationFrame(raf); hitchT = 0; raf = requestAnimationFrame(frame);
   }
   function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });

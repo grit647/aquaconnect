@@ -54,6 +54,8 @@
     const t = $('toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2600);
   }
+  // ตัวจับภาพสะดุดของมุมมอง 3 มิติ (2026-12-07): ลงบันทึก 📜 ว่าเฟรมค้างกี่ ms แบ่งเป็น สร้างฉากใหม่ / เตรียมภาพ / วาด — ไว้หาสาเหตุภาพกระตุก
+  window.__p3Hitch = (o) => { try { log('⚠️ ภาพค้าง ' + o.gap + ' ms (สร้างฉากใหม่ ' + o.build + ' • เตรียม ' + o.prep + ' • วาด ' + o.draw + ' — ที่เหลือคือเวลารอ/งานอื่นของเบราว์เซอร์)'); } catch (e) { /* ข้าม */ } };
   function log(msg) {
     const b = $('logBody');
     if (b.firstChild && b.firstChild.classList && b.firstChild.classList.contains('muted')) b.textContent = '';
