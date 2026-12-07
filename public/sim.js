@@ -321,6 +321,7 @@
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • มอเตอร์ 3 แรงม้า • ท่อ 3 นิ้ว • ทุ่นลอยน้ำ • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
+  const SLUDGE_R = 0.5;   // รัศมีดูดของปั๊มดูดเลน (ม.) — เจ้าของสั่ง 50 ซม.
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
     const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '01' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
@@ -1279,6 +1280,7 @@
   qsa('[data-eqt]', $('eqCard')).forEach((b) => b.addEventListener('click', () => eqTab(b.dataset.eqt)));
   let eqPrev = null;
   function showEqCard(id) {
+    if (typeof id === 'string' && id.indexOf('__slp:') === 0) id = id.slice(6);   // แตะวงจุดดูดเลน → เปิดการ์ดของปั๊มดูดเลนตัวนั้น
     const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
     if (id === '__pumpC') { openPump('reservoir'); return; }   // โรงสูบน้ำริมคลอง → สูบคลองเข้าบ่อพัก
@@ -1292,8 +1294,8 @@
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
-    $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
-    if (k.sludge) { const dn = window.__p3SludgeAt ? window.__p3SludgeAt(0, 0) : 1; $('eqNote').textContent = k.note + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '% • ดูดเฉพาะหลุมกลางบ่อ (จุดที่เลนรวมตัว) ตอนนี้หลุมกลางเลนหนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ย' + (dn < 0.3 ? ' — เลนในหลุมหมดแล้ว (ดูดได้แต่น้ำใส)' : ''); }
+    $('eqSuck').hidden = !k.sludge; $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
+    if (k.sludge) { const sx = e.sx != null ? e.sx : e.x, sz = e.sz != null ? e.sz : e.z, dn = window.__p3SludgeAt ? window.__p3SludgeAt(sx, sz) : 1; $('eqNote').textContent = k.note + ' • ดูดเฉพาะรอบ "จุดดูด" รัศมี 50 ซม. (วงที่วางในบ่อ — ย้ายได้ที่แท็บ "ย้าย") ไม่ได้ดูดทั้งบ่อ • เลนที่จุดดูดตอนนี้หนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ยทั้งบ่อ' + (dn < 0.3 ? ' — เลนตรงจุดดูดหมดแล้ว (ดูดได้แต่น้ำใส) ย้ายจุดไปที่ใหม่ หรือรอให้กระแสน้ำพาเลน/ปูนพื้นบ่อมารวมใหม่' : '') + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '%'; }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
@@ -1308,7 +1310,7 @@
     $('eqCard').hidden = false;
   }
   window.__onEquipTap = showEqCard;
-  window.__onEquipMove = (id, x, z) => { if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
+  window.__onEquipMove = (id, x, z) => { if (typeof id === 'string' && id.indexOf('__slp:') === 0) { const q = state.cfg && state.cfg.equip && state.cfg.equip.find((u) => u.id === id.slice(6)); if (q) { q.sx = x; q.sz = z; } return; } if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
   $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
@@ -1367,6 +1369,7 @@
     dl.addEventListener('pointerup', () => { down = false; }); dl.addEventListener('pointercancel', () => { down = false; });
   })();
   $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
+  $('eqSuck').addEventListener('click', () => { if (!eqSel) return; const id = '__slp:' + eqSel; closeSidePanels(); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; $('eqDial').hidden = true; $('eqBannerTxt').textContent = '📍 ลากวงจุดดูดเลน (รัศมี 50 ซม.) ไปวางตรงที่อยากดูด'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id); });
   $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; eqMove = null; selPush(); if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
   $('eqRemove').addEventListener('click', () => {
     const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
@@ -1430,8 +1433,8 @@
       if (!d0.inf) d0.set(d0.get() + vol / d0.area);
       if (!d0.inf) { const pp = e.dst === 'culture' && window.__p3PumpPorts ? window.__p3PumpPorts(e) : null; bioFlow(srcKey, e.dst, vol, pp && pp.pd ? pp.pd : null); }   // เติมเข้าบ่อเลี้ยง = ไหลเข้าที่ปลายท่อ
       const sec = vol / qs; if (k.lph) state.cost.fuelL += k.lph * sec / 3600; else if (k.kw) state.cost.kwh += k.kw * sec / 3600;
-      if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนรอบตัวเครื่องลดลงเฉพาะที่ (กลางบ่อลดลงเรื่อยๆ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
-        const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(0, 0, vol) : null;
+      if (k.sludge) {   // ดูดทั้งน้ำและเลนจริง: เลนลดลงเฉพาะรอบจุดดูด รัศมี 50 ซม. (เลนรอบๆ ค่อยไหลมารวมใหม่ตามกระแสน้ำ) สีน้ำที่ออกตามความเข้มข้นเลน/สีตะกอนที่ดูดขึ้นมา
+        const sk = window.__p3SludgeSuck ? window.__p3SludgeSuck(e.sx != null ? e.sx : e.x, e.sz != null ? e.sz : e.z, vol, SLUDGE_R, vol / qs) : null;   // ดูดเฉพาะรอบจุดดูด (รัศมี 50 ซม.) ของเครื่องนี้
         if (sk) { const conc = vol > 0 ? sk.kg / vol : 0, al = 1 - Math.exp(-conc / 6), W0 = [70, 125, 130]; e.disch = { r: W0[0] + (sk.r - W0[0]) * al, g: W0[1] + (sk.g - W0[1]) * al, b: W0[2] + (sk.b - W0[2]) * al, conc: conc }; c.sludgeOutKg = (c.sludgeOutKg || 0) + sk.kg; const mm = window.__p3MudMean ? window.__p3MudMean() : null; if (mm != null) c.sludge = Math.max(0, Math.min(100, mm)); }
         else { const dens = Math.max(0.25, Math.min(3, window.__p3SludgeAt ? (window.__p3SludgeAt(e.x, e.z) || 0.25) : 1)); c.sludge = Math.max(0, c.sludge - 8 * dens * sec / 3600); }
         if (c.sludge <= 0.05 && !why) why = 'ตะกอนก้นบ่อหมดแล้ว';

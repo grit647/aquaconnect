@@ -306,18 +306,17 @@
     if (!F.mudInit) { const sl = (getCfg().sludge); if (sl != null) { for (let n = 0; n < F.N; n++) F.mud[n] = F.mask[n] ? F.w[n] * sl : 0; F.mudInit = true; } }   // เลนก้นบ่อ: เริ่มจากรูปแบบการสะสมตามกระแสน้ำ × ปริมาณเลนรวม (%)
   }
   window.__p3MudMean = () => { const F = FS; if (!F || !F.mudInit) return null; let s = 0, c = 0; for (let n = 0; n < F.N; n++) if (F.mask[n]) { s += F.mud[n]; c++; } return c ? s / c : 0; };
-  window.__p3SludgeSuck = (x, z, vol) => {   // ปั๊มดูดเลนที่ (x,z) ดูดน้ำ vol ม.³: ดึงเลนรอบตัวเครื่อง (ยิ่งใกล้ยิ่งมาก) ได้เข้มข้นไม่เกินกำลังปั๊ม ~60 กก./ม.³ → คืนมวลเลน (กก.) + สีเฉลี่ย
-    const F = FS; if (!F || !F.mudInit || !(vol > 0)) return null; const R = 5, cs = F.cs, cap = vol * 60, rc = Math.ceil(2 * R / cs), i0 = Math.round((x - F.x0) / cs), j0 = Math.round((z - F.z0) / cs), cells = []; let Wt = 0;
-    for (let j = j0 - rc; j <= j0 + rc; j++) for (let i = i0 - rc; i <= i0 + rc; i++) {
-      if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) continue; const n = j * F.nx + i; if (!F.mask[n]) continue; const d2 = (Math.pow(F.x0 + i * cs - x, 2) + Math.pow(F.z0 + j * cs - z, 2)) / (R * R); if (d2 > 4) continue;
-      const g = Math.exp(-d2), m = F.mud[n] * 0.5 * cs * cs; if (m <= 0.001) continue; cells.push([n, g, m]); Wt += g * m;   // 1 หน่วยเลน = 0.5 กก./ม.² (ค่าประมาณ)
-    }
+  // ปั๊มดูดเลนดูดเฉพาะรอบ "จุดดูด" (x,z) รัศมี R ม. (เจ้าของสั่ง 50 ซม.) — ไม่ดูดทั้งบ่อ: เลนในเซลล์ตรงจุดดูดถูกดึงด้วยอัตราจำกัด (หัวดูดเอื้อมถึงรัศมี ~1.5R เพราะเลนอ่อนไหลเข้า; เลนรอบๆ ค่อยไหลมาเติมหลุมในอัตรา ~1/20 นาที — ค่าประมาณของ Claude)
+  // เลนที่ถูกดูดแล้วสะสมกลับเองทีหลังตามกระแสน้ำ (fsAdvance: เลนไหลรวมเข้าที่กระแสอ่อน + ตกใหม่) • คืนมวลเลน (กก.) + สีเฉลี่ย
+  window.__p3SludgeSuck = (x, z, vol, R, sec) => {
+    const F = FS; if (!F || !F.mudInit || !(vol > 0)) return null; R = R > 0 ? R : 0.5; const cs = F.cs, i = Math.round((x - F.x0) / cs), j = Math.round((z - F.z0) / cs);
+    if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return null; const n = j * F.nx + i; if (!F.mask[n]) return { kg: 0, r: 74, g: 58, b: 42 };
+    const cellM = F.mud[n] * 0.5 * cs * cs, pc = Math.min(1, Math.PI * Math.pow(1.5 * R, 2) / (cs * cs)), rate = cellM * pc / 1200, cap = vol * 60;   // 1 หน่วยเลน = 0.5 กก./ม.² (ค่าประมาณ) • cap = เลนเข้มข้นสุด ~60 กก./ม.³ ของน้ำที่ปั๊มดูด
+    const r0 = Math.min(cap, rate * (sec > 0 ? sec : vol / 0.00694), cellM * 0.95); if (!(r0 > 1e-6) || !(cellM > 0)) return { kg: 0, r: 74, g: 58, b: 42 };
+    const f = r0 / cellM, f2 = Math.min(0.95, f * 3), pb = F.pB[n] * f2, pk = F.pK[n] * f2, pg = F.pG[n] * f2, pw = F.pW[n] * f2;
+    F.mud[n] *= (1 - f); F.pB[n] -= pb; F.pK[n] -= pk; F.pG[n] -= pg; F.pW[n] -= pw;
     let tot = 0, wr = 0, wg = 0, wb = 0, ws = 0; const add = (kg, r, g, b) => { if (kg <= 0) return; tot += kg; wr += kg * r; wg += kg * g; wb += kg * b; ws += kg; };
-    if (Wt > 0) cells.forEach((c) => {
-      const n = c[0], r = Math.min(cap * c[1] * c[2] / Wt, c[2] * 0.95), f = r / c[2], f2 = Math.min(0.95, f * 3), pb = F.pB[n] * f2, pk = F.pK[n] * f2, pg = F.pG[n] * f2, pw = F.pW[n] * f2;
-      F.mud[n] *= (1 - f); F.pB[n] -= pb; F.pK[n] -= pk; F.pG[n] -= pg; F.pW[n] -= pw;
-      add(r, 74, 58, 42); add(pb * 0.02, 139, 90, 43); add(pk * 0.02, 16, 16, 20); add(pg * 0.02, 150, 156, 162); add(pw * 0.02, 236, 239, 241);
-    });
+    add(r0, 74, 58, 42); add(pb * 0.02, 139, 90, 43); add(pk * 0.02, 16, 16, 20); add(pg * 0.02, 150, 156, 162); add(pw * 0.02, 236, 239, 241);
     return { kg: tot, r: ws > 0 ? wr / ws : 74, g: ws > 0 ? wg / ws : 58, b: ws > 0 ? wb / ws : 42 };
   };
   function fsOverlay(wg, yw, kind) {   // แผ่นสีบนผิวน้ำ: 'sludge' = แผนที่เลน, 'reach' = ระยะที่กระแสน้ำไปถึง (ฟ้า) + จุดที่ชนคัน (ส้ม)
@@ -664,6 +663,11 @@
     fsBottomStep(dtG); fsPlumeStep(dtG);
     if (!F.mudInit || F.simT - (F.tWt || 0) > 600) { F.tWt = F.simT; fsWeights(); }
     if (F.mudInit) { const am = 0.4 * dtG / 86400; for (let n = 0; n < F.N; n++) if (F.mask[n]) F.mud[n] = Math.min(300, F.mud[n] + am * F.w[n]); }   // เลนสะสมใหม่เรื่อยๆ ตามกระแสน้ำ/การตีน้ำ (ที่ไหนกระแสอ่อน/รวมตัว สะสมมากกว่า)
+    // เลนไหลรวมตามกระแสน้ำ (อนุรักษ์มวล): ย้ายเลนจากเซลล์ที่เกินรูปแบบสมดุล (w × เลนเฉลี่ย) ไปเซลล์ที่ขาด — หลุมที่ปั๊มดูดเลนเว้นไว้จึงถูกเติมคืนเอง ช้า/เร็วตามกระแสก้นบ่อ (กระแสแรงพาเลนมารวมเร็วกว่า)
+    // อัตราพื้นฐาน 1/20 วัน × (0.3 + กระแส/0.005 ม./วิ สูงสุด 3 เท่า) เป็นค่าประมาณของ Claude ยังไม่มีข้อมูลจริง
+    if (F.mudInit) { let sM = 0, cn = 0; for (let n = 0; n < F.N; n++) if (F.mask[n]) { sM += F.mud[n]; cn++; } const Mm = cn ? sM / cn : 0;
+      if (Mm > 0.05) { const dlt = F.mudD || (F.mudD = new Float32Array(F.N)); let tt = 0; for (let n = 0; n < F.N; n++) { if (!F.mask[n]) { dlt[n] = 0; continue; } const kr = (1 / (20 * 86400)) * (0.3 + Math.min(3, F.avg[n] / 0.005)), d = (1 - Math.exp(-kr * dtG)) * (F.w[n] * Mm - F.mud[n]); dlt[n] = d; tt += d; }
+        const sh = tt / cn; for (let n = 0; n < F.N; n++) if (F.mask[n]) F.mud[n] = Math.max(0, Math.min(300, F.mud[n] + dlt[n] - sh)); } }
     const kd = fsKd(), ka = 1 - Math.exp(-dtG / 1800);   // ค่าเฉลี่ยกระแสก้นบ่อย้อนหลัง ~30 นาทีเกม
     for (let n = 0; n < F.N; n++) if (F.mask[n]) { const sp = Math.hypot(-kd * F.u[n] + F.bfx[n], -kd * F.v[n] + F.bfz[n]); F.avg[n] += (sp - F.avg[n]) * ka; }
   }
@@ -1125,6 +1129,14 @@
         const cv = document.createElement('canvas'); cv.width = 190; cv.height = 50; const tx = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(4.4, 1.16, 1); sp.position.set(r.x, yw + 2.6, r.z); sp.renderOrder = 42; sp.visible = false; wg.add(sp); S.relLbls.push({ kind: id, r, sp, cv, tx, last: '' });
       };
       mkMark(cfg.rel.chem, 0x3ab8ff, false, '__relC', 0, 'rel:C', new THREE.Vector3(0.3, 0.8, 1.0)); mkMark(cfg.rel.mic, 0xff8a1f, true, '__relM', 7, 'rel:M', new THREE.Vector3(1.0, 0.6, 0.2));
+      // จุดดูดเลนของปั๊มดูดเลนแต่ละตัว: วงสีน้ำตาลทองรัศมี 0.5 ม. + เส้นสายดูดจากตัวปั๊ม (ลาก/ย้ายได้จากแท็บ "ย้าย" ของปั๊ม)
+      (cfg.equip || []).filter((q) => q.type === 'sludgepump').forEach((q) => {
+        const sx = q.sx != null ? q.sx : q.x, sz = q.sz != null ? q.sz : q.z, col = 0xd9a441, g = new THREE.Group(), mt = (o) => new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: o });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 36), mt(0.95)); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 23; g.add(ring);
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), mt(0.95)); dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; dot.renderOrder = 23; g.add(dot); g.position.set(sx, yw + 0.4, sz); wg.add(g);
+        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(q.x, yw + 0.4, q.z), new THREE.Vector3(sx, yw + 0.4, sz)]), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.8 })); ln.renderOrder = 22; wg.add(ln);
+        const pk = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(sx, yw + 0.4, sz); pk.userData.eqId = '__slp:' + q.id; wg.add(pk); S.picks.push(pk);
+      });
     }
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
