@@ -1952,8 +1952,10 @@
   // ===== โปรไฟล์ → เลือกความละเอียดภาพ 3 มิติ: Auto / Full / Smooth (เจ้าของสั่ง 2026-12-07 แทนปุ่มกลมที่แน่นหน้าจอ) =====
   (function () {
     const box = $('gfxBox'), cr = $('credit'); if (!box || !cr) return;
-    const NAMES = { auto: 'Auto', sharp: 'Full', smooth: 'Smooth' }, cur = () => (window.__p3Quality && window.__p3Quality.get()) || (function () { try { const m = localStorage.getItem('p3q'); return m === 'sharp' || m === 'smooth' ? m : 'auto'; } catch (e) { return 'auto'; } })();
-    const paint = () => { const m = cur(); qsa('[data-gfx]', box).forEach((b) => b.classList.toggle('on', b.dataset.gfx === m)); $('gfxNow').textContent = 'ตอนนี้: ' + NAMES[m]; };
+    const NAMES = { auto: 'Auto', sharp: 'Full', smooth: 'Smooth' }, cur = () => (window.__p3Quality && window.__p3Quality.get()) || (function () { try { const m = localStorage.getItem('p3q'); return m === 'auto' || m === 'sharp' || m === 'smooth' ? m : 'sharp'; } catch (e) { return 'sharp'; } })();
+    const tag = $('gfxTag'), tagUp = () => { const m = cur(); if (tag) { tag.textContent = 'Graphics: ' + NAMES[m]; tag.classList.toggle('hot', m !== 'sharp'); } };   // ป้ายเหนือโปรไฟล์บอกโหมดที่เลือกอยู่ (Auto เป็นสีเทา, Full/Smooth ไฮไลต์)
+    const paint = () => { const m = cur(); qsa('[data-gfx]', box).forEach((b) => b.classList.toggle('on', b.dataset.gfx === m)); $('gfxNow').textContent = 'ตอนนี้: ' + NAMES[m]; tagUp(); };
+    tagUp();
     cr.addEventListener('click', () => { paint(); box.hidden = false; });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
     box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; });

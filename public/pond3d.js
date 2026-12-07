@@ -41,7 +41,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, frameT = 0, qMode = 'auto', adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, frameT = 0, qMode = 'sharp', adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -909,7 +909,7 @@
   function buildStatic(cfg) {
     if (!R) {
       const renderer = new THREE.WebGLRenderer({ canvas: $('pond3dCanvas'), antialias: true });
-      try { const m = localStorage.getItem('p3q'); if (m === 'sharp' || m === 'smooth') qMode = m; } catch (e) { /* ข้าม */ }   // โหมดภาพที่ผู้เล่นเลือกไว้ (อัตโนมัติ/คมสุด/ลื่นสุด)
+      try { const m = localStorage.getItem('p3q'); if (m === 'auto' || m === 'sharp' || m === 'smooth') qMode = m; } catch (e) { /* ข้าม */ }   // โหมดภาพที่ผู้เล่นเลือกไว้ (อัตโนมัติ/คมสุด/ลื่นสุด)
       let pr0 = Math.min(window.devicePixelRatio || 1, 2); if (qMode === 'smooth') pr0 = SMOOTH_PR; else if (qMode === 'auto') { try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < pr0 && Date.now() - sv.t < 3 * 86400e3) pr0 = sv.v; /* ใช้ค่าที่เคยลดไว้ไม่เกิน 3 วัน */ } catch (e) { /* ข้าม */ } }   // ถ้าเครื่องนี้เคยวาดไม่ทัน จะเริ่มที่ความละเอียดที่ลดไว้แล้ว
       renderer.setPixelRatio(pr0); renderer.localClippingEnabled = true;
       R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 1800) };

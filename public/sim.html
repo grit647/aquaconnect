@@ -72,7 +72,7 @@
           <g id="flow_res" class="flow-run"><path class="flow-anim" d="M156 120H226"/><text x="191" y="141" text-anchor="middle" class="fi" id="flow_res_a"></text><text x="191" y="153" text-anchor="middle" class="fi" id="flow_res_b"></text></g><g id="flow_cul" class="flow-run"><path class="flow-anim" d="M372 120H442"/><text x="407" y="141" text-anchor="middle" class="fi" id="flow_cul_a"></text><text x="407" y="153" text-anchor="middle" class="fi" id="flow_cul_b"></text></g><g class="gear-btn" data-pump="reservoir" id="gear_reservoir" transform="translate(191 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g><g class="gear-btn" data-pump="culture" id="gear_culture" transform="translate(407 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g>
         </svg>
         <div class="stage-badge" id="stageBadge" hidden><b id="stageMain"></b><small id="stageSub"></small><div class="stage-bar"><i id="stageFill"></i><u id="stageTick"></u><span id="stageBarTxt"></span></div></div>
-        <div class="credit" id="credit"><span class="av-sm" id="creditAv">👤</span><span id="creditTxt">ทดลองใช้งาน</span></div>
+        <div class="credit" id="credit"><span class="av-sm" id="creditAv">👤</span><span id="creditTxt">ทดลองใช้งาน</span><span class="gfx-tag" id="gfxTag" title="ความละเอียดภาพ 3 มิติที่เลือกไว้ — แตะเพื่อเปลี่ยน">Graphics: Full</span></div>
         <div class="bio-wrap">
           <div class="bio-menu" id="bioMenu" hidden>
             <button type="button" data-bio="shrimp">🦐 กุ้ง</button>
@@ -562,8 +562,8 @@
   <div class="card pick-card gfx-card">
     <div class="cat-head"><div class="card-t">👤 โปรไฟล์ · Graphics</div><button class="btn small" id="gfxClose" type="button">✕ ปิด</button></div>
     <div class="muted tiny">ความละเอียดภาพ 3 มิติ (เลือกให้เหมาะกับเครื่อง) — จำค่าไว้ในเครื่องนี้</div>
-    <button class="btn" type="button" data-gfx="auto"><b>Auto</b> <small class="muted">ปรับเองตามความแรงของเครื่อง (ค่าเริ่มต้น)</small></button>
-    <button class="btn" type="button" data-gfx="sharp"><b>Full</b> <small class="muted">ความละเอียดเต็มของจอ คมสมจริงที่สุด ไม่ลดเอง (เครื่องอ่อนอาจกระตุก)</small></button>
+    <button class="btn" type="button" data-gfx="auto"><b>Auto</b> <small class="muted">ปรับเองตามความแรงของเครื่อง (ลดความละเอียดให้เองถ้าภาพช้า)</small></button>
+    <button class="btn" type="button" data-gfx="sharp"><b>Full</b> <small class="muted">ความละเอียดเต็มของจอ คมสมจริงที่สุด ไม่ลดเอง (ค่าเริ่มต้น — เครื่องอ่อนอาจกระตุก)</small></button>
     <button class="btn" type="button" data-gfx="smooth"><b>Smooth</b> <small class="muted">ลดความละเอียดเหลือ 0.6 เท่า ลื่นที่สุด ภาพหยาบลงเล็กน้อย</small></button>
     <div class="muted tiny" id="gfxNow"></div>
   </div>
