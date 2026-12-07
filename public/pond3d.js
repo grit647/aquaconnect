@@ -649,7 +649,7 @@
     const F = FS; if (!F) return null; const i = Math.round((x - F.x0) / F.cs), j = Math.round((z - F.z0) / F.cs); if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return null; const n = j * F.nx + i, Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000;
     return { ca: F.pCa[n] / Vc, mg: F.pMg[n] / Vc, alk: F.pAlk[n] / Vc, ct: F.pCt[n] / Vc, sal: F.pSal[n] / Vc, mic: F.pMic[n] / (Vc * 1000) };
   };
-  const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2);
+  const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2) + '|' + (cfg.equip || []).map((e) => e.type === 'aerator' ? (e.rpm || 60) : '').join(',');   // รอบเครื่องตีน้ำอยู่ที่นี่ ไม่อยู่ใน eqSig — เปลี่ยนรอบแล้วคำนวณกระแสน้ำใหม่เฉยๆ ไม่ต้องสร้างฉากน้ำใหม่ (กันภาพสะดุด)
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
     const cfg = getCfg(); if (cfg.water < 0.05) return;
