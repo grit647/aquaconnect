@@ -347,6 +347,8 @@
     { id: 'nahco3', name: 'โซเดียมไบคาร์บอเนต (เบกกิ้งโซดา)', f: 'NaHCO₃', M: 84.01, sol: 90, tau: 10, dm: 84.01, ca: 0, mg: 0, alk: 1, ct: 1, ph: '~8.3 — บัฟเฟอร์อ่อน ไม่ดัน pH สูง', tip: 'เพิ่มความเป็นด่างเร็ว pH ขึ้นเบาๆ ปลอดภัย' },
     { id: 'na2co3', name: 'โซดาแอช Na₂CO₃', f: 'Na₂CO₃', M: 105.99, sol: 220, tau: 10, dm: 105.99, ca: 0, mg: 0, alk: 2, ct: 1, ph: '~11.3 (สารละลาย 1%) — ดัน pH แรง', tip: 'เพิ่มความเป็นด่างและ pH แรงกว่าเบกกิ้งโซดา' },
     { id: 'epsom', name: 'เกลือเอปซัม MgSO₄·7H₂O', f: 'MgSO₄·7H₂O', M: 246.47, sol: 700, tau: 10, dm: 246.47, ca: 0, mg: 1, alk: 0, ct: 0, ph: '~6–7 เกือบเป็นกลาง — ไม่ส่งผลต่อ pH', tip: 'เพิ่มแมกนีเซียม ใช้ปรับสมดุล Ca:Mg' },
+    // แมกนีเซียมคลอไรด์ (เพิ่ม 2026-12-07 เจ้าของสั่ง): เกล็ด/เม็ดที่ขายทั่วไปคือ MgCl₂·6H₂O (M 203.30, Sigma/Merck) • sol 470 ก./ล. = ค่า Merck 468.7 ก./ล. (แหล่งต่างๆ ไม่ตรงกัน เลือกค่าต่ำกว่าไว้ก่อน) • dm = 95.21 (MgCl₂ ไม่รวมน้ำผลึก เหมือน CaCl₂) • tau 10 = ค่าประมาณ (ละลายเร็วระดับเดียวกับเกลืออื่น) • pH 4.5–7.0 ที่ 50 ก./ล. (Merck)
+    { id: 'mgcl2', name: 'แมกนีเซียมคลอไรด์ MgCl₂·6H₂O', f: 'MgCl₂·6H₂O', M: 203.30, sol: 470, tau: 10, dm: 95.21, ca: 0, mg: 1, alk: 0, ct: 0, ph: '~4.5–7 (สารละลาย 50 ก./ล.) เกือบเป็นกลาง — ไม่ดัน pH', tip: 'เพิ่มแมกนีเซียมโดยไม่เพิ่มซัลเฟต (อีกทางเลือกแทนเกลือเอปซัม) ใช้ปรับสมดุล Ca:Mg ละลายเร็ว • มีคลอไรด์ ทำให้เค็มขึ้นเล็กน้อย • ดูดความชื้นง่าย เก็บให้แห้ง' },
     { id: 'kcl', name: 'โพแทสเซียมคลอไรด์ KCl', f: 'KCl', M: 74.55, sol: 340, tau: 10, dm: 74.55, ca: 0, mg: 0, alk: 0, ct: 0, ph: '~7 เป็นกลาง — ไม่ส่งผลต่อ pH', tip: 'เพิ่มโพแทสเซียม (ปรับแร่ธาตุน้ำจืด/น้ำความเค็มต่ำ)' },
     { id: 'nacl', name: 'เกลือแกง NaCl', f: 'NaCl', M: 58.44, sol: 360, tau: 10, dm: 58.44, ca: 0, mg: 0, alk: 0, ct: 0, ph: '~7 เป็นกลาง — ไม่ส่งผลต่อ pH', tip: 'เพิ่มความเค็ม' },
     // ----- ปุ๋ย/อินทรีย์/กรด (ปฏิกิริยาหลังลงบ่ออยู่ใน bio.js): bio = กรัมของสารต่อกรัมวัสดุ (urea/tan/no3 = N, po4 = P, det/sug = C, cit = โมล) -----
@@ -912,7 +914,7 @@
   }
   const tankView = () => { const c = state.cfg; if (!c || !c.tank) return null; const sl = tankSol(); return { solid: Object.keys(c.tank.solids).reduce((a, k2) => a + (c.tank.solids[k2] || 0), 0), diss: Object.keys(c.tank.dis).reduce((a, k2) => a + (c.tank.dis[k2] || 0), 0), vol: c.tank.vol, ph: sl ? sl.ph : null, alk: sl ? sl.alk : null, ca: sl ? sl.ca : null, mg: sl ? sl.mg : null, sal: sl ? sl.sal : null, pump: !!c.tank.pump, valve: !!c.tank.valve, status: tankStatus(c), kwh: c.tank.kwh || 0, baht: (c.tank.kwh || 0) * PRICE.kwh }; };
   // หมวดในคลัง (จัดหน้าตาเท่านั้น ไม่กระทบสูตร): ปูน • ด่างอ่อน/บัฟเฟอร์ (เบกกิ้งโซดา ไม่ใช่ปูน) • เกลือแร่/แร่ธาตุ • ปุ๋ย/อินทรีย์/กรด
-  const CHEM_CAT = { cao: 0, caoh2: 0, cement: 0, caco3: 0, dolo: 0, nahco3: 1, na2co3: 1, gyp: 2, cacl2: 2, epsom: 2, kcl: 2, nacl: 2 }, CHEM_CAT_NAME = ['ปูน', 'ด่างอ่อน / บัฟเฟอร์ (ไม่ใช่ปูน)', 'เกลือแร่ / แร่ธาตุ', 'ปุ๋ย / อินทรีย์ / กรด'];
+  const CHEM_CAT = { cao: 0, caoh2: 0, cement: 0, caco3: 0, dolo: 0, nahco3: 1, na2co3: 1, gyp: 2, cacl2: 2, epsom: 2, mgcl2: 2, kcl: 2, nacl: 2 }, CHEM_CAT_NAME = ['ปูน', 'ด่างอ่อน / บัฟเฟอร์ (ไม่ใช่ปูน)', 'เกลือแร่ / แร่ธาตุ', 'ปุ๋ย / อินทรีย์ / กรด'];
   function renderChemBox() {
     const box = $('chemList'); box.textContent = ''; let lastCat = -1;
     CHEM.slice().sort((x, y) => (CHEM_CAT[x.id] == null ? 3 : CHEM_CAT[x.id]) - (CHEM_CAT[y.id] == null ? 3 : CHEM_CAT[y.id])).forEach((m) => {
