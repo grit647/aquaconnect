@@ -635,3 +635,7 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 #recBox .card { background: var(--panel); text-shadow: none; }
 #recBox .rec-card .btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); }
 #recBox .rec-card .btn:not([disabled]):hover { border-color: var(--neon); }
+
+/* ปุ่มเลือกความเร็วรอบเครื่องตีน้ำ: อันที่เลือกอยู่ขึ้นแถบพื้นหลังสีเด่น */
+#eqAer [data-rpm] { min-width: 44px; }
+#eqAer [data-rpm].on { background: var(--neon); color: #04202a; border-color: var(--neon); font-weight: 900; box-shadow: 0 0 10px rgba(34, 211, 238, .55); }

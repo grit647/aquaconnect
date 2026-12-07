@@ -261,7 +261,7 @@
     const dep = Math.max(0.5, cfg.water), Amp = FLOW.A * (1.2 / dep);
     (cfg.equip || []).forEach((e) => {
       if (e.type === 'aerator' && e.on && nrm(e.x, e.z) < 0.97 * nw) {
-        F.hasForce = true; const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), rpmK = ([60, 80, 100, 120].indexOf(Number(e.rpm)) >= 0 ? Number(e.rpm) : 100) / 100;   // แรงดันน้ำ ∝ รอบ/นาที (100 = ค่าเดิม)
+        F.hasForce = true; const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), rpmK = ([60, 80, 100, 120].indexOf(Number(e.rpm)) >= 0 ? Number(e.rpm) : 60) / 100;   // แรงดันน้ำ ∝ รอบ/นาที (เริ่มต้น 60 รอบ; ค่าอ้างอิง 100)
         const i0 = Math.max(1, Math.floor((e.x - 17 - F.x0) / cs)), i1 = Math.min(nx - 2, Math.ceil((e.x + 17 - F.x0) / cs)), j0 = Math.max(1, Math.floor((e.z - 17 - F.z0) / cs)), j1 = Math.min(nz - 2, Math.ceil((e.z + 17 - F.z0) / cs));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
           const rx = F.x0 + i * cs - e.x, rz = F.z0 + j * cs - e.z, s = rx * hx + rz * hz; if (s < 0.5 || s > 16) continue;
@@ -1338,7 +1338,7 @@
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = p.key === 'rel:C' ? ((((window.__pond3dCfg || {}).tankView || {}).valve) ? 1 : 0) : p.key === 'rel:M' ? ((((window.__pond3dCfg || {}).ptankView || {}).valve) ? 1 : 0) : String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
-    S.wheels.forEach((w) => { const q = w.userData.eq, rpm = [60, 80, 100, 120].indexOf(Number(q && q.rpm)) >= 0 ? Number(q.rpm) : 100; w.rotation.x += dtRun * rpm * Math.PI / 30; });   // หมุนตามรอบ/นาทีจริง (rpm × 2π/60 เรเดียน/วินาที)
+    S.wheels.forEach((w) => { const q = w.userData.eq, rpm = [60, 80, 100, 120].indexOf(Number(q && q.rpm)) >= 0 ? Number(q.rpm) : 60; w.rotation.x += dtRun * rpm * Math.PI / 30; });   // หมุนตามรอบ/นาทีจริง (rpm × 2π/60 เรเดียน/วินาที)
     (S.feedInd || []).forEach((q) => {
       const e = q.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
       q.lOff.visible = !e.on; q.gr.visible = !!e.on && !casting; q.lOn.visible = casting && (Math.floor(ptime * 4) % 2 === 0);

@@ -310,7 +310,7 @@
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====
   const EQ_KINDS = {
-    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) ที่ 100 รอบ/นาที — เลือกรอบได้ 60–120 (รอบสูง = ไฟ/ออกซิเจน/แรงดันน้ำมากขึ้น) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
+    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) ที่ 100 รอบ/นาที (เริ่มต้น 60 รอบ) — เลือกรอบได้ 60–120 (รอบสูง = ไฟ/ออกซิเจน/แรงดันน้ำมากขึ้น) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
     subpump: { name: 'ปั๊มแช่สูบน้ำออก', img: 'eq-pump-drain.png', kw: 1.1, q: 60, water: true, max: 4, pump: true, fixedSrc: 'culture', note: 'ต้องจมอยู่ในน้ำถึงจะทำงาน • สูบน้ำจากบ่อเลี้ยงออก ~60 ลบ.ม./ชม. • กินไฟ 1.1 kW' },
     pump_e: { name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 4, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~50 ลบ.ม./ชม. • 2.6 kW' },
     pump_d: { name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', img: 'eq-pump-engine.png', lph: 20, q: 340, max: 3, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~340 ลบ.ม./ชม. • น้ำมัน ~20 ล./ชม.' }
@@ -425,8 +425,8 @@
   // ความเร็วรอบเครื่องตีน้ำ (2026-12-07 เจ้าของสั่ง): ตัวเลือก 60/80/100/120 รอบ/นาที • 100 รอบ = ค่าเดิม (2.2 kW)
   // กำลังไฟ ออกซิเจนที่เติม (และการไล่ CO₂) และแรงดันน้ำ เพิ่มตามรอบแบบเส้นตรง — งานวิจัย (Ahmad & Boyd 1988 ที่อ้างใน Boyd) ว่ากำลังและ SOTR เพิ่มเป็นเส้นตรงตามความเร็วรอบ, น้ำไหลแรงขึ้นตามรอบ
   // ⚠ ไม่มีสูตรตายตัวสำหรับบ่อกุ้งจริง จึงเป็นค่าประมาณ (ประสิทธิภาพ O₂/kWh เท่ากันทุกรอบ — ของจริงมีจุดที่คุ้มสุด) ปรับตามเครื่องจริงของเจ้าของได้ (ดู CLAUDE.md ต่อ 99)
-  const AER_RPMS = [60, 80, 100, 120], AER_REF_RPM = 100;
-  const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_REF_RPM, aerKwOf = (e) => EQ_KINDS.aerator.kw * aerRpm(e) / AER_REF_RPM;
+  const AER_RPMS = [60, 80, 100, 120], AER_REF_RPM = 100, AER_DEF_RPM = 60;   // ค่าเริ่มต้นทุกเครื่อง 60 รอบ (เจ้าของสั่ง 2026-12-07) • AER_REF_RPM = รอบอ้างอิงของ 2.2 kW
+  const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_DEF_RPM, aerKwOf = (e) => EQ_KINDS.aerator.kw * aerRpm(e) / AER_REF_RPM;
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
