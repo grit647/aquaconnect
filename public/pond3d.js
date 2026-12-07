@@ -40,7 +40,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0;   // hitch* = ตัวจับภาพสะดุด (ดู frame())
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0, hitchFlowMs = 0;   // hitch* = ตัวจับภาพสะดุด (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -1391,7 +1391,7 @@
       g2.fillStyle = '#e8eefc'; g2.font = 'bold 20px sans-serif'; g2.textAlign = 'center'; g2.fillText('อาหาร ' + lv.toFixed(lv < 10 ? 1 : 0) + ' กก.', W / 2, 24); b.tx.needsUpdate = true;
     });
     { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
-    fsFrame(dtRun);
+    const _f0 = performance.now(); fsFrame(dtRun); hitchFlowMs = performance.now() - _f0;
     if (window.__p3FlowMode === 'floor') floorOnlyApply();
     { const dtp = dtRun;
       (S.sprays || []).forEach((sp) => { for (let i = 0; i < sp.N; i++) { sp.age[i] += dtp; if (sp.age[i] < 0) { sp.pos[i * 3 + 1] = -50; continue; } sp.vel[i * 3 + 1] -= 9.8 * dtp; sp.pos[i * 3] += sp.vel[i * 3] * dtp; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dtp; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * dtp; if (sp.pos[i * 3 + 1] < (sp.yf != null ? sp.yf : sp.y - 0.05)) sp.reset(i, Math.random() * 0.5); } if (sp.e && sp.e.disch) sp.mat.color.setRGB(sp.e.disch.r / 255, sp.e.disch.g / 255, sp.e.disch.b / 255); sp.pts.geometry.attributes.position.needsUpdate = true; });
@@ -1444,7 +1444,7 @@
       c.rotation.set(view.pitch, view.yaw, 0);
     }
     const _p1 = performance.now(); R.renderer.render(S.scene, c); const _p2 = performance.now();
-    if (_gap > 120 && hitchN < 40 && window.__p3Hitch) { hitchN++; window.__p3Hitch({ gap: Math.round(_gap), build: Math.round(hitchBuildMs), prep: Math.round(_p1 - _p0 - hitchBuildMs), draw: Math.round(_p2 - _p1) }); }   // เฟรมค้าง >120 มิลลิวินาที → รายงานว่าเวลาหายไปกับส่วนไหน
+    if (_gap > 120 && hitchN < 40 && window.__p3Hitch) { hitchN++; window.__p3Hitch({ gap: Math.round(_gap), build: Math.round(hitchBuildMs), prep: Math.round(_p1 - _p0 - hitchBuildMs), flow: Math.round(hitchFlowMs), draw: Math.round(_p2 - _p1) }); }   // เฟรมค้าง >120 มิลลิวินาที → รายงานว่าเวลาหายไปกับส่วนไหน
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
 
