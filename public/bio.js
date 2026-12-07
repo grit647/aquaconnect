@@ -119,6 +119,9 @@
   // ---------- ตัวคูณสภาพแวดล้อมของแบคทีเรีย ----------
   const bacEnv = (T, DO, pH, sal) => q10(T, 28, 2) * (DO / (0.5 + DO)) * (1 / (1 + Math.exp(-(pH - 6.0) * 2))) * (1 / (1 + Math.exp((pH - 9.8) * 2))) * (sal > 45 ? 0.3 : 1);
 
+  // ---------- โมดูลย่อย (ไฟล์แยกใน public/bio-mods/) ----------
+  const MOD = (typeof module !== 'undefined' && module.exports) ? { additives: require('./bio-mods/additives.js'), denitrify: require('./bio-mods/denitrify.js'), vibrio: require('./bio-mods/vibrio.js'), benthos: require('./bio-mods/benthos.js') } : root.BioMod;
+  const U = { clamp, q10, salWin, O2C };   // ตัวช่วยที่ส่งให้ทุกโมดูล
   // ---------- 1 ก้าวเวลา ----------
   // ctx = { T, par, sal, pH, depth, area, aerKw, decompG, floorOrgGm2, mud, bacillus(CFU/มล.), hour, chemShock }
   // คืน { dCt (โมล/ล.), dAlk (eq/ล.) } ให้ฝั่งเกมนำไปปรับเคมีคาร์บอเนต (หายใจ/ย่อยสลายปล่อย CO₂ • สังเคราะห์แสงดูด CO₂ • ไนตริฟิเคชันกินด่าง)
@@ -164,11 +167,8 @@
       { const S = s.det, mu0 = 0.30 * S / (2 + S) * envW * Math.max(0, 1 - s.bw / hab); let q = mu0 * s.bw / 0.35 * boost, mu = mu0 * s.bw; const sc = q * h > 0 ? Math.min(1, 0.5 * (s.det + 1e-9) / (q * h)) : 1; q *= sc; mu *= sc;
         dBw = mu - 0.01 * s.bw - grazeBw; F('bacEat', q); F('bacResp', q - mu + 0.006 * s.bw); dDet += -q + 0.004 * s.bw; respL += (q - mu + 0.006 * s.bw) * O2C; rBw += (q - mu + 0.006 * s.bw) * O2C; dTan += q / 8 - mu / 5 + s.bw * (0.01 / 5 - 0.004 / 8); dPo4 += q / 100 - mu / 40; }
       // ----- วัสดุที่ใส่ลงบ่อจากถังผสม: ยูเรีย (ย่อยเป็นแอมโมเนียด้วยแบคทีเรีย ได้ด่าง+CO₂) • น้ำตาล/กากน้ำตาล (แบคทีเรียกินเร็ว ใช้ O₂ ดูดแอมโมเนียไปสร้างเซลล์ = ฟล็อก) • กรดมะนาว (ลดด่างทันที แล้วจุลินทรีย์ย่อยคืนด่างเป็นวัน) -----
-      let extraO2 = 0, extraCt = 0;
-      if (s.urea > 1e-7) { const rr = Math.min(s.urea / h * 0.5, s.urea * (0.05 * envW * (s.bw / (s.bw + 0.2)) + 0.004)); s.urea -= rr * h; dTan += rr; dAlk += rr / 14; extraCt += rr / 28000; }   // 1 โมลยูเรีย → 2 NH₄⁺ + CO₃²⁻ (ด่าง +1 eq ต่อ N, Ct +0.5 โมลต่อ N)
-      if (s.sug > 1e-7) { let qs = 0.25 * s.sug / (1 + s.sug) * envW * (s.bw + 0.05) * boost; const availN = s.tan + s.no3, qMax = availN / 0.08 / Math.max(h, 1e-6) * 0.5; qs = Math.min(qs, qMax, s.sug / Math.max(h, 1e-6) * 0.5);
-        s.sug -= qs * h; const gainS = 0.4 * qs * Math.max(0, 1 - s.bw / 20); dBw += gainS; respL += (qs - gainS) * O2C; rBw += (qs - gainS) * O2C; const up = gainS / 5, fromTan = Math.min(up, s.tan / Math.max(h, 1e-6) * 0.5); dTan -= fromTan; dNo3 -= Math.min(up - fromTan, s.no3 / Math.max(h, 1e-6) * 0.5); }   // ผลผลิตเชื้อ 0.4, C:N เซลล์ 5 → ดึงไนโตรเจน 0.08 ต่อคาร์บอนที่กิน
-      if (s.cit > 1e-10) { const rc = Math.min(s.cit / Math.max(h, 1e-6) * 0.5, s.cit * 0.015 * envW * (s.bw / (s.bw + 0.3))); s.cit -= rc * h; dAlk += 3000 * rc; extraCt += 6 * rc; extraO2 += rc * 144000; }   // C₆H₈O₇ + 4.5 O₂ → 6 CO₂: คืนด่าง 3 eq/โมล
+      const ad = MOD.additives.step(s, { h, envW, boost }, U); dTan += ad.dTan; dAlk += ad.dAlk; dBw += ad.dBw; dNo3 += ad.dNo3; respL += ad.resp; rBw += ad.resp;
+      let extraO2 = ad.extraO2, extraCt = ad.extraCt;   // วัสดุจากถังผสม (โมดูล additives)
       // ----- แบคทีเรียก้นบ่อ (ไบโอฟิล์มบนพื้น) ย่อยตะกอนอินทรีย์ที่สะสม — หน่วย ก.C/ตร.ม. -----
       let dBot = 0, dBb = 0, botResp = 0, botTan = 0;
       { const S = s.bot.org, habB = 1 + 0.06 * (c.mud == null ? 15 : c.mud), mu = 0.012 * S / (8 + S) * envW * Math.max(0, 1 - s.bot.bb / habB); const qRaw = (mu * s.bot.bb) / 0.35 * boost + 0.0006 * S * envW * fT2, q = Math.min(qRaw, S / Math.max(h, 1e-6) * 0.5), gB = mu * s.bot.bb * (qRaw > 0 ? q / qRaw : 1);   // ถ้าอาหารไม่พอ (q ถูกจำกัด) เชื้อโตลดตามส่วน — คาร์บอนไม่เกิดขึ้นเอง
@@ -179,29 +179,9 @@
       const oxA = muA * s.aob / 0.10, oxN = muN * s.nob / 0.05;   // มก.N/ล./ชม. (ผลผลิตเชื้อ AOB 0.10, NOB 0.05 มก.C/มก.N)
       dTan -= oxA; dNo2 += oxA - oxN; dNo3 += oxN; dAlk -= 2 * oxA / 14; dAob = muA * s.aob - 0.003 * s.aob; dNob = muN * s.nob - 0.003 * s.nob;
       F('nit1', oxA); F('nit2', oxN); const nitO2 = 3.43 * oxA + 1.14 * oxN, nitG = muA * s.aob + muN * s.nob; dTan -= nitG / 5; extraCt -= nitG / 12000; dDet += 0.003 * (s.aob + s.nob); dTan += 0.003 * (s.aob + s.nob) * (1 / 5 - 1 / 8);   // เชื้อไนตริไฟเออร์สร้างเซลล์: ดูด CO₂ (คาร์บอน) + แอมโมเนีย (N) ; ตายแล้วเป็นซากอินทรีย์
-      // ----- ดีไนตริฟิเคชัน (ก้นบ่อขาดออกซิเจน): แบคทีเรียใช้ไนเตรต/ไนไตรท์แทนออกซิเจนย่อยตะกอนอินทรีย์ → N₂ ออกสู่อากาศ (ทางออกของไนโตรเจน) • ใช้คาร์บอนตะกอน 1.07 มก.C ต่อ มก.N • คืนด่าง 1 eq/N
-      // ค่าคงที่ (0.004/ชม. ที่ 28°C, ต้องมีตะกอนอินทรีย์ ≥ ~3 ก.C/ตร.ม., DO <3) เป็นค่าประมาณของ Claude — ไม่มีข้อมูลอ้างอิงจริง
-      let denN = 0;
-      { const anox = clamp(1 - s.do / 3, 0, 1), cAvail = s.bot.org / (s.bot.org + 3), nOx = s.no3 + s.no2; denN = Math.min(nOx / Math.max(h, 1e-6) * 0.5, 0.004 * fT2 * anox * cAvail * nOx, s.bot.org / z / 1.07 / Math.max(h, 1e-6) * 0.3);
-        const dn3 = denN * (s.no3 / Math.max(1e-12, nOx)); dNo3 -= dn3; dNo2 -= denN - dn3; const cUse = denN * 1.07; dBot -= cUse * z; dTan += cUse / 8; dAlk += denN / 14; extraCt += cUse / 12000; F('denit', denN); nOutT += denN * h; }
-      // ----- วิบริโอ (ต้องมีความเค็ม ชอบอุ่น กินซากอินทรีย์ ถูกบาซิลลัสแย่งที่) -----
-      { const fS = clamp((sal - 2) / 10, 0, 1), fTv = Math.exp(-Math.pow((T - 33) / 6, 2)), K = 2e5 / (1 + (c.bacillus || 0) / 5e5), mu = 0.35 * fTv * fS * s.det / (0.5 + s.det) * (s.do > 1 ? 1 : 1.3);
-        s.vib = Math.max(0, s.vib + s.vib * (mu * Math.max(0, 1 - s.vib / K) - 0.12 * (1 - 0.7 * fS)) * h); s.ems = Math.max(0, s.ems + s.ems * (0.2 * fS * fTv * Math.max(0, 1 - s.vib / K) - 0.18) * h); }
-      // ----- สัตว์หน้าดิน (ต่อ ตร.ม.) -----
-      let benResp = 0, benTan = 0, benFeed = 0, benGC = 0;
-      { const food = s.bot.org + 0.45 * (c.floorOrgGm2 || 0), lowDO = s.do < 2 ? clamp((2 - s.do) / 2, 0, 1) : 0, hr = c.hour == null ? 12 : c.hour, night = hr >= 18 || hr < 6 ? 1 : 0.2;
-        const spec = {
-          poly: { mgC: 5, r: 0.0050, K: 3000, d: 0.0015, fs: salWin(sal, 5, 45, [12, 32]), fpH: 1 / (1 + Math.exp((pH - 9.3) * 3)) },
-          mol: { mgC: 8, r: 0.0020, K: 1500, d: 0.0015, fs: salWin(sal, 8, 45, [15, 32]), fpH: 1 / (1 + Math.exp((pH - 9.2) * 3)) },
-          chi: { mgC: 1.2, r: 0.0060, K: 8000, d: 0.0015, fs: sal < 8 ? 1 : clamp(1 - (sal - 8) / 8, 0.02, 1), fpH: 1 / (1 + Math.exp((pH - 9.3) * 3)) }
-        };
-        for (const k in spec) { const sp = spec[k], N = s.ben[k], Kf = sp.K * food / (food + 10), fenv = sp.fs * sp.fpH * (1 - lowDO);
-          const dN = N * (sp.r * fenv * Math.max(0, 1 - N / Math.max(1, Kf)) - sp.d - 0.05 * lowDO - 0.02 * (1 - sp.fs) - 0.05 * (1 - sp.fpH)); s.ben[k] = Math.max(0, N + dN * h); benGC += (s.ben[k] - N) / h * sp.mgC / 1000;
-          benResp += s.ben[k] * sp.mgC * 0.002 * O2C / 1000; const ing = s.ben[k] * sp.mgC * 0.01 / 1000; benFeed += ing; }
-        // หนอนแดง/แมลง: แม่แมลงมาวางไข่เอง (สุ่ม) — เฉพาะน้ำจืด-กร่อยอ่อน, pH ไม่สูงเกิน, ไม่มีปูนช็อก/สารเคมีตกค้าง, ออกซิเจนพอ, ช่วงเย็น-กลางคืน, เครื่องตีน้ำรบกวน
-        const lay = (sal < 8 ? 1 : clamp(1 - (sal - 8) / 8, 0, 1)) * (1 / (1 + Math.exp((pH - 9.3) * 3))) * (1 - clamp(s.chemMem, 0, 1)) * (s.do > 3 ? 1 : 0.2) * night * (c.aerKw > 0 ? 0.4 : 1) * clamp(food / (food + 5), 0, 1);
-        s.rs = (Math.imul(s.rs, 1664525) + 1013904223) >>> 0; const u = s.rs / 4294967296;
-        if (u < lay * 0.35 * h) { s.rs = (Math.imul(s.rs, 1664525) + 1013904223) >>> 0; const add = 5 + 40 * (s.rs / 4294967296); s.ben.chi += add; cExtT += add * 1.2 / 1000 / z; } }   // แมลงวางไข่ = คาร์บอนเข้าจากภายนอก (บันทึกเป็นทางเข้า)
+      const dn = MOD.denitrify.step(s, { h, z, fT2 }, U); dNo3 += dn.dNo3; dNo2 += dn.dNo2; dBot += dn.dBot; dTan += dn.dTan; dAlk += dn.dAlk; extraCt += dn.extraCt; F('denit', dn.denN); nOutT += dn.denN * h;   // ดีไนตริฟิเคชัน (โมดูล denitrify)
+      MOD.vibrio.step(s, { h, sal, T, bacillus: c.bacillus }, U);   // วิบริโอ (โมดูล vibrio)
+      let benTan = 0; const bn = MOD.benthos.step(s, { h, z, sal, pH, hour: c.hour, aerKw: c.aerKw, floorOrgGm2: c.floorOrgGm2 }, U), benResp = bn.benResp, benFeed = bn.benFeed, benGC = bn.benGC; cExtT += bn.cExt;   // สัตว์หน้าดิน (โมดูล benthos)
       // ----- ซากอินทรีย์ตกตะกอนลงก้นบ่อ + สารเคมี/ปูนช็อกจำ 3 วัน + ตะกอนดินขุ่นตกตะกอน -----
       benTan = benResp / O2C / 8 + benGC * (1 / 8 - 1 / 5);
       F('benResp', benResp / O2C / z); const ks = 0.012; F('settle', s.det * ks); dDet -= s.det * ks; dBot += s.det * ks * z + botIn - benResp / O2C - benGC;   // สัตว์หน้าดินกินตะกอน = หายใจ + โตเป็นชีวมวล (ตายคืนตะกอน)
@@ -311,10 +291,10 @@
     { id: 'zoo', name: 'แพลงก์ตอนสัตว์ (โคพีพอด โรติเฟอร์)', pools: ['zoo'], where: 'bio.js ZOO + step()', settings: [] },
     { id: 'floc', name: 'แบคทีเรียฟล็อกในน้ำ', pools: ['bw'], where: 'bio.js step()', settings: [] },
     { id: 'nitrify', name: 'ไนตริไฟเออร์ (AOB, NOB)', pools: ['aob', 'nob'], where: 'bio.js step()', settings: [] },
-    { id: 'vibrio', name: 'วิบริโอ/เชื้อก่อโรคและเชื้อแย่งที่', pools: ['vib', 'ems'], where: 'bio.js step()', settings: [] },
-    { id: 'benthos', name: 'สัตว์หน้าดิน (หนอนทะเล หอย หนอนแดง) และตัวอ่อน', pools: ['ben', 'larv'], where: 'bio.js step()', settings: [] },
-    { id: 'sediment', name: 'ตะกอนก้นบ่อ + แบคทีเรียก้นบ่อ + ดีไนตริฟิเคชัน', pools: ['bot'], where: 'bio.js step()', settings: [] },
-    { id: 'additives', name: 'วัสดุจากถังผสม (ยูเรีย น้ำตาล กรดมะนาว)', pools: ['urea', 'sug', 'cit'], where: 'bio.js step()', settings: [] },
+    { id: 'vibrio', name: 'วิบริโอ/เชื้อก่อโรคและเชื้อแย่งที่', pools: ['vib', 'ems'], where: 'bio-mods/vibrio.js', settings: [] },
+    { id: 'benthos', name: 'สัตว์หน้าดิน (หนอนทะเล หอย หนอนแดง) และตัวอ่อน', pools: ['ben', 'larv'], where: 'bio-mods/benthos.js', settings: [] },
+    { id: 'sediment', name: 'ตะกอนก้นบ่อ + แบคทีเรียก้นบ่อ + ดีไนตริฟิเคชัน', pools: ['bot'], where: 'bio.js step() (ตะกอน+แบคทีเรียก้นบ่อ) + bio-mods/denitrify.js (ดีไนตริฟิเคชัน)', settings: [] },
+    { id: 'additives', name: 'วัสดุจากถังผสม (ยูเรีย น้ำตาล กรดมะนาว)', pools: ['urea', 'sug', 'cit'], where: 'bio-mods/additives.js', settings: [] },
     { id: 'chemicals', name: 'สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน + โครเมียม + ความจำปูนช็อก', pools: ['chem', 'chemMem', 'cr'], where: 'bio.js CHEMX + chemStep()', settings: [] },
     { id: 'optics', name: 'ความขุ่นและสีน้ำเทียม (แสงใต้น้ำ)', pools: ['turb', 'dye'], where: 'bio.js step()', settings: [] }
   ];
