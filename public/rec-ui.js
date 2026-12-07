@@ -10,8 +10,8 @@
 
   function pond3dOpen() { const p = $('pond3d'); return !!(p && !p.hidden); }
   function setBtn(sec, warn) {
-    if (sec == null) { btn.classList.remove('rec'); $('recBtnTxt').textContent = '🎥'; return; }
-    btn.classList.add('rec'); $('recBtnTxt').textContent = '⏺ ' + R.fmt(sec) + (warn ? ' ⚠️' : '');
+    if (sec == null) { btn.classList.remove('rec'); $('recIco').textContent = '🎥'; btn.title = 'สตีม VDO — อัดคลิปวิดีโอเกม (ไม่เกิน 5 นาที)'; return; }
+    btn.classList.add('rec'); $('recIco').textContent = R.fmt(sec); btn.title = 'กำลังอัด ' + R.fmt(sec) + (warn ? ' (ใกล้ครบ 5 นาที)' : '') + ' — กดเพื่อหยุด';
   }
   function toastMsg(t) { const x = $('toast'); if (!x) return; x.textContent = t; x.hidden = false; clearTimeout(toastMsg.t); toastMsg.t = setTimeout(() => { x.hidden = true; }, 4200); }
 

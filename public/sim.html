@@ -28,6 +28,7 @@
     </div>
     <button class="btn ghost small" id="logBtn" title="บันทึก / เหตุการณ์" type="button">📜 <span class="lbl">บันทึก</span></button>
     <button class="btn ghost small" id="pipBtn" title="ย่อเป็นหน้าต่างลอย (เล่นต่อเนื่องขณะใช้แอปอื่น)" type="button">📺 <span class="lbl">ย่อ</span></button>
+    <button class="btn ghost small" id="recBtn" title="สตีม VDO — อัดคลิปวิดีโอเกม (ไม่เกิน 5 นาที)" type="button"><span id="recIco">🎥</span> <span class="lbl" id="recBtnTxt">สตีม VDO</span></button>
     <button class="btn ghost small" id="musicBtn" title="เพลงประกอบ" type="button">🎵</button>
     <button class="btn ghost small" id="fsBtn" title="เต็มจอ/ล็อกแนวนอน">⛶</button>
   </header>
@@ -540,7 +541,6 @@
 <div id="picker" class="modal" hidden><div class="card pick-card"><div class="card-t" id="pickTitle"></div><div id="pickList"></div></div></div>
 
 <!-- อัดคลิปวิดีโอ (อัดในเครื่อง ดาวน์โหลดทันที ไม่เก็บบนเซิร์ฟเวอร์) -->
-<button class="btn ghost p3pan recfab" id="recBtn" type="button" title="อัดคลิปวิดีโอเกม (ไม่เกิน 5 นาที)"><span id="recBtnTxt">🎥</span></button>
 <div id="recBox" class="modal" hidden style="z-index:54">
   <div class="card pick-card rec-card">
     <div class="cat-head"><div class="card-t">🎥 อัดคลิปวิดีโอ</div><button class="btn small" id="recClose" type="button">✕ ปิด</button></div>
