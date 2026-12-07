@@ -920,3 +920,9 @@ Render ดึงจาก GitHub `grit647/aquaconnect` branch main อัตโ�
 - floc.js คืน `boost`/`envW` ให้ตัวกลางส่งต่อโมดูลวัสดุถังผสม (additives) และก้นบ่อ (sediment) เหมือนเดิม
 - `sim.html` โหลด 3 ไฟล์ใหม่ก่อน `bio.js` (ต้องดีพลอยแล้วรีเฟรชแคช/PWA ถ้าเกมไม่ขึ้น)
 - ที่เหลือใน bio.js ยังเป็นตัวกลาง: ถังกลาง (DO แอมโมเนีย ไนไตรท์ ไนเตรต ฟอสเฟต ซาก), งบออกซิเจน, ความเค็มน้ำ/อากาศ — ขั้นตอนที่ 3 ของแผน (เปิดให้ตั้งค่าโมดูล) ยังไม่เริ่ม
+
+### ต่อ 97 — แยกสภาพอากาศ + brucite ออกจาก bio.js (2026-12-07)
+- ย้ายออกเป็น `public/bio-parts/weather.js` (PROV, provLatLon, wxUrl/wxParse/wxFetch/wxAt/wxDaily, parFromSw, waterTemp) และ `public/bio-parts/brucite.js` (brucite, bruciteKsp) — โฟลเดอร์ `bio-parts` แยกจาก `bio-mods` เพราะไม่ใช่โมดูลชีวภาพ (ไม่มี step()/ไม่เข้าทะเบียน MODULES จึงไม่ติดกฎของ bioModulesTest)
+- `bio.js` ดึงกลับมาใช้ชื่อเดิมทั้งหมด (`Bio.wxAt`, `Bio.brucite` ฯลฯ) — โค้ดที่อื่นไม่ต้องแก้ ตรวจแล้วทุก `Bio.xxx` ที่ sim.js เรียกยังอยู่ครบ; `sim.html` โหลด 2 ไฟล์ใหม่ก่อน bio.js
+- ผลทดสอบ: golden 8 ฉากตรงทุกตัวเลข (ไม่อัดใหม่), bioTest 86, bioModulesTest, bloomTest, co2Exchange, simSmoke, cnBudgetAudit ผ่าน + จำลองโหลดแบบเบราว์เซอร์ (vm) ผ่าน
+- bio.js เหลือ 186 บรรทัด: ถังกลาง + งบออกซิเจน + view/waterColor. ที่ยังไม่แยก: **งบออกซิเจน (DO)** (เสี่ยงสุด ทำพร้อมขั้น 3 เปิดตั้งค่าโมดูล) และ view/waterColor (ไม่กระทบการคำนวณ)
