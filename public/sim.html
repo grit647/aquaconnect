@@ -415,6 +415,12 @@
   <div class="eq-note muted" id="eqNote"></div>
   <div class="eq-route" id="eqRoute" hidden><label id="eqSrcL">ดูดจาก <select id="eqSrc"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label><label>ส่งไป <select id="eqDst"><option value="canal">① คลอง</option><option value="reservoir">② บ่อพัก</option><option value="culture">③ บ่อเลี้ยง</option><option value="waste">บ่อน้ำทิ้ง</option></select></label></div>
   <div class="eq-link" id="eqLink"></div>
+  <div class="eq-feed" id="eqAer" hidden>
+    <div class="eqf-t">⚙️ ความเร็วรอบใบพัด</div>
+    <div class="row" style="display:flex;gap:6px"><button type="button" class="btn small ghost" data-rpm="60">60</button><button type="button" class="btn small ghost" data-rpm="80">80</button><button type="button" class="btn small ghost" data-rpm="100">100</button><button type="button" class="btn small ghost" data-rpm="120">120</button><span class="muted" style="align-self:center">รอบ/นาที</span></div>
+    <div class="eq-note" id="eqAerSum" style="font-weight:700;color:var(--neon);line-height:1.5"></div>
+    <div class="eq-note muted">ค่าไฟ/ออกซิเจน/แรงดันน้ำเพิ่มตามรอบแบบเส้นตรง (ค่าประมาณจากงานวิจัย)</div>
+  </div>
   <div class="eq-feed" id="eqFeed" hidden>
     <div class="eqf-t">⚙️ ตั้งค่าเครื่องหว่านอาหาร</div>
     <div class="efl">รูปล่อยอาหาร <b id="efHoleV"></b> มม.<div class="stp"><button type="button" class="btn small ghost" data-stp="efHole" data-d="-1">−</button><input type="range" id="efHole" min="8" max="40" step="1"><button type="button" class="btn small ghost" data-stp="efHole" data-d="1">＋</button></div></div>

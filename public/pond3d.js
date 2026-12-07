@@ -261,11 +261,11 @@
     const dep = Math.max(0.5, cfg.water), Amp = FLOW.A * (1.2 / dep);
     (cfg.equip || []).forEach((e) => {
       if (e.type === 'aerator' && e.on && nrm(e.x, e.z) < 0.97 * nw) {
-        F.hasForce = true; const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
+        F.hasForce = true; const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), rpmK = ([60, 80, 100, 120].indexOf(Number(e.rpm)) >= 0 ? Number(e.rpm) : 100) / 100;   // แรงดันน้ำ ∝ รอบ/นาที (100 = ค่าเดิม)
         const i0 = Math.max(1, Math.floor((e.x - 17 - F.x0) / cs)), i1 = Math.min(nx - 2, Math.ceil((e.x + 17 - F.x0) / cs)), j0 = Math.max(1, Math.floor((e.z - 17 - F.z0) / cs)), j1 = Math.min(nz - 2, Math.ceil((e.z + 17 - F.z0) / cs));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
           const rx = F.x0 + i * cs - e.x, rz = F.z0 + j * cs - e.z, s = rx * hx + rz * hz; if (s < 0.5 || s > 16) continue;
-          const t = -rx * hz + rz * hx, sg = 1.2 + 0.12 * s, wgt = Math.exp(-Math.pow(t / sg, 2)) * Math.exp(-s / 9) * sstep((s - 0.5) / 1.5), n = j * nx + i; F.fx[n] += Amp * wgt * hx; F.fz[n] += Amp * wgt * hz;
+          const t = -rx * hz + rz * hx, sg = 1.2 + 0.12 * s, wgt = Math.exp(-Math.pow(t / sg, 2)) * Math.exp(-s / 9) * sstep((s - 0.5) / 1.5), n = j * nx + i; F.fx[n] += Amp * rpmK * wgt * hx; F.fz[n] += Amp * rpmK * wgt * hz;
         }
       }
       if (e.type === 'blower' && e.on) {
@@ -1087,7 +1087,7 @@
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
         wprim.add(g);
-        if (e.on) { S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
+        if (e.on) { wh.userData.eq = e; S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x - 0.4, yw + 0.1, z - 0.3, rot, wdec, 0.3); decal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x, yw + 0.12, z, rot, wdec);
         if (e.on) { const sp = makeSpray(x + hx * 1.1, yw + 0.2, z + hz * 1.1, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
         { const ar = headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a); ar.userData = { id: e.id, always: !!(cfg.flowOn && e.on) }; S.selObjs.push(ar); wg.add(ar); }
@@ -1338,7 +1338,7 @@
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = p.key === 'rel:C' ? ((((window.__pond3dCfg || {}).tankView || {}).valve) ? 1 : 0) : p.key === 'rel:M' ? ((((window.__pond3dCfg || {}).ptankView || {}).valve) ? 1 : 0) : String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
-    S.wheels.forEach((w) => { w.rotation.x = ptime * 6; });
+    S.wheels.forEach((w) => { const q = w.userData.eq, rpm = [60, 80, 100, 120].indexOf(Number(q && q.rpm)) >= 0 ? Number(q.rpm) : 100; w.rotation.x += dtRun * rpm * Math.PI / 30; });   // หมุนตามรอบ/นาทีจริง (rpm × 2π/60 เรเดียน/วินาที)
     (S.feedInd || []).forEach((q) => {
       const e = q.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
       q.lOff.visible = !e.on; q.gr.visible = !!e.on && !casting; q.lOn.visible = casting && (Math.floor(ptime * 4) % 2 === 0);

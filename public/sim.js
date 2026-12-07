@@ -310,7 +310,7 @@
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====
   const EQ_KINDS = {
-    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
+    aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) ที่ 100 รอบ/นาที — เลือกรอบได้ 60–120 (รอบสูง = ไฟ/ออกซิเจน/แรงดันน้ำมากขึ้น) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
     subpump: { name: 'ปั๊มแช่สูบน้ำออก', img: 'eq-pump-drain.png', kw: 1.1, q: 60, water: true, max: 4, pump: true, fixedSrc: 'culture', note: 'ต้องจมอยู่ในน้ำถึงจะทำงาน • สูบน้ำจากบ่อเลี้ยงออก ~60 ลบ.ม./ชม. • กินไฟ 1.1 kW' },
     pump_e: { name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 4, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~50 ลบ.ม./ชม. • 2.6 kW' },
     pump_d: { name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', img: 'eq-pump-engine.png', lph: 20, q: 340, max: 3, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~340 ลบ.ม./ชม. • น้ำมัน ~20 ล./ชม.' }
@@ -422,6 +422,11 @@
   const windKLd = (U) => Math.max(0.72, 0.728 * Math.sqrt(U || 0) - 0.317 * (U || 0) + 0.0372 * (U || 0) * (U || 0)) * 0.9;   // ม./วัน
   // ตัวคูณการแลก CO₂ จากเครื่องตีน้ำ (2026-12-07): เพิ่มตามกำลังเครื่องต่อพื้นที่บ่อ (kW/เฮกตาร์) ไม่ใช่แค่เปิด/ปิด — 1 เครื่อง (2.2 kW) ต่อ 1 ไร่ = ×1.5 เท่าค่าเดิม, เพิ่มเครื่องแล้วไล่ CO₂ ได้มากขึ้น (pH ขึ้นมากขึ้น) สูงสุด ×3
   // ⚠ รูปร่างเส้น/เพดานเป็นค่าประมาณ: งานวิจัยยืนยันว่าตีน้ำไล่ CO₂ ได้ แต่ไม่มีตัวเลข pH ต่อจำนวนเครื่อง — ปรับตามบ่อจริงทีหลังได้ (ดู CLAUDE.md ต่อ 98) • การไล่จริงถูกจำกัดด้วยส่วนต่างกับอากาศอยู่แล้ว จึงไม่ไล่ต่ำกว่าสมดุล
+  // ความเร็วรอบเครื่องตีน้ำ (2026-12-07 เจ้าของสั่ง): ตัวเลือก 60/80/100/120 รอบ/นาที • 100 รอบ = ค่าเดิม (2.2 kW)
+  // กำลังไฟ ออกซิเจนที่เติม (และการไล่ CO₂) และแรงดันน้ำ เพิ่มตามรอบแบบเส้นตรง — งานวิจัย (Ahmad & Boyd 1988 ที่อ้างใน Boyd) ว่ากำลังและ SOTR เพิ่มเป็นเส้นตรงตามความเร็วรอบ, น้ำไหลแรงขึ้นตามรอบ
+  // ⚠ ไม่มีสูตรตายตัวสำหรับบ่อกุ้งจริง จึงเป็นค่าประมาณ (ประสิทธิภาพ O₂/kWh เท่ากันทุกรอบ — ของจริงมีจุดที่คุ้มสุด) ปรับตามเครื่องจริงของเจ้าของได้ (ดู CLAUDE.md ต่อ 99)
+  const AER_RPMS = [60, 80, 100, 120], AER_REF_RPM = 100;
+  const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_REF_RPM, aerKwOf = (e) => EQ_KINDS.aerator.kw * aerRpm(e) / AER_REF_RPM;
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
@@ -820,7 +825,7 @@
       const d = Math.min(rem, 21600); rem -= d;
       { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), aerKw: 0, decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Exchange(w, d, L, windKLd((c.wind && c.wind.sp) || 0)); } }
       if (state.water >= 0.05 && c.wq) {
-        const bk = wqBulk(), w = c.wq; let aerKw = 0; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aerKw += EQ_KINDS.aerator.kw; });
+        const bk = wqBulk(), w = c.wq; let aerKw = 0; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aerKw += aerKwOf(e); });
         const decompG = first && window.__p3TakeDecomp ? window.__p3TakeDecomp() : 0;
         if (!bioTick._fs || performance.now() - bioTick._fsT > 2000) { bioTick._fsT = performance.now(); bioTick._fs = window.__p3FloorStat ? window.__p3FloorStat() : null; }
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
@@ -1313,8 +1318,15 @@
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจท่อ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad'); lk.textContent = e.link.ok ? '✅ ต่อท่อครบ — น้ำไหล ' + SRCN[e.src] + ' ➜ ' + SRCN[e.dst] : '⚠️ ' + e.link.reason;
     }
+    aerRpmUI(e);
     $('eqCard').hidden = false;
   }
+  function aerRpmUI(e) {
+    const box = $('eqAer'); if (!box) return; box.hidden = !e || e.type !== 'aerator'; if (box.hidden) return; const r = aerRpm(e), kw = aerKwOf(e);
+    qsa('[data-rpm]', box).forEach((b) => b.classList.toggle('on', Number(b.dataset.rpm) === r));
+    $('eqAerSum').textContent = r + ' รอบ/นาที • ไฟ ' + kw.toFixed(2) + ' kW ≈ ' + baht(kw * PRICE.kwh) + '/ชม. • ออกซิเจนที่เติม ' + Math.round(r / AER_REF_RPM * 100) + '% • แรงดันน้ำ ' + Math.round(r / AER_REF_RPM * 100) + '% (เทียบที่ 100 รอบ)';
+  }
+  qsa('#eqAer [data-rpm]').forEach((b) => b.addEventListener('click', () => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator') return; e.rpm = Number(b.dataset.rpm); aerRpmUI(e); log('ตั้ง ' + EQ_KINDS.aerator.name + ' (' + e.id + ') เป็น ' + e.rpm + ' รอบ/นาที'); if (window.__p3Refresh) window.__p3Refresh(); }));
   window.__onEquipTap = showEqCard;
   window.__onEquipMove = (id, x, z) => { if (typeof id === 'string' && id.indexOf('__slp:') === 0) { const q = state.cfg && state.cfg.equip && state.cfg.equip.find((u) => u.id === id.slice(6)); if (q) { q.sx = x; q.sz = z; } return; } if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
   $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = EQ_KINDS.feeder.tank; e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
@@ -1424,7 +1436,7 @@
           e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); elemAddFeed(g / 1000 * (e.land == null ? 1 : e.land)); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
           if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
         }
-        if (state.water > 0.05 && k.kw) state.cost.kwh += k.kw * dt / 3600; return;
+        if (state.water > 0.05 && k.kw) state.cost.kwh += (e.type === 'aerator' ? aerKwOf(e) : k.kw) * dt / 3600; return;
       }
       if (!e.link || !e.link.ok) { stop('ท่อไม่ครบ/ตำแหน่งไม่ถูก'); return; }
       const s0 = LV[e.src || k.fixedSrc || 'canal'], d0 = LV[e.dst]; if (!s0 || !d0) { stop('ยังไม่ได้เลือกแหล่งน้ำ'); return; }
