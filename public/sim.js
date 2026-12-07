@@ -1058,6 +1058,10 @@
     if ($('ptankCard').hidden || !state.cfg || !state.cfg.ptank) return; const t = state.cfg.ptank, w = state.cfg.wq, n = t.vol > 1 ? t.ncfu / (t.vol * 1000) : 0;
     $('pkState').textContent = 'น้ำ ' + Math.round(t.vol) + ' / ' + PTANK_CAP + ' ล. • ปั๊มน้ำ ' + (t.pump ? '🟢' : '⚪') + ' • ลม ' + (t.aer ? '🟢' : '⚪') + ' • วาล์ว ' + (t.valve ? '🟢' : '⚪') + (t.prod ? ' • ' + PROBIO_BY[t.prod].name.split(' ')[0] : '');
     $('pkBar').style.width = (t.vol / PTANK_CAP * 100) + '%'; $('pkPump').textContent = t.pump ? '⏹ ปิดปั๊มน้ำ' : '🔌 เปิดปั๊ม 1 นิ้ว ดูดน้ำจากบ่อ'; $('pkAer').textContent = t.aer ? '⏹ ปิดปั๊มลม' : '💨 เปิดปั๊มลม (เติมอากาศ)'; $('pkValve').textContent = t.valve ? '⏹ ปิดวาล์ว' : '🚰 เปิดวาล์วปล่อยลงบ่อ';
+    // เครื่องหมายถูกบนปุ่ม: บอกว่าใส่หัวเชื้อ/กากน้ำตาลลงถังแล้วเท่าไร (รวมตั้งแต่เคลียร์ถังครั้งล่าสุด) — ยังกดใส่เพิ่มได้
+    { const ba = $('pkAdd'), bs = $('pkSugAdd'), ag = t.addedG || 0, as = t.addedSug || 0;
+      ba.textContent = ag > 0 && t.prod ? '✓ ใส่หัวเชื้อแล้ว ' + ag + ' กรัม (กดเพิ่มได้)' : '➕ ใส่หัวเชื้อ'; ba.classList.toggle('done', ag > 0 && !!t.prod);
+      bs.textContent = as > 0 ? '✓ ใส่กากน้ำตาลแล้ว ' + as + ' กก. (กดเพิ่มได้)' : '➕ ใส่กากน้ำตาล'; bs.classList.toggle('done', as > 0); }
     const mic = (w && w.mic && t.prod) ? (w.mic[t.prod] || 0) : 0;
     $('pkVals').innerHTML = [['เชื้อในถัง (CFU/มล.)', fmtN(n)], ['กากน้ำตาลเหลือ (ก./ล.)', t.vol > 1 ? (t.sugar / t.vol).toFixed(2) : '—'], ['เติมอากาศมาแล้ว', t.hrs.toFixed(1) + ' ชม.'], ['เชื้อชนิดนี้ในบ่อ (CFU/มล.)', fmtN(mic)]].concat(t.vol > 5 && w ? [['กรดในถัง (มก.CaCO₃ เทียบ/ล.)', (t.acid / t.vol * 50000).toFixed(0)], ['pH น้ำหัวเชื้อ (ประมาณ)', wqPH(w.alk - t.acid / t.vol, w.ct, w.sal).toFixed(1)]] : []).concat(Object.keys(t.chem || {}).filter((k) => t.chem[k] > 0 && t.vol > 1).map((k) => [Bio.CHEMX[k].name.split(' ')[0] + ' ในถัง (มก./ล.)', (t.chem[k] / t.vol).toFixed(1)])).map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     const m = t.prod ? PROBIO_BY[t.prod] : null;
@@ -1094,13 +1098,13 @@
   $('pkAdd').addEventListener('click', () => {
     const t = state.cfg.ptank, id = $('pkProd').value, g = Number($('pkAmt').value);
     if (t.prod && t.prod !== id && t.ncfu > 0) { toast('ในถังมีเชื้อ ' + PROBIO_BY[t.prod].name.split(' ')[0] + ' อยู่ — เคลียร์ถังก่อนจึงเปลี่ยนชนิด'); return; }
-    t.prod = id; t.ncfu += g * PROBIO_BY[id].cfu; log('ใส่หัวเชื้อ ' + PROBIO_BY[id].name + ' ' + g + ' กรัม ลงถังหมักจุลินทรีย์'); fillPTankUI();
+    t.prod = id; t.ncfu += g * PROBIO_BY[id].cfu; t.addedG = (t.addedG || 0) + g; toast('✓ ใส่หัวเชื้อแล้ว ' + g + ' กรัม'); log('ใส่หัวเชื้อ ' + PROBIO_BY[id].name + ' ' + g + ' กรัม ลงถังหมักจุลินทรีย์'); fillPTankUI();
   });
-  $('pkSugAdd').addEventListener('click', () => { const t = state.cfg.ptank, kg = Number($('pkSug').value); t.sugar += kg * 1000 * 0.5; log('ใส่กากน้ำตาล ' + kg + ' กก. ลงถังหมักจุลินทรีย์'); fillPTankUI(); });   // กากน้ำตาลมีน้ำตาล ~50%
+  $('pkSugAdd').addEventListener('click', () => { const t = state.cfg.ptank, kg = Number($('pkSug').value); t.sugar += kg * 1000 * 0.5; t.addedSug = (t.addedSug || 0) + kg; toast('✓ ใส่กากน้ำตาลแล้ว ' + kg + ' กก.'); log('ใส่กากน้ำตาล ' + kg + ' กก. ลงถังหมักจุลินทรีย์'); fillPTankUI(); });   // กากน้ำตาลมีน้ำตาล ~50%
   $('pkPump').addEventListener('click', () => { const t = state.cfg.ptank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; fillPTankUI(); });
   $('pkAer').addEventListener('click', () => { const t = state.cfg.ptank; t.aer = !t.aer; log((t.aer ? 'เปิด' : 'ปิด') + 'ปั๊มลมถังหมักจุลินทรีย์'); fillPTankUI(); });
   $('pkValve').addEventListener('click', () => { const t = state.cfg.ptank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจุลินทรีย์ลงบ่อ'); fillPTankUI(); });
-  $('pkClear').addEventListener('click', () => { const t = state.cfg.ptank; Object.assign(t, { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, hrs: 0, chem: {}, acid: 0 }); log('เคลียร์ถังหมักจุลินทรีย์'); toast('เคลียร์ถังแล้ว'); fillPTankUI(); });
+  $('pkClear').addEventListener('click', () => { const t = state.cfg.ptank; Object.assign(t, { vol: 0, prod: null, ncfu: 0, sugar: 0, pump: false, aer: false, valve: false, hrs: 0, chem: {}, acid: 0, addedG: 0, addedSug: 0 }); log('เคลียร์ถังหมักจุลินทรีย์'); toast('เคลียร์ถังแล้ว'); fillPTankUI(); });
   $('pkRel').addEventListener('click', () => startRelMove('__relM'));
   $('pkClose').addEventListener('click', () => { $('ptankCard').hidden = true; });
   $('pkX').addEventListener('click', () => { $('ptankCard').hidden = true; });

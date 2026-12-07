@@ -620,3 +620,6 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 #cycBody svg { width: 100%; height: auto; max-height: 62vh; display: block; }
 #cycBody text { font-family: inherit; fill: #dfe8ff; }
 .cyc-flows { margin: 4px 0 0; font-size: .78em; line-height: 1.5; color: #b9c6e8; }
+
+/* ปุ่มที่ใส่ของลงถังแล้ว (เครื่องหมายถูก) */
+#pkAdd.done, #pkSugAdd.done { background: linear-gradient(135deg, #1f9d55, #17c964); color: #04200f; border-color: #17c964; font-weight: 700; }
