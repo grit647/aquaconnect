@@ -1442,6 +1442,7 @@
       c.rotation.set(view.pitch, view.yaw, 0);
     }
     R.renderer.render(S.scene, c);
+    if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
 
   function openPond() {

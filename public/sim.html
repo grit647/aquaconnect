@@ -539,6 +539,19 @@
 <!-- ตัวเลือกที่วาดเอง (แทน dropdown ของระบบ ซึ่งไม่หมุนตามภาพ) -->
 <div id="picker" class="modal" hidden><div class="card pick-card"><div class="card-t" id="pickTitle"></div><div id="pickList"></div></div></div>
 
+<!-- อัดคลิปวิดีโอ (อัดในเครื่อง ดาวน์โหลดทันที ไม่เก็บบนเซิร์ฟเวอร์) -->
+<button class="btn ghost p3pan recfab" id="recBtn" type="button" title="อัดคลิปวิดีโอเกม (ไม่เกิน 5 นาที)"><span id="recBtnTxt">🎥</span></button>
+<div id="recBox" class="modal" hidden style="z-index:54">
+  <div class="card pick-card rec-card">
+    <div class="cat-head"><div class="card-t">🎥 อัดคลิปวิดีโอ</div><button class="btn small" id="recClose" type="button">✕ ปิด</button></div>
+    <div class="muted tiny" id="recInfo">อัดในเครื่องของคุณ แล้วดาวน์โหลดเป็นไฟล์ทันที (ไม่ส่งขึ้นเซิร์ฟเวอร์) · อัดได้ครั้งละไม่เกิน 5 นาที · ภาพแนวนอน ไม่เกิน 1080p</div>
+    <button class="btn" id="recA" type="button">🌊 อัดภาพบ่อ 3 มิติ <small class="muted">(ภาพสะอาด ไม่มีเมนู — ใช้ได้ทั้งคอมและมือถือ)</small></button>
+    <button class="btn" id="recB" type="button">🖥️ อัดทั้งหน้าจอ <small class="muted">(เห็นกราฟ/เมนูที่เลื่อนดู — คอม)</small></button>
+    <div class="muted tiny" id="recTip" hidden></div>
+    <div class="muted tiny" id="recMsg"></div>
+  </div>
+</div>
+
 <div id="rotHint" class="rot-hint" hidden>↻ หมุนมือถือเป็นแนวนอนเพื่อให้ภาพตรง</div>
 <div id="infoPop" class="info-pop" hidden></div>
 <div id="toast" class="toast" hidden></div>
@@ -558,6 +571,8 @@
 <script src="/shrimp.js"></script>
 <script src="/pond3d.js"></script>
 <script src="/music.js"></script>
+<script src="/rec.js"></script>
+<script src="/rec-ui.js"></script>
 <script src="/sim.js"></script>
 </body>
 </html>
