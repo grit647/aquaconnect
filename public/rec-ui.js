@@ -25,7 +25,10 @@
     if (isMobile) {
       lines.push('มือถือไม่อนุญาตให้เว็บอัดทั้งหน้าจอเอง — ใช้ปุ่มอัดหน้าจอของเครื่อง: iPhone ปัดลงจากมุมขวาบนแล้วกดปุ่มอัด (⏺) · Android ปัดลงจากขอบบนแล้วกด "บันทึกหน้าจอ" (Screen recorder)');
     } else {
-      lines.push('แบบทั้งหน้าจอ: เบราว์เซอร์จะถามให้เลือกจอ/แท็บที่จะแชร์ (ติ๊ก "แชร์เสียงแท็บ" ถ้าต้องการเสียง)');
+      lines.push('แบบทั้งหน้าจอ: เบราว์เซอร์จะถามให้เลือกสิ่งที่จะแชร์ — ถ้าเปิดเกมในแท็บเบราว์เซอร์ ให้เลือกแท็บ "Tab" (ภาพสะอาด และอัดเสียงเกมได้)');
+      let app = false;
+      try { app = (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches) || navigator.standalone === true; } catch (e) { /* ข้าม */ }
+      if (app) lines.push('ตอนนี้คุณเปิดเกมแบบแอป (ไม่มีแท็บเบราว์เซอร์) → ในหน้าต่างที่เด้งขึ้น ให้กดแท็บ "Window" (หน้าต่าง) แล้วเลือกหน้าต่าง "AquaConnect" แล้วกดแชร์ · แบบนี้จะไม่มีเสียงเกมในคลิป');
     }
     tip.hidden = !lines.length; tip.innerHTML = lines.map(s => '• ' + s).join('<br>');
   }
