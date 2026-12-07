@@ -44,7 +44,7 @@
   }
   // st: 0 = ระหว่างลอกคราบ (กินปกติ) • 1 = ก่อนลอกคราบ (กินน้อยลง) • 2 = ตัวนิ่ม (ลอกคราบแล้ว เปราะบาง)
   function create(o) {
-    const n = o.n | 0, rng = mulberry32(o.seed || 1), p = alloc(n); p.strain = o.strain || 'other'; p.rs = (o.seed || 1) >>> 0; p.slices = 1; p.lastT = new Float64Array(16); p.cursor = 0; p.t0 = o.t0 || 0;
+    const n = o.n | 0, rng = mulberry32(o.seed || 1), p = alloc(n); p.strain = o.strain || 'other'; p.rs = (o.seed || 1) >>> 0; p.slices = 1; p.lastT = new Float64Array(256); p.cursor = 0; p.t0 = o.t0 || 0;
     p.stats = { fed: 0, dead: 0, deadStarve: 0, deadDO: 0, deadWater: 0, deadMolt: 0, deadEaten: 0, deadDisease: 0, gain: 0, molts: 0, stocked: n };
     for (let i = 0; i < n; i++) {
       const g = o.grid, c = pickCellEdge(g, rng, (o.w0 || 0.01) < 0.5); p.x[i] = g.x0 + (c % g.nx) * g.cs + (rng() - 0.5) * g.cs; p.z[i] = g.z0 + Math.floor(c / g.nx) * g.cs + (rng() - 0.5) * g.cs;
@@ -244,7 +244,7 @@
     return { strain: p.strain, n: p.n, alive: p.alive, t0: p.t0, rs: p.rs, stats: { fed: +s.fed.toFixed(1), dead: s.dead, deadStarve: s.deadStarve, deadDO: s.deadDO, deadWater: s.deadWater, deadMolt: s.deadMolt, deadEaten: s.deadEaten, deadDisease: s.deadDisease, deadNat: s.deadNat || 0, gain: +s.gain.toFixed(1), molts: s.molts, stocked: s.stocked }, w: q(p.w, 1000), gut: q(p.gut, 100), hp: q(p.hp, 100), gene: q(p.gene, 100), st: Array.from(idx, (i) => p.st[i]), moltT: q(p.moltT, 10), cond: q(p.cond, 100), gill: q(p.gill, 100), ant: q(p.ant, 100), str: q(p.str, 100), fam: Array.from(idx, (i) => p.fam[i]), famS: q(p.famS, 100), rest: q(p.rest, 100) };
   }
   function load(o, grid, seed) {
-    const rng = mulberry32(seed || 3), A = o.alive, p = alloc(A); p.strain = o.strain; p.rs = (o.rs || 1) >>> 0; p.lastT = new Float64Array(16); p.cursor = 0; p.t0 = o.t0 || 0; p.stats = Object.assign({}, o.stats); const m = o.w.length;
+    const rng = mulberry32(seed || 3), A = o.alive, p = alloc(A); p.strain = o.strain; p.rs = (o.rs || 1) >>> 0; p.lastT = new Float64Array(256); p.cursor = 0; p.t0 = o.t0 || 0; p.stats = Object.assign({}, o.stats); const m = o.w.length;
     for (let i = 0; i < A; i++) { const j = (rng() * m) | 0, cc = pickCell(grid, rng); p.x[i] = grid.x0 + (cc % grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.z[i] = grid.z0 + Math.floor(cc / grid.nx) * grid.cs + (rng() - 0.5) * grid.cs; p.w[i] = o.w[j] / 1000 * (0.97 + 0.06 * rng()); p.gut[i] = o.gut[j] / 100; p.hp[i] = o.hp[j] / 100; p.gene[i] = o.gene[j] / 100; p.st[i] = o.st[j]; p.moltT[i] = o.moltT[j] / 10; p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = o.cond ? o.cond[j] / 100 : 0.7; p.gill[i] = o.gill ? o.gill[j] / 100 : 0.1; p.ant[i] = o.ant ? o.ant[j] / 100 : 1; p.str[i] = o.str ? o.str[j] / 100 : 0.1; p.fam[i] = o.fam ? o.fam[j] : -1; p.famS[i] = o.famS ? o.famS[j] / 100 : 0; p.rest[i] = o.rest ? o.rest[j] / 100 : 0; }
     p.alive = A; p.n = A; return p;
   }
