@@ -301,6 +301,23 @@
   const parFromSw = (sw) => sw * 2.0;   // W/ตร.ม. คลื่นสั้น → PAR ประมาณ µmol/ตร.ม./วินาที (≈45% เป็น PAR × 4.57 µmol/J)
   const waterTemp = (airT) => airT - 2;   // กฎของเจ้าของ: อุณหภูมิน้ำ = อุณหภูมิอากาศ − 2 °C (แก้จาก −3 เมื่อ 2026-12-01)
 
-  const Bio = { brucite, bruciteKsp, CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
+  // ---------- ทะเบียนโมดูลของแบบจำลองน้ำ (โครงเปล่า — ยังไม่เปลี่ยนพฤติกรรมใดๆ) ----------
+  // ใช้วางแผนแยก step() เป็นโมดูล "ใครโมดูลมัน ทำงานร่วมกัน": แต่ละโมดูลเป็นเจ้าของถัง (state) ของตัวเอง ส่วน "ถังกลาง" ของน้ำ (core) ใช้ร่วมกัน
+  // where = ตอนนี้ค่า/สูตรของโมดูลอยู่ตรงไหน • settings = จะเปิดให้ตั้งค่าจากหลังบ้านในอนาคต (ว่าง = ยังฝังในโค้ด)
+  // เทสต์ server/bioModulesTest.js เช็คว่าทุกช่องของ newWater() มีเจ้าของ 1 โมดูลพอดี — เพิ่มช่อง state ใหม่ต้องลงทะเบียนที่นี่ด้วย
+  const MODULES = [
+    { id: 'core', name: 'ถังกลางของน้ำ (ออกซิเจน แอมโมเนีย ไนไตรท์ ไนเตรต ฟอสเฟต ซากอินทรีย์) + ตัวแปรระบบ', pools: ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'rs', 'lastPH', 'tAcc'], where: 'bio.js step()', settings: [] },
+    { id: 'phyto', name: 'แพลงก์ตอนพืช 4 กลุ่ม (ไดอะตอม เขียว ไซยาโน ไดโนฯ)', pools: ['phy'], where: 'bio.js PHY + step()', settings: [] },
+    { id: 'zoo', name: 'แพลงก์ตอนสัตว์ (โคพีพอด โรติเฟอร์)', pools: ['zoo'], where: 'bio.js ZOO + step()', settings: [] },
+    { id: 'floc', name: 'แบคทีเรียฟล็อกในน้ำ', pools: ['bw'], where: 'bio.js step()', settings: [] },
+    { id: 'nitrify', name: 'ไนตริไฟเออร์ (AOB, NOB)', pools: ['aob', 'nob'], where: 'bio.js step()', settings: [] },
+    { id: 'vibrio', name: 'วิบริโอ/เชื้อก่อโรคและเชื้อแย่งที่', pools: ['vib', 'ems'], where: 'bio.js step()', settings: [] },
+    { id: 'benthos', name: 'สัตว์หน้าดิน (หนอนทะเล หอย หนอนแดง) และตัวอ่อน', pools: ['ben', 'larv'], where: 'bio.js step()', settings: [] },
+    { id: 'sediment', name: 'ตะกอนก้นบ่อ + แบคทีเรียก้นบ่อ + ดีไนตริฟิเคชัน', pools: ['bot'], where: 'bio.js step()', settings: [] },
+    { id: 'additives', name: 'วัสดุจากถังผสม (ยูเรีย น้ำตาล กรดมะนาว)', pools: ['urea', 'sug', 'cit'], where: 'bio.js step()', settings: [] },
+    { id: 'chemicals', name: 'สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน + โครเมียม + ความจำปูนช็อก', pools: ['chem', 'chemMem', 'cr'], where: 'bio.js CHEMX + chemStep()', settings: [] },
+    { id: 'optics', name: 'ความขุ่นและสีน้ำเทียม (แสงใต้น้ำ)', pools: ['turb', 'dye'], where: 'bio.js step()', settings: [] }
+  ];
+  const Bio = { MODULES, brucite, bruciteKsp, CHEMX, chemTox, chemStep, waterColor, DOsat, nh3Frac, PHY, ZOO, newWater, setSecchi, clone, mix, step, view, PROV, provLatLon, wxUrl, wxParse, wxFetch, wxAt, parFromSw, waterTemp, mulberry32, bacEnv, phyFpH, phyFT, salWin };
   if (typeof module !== 'undefined' && module.exports) module.exports = Bio; else root.Bio = Bio;
 })(typeof window !== 'undefined' ? window : globalThis);
