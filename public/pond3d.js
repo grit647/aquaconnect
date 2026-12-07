@@ -40,7 +40,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0, hitchFlowMs = 0;   // hitch* = ตัวจับภาพสะดุด (ดู frame())
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, hitchT = 0, hitchN = 0, hitchBuildMs = 0, hitchFlowMs = 0, adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())   // hitch* = ตัวจับภาพสะดุด (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -908,7 +908,8 @@
   function buildStatic(cfg) {
     if (!R) {
       const renderer = new THREE.WebGLRenderer({ canvas: $('pond3dCanvas'), antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.localClippingEnabled = true;
+      let pr0 = Math.min(window.devicePixelRatio || 1, 2); try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < pr0 && Date.now() - sv.t < 3 * 86400e3) pr0 = sv.v; /* ใช้ค่าที่เคยลดไว้ไม่เกิน 3 วัน */ } catch (e) { /* ข้าม */ }   // ถ้าเครื่องนี้เคยวาดไม่ทัน จะเริ่มที่ความละเอียดที่ลดไว้แล้ว
+      renderer.setPixelRatio(pr0); renderer.localClippingEnabled = true;
       R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 1800) };
     }
     if (S) { disposeObj(S.scene); S = null; }
@@ -1327,7 +1328,11 @@
 
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame);
-    const _gap = hitchT ? t - hitchT : 0; hitchT = t; const _p0 = performance.now(); hitchBuildMs = 0;   // ตัวจับภาพสะดุด: วัดช่องว่างระหว่างเฟรม + เวลาที่ใช้สร้างฉาก/เตรียม/วาด
+    const _gap = hitchT ? t - hitchT : 0; hitchT = t;
+    // ปรับความละเอียดภาพอัตโนมัติ (2026-12-07): ภาพค้างที่เจอส่วนใหญ่เป็นการรอการ์ดจอวาด (วาดฝั่งโค้ดเร็ว แต่เฟรมห่าง 130–400 ms) → ถ้าเฉลี่ยเฟรมห่างเกิน ~45 ms ต่อเนื่อง ลดความละเอียดลงทีละ 20% (ต่ำสุด 0.5×) ภาพหยาบลงนิดแต่ลื่นขึ้น และจำค่าไว้ใช้ครั้งหน้า
+    if (_gap > 0 && _gap < 2000 && document.visibilityState === 'visible') adaptEma = adaptEma ? adaptEma * 0.92 + Math.min(_gap, 400) * 0.08 : _gap;
+    if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = adaptEma > 45 ? adaptBad + 1 : 0;   // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
+      if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } if (window.__p3Quality) window.__p3Quality(np); } } const _p0 = performance.now(); hitchBuildMs = 0;   // ตัวจับภาพสะดุด: วัดช่องว่างระหว่างเฟรม + เวลาที่ใช้สร้างฉาก/เตรียม/วาด
     const c = R.camera, time = t / 1000; syncZoom();
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0;
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
