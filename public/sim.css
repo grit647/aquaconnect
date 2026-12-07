@@ -639,3 +639,9 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 /* ปุ่มเลือกความเร็วรอบเครื่องตีน้ำ: อันที่เลือกอยู่ขึ้นแถบพื้นหลังสีเด่น */
 #eqAer [data-rpm] { min-width: 44px; }
 #eqAer [data-rpm].on { background: var(--neon); color: #04202a; border-color: var(--neon); font-weight: 900; box-shadow: 0 0 10px rgba(34, 211, 238, .55); }
+
+/* ปุ่มเลือกความละเอียดภาพ 3 มิติ (อัตโนมัติ/คมสุด/ลื่นสุด) — วางเหนือปุ่ม ✋ ในแถวปุ่มกลมด้านขวา */
+.p3q { top: calc(50% - max(60px, min(17%, 115px)) - 27px); font-size: 1.15em; }
+.p3q small { position: absolute; right: -4px; bottom: -2px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #3b4766; color: #fff; font-size: .6em; font-weight: 800; line-height: 16px; text-align: center; }
+.p3q.on small { background: var(--neon); color: #04202a; }
+body.side-open .p3q, body.popup-open .p3q, body.bio-menu-open .p3q { display: none !important; }

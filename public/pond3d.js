@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const SMOOTH_PR = 0.6;   // ความละเอียดของโหมด "ลื่นสุด"
   const MAXD = 3.0, P = 5, RAMP = 4, TOP = 5, OUT = 3, MARGIN = 14;   // ลึกสุด • ความโค้งมุม (superellipse) • ความกว้างลาดคัน/หลังคัน/ลาดนอก (ม.) • พื้นรอบนอก
   let L = 60, WD = 40;                                                // ยาว x กว้าง (ม.) — คำนวณจากไร่
   const A = () => L / 2, B = () => WD / 2;
@@ -40,7 +41,7 @@
   };
   const SHOW_FIXED = false;   // ซ่อนสะพาน/แท่นให้อาหาร/ท่อและปั๊มประจำฟาร์มไว้ก่อน (คุณต้นสั่ง) — เปลี่ยนเป็น true เพื่อเอากลับมา
   let ptime = 0, lastFt = 0;   // เวลาแอนิเมชันของอุปกรณ์: เดินเฉพาะตอนเกมเล่นอยู่
-  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, frameT = 0, adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())
+  let S = null, R = null, mode = 'top', raf = 0, open = false, staticKey = '', lastChk = 0, lastTod = 0, frameT = 0, qMode = 'auto', adaptEma = 0, adaptT = 0, adaptBad = 0;   // adapt* = ลดความละเอียดภาพอัตโนมัติเมื่อเครื่องวาดไม่ทัน (ดู frame())
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
@@ -908,7 +909,8 @@
   function buildStatic(cfg) {
     if (!R) {
       const renderer = new THREE.WebGLRenderer({ canvas: $('pond3dCanvas'), antialias: true });
-      let pr0 = Math.min(window.devicePixelRatio || 1, 2); try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < pr0 && Date.now() - sv.t < 3 * 86400e3) pr0 = sv.v; /* ใช้ค่าที่เคยลดไว้ไม่เกิน 3 วัน */ } catch (e) { /* ข้าม */ }   // ถ้าเครื่องนี้เคยวาดไม่ทัน จะเริ่มที่ความละเอียดที่ลดไว้แล้ว
+      try { const m = localStorage.getItem('p3q'); if (m === 'sharp' || m === 'smooth') qMode = m; } catch (e) { /* ข้าม */ }   // โหมดภาพที่ผู้เล่นเลือกไว้ (อัตโนมัติ/คมสุด/ลื่นสุด)
+      let pr0 = Math.min(window.devicePixelRatio || 1, 2); if (qMode === 'smooth') pr0 = SMOOTH_PR; else if (qMode === 'auto') { try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < pr0 && Date.now() - sv.t < 3 * 86400e3) pr0 = sv.v; /* ใช้ค่าที่เคยลดไว้ไม่เกิน 3 วัน */ } catch (e) { /* ข้าม */ } }   // ถ้าเครื่องนี้เคยวาดไม่ทัน จะเริ่มที่ความละเอียดที่ลดไว้แล้ว
       renderer.setPixelRatio(pr0); renderer.localClippingEnabled = true;
       R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 1800) };
     }
@@ -1331,7 +1333,8 @@
     const _gap = frameT ? t - frameT : 0; frameT = t;
     // ปรับความละเอียดภาพอัตโนมัติ (2026-12-07): ภาพค้างที่เจอส่วนใหญ่เป็นการรอการ์ดจอวาด (วาดฝั่งโค้ดเร็ว แต่เฟรมห่าง 130–400 ms) → ถ้าเฉลี่ยเฟรมห่างเกิน ~45 ms ต่อเนื่อง ลดความละเอียดลงทีละ 20% (ต่ำสุด 0.5×) ภาพหยาบลงนิดแต่ลื่นขึ้น และจำค่าไว้ใช้ครั้งหน้า
     if (_gap > 0 && _gap < 2000 && document.visibilityState === 'visible') adaptEma = adaptEma ? adaptEma * 0.92 + Math.min(_gap, 400) * 0.08 : _gap;
-    if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = adaptEma > 45 ? adaptBad + 1 : 0;   // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
+    if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
+        // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom();
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0;
@@ -1487,6 +1490,15 @@
     orb.tx += (-ca * dx * k) + (-sa * dy * k); orb.tz += (sa * dx * k) + (-ca * dy * k);
     orb.tx = Math.max(F.x0, Math.min(F.x1, orb.tx)); orb.tz = Math.max(F.z0, Math.min(F.z1, orb.tz));
   };
+  // ปุ่มเลือกความละเอียดภาพ (เจ้าของสั่ง 2026-12-07): อัตโนมัติ → คมสุด → ลื่นสุด วนไป • คมสุด = ความละเอียดเต็มของจอ ไม่ลดเอง (สมจริงสุด) • ลื่นสุด = ลดเหลือ 0.6 เท่า
+  function qApply(toastIt) {
+    const b = $('p3Q'); const lab = { auto: 'อัตโนมัติ', sharp: 'คมสุด', smooth: 'ลื่นสุด' }[qMode], full = Math.min(window.devicePixelRatio || 1, 2);
+    if (b) { b.classList.toggle('on', qMode !== 'auto'); const sm = $('p3QS'); if (sm) sm.textContent = { auto: 'A', sharp: 'คม', smooth: 'ลื่น' }[qMode]; b.title = 'ความละเอียดภาพ 3 มิติ: ' + lab + ' (แตะเพื่อสลับ อัตโนมัติ → คมสุด → ลื่นสุด)'; }
+    if (R) { R.renderer.setPixelRatio(qMode === 'smooth' ? SMOOTH_PR : qMode === 'sharp' ? full : (function () { try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < full && Date.now() - sv.t < 3 * 86400e3) return sv.v; } catch (e) { /* ข้าม */ } return full; })()); resize(); }
+    adaptEma = 0; adaptBad = 0;
+    if (toastIt) { const x = $('toast'); if (x) { x.textContent = '🖼️ ภาพ 3 มิติ: ' + lab + (qMode === 'sharp' ? ' — ความละเอียดเต็ม (เครื่องอ่อนอาจช้าลง)' : qMode === 'smooth' ? ' — ลดความละเอียดให้ลื่น' : ' — ปรับเองตามความแรงของเครื่อง'); x.hidden = false; clearTimeout(qApply.t); qApply.t = setTimeout(() => { x.hidden = true; }, 3200); } }
+  }
+  const qBtn = $('p3Q'); if (qBtn) { qApply(false); qBtn.addEventListener('click', () => { qMode = qMode === 'auto' ? 'sharp' : qMode === 'sharp' ? 'smooth' : 'auto'; try { localStorage.setItem('p3q', qMode); if (qMode === 'auto') localStorage.removeItem('p3pr'); } catch (e) { /* ข้าม */ } qApply(true); }); }
   const panBtn = $('p3Pan'); if (panBtn) panBtn.addEventListener('click', () => { panMode = !panMode; panBtn.classList.toggle('on', panMode); });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
