@@ -420,6 +420,9 @@
     const gap = co2eq - w.ct * a0; let dC = (kLd / (depth * 86400)) * E * gap * dt, lim = Math.abs(gap / a0) * 0.5; dC = Math.max(-lim, Math.min(lim, dC)); w.ct = Math.max(1e-6, w.ct + dC);
   }
   const windKLd = (U) => Math.max(0.72, 0.728 * Math.sqrt(U || 0) - 0.317 * (U || 0) + 0.0372 * (U || 0) * (U || 0)) * 0.9;   // ม./วัน
+  // ตัวคูณการแลก CO₂ จากเครื่องตีน้ำ (2026-12-07): เพิ่มตามกำลังเครื่องต่อพื้นที่บ่อ (kW/เฮกตาร์) ไม่ใช่แค่เปิด/ปิด — 1 เครื่อง (2.2 kW) ต่อ 1 ไร่ = ×1.5 เท่าค่าเดิม, เพิ่มเครื่องแล้วไล่ CO₂ ได้มากขึ้น (pH ขึ้นมากขึ้น) สูงสุด ×3
+  // ⚠ รูปร่างเส้น/เพดานเป็นค่าประมาณ: งานวิจัยยืนยันว่าตีน้ำไล่ CO₂ ได้ แต่ไม่มีตัวเลข pH ต่อจำนวนเครื่อง — ปรับตามบ่อจริงทีหลังได้ (ดู CLAUDE.md ต่อ 98) • การไล่จริงถูกจำกัดด้วยส่วนต่างกับอากาศอยู่แล้ว จึงไม่ไล่ต่ำกว่าสมดุล
+  const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
     if (!force && c.wx && c.wx.prov === prov && Date.now() - (c.wx.at || 0) < 6 * 3600e3) return; if (!force && Date.now() - (wxEnsure._try || 0) < 10 * 60e3) return;
@@ -824,7 +827,7 @@
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.0267 * 3600 / VL : 0 }, d);
         if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); f.o2Def = r.o2Def; if (r.lim) f.lim = r.lim; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
-        { const ct0 = w.ct; co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * (aerKw > 0 ? 1.5 : 1)); if (d > 0) { const f = c.cnFlow || (c.cnFlow = {}), v = (w.ct - ct0) * 12000 / (d / 3600); f.air = f.air == null ? v : f.air + (v - f.air) * 0.2; } }   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
+        { const ct0 = w.ct; co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * aerCo2Mult(aerKw, area)); if (d > 0) { const f = c.cnFlow || (c.cnFlow = {}), v = (w.ct - ct0) * 12000 / (d / 3600); f.air = f.air == null ? v : f.air + (v - f.air) * 0.2; } }   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
       first = false;
