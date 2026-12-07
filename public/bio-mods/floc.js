@@ -11,6 +11,7 @@
     const h = e.h, T = e.T, pH = e.pH, sal = e.sal, Pt = e.Pt, grazeBw = e.grazeBw, F = e.F, O2C = U.O2C, c = { bacillus: e.bacillus };
     const boost = 1 + 1.5 * (c.bacillus || 0) / ((c.bacillus || 0) + 2e5), envW = bacEnv(T, s.do, pH, sal), hab = 0.5 + 3 * s.det + 1.5 * Pt + 0.03 * s.turb;
     let dBw = 0, dDet = 0, dTan = 0, dPo4 = 0, resp = 0;
+    if (e.off) return { dBw: 0, boost, envW, resp: 0, dDet: 0, dTan: 0, dPo4: 0 };   // โมดูลถูกปิด: ไม่โต/ไม่กินซาก แต่ยังคืน boost/envW ให้โมดูลอื่น (ก้นบ่อ วัสดุถังผสม) ใช้ต่อ
     { const S = s.det, mu0 = 0.30 * S / (2 + S) * envW * Math.max(0, 1 - s.bw / hab); let q = mu0 * s.bw / 0.35 * boost, mu = mu0 * s.bw; const sc = q * h > 0 ? Math.min(1, 0.5 * (s.det + 1e-9) / (q * h)) : 1; q *= sc; mu *= sc;
       dBw = mu - 0.01 * s.bw - grazeBw; F('bacEat', q); F('bacResp', q - mu + 0.006 * s.bw); dDet += -q + 0.004 * s.bw; resp += (q - mu + 0.006 * s.bw) * O2C; dTan += q / 8 - mu / 5 + s.bw * (0.01 / 5 - 0.004 / 8); dPo4 += q / 100 - mu / 40; }
     return { dBw, boost, envW, resp, dDet, dTan, dPo4 };

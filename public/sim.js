@@ -1134,6 +1134,7 @@
   function syncServerCfg() {
     if (window.Shrimp) fetch('/api/sim/strain-pct', NOSTORE).then((r) => r.json()).then((j) => { if (j && j.cfg) Shrimp.setCfg(j.cfg); else if (j && j.pct) Shrimp.setPct(j.pct); }).catch(() => {});
     fetch('/api/sim/prices', NOSTORE).then((r) => r.json()).then((j) => { const p = j && j.prices; if (!p) return; [45, 42, 38, 35, 32].forEach((k) => { if (p['feed' + k] > 0) FEED_PRICE[k] = p['feed' + k]; }); if (p.kwh > 0) PRICE.kwh = p.kwh; if (p.diesel > 0) PRICE.diesel = p.diesel; }).catch(() => {});
+    fetch('/api/sim/modules', NOSTORE).then((r) => r.json()).then((j) => { if (window.Bio && Bio.setEnabled) Bio.setEnabled(j && j.modules ? j.modules : null); }).catch(() => {});   // เปิด/ปิดโมดูลน้ำจากหลังบ้าน (ไม่ได้ค่า = เปิดทุกตัว)
     fetch('/api/sim/feed-sink', NOSTORE).then((r) => r.json()).then((j) => { if (j && j.sink) { Object.keys(FEED_SINK).forEach((k) => { delete FEED_SINK[k]; }); Object.keys(j.sink).forEach((k) => { FEED_SINK[k] = j.sink[k]; }); } }).catch(() => {});
   }
   syncServerCfg(); setInterval(syncServerCfg, 5 * 60 * 1000); $('startBtn').addEventListener('click', syncServerCfg);

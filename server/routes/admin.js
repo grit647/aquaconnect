@@ -3,6 +3,7 @@ const express = require('express');
 const { query } = require('../db');
 const { requireAdmin } = require('../auth');
 const credits = require('../credits');
+const Bio = require('../../public/bio.js');   // ทะเบียนโมดูลน้ำ (ชื่อ + ปิดได้/ไม่ได้) — ใช้ไฟล์เดียวกับเกม ไม่ซ้ำซ้อน
 const Shrimp = require('../../public/shrimp.js');   // ตารางสายพันธุ์กุ้ง (ชื่อ + ค่าเริ่มต้น % เทียบ feed) ใช้ร่วมกับหน้า /sim
 
 const router = express.Router();
@@ -325,6 +326,27 @@ router.put('/sim-prices', async (req, res) => {
   } catch (err) { console.error('admin sim-prices save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.readSimPrices = readSimPrices;
+
+// เปิด/ปิดโมดูลของแบบจำลองน้ำ (2026-12-07): ค่าเริ่มต้น "เปิดทุกตัว" • ปิดได้เฉพาะโมดูลที่ optional (core ปิดไม่ได้) • เกมอ่านตอนเปิดหน้า/เริ่มเกม (/api/sim/modules)
+const optionalModules = () => Bio.MODULES.filter((m) => m.optional);
+async function readSimModules() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_modules'"), saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  optionalModules().forEach((m) => { out[m.id] = saved[m.id] !== false; });
+  return out;
+}
+router.get('/sim-modules', async (req, res) => {
+  try { const v = await readSimModules(); res.json({ modules: Bio.MODULES.map((m) => ({ id: m.id, name: m.name, optional: !!m.optional, enabled: !m.optional || v[m.id] })) }); }
+  catch (err) { console.error('admin sim-modules error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-modules', async (req, res) => {
+  try {
+    const b = (req.body && req.body.modules) || {}, next = await readSimModules(), ok = new Set(optionalModules().map((m) => m.id));
+    for (const k of Object.keys(b)) { if (!ok.has(k)) return res.status(400).json({ error: k === 'core' ? 'โมดูล core ปิดไม่ได้ (เป็นตัวเชื่อมทุกโมดูล)' : 'ไม่มีโมดูล ' + k }); if (typeof b[k] !== 'boolean') return res.status(400).json({ error: 'ค่าของ ' + k + ' ต้องเป็น เปิด/ปิด' }); next[k] = b[k]; }
+    await query("INSERT INTO app_settings (key, value) VALUES ('sim_modules', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]);
+    res.json({ ok: true, modules: next });
+  } catch (err) { console.error('admin sim-modules save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readSimModules = readSimModules;
 
 // ตารางราคา ปูน/แร่ธาตุ/ปุ๋ย/อินทรีย์/สารเคมี/อื่นๆ (฿/กก.) — เจ้าของจะกรอกราคาทีหลัง; ว่าง (null) = ยังไม่ตั้งราคา (ไม่เดาราคาแทน)
 // รายการตรงกับวัสดุถังผสมใน sim.js (id เดียวกัน) + สารเคมีใน bio.js CHEMX (chem_*) + สีน้ำเทียม/ซูเปอร์ฟอสเฟต (ที่แผนปรับความขุ่นใสใช้)

@@ -98,6 +98,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>ราคาในเกม — อาหาร / ค่าไฟ / ค่าน้ำมัน</h2>
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
+    <h2>โมดูลน้ำ — เปิด / ปิด</h2>
+    <div class="muted">แบบจำลองน้ำแบ่งเป็นโมดูล ตั้งค่าเริ่มต้น <b>เปิดทุกตัว</b> • ปิดตัวไหน = ตัวนั้นไม่ทำงานในเกม (ถังของมันนิ่ง ไม่ส่งผลต่อออกซิเจน/แอมโมเนียฯ) ใช้ทดสอบว่าตัวไหนทำให้ค่าน้ำเพี้ยน • <b>core ปิดไม่ได้</b> (เป็นตัวเชื่อมทุกโมดูล) • มีผลกับเกมภายใน ~5 นาทีหลังบันทึก หรือทันทีที่ผู้เล่นเปิดหน้าเกม/กดเริ่ม/สลับกลับมาที่แท็บ</div>
+    <div class="box" id="simModules"></div>
     <h2>ราคาปูน / สารเคมี / ปุ๋ย (฿ ต่อ กก.)</h2>
     <div class="muted">กรอกราคาต่อ 1 กก. ของแต่ละรายการ เว้นว่าง = ยังไม่ตั้งราคา (เกมยังไม่คิดต้นทุนรายการนั้น) ช่องเป็นสีเทา (ล็อก) — กด ✏️ แก้ไข ที่แถวนั้น แก้ตัวเลข แล้วกด บันทึก • ตอนนี้เป็นตารางเก็บราคาไว้ก่อน — การเอาไปคิดต้นทุนในเกมจะต่อให้ภายหลังเมื่อกรอกครบ</div>
     <div class="box tablewrap"><table id="simSupplies"></table></div>
@@ -250,6 +253,16 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const lk = lockable([inp], [btn, rs]); row.append(t, inp, lk.ed, btn, rs, lk.cn); box.appendChild(row);
     });
   }
+  async function loadSimModules() {
+    const { modules } = await api('GET', '/api/admin/sim-modules'), box = $('simModules'); box.textContent = '';
+    modules.forEach((m) => {
+      const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode(m.name)); t.appendChild(el('small', m.optional ? 'id: ' + m.id : 'id: ' + m.id + ' — ปิดไม่ได้ (ตัวเชื่อมกลาง)'));
+      const sw = el('input'); sw.type = 'checkbox'; sw.checked = m.enabled; sw.disabled = !m.optional; sw.style.width = '22px'; sw.style.height = '22px';
+      const st = el('span', m.enabled ? 'เปิด' : 'ปิด'); st.style.fontWeight = '700'; st.style.color = m.enabled ? 'var(--neon)' : '#f87171'; st.style.minWidth = '34px';
+      if (m.optional) sw.addEventListener('change', async () => { try { const o = {}; o[m.id] = sw.checked; await api('PUT', '/api/admin/sim-modules', { modules: o }); st.textContent = sw.checked ? 'เปิด' : 'ปิด'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; toast((sw.checked ? 'เปิด ' : 'ปิด ') + m.id + ' แล้ว'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } });
+      row.append(t, sw, st); box.appendChild(row);
+    });
+  }
   async function loadSimSupplies() {
     const { items } = await api('GET', '/api/admin/sim-supplies'), tb = $('simSupplies'); tb.textContent = ''; const h = el('tr'); ['รายการ', 'ราคา (฿/กก.)', 'แก้ไข'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     let g = null; items.forEach((s) => {
@@ -260,7 +273,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const lk = lockable([inp], [sv]), td2 = el('td'); td2.append(lk.ed, sv, lk.cn); r.append(el('td', s.name), td, td2); tb.appendChild(r);
     });
   }
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
