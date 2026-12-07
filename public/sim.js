@@ -838,9 +838,8 @@
   function pondVolL(c) { return c.rai * 1600 * Math.max(0, state.water) * 1000; }
   function chemTick(dt) {   // เคมีบ่อเลี้ยง: ดูดซับ CO₂ จากอากาศ (τ ≈ 2 วัน) + ตกตะกอน CaCO₃ เมื่อเกินค่าละลาย (Ksp) — คำนวณบนค่าเฉลี่ยทั้งบ่อ
     const c = state.cfg; if (!c || !c.wq || state.water < 0.05) return; const w = c.wq, bk = wqBulk(), b = { ca: bk.ca, mg: bk.mg, alk: bk.alk, ct: bk.ct, sal: bk.sal }, k = wqK(b.sal);
-    let pH = wqPH(b.alk, b.ct, b.sal), H = Math.pow(10, -pH); const CO2eq = 0.030 * 420e-6, Cteq = CO2eq * (1 + k.K1 / H + k.K1 * k.K2 / (H * H));
-    b.ct += (Cteq - b.ct) * (1 - Math.exp(-dt / (2 * 86400)));
-    pH = wqPH(b.alk, b.ct, b.sal); H = Math.pow(10, -pH); let d = H * H + k.K1 * H + k.K1 * k.K2; const co3 = b.ct * (k.K1 * k.K2 / d);
+    // (2026-12-07) เดิมตรงนี้ดึง CO₂ เข้าสู่สมดุลกับอากาศ (τ 2 วัน) ซ้ำกับ co2Exchange() ที่ทำงานทุกก้าวเวลาอยู่แล้ว → pH ไต่กลับเร็วเกินจริงหลังเติมกรด — ตัดออก เหลือกลไกแลก CO₂ ชุดเดียว (co2Exchange)
+    let pH = wqPH(b.alk, b.ct, b.sal), H = Math.pow(10, -pH); let d = H * H + k.K1 * H + k.K1 * k.K2; const co3 = b.ct * (k.K1 * k.K2 / d);
     if (b.ca * co3 > k.Ksp * OMEGA_CRIT * 1.0001) {
       let lo = 0, hi = Math.min(b.ca, b.ct) * 0.999;
       const g = (x) => { const A2 = b.alk - 2 * x, C2 = b.ct - x, h = Math.pow(10, -wqPH(A2, C2, b.sal)), dd = h * h + k.K1 * h + k.K1 * k.K2; return (b.ca - x) * C2 * (k.K1 * k.K2 / dd) - k.Ksp * OMEGA_CRIT; };
