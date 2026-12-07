@@ -1616,7 +1616,10 @@
     } else if (key === 'ph') {
       const p = bannerPH(); title = '⚗️ ค่า pH'; if (!p) { big = '–'; row('ยังไม่มีน้ำในบ่อ'); } else {
         big = p.v.toFixed(2); const ok = p.v >= 7.5 && p.v <= 8.5, bad = p.v < 7.3 || p.v > 8.9; row((p.t ? 'น้ำใน' + p.t.trim() : 'น้ำในบ่อเลี้ยง') + (ok ? ' — อยู่ในช่วงเหมาะ' : bad ? ' — นอกช่วง กุ้งเริ่มเครียด' : ' — เริ่มนอกช่วงเหมาะ'), ok ? 'ip-ok' : bad ? 'ip-bad' : 'ip-warn');
-        row('ช่วงเหมาะ 7.5–8.5 • เครียดเมื่อต่ำกว่า 7.3 หรือสูงกว่า 8.9'); if (!p.t && c.wq) { const bk = wqBulk(); row('ด่าง ' + Math.max(0, Math.round(bk.alk * 50000)) + ' มก./ล.'); } } }
+        row('ช่วงเหมาะ 7.5–8.5 • เครียดเมื่อต่ำกว่า 7.3 หรือสูงกว่า 8.9'); if (!p.t && c.wq) { const bk = wqBulk(); row('ด่าง ' + Math.max(0, Math.round(bk.alk * 50000)) + ' มก./ล.');
+          // วินิจฉัย: pH คิดได้ 3 แบบ — (ก) จากค่าเฉลี่ยน้ำทั้งบ่อ (ข) รวมก้อนสารที่ยังไม่กระจาย (ค) เฉลี่ย pH ของทุกจุด (ที่หน้านี้แสดง) — ถ้าสามค่าห่างกันมาก แปลว่ามีก้อนสาร/ปูนละลายไม่สม่ำเสมอ
+          const w0 = c.wq, pa = wqPH(w0.alk, w0.ct, w0.sal), pb = wqPH(bk.alk, bk.ct, bk.sal), pm = window.__p3PHMean ? window.__p3PHMean() : null;
+          row('คิด pH แบบต่างๆ: น้ำเฉลี่ยทั้งบ่อ ' + pa.toFixed(2) + ' • รวมก้อนสาร ' + pb.toFixed(2) + ' • เฉลี่ยทุกจุด ' + (pm == null ? '(ไม่มีก้อนสาร จึงใช้ค่าน้ำเฉลี่ย)' : pm.toFixed(2)) + ' • คาร์บอนอนินทรีย์ ' + (w0.ct * 12000).toFixed(1) + ' มก.C/ล.'); } } }
     el.textContent = ''; const t1 = document.createElement('div'); t1.className = 'ip-t'; t1.textContent = title; el.appendChild(t1); const b1 = document.createElement('div'); b1.className = 'ip-big'; b1.textContent = big; el.appendChild(b1);
     rows.forEach(([x, cls]) => { const d = document.createElement('div'); d.className = 'ip-r ' + cls; d.textContent = x; el.appendChild(d); }); const hint = document.createElement('div'); hint.className = 'ip-hint'; hint.textContent = 'แตะที่จอเพื่อปิด'; el.appendChild(hint);
     infoKey = key; el.hidden = false;
