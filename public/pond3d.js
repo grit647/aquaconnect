@@ -1160,7 +1160,7 @@
         S.feedInd.push({ e, lOff, lOn, gr, cd, cc, ctx2, last: '' });
       }
       if (e.type === 'feeder') {   // แถบอาหารเหลือในถัง (อัปเดตสด)
-        const c2 = document.createElement('canvas'); c2.width = 360; c2.height = 100; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z);   // ขนาดป้ายเดิม (ความละเอียดภาพ ×2 ให้คม) sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });
+        const c2 = document.createElement('canvas'); c2.width = 360; c2.height = 100; const tx2 = new THREE.CanvasTexture(c2), sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx2, depthTest: false, transparent: true })); sp2.scale.set(3.9, 1.08, 1); sp2.position.set(e.x, gy + v[1] * v[2] + 4.3, e.z); sp2.renderOrder = 40; wg.add(sp2); S.feedBars.push({ e, c: c2, tx: tx2, last: -1 });   // ขนาดป้ายเดิม (ความละเอียดภาพ ×2 ให้คม) — แก้ 2026-12-07: คอมเมนต์เคยกลืน 3 คำสั่งท้ายบรรทัด (วางป้ายลงฉาก/ลงทะเบียนอัปเดตสด) ทำให้แถบไม่เคยขึ้น
       }
       if (e.type === 'feeder') {   // วงหว่านอาหาร (รัศมีตั้งที่เครื่อง) + เม็ดอาหารกระจายตอนหว่าน
         const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: false }; S.selObjs.push(rg); wg.add(rg);

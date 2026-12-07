@@ -22,7 +22,6 @@ files.forEach((f) => {
     }
     if (cut < 0) return;
     const rest = line.slice(cut + 2);
-    if (/ขนาดป้ายเดิม/.test(rest)) return;   // รู้จักแล้ว (มีมาก่อน 2026-12-07 — commit 8336f12, pond3d.js ป้ายอาหารอันที่ 2): โค้ดหลัง // ไม่ทำงาน ยังไม่แก้เพราะอาจเปลี่ยนภาพ — ถ้าจะแก้ ให้ถามเจ้าของก่อน
     if (/\)\s*;\s*(?:const |let |var |if \(|for \(|return\b|[A-Za-z_$][\w$.]*\s*(?:=[^=]|\())/.test(rest)) {
       bad++; console.log('❌', path.basename(f) + ':' + (i + 1), '— มีโค้ดตามหลัง // : ' + rest.slice(0, 90).trim());
     }
