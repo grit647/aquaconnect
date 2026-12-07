@@ -31,5 +31,10 @@ const call = async (method, p, body) => { const r = await fetch(BASE + p, { meth
   r = await call('PUT', '/api/admin/sim-modules', { modules: { nitrify: true, optics: false } }); ok(r.j.modules.nitrify === true && r.j.modules.optics === false, 'เปิด nitrify กลับ + ปิด optics');
   Bio.setEnabled(r.j.modules); ok(Bio.isEnabled('optics') === false && Bio.isEnabled('nitrify') === true && Bio.enabledMap().core === true, 'ส่งค่าจากเซิร์ฟเวอร์เข้า Bio.setEnabled ได้ตรง');
   Bio.setEnabled(null);
+  // ค่าตั้งสายพันธุ์: "กินอาหารธรรมชาติ (%)" (2026-12-07)
+  r = await call('GET', '/api/admin/sim-strains'); const nf = r.j.fields && r.j.fields.find((f) => f.key === 'nat');
+  ok(r.s === 200 && nf && nf.min === 0 && nf.max === 150 && /ธรรมชาติ/.test(nf.label), 'หลังบ้านมีค่า "กินอาหารธรรมชาติ (%)" ช่วง 0–150'); ok(r.j.strains.every((x) => x.cfg.nat === 100 && x.def.nat === 100), 'ค่าเริ่มต้นทุกสายพันธุ์ = 100%');
+  const sk = r.j.strains[0].key; r = await call('PUT', '/api/admin/sim-strains', { strain: sk, values: { nat: 40 } }); ok(r.s === 200, 'PUT ตั้ง 40% ผ่าน'); r = await call('GET', '/api/admin/sim-strains'); ok(r.j.strains.find((x) => x.key === sk).cfg.nat === 40 && r.j.strains.filter((x) => x.key !== sk).every((x) => x.cfg.nat === 100), 'บันทึกเฉพาะสายพันธุ์นั้น (ที่เหลือยัง 100%)');
+  r = await call('PUT', '/api/admin/sim-strains', { strain: sk, values: { nat: 999 } }); ok(r.s === 400, 'ค่าเกินช่วงถูกปฏิเสธ (400)');
   console.log(fail ? '\n❌ ไม่ผ่าน ' + fail + ' ข้อ' : '\n✅ ผ่านทั้งหมด'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAIL', e.stack || e.message); process.exit(1); });

@@ -241,13 +241,14 @@ const STRAIN_FIELDS = {
   growth: { label: 'ศักยภาพการโต (% เทียบมาตรฐาน)', min: 10, max: 300, help: '100 = โตตามเส้นอ้างอิงกรมประมงเมื่อน้ำดีอาหารพอ ยิ่งสูงเพดานการโตต่อวันยิ่งสูง (แต่ยังไม่เกินที่กินจริง)' },
   sens:   { label: 'ความไวต่อสภาพแวดล้อม (%)', min: 20, max: 300, help: '100 = ปกติ ยิ่งสูงพลังชีวิตลดเร็วเมื่อออกซิเจนต่ำ/น้ำเสีย/สารเคมี (สายพันธุ์โตเร็วมักบอบบางกว่า)' },
   hab:    { label: 'พื้นที่อาศัยในน้ำ (% ของความลึก นับจากพื้นขึ้นมา)', min: 10, max: 100, help: '100 = อาศัยได้ทั้งคอลัมน์น้ำ จากพื้นถึงผิวน้ำ (เช่น CP) • 75 / 50 / 25 / 10 = อาศัยได้สูงสุดแค่ระดับนั้นจากพื้น ยิ่งต่ำยิ่งติดพื้น: ขึ้นกินเม็ดลอย/ขึ้นผิวน้ำหนีออกซิเจนต่ำไม่ได้ และอยู่รวมกันแน่นต่อ ลบ.ม. ในชั้นล่าง (กินกันเอง/หนวดขาดมากขึ้น)' },
+  nat:    { label: 'กินอาหารธรรมชาติ (%)', min: 0, max: 150, help: 'ความสามารถของสายพันธุ์ในการกินอาหารธรรมชาติ (แพลงก์ตอน โรติเฟอร์ โคพีพอด สัตว์หน้าดิน) • 100 = เต็มที่ (ค่าเริ่มต้น) • สายพันธุ์ที่ถูกปรับให้กินอาหารสำเร็จรูปจะกินอาหารธรรมชาติน้อยลง → ตั้งต่ำลง • 0 = ไม่กินเลย (ต้องพึ่งอาหารเม็ดล้วน) • ที่กุ้งกินไป จะถูกหักออกจากแพลงก์ตอน/สัตว์หน้าดินในบ่อจริง' },
   molt:   { label: 'ความถี่ลอกคราบ (% เทียบมาตรฐาน)', min: 30, max: 300, help: '100 = ปกติ ยิ่งสูงลอกคราบถี่ขึ้น (ต้องใช้แคลเซียม/แมกนีเซียมต่อรอบมากขึ้น และช่วงตัวนิ่มเสี่ยงบ่อยขึ้น)' },
 };
 async function readStrainCfg() {
   const a = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_cfg'"), b = await query("SELECT value FROM app_settings WHERE key = 'sim_strain_pct'");
   const saved = (a.rows[0] && a.rows[0].value) || {}, oldPct = (b.rows[0] && b.rows[0].value) || {}, out = {};
   const ck = (v, f, cur) => { const n = Number(v); return v != null && Number.isFinite(n) && n >= f.min && n <= f.max ? n : cur; };
-  Object.keys(Shrimp.STRAINS).forEach((k) => { const d = Shrimp.CFG_DEFAULT[k], sc = saved[k] || {}; out[k] = { feed: ck(sc.feed != null ? sc.feed : oldPct[k], STRAIN_FIELDS.feed, d.feed), growth: ck(sc.growth, STRAIN_FIELDS.growth, d.growth), sens: ck(sc.sens, STRAIN_FIELDS.sens, d.sens), molt: ck(sc.molt, STRAIN_FIELDS.molt, d.molt), hab: ck(sc.hab, STRAIN_FIELDS.hab, d.hab), eat: ck(sc.eat, STRAIN_FIELDS.eat, d.eat) }; });
+  Object.keys(Shrimp.STRAINS).forEach((k) => { const d = Shrimp.CFG_DEFAULT[k], sc = saved[k] || {}; out[k] = { feed: ck(sc.feed != null ? sc.feed : oldPct[k], STRAIN_FIELDS.feed, d.feed), growth: ck(sc.growth, STRAIN_FIELDS.growth, d.growth), sens: ck(sc.sens, STRAIN_FIELDS.sens, d.sens), molt: ck(sc.molt, STRAIN_FIELDS.molt, d.molt), hab: ck(sc.hab, STRAIN_FIELDS.hab, d.hab), eat: ck(sc.eat, STRAIN_FIELDS.eat, d.eat), nat: ck(sc.nat, STRAIN_FIELDS.nat, d.nat) }; });
   return out;
 }
 async function readStrainPct() { const c = await readStrainCfg(), out = {}; Object.keys(c).forEach((k) => { out[k] = c[k].feed; }); return out; }
