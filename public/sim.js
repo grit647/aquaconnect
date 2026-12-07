@@ -1949,6 +1949,21 @@
   [['logBox', 'logClose'], ['bioBox', 'bioClose'], ['catalogBox', 'catClose'], ['pumpBox', 'pumpClose'], ['musicBox', 'musicClose'], ['confirmBox', 'cfNo'], ['chemBox', 'chemClose'], ['probioBox', 'probioClose'], ['feedBox', 'feedClose']].forEach(([m, c]) => { const el = $(m), bt = $(c); if (el && bt) el.addEventListener('click', (e) => { if (e.target === el) bt.click(); }); });
   if ($('picker')) $('picker').addEventListener('click', (e) => { if (e.target === $('picker')) $('picker').hidden = true; });
 
+  // ===== โปรไฟล์ → เลือกความละเอียดภาพ 3 มิติ: Auto / Full / Smooth (เจ้าของสั่ง 2026-12-07 แทนปุ่มกลมที่แน่นหน้าจอ) =====
+  (function () {
+    const box = $('gfxBox'), cr = $('credit'); if (!box || !cr) return;
+    const NAMES = { auto: 'Auto', sharp: 'Full', smooth: 'Smooth' }, cur = () => (window.__p3Quality && window.__p3Quality.get()) || (function () { try { const m = localStorage.getItem('p3q'); return m === 'sharp' || m === 'smooth' ? m : 'auto'; } catch (e) { return 'auto'; } })();
+    const paint = () => { const m = cur(); qsa('[data-gfx]', box).forEach((b) => b.classList.toggle('on', b.dataset.gfx === m)); $('gfxNow').textContent = 'ตอนนี้: ' + NAMES[m]; };
+    cr.addEventListener('click', () => { paint(); box.hidden = false; });
+    $('gfxClose').addEventListener('click', () => { box.hidden = true; });
+    box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; });
+    qsa('[data-gfx]', box).forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.gfx;
+      if (window.__p3Quality) window.__p3Quality.set(m); else { try { localStorage.setItem('p3q', m); if (m === 'auto') localStorage.removeItem('p3pr'); } catch (e) { /* ข้าม */ } }   // ยังไม่เปิด 3 มิติ: เก็บค่าไว้ใช้ตอนเปิด
+      paint(); toast('🖼️ Graphics: ' + NAMES[m]);
+    }));
+  })();
+
   // รูปโปรไฟล์ไลน์ของผู้เล่น แทนรูปกุ้งบนหัวหน้าตั้งค่า (ไม่มีรูป/ยังไม่ล็อกอิน = คงรูปกุ้งไว้)
   (async function () {
     try {

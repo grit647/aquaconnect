@@ -1490,15 +1490,16 @@
     orb.tx += (-ca * dx * k) + (-sa * dy * k); orb.tz += (sa * dx * k) + (-ca * dy * k);
     orb.tx = Math.max(F.x0, Math.min(F.x1, orb.tx)); orb.tz = Math.max(F.z0, Math.min(F.z1, orb.tz));
   };
-  // ปุ่มเลือกความละเอียดภาพ (เจ้าของสั่ง 2026-12-07): อัตโนมัติ → คมสุด → ลื่นสุด วนไป • คมสุด = ความละเอียดเต็มของจอ ไม่ลดเอง (สมจริงสุด) • ลื่นสุด = ลดเหลือ 0.6 เท่า
-  function qApply(toastIt) {
-    const b = $('p3Q'); const lab = { auto: 'อัตโนมัติ', sharp: 'คมสุด', smooth: 'ลื่นสุด' }[qMode], full = Math.min(window.devicePixelRatio || 1, 2);
-    if (b) { b.classList.toggle('on', qMode !== 'auto'); const sm = $('p3QS'); if (sm) sm.textContent = { auto: 'A', sharp: 'คม', smooth: 'ลื่น' }[qMode]; b.title = 'ความละเอียดภาพ 3 มิติ: ' + lab + ' (แตะเพื่อสลับ อัตโนมัติ → คมสุด → ลื่นสุด)'; }
-    if (R) { R.renderer.setPixelRatio(qMode === 'smooth' ? SMOOTH_PR : qMode === 'sharp' ? full : (function () { try { const sv = JSON.parse(localStorage.getItem('p3pr') || 'null'); if (sv && sv.v >= 0.5 && sv.v < full && Date.now() - sv.t < 3 * 86400e3) return sv.v; } catch (e) { /* ข้าม */ } return full; })()); resize(); }
-    adaptEma = 0; adaptBad = 0;
-    if (toastIt) { const x = $('toast'); if (x) { x.textContent = '🖼️ ภาพ 3 มิติ: ' + lab + (qMode === 'sharp' ? ' — ความละเอียดเต็ม (เครื่องอ่อนอาจช้าลง)' : qMode === 'smooth' ? ' — ลดความละเอียดให้ลื่น' : ' — ปรับเองตามความแรงของเครื่อง'); x.hidden = false; clearTimeout(qApply.t); qApply.t = setTimeout(() => { x.hidden = true; }, 3200); } }
-  }
-  const qBtn = $('p3Q'); if (qBtn) { qApply(false); qBtn.addEventListener('click', () => { qMode = qMode === 'auto' ? 'sharp' : qMode === 'sharp' ? 'smooth' : 'auto'; try { localStorage.setItem('p3q', qMode); if (qMode === 'auto') localStorage.removeItem('p3pr'); } catch (e) { /* ข้าม */ } qApply(true); }); }
+  // ความละเอียดภาพ 3 มิติ (เจ้าของสั่ง 2026-12-07): เลือกที่หน้าโปรไฟล์ (sim.js) — auto = ปรับเองตามความแรงเครื่อง • full = ความละเอียดเต็มของจอ ไม่ลดเอง • smooth = 0.6 เท่าคงที่
+  // ค่าที่เก็บ (localStorage p3q) ใช้ชื่อเดิม: auto / sharp (= Full) / smooth
+  window.__p3Quality = {
+    get: () => qMode,
+    set(m) {
+      if (m !== 'auto' && m !== 'sharp' && m !== 'smooth') return; qMode = m; try { localStorage.setItem('p3q', qMode); if (qMode === 'auto') localStorage.removeItem('p3pr'); } catch (e) { /* ข้าม */ }
+      if (R) { const full = Math.min(window.devicePixelRatio || 1, 2); R.renderer.setPixelRatio(qMode === 'smooth' ? SMOOTH_PR : full); resize(); }
+      adaptEma = 0; adaptBad = 0;
+    }
+  };
   const panBtn = $('p3Pan'); if (panBtn) panBtn.addEventListener('click', () => { panMode = !panMode; panBtn.classList.toggle('on', panMode); });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
