@@ -654,3 +654,25 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 .gfx-acct { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .gfx-acct .btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); text-align: center; }
 #creditTxt { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== หน้าเปิดเกม (splash) ===== พื้นสว่างให้กลืนกับพื้นหลังของโลโก้ (JPG พื้นขาวอมฟ้า) สีส้ม-กรมท่าตามแบรนด์ */
+#splash { position: fixed; inset: 0; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #f6f8fb 55%, #eaeff5 100%); color: #12233d; transition: opacity .6s ease; }
+#splash.out { opacity: 0; pointer-events: none; }
+html.splash-on, html.splash-on body { overflow: hidden; }
+#splash .sp-main { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 3vh, 26px); width: 100%; min-height: 0; }
+#splash .sp-logo { width: auto; height: auto; max-width: min(78vw, 480px); max-height: 52vh; object-fit: contain; animation: spFloat 4.5s ease-in-out infinite; }
+#splash .sp-load { width: min(560px, 84vw); }
+#splash .sp-track { height: 12px; border-radius: 999px; background: #dde4ed; overflow: hidden; box-shadow: inset 0 1px 3px rgba(18, 35, 61, .18); }
+#splash .sp-track i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #ea580c); box-shadow: 0 0 10px rgba(234, 88, 12, .45); }
+#splash .sp-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-size: 1.05em; }
+#splash .sp-row b { color: #ea580c; font-variant-numeric: tabular-nums; }
+#splash .sp-tipbox { margin-top: 12px; min-height: 2.6em; font-size: .95em; color: #43536b; line-height: 1.4; text-align: center; }
+#splash .sp-tipbox small { display: inline-block; padding: 1px 8px; margin-right: 6px; border-radius: 999px; background: #12233d; color: #fff; font-size: .75em; font-weight: 700; vertical-align: 1px; }
+#splash .sp-tip { transition: opacity .3s; } #splash .sp-tip.fade { opacity: 0; }
+#splash .sp-ad { flex: 0 0 auto; width: min(640px, 94vw); text-align: center; }
+#splash .sp-ad img { display: block; width: 100%; height: auto; max-height: 20vh; object-fit: contain; border-radius: 10px; }
+#splash .sp-ad .sp-ad-l { font-size: .72em; color: #6b7a90; margin-bottom: 4px; letter-spacing: .04em; }
+#splash .sp-skip { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); padding: 8px 16px; border-radius: 999px; border: 1px solid #c3cddb; background: rgba(255, 255, 255, .85); color: #12233d; font: inherit; font-weight: 700; cursor: pointer; }
+@keyframes spFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { #splash .sp-logo { animation: none; } }
+@media (max-height: 520px) { #splash .sp-logo { max-height: 38vh; } #splash .sp-tipbox { display: none; } }

@@ -8,6 +8,19 @@
 <link rel="stylesheet" href="/sim.css">
 </head>
 <body>
+<!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
+<div id="splash" role="status" aria-live="polite">
+  <div class="sp-main">
+    <img class="sp-logo" src="/brand/aqua-farm-simulator-logo.jpg" alt="Aqua Farm Simulator TH2704">
+    <div class="sp-load">
+      <div class="sp-track"><i id="spBar"></i></div>
+      <div class="sp-row"><span id="spStage">กำลังโหลดเกม…</span><b id="spPct">0%</b></div>
+      <div class="sp-tipbox" id="spTipBox"><small>ทิป</small> <span id="spTip" class="sp-tip"></span></div>
+    </div>
+  </div>
+  <div class="sp-ad" id="spAd" hidden></div>
+  <button class="sp-skip" id="spSkip" type="button" hidden>ข้าม ▸</button>
+</div>
 <!-- หน้าโมเดลจำลองการเลี้ยงกุ้งเสมือนจริง — ใช้แนวนอนเท่านั้น (แยกจากหน้าเลขา) | ต้นแบบหน้าจอ: ยังไม่มีการคำนวณ ค่าทั้งหมดเป็น "–" รอแกนจำลอง -->
 
 <!-- เวที (stage): จอแนวนอนปกติ แสดงตรงๆ • ถือแนวตั้ง = หมุนภาพตะแคง 90° ด้วย CSS ให้ผู้ใช้พลิกมือถือเอง (เจ้าของสั่ง 2026-11-27) — ใช้ได้แม้ล็อกหมุนจอ/เบราว์เซอร์ในไลน์ -->
@@ -600,6 +613,7 @@
 <script src="/shrimp.js"></script>
 <script src="/pond3d.js"></script>
 <script src="/music.js"></script>
+<script src="/splash.js"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/sim.js"></script>
