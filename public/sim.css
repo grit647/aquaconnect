@@ -719,3 +719,16 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 #splash .sp-btn[hidden] { display: none; }
 #splash .sp-gate-n { margin-top: 8px; font-size: .78em; color: #6b7a90; }
 @keyframes spGateIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* รายการโมดูลที่ตรวจ (ขึ้น ✓ ทีละรายการ) */
+#splash .sp-mods { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin-top: 10px; font-size: .8em; color: #8a97ab; }
+#splash .sp-mod { display: flex; gap: 6px; align-items: baseline; line-height: 1.35; }
+#splash .sp-mod i { font-style: normal; width: 1.1em; flex: 0 0 auto; text-align: center; }
+#splash .sp-mod.now { color: #43536b; }
+#splash .sp-mod.now i { color: #ea580c; animation: spBlink 1s steps(2) infinite; }
+#splash .sp-mod.ok { color: #12233d; }
+#splash .sp-mod.ok i { color: #16a34a; font-weight: 900; }
+@keyframes spBlink { 50% { opacity: .25; } }
+@media (max-height: 700px) { #splash .sp-tipbox { display: none; } }
+@media (max-width: 380px) { #splash .sp-mods { font-size: .74em; gap: 2px 8px; } }
+#stage #exitBox.modal { align-items: center; bottom: 0; padding-top: 8px; }   /* ป๊อปอัปยืนยันออกจากเกม อยู่กลางจอเสมอ */

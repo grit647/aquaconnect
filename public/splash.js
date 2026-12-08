@@ -63,10 +63,20 @@
     } catch (e) { finish(); }   /* พังตรงไหน ต้องไม่ค้างหน้าเปิดเกม */
   }
   let loaded = document.readyState === 'complete'; if (!loaded) window.addEventListener('load', () => { loaded = true; });
+  // รายการโมดูลของแบบจำลอง (ชื่อ/จำนวนตรงกับ Bio.MODULES ที่เกมใช้จริง) — ทยอยขึ้นเครื่องหมายถูกตามความคืบหน้า ให้ผู้เล่นเห็นว่าเกมจำลองละเอียดแค่ไหน
+  // (ขั้นตอนนี้เป็นการแสดงผลตามเวลาของหน้าเปิดเกม ไม่ใช่การทดสอบจริงทีละโมดูล)
+  const MOD_LABEL = { core: 'แกนกลางคุณภาพน้ำ (DO · แอมโมเนีย · ไนไตรท์)', phyto: 'แพลงก์ตอนพืช 4 กลุ่ม', zoo: 'แพลงก์ตอนสัตว์', floc: 'แบคทีเรียฟล็อก', nitrify: 'ไนตริไฟเออร์ AOB/NOB', vibrio: 'วิบริโอ/เชื้อก่อโรค', benthos: 'สัตว์หน้าดิน', sediment: 'ตะกอนก้นบ่อ + ดีไนตริฟิเคชัน', additives: 'วัสดุจากถังผสม', chemicals: 'สารเคมีฆ่าเชื้อ/คุมแพลงก์ตอน', optics: 'ความขุ่น สีน้ำ แสงใต้น้ำ' };
+  let modIds = Object.keys(MOD_LABEL); try { if (window.Bio && Bio.MODULES) { const k = (Array.isArray(Bio.MODULES) ? Bio.MODULES.map((m) => m.id || m.key) : Object.keys(Bio.MODULES)).filter((x) => MOD_LABEL[x]); if (k.length) modIds = k; } } catch (e) { /* ใช้รายการสำรอง */ }
+  const modBox = $('spMods'), modEls = [];
+  if (modBox) modIds.forEach((id) => { const d = document.createElement('div'); d.className = 'sp-mod'; const c = document.createElement('i'); c.textContent = '○'; const t = document.createElement('span'); t.textContent = MOD_LABEL[id]; d.appendChild(c); d.appendChild(t); modBox.appendChild(d); modEls.push(d); });
+  let modDone = 0;
+  function updateMods(p) {   /* p = ความคืบหน้า 0..1 ; โมดูลที่ i เสร็จเมื่อ p ผ่านจุดของมัน (เริ่มที่ 6% ถึง 92%) */
+    const n = modEls.length; for (let i = modDone; i < n; i++) { if (p >= 0.06 + 0.86 * ((i + 1) / n)) { modEls[i].classList.add('ok'); modEls[i].firstChild.textContent = '✓'; modDone = i + 1; } else { modEls[i].classList.add('now'); break; } }
+  }
   function frame(now) {
     if (done) return; const f = Math.min(1, (now - t0) / total), r = progress(f);
-    bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text;
-    if (f >= 1 && loaded) { bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
+    bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text; updateMods(r.p);
+    if (f >= 1 && loaded) { updateMods(1); bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
     if (f >= 1) st.textContent = 'กำลังโหลดไฟล์ให้ครบ…';   /* หน้าเว็บยังโหลดไฟล์จริงไม่เสร็จ รอก่อน (ไม่ปิดหน้าเปิดเกมเร็วเกินจริง) */
     requestAnimationFrame(frame);
   }

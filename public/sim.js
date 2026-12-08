@@ -110,7 +110,14 @@
   // ซ่อนปุ่มหน้าเล่นเกมตอนอยู่หน้าเริ่มเกม (การ์ดตั้งค่า)
   (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => { st.classList.toggle('in-setup', !su.hidden); if (window.__updateHint) window.__updateHint(); if (window.__fitStage) window.__fitStage(); }; sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
   // "ออกจากเกม" (เดิมเขียนว่า กลับ แต่พาไปหน้าเลขา) — เปิดจากในแอป LINE (LIFF) = ปิดหน้าต่างเกม ; เปิดจากเบราว์เซอร์ปกติ = ไปหน้าแรกตามลิงก์เดิม
-  qsa('.exit-game').forEach((a) => a.addEventListener('click', (e) => { try { if (window.liff && window.liff.isInClient && window.liff.isInClient()) { e.preventDefault(); window.liff.closeWindow(); } } catch (err) { /* ใช้ลิงก์ปกติต่อ */ } }));
+  qsa('.exit-game').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); $('exitBox').hidden = false; }));   /* ถามยืนยันก่อนออกเสมอ (กดพลาดไม่หลุดเกม) */
+  $('exitNo').addEventListener('click', () => { $('exitBox').hidden = true; });
+  $('exitYes').addEventListener('click', () => {
+    try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }
+    $('exitBox').hidden = true;
+    try { if (window.liff && window.liff.isInClient && window.liff.isInClient()) { window.liff.closeWindow(); return; } } catch (err) { /* ใช้ลิงก์ปกติต่อ */ }
+    location.href = '/';
+  });
   $('fsBtn').addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
