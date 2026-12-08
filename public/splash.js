@@ -4,10 +4,11 @@
 // ปรับค่าได้ที่ตัวแปรด้านล่าง (ไม่ต้องแก้ส่วนอื่น):
 (function () {
   'use strict';
-  const SPLASH_SEC = 30;        // เปิดเกมครั้งแรกในรอบ: โชว์กี่วินาที (เจ้าของสั่งราว 30 วินาที)
-  const SKIP_AFTER = 10;        // ปุ่ม "ข้าม" โผล่หลังกี่วินาที (0 = ไม่มีปุ่มข้าม)
-  const REPEAT_WITHIN_MIN = 10; // ถ้าเพิ่งผ่านหน้านี้ไม่ถึงกี่นาที (เช่นรีเฟรชหน้า) → ใช้แบบสั้น
+  const SPLASH_SEC = 40;        // โชว์กี่วินาที (เจ้าของสั่งให้ช้าลง เพื่อโชว์โลโก้สปอนเซอร์ 3-4 เจ้า เจ้าละ ~10 วินาที)
+  const SKIP_AFTER = 0;         // ปุ่ม "ข้าม" โผล่หลังกี่วินาที (0 = ไม่มีปุ่มข้าม — ปิดไว้เพื่อให้สปอนเซอร์ถูกเห็นเต็มเวลา)
+  const REPEAT_WITHIN_MIN = 0;  // ถ้าเพิ่งผ่านหน้านี้ไม่ถึงกี่นาที (เช่นรีเฟรชหน้า) → ใช้แบบสั้น
   const SHORT_SEC = 3;          //   ...แบบสั้นกี่วินาที
+  const AD_SEC = 9;             // สปอนเซอร์แต่ละเจ้าโชว์กี่วินาทีก่อนสลับเจ้าถัดไป
   const STAGES = [              // ขั้นตอน (น้ำหนักรวม = 1) — ข้อความที่ผู้เล่นเห็น
     { t: 'กำลังโหลดเกม…', w: 0.14 }, { t: 'เตรียมบ่อเลี้ยงและแหล่งน้ำ…', w: 0.22 }, { t: 'โหลดอุปกรณ์ในฟาร์ม…', w: 0.2 },
     { t: 'โหลดกราฟิก 3 มิติ…', w: 0.28 }, { t: 'ตรวจสอบระบบจำลอง…', w: 0.12 }, { t: 'พร้อมเข้าสู่ฟาร์ม', w: 0.04 }
@@ -50,12 +51,22 @@
   if (!short) { tip.textContent = TIPS[0]; setInterval(() => { if (done) return; tipI = (tipI + 1) % TIPS.length; tip.classList.add('fade'); setTimeout(() => { tip.textContent = TIPS[tipI]; tip.classList.remove('fade'); }, 300); }, 6000); }
   // ปุ่มข้าม
   if (SKIP_AFTER > 0 && !short) setTimeout(() => { if (!done) skip.hidden = false; }, SKIP_AFTER * 1000); skip.addEventListener('click', finish);
-  // ที่เว้นไว้สำหรับโฆษณา (สปอนเซอร์): ไม่มีโฆษณา = ซ่อนทั้งช่อง ไม่โชว์กรอบเปล่าให้ผู้เล่นเห็น
-  // ใช้: window.SimSplash.setAd({ img: 'https://…/banner.jpg', link: 'https://…', label: 'ชื่อสปอนเซอร์' }) — ภาพแนะนำสัดส่วนกว้าง (เช่น 640×160)
-  window.SimSplash = { setAd(ad) {
-    const box = $('spAd'); if (!box || !ad || !/^https:\/\//.test(String(ad.img || ''))) return; box.textContent = '';
-    const lab = document.createElement('div'); lab.className = 'sp-ad-l'; lab.textContent = 'สปอนเซอร์' + (ad.label ? ' · ' + ad.label : ''); box.appendChild(lab);
-    const img = document.createElement('img'); img.src = ad.img; img.alt = ad.label || 'สปอนเซอร์'; img.referrerPolicy = 'no-referrer'; img.onload = () => { box.hidden = false; };
-    if (/^https:\/\//.test(String(ad.link || ''))) { const a = document.createElement('a'); a.href = ad.link; a.target = '_blank'; a.rel = 'noopener sponsored'; a.appendChild(img); box.appendChild(a); } else box.appendChild(img);
-  } };
+  // สปอนเซอร์: โชว์ "โลโก้อย่างเดียว" (บริษัทกุ้ง/อาหาร/เวชภัณฑ์) สลับทีละเจ้าตามเวลา — ไม่มีสปอนเซอร์ = ซ่อนทั้งช่อง
+  // ใช้: window.SimSplash.setSponsors([{ img: 'https://…/logo.png', link: 'https://…', label: 'ชื่อบริษัท' }, …]) — เรียกก่อนหน้าเปิดเกมจบ (ภาพต้อง https หรือพาธในเว็บเอง เช่น /brand/x.png)
+  const okSrc = (u) => String(u || '').startsWith('https://') || /^\/[^/]/.test(String(u || ''));
+  let adTimer = 0;
+  function setSponsors(list) {
+    const box = $('spAd'); if (!box) return; clearInterval(adTimer); box.textContent = '';
+    const ads = (Array.isArray(list) ? list : []).filter((a) => a && okSrc(a.img)).slice(0, 6); if (!ads.length) { box.hidden = true; return; }
+    const lab = document.createElement('div'); lab.className = 'sp-ad-l'; lab.textContent = 'สปอนเซอร์'; box.appendChild(lab);
+    const stage = document.createElement('div'); stage.className = 'sp-ad-stage'; box.appendChild(stage);
+    const slides = ads.map((a) => {
+      const img = document.createElement('img'); img.src = a.img; img.alt = a.label || 'สปอนเซอร์'; img.referrerPolicy = 'no-referrer';
+      let node = document.createElement('div'); node.appendChild(img); if (String(a.link || '').startsWith('https://')) { node = document.createElement('a'); node.href = a.link; node.target = '_blank'; node.rel = 'noopener sponsored'; node.appendChild(img); }
+      node.className = 'sp-slide'; stage.appendChild(node); return node;
+    });
+    let k = 0; const show = () => slides.forEach((n, i) => n.classList.toggle('on', i === k)); show(); box.hidden = false;
+    if (slides.length > 1) adTimer = setInterval(() => { if (done) return clearInterval(adTimer); k = (k + 1) % slides.length; show(); }, AD_SEC * 1000);
+  }
+  window.SimSplash = { setSponsors, setAd(ad) { setSponsors(ad ? [ad] : []); } };
 })();

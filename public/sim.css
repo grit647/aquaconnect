@@ -676,3 +676,9 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 @keyframes spFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { #splash .sp-logo { animation: none; } }
 @media (max-height: 520px) { #splash .sp-logo { max-height: 38vh; } #splash .sp-tipbox { display: none; } }
+
+/* สปอนเซอร์ (โลโก้อย่างเดียว) สลับทีละเจ้า */
+#splash .sp-ad-stage { position: relative; height: clamp(70px, 14vh, 120px); }
+#splash .sp-ad-stage .sp-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+#splash .sp-ad-stage .sp-slide.on { opacity: 1; pointer-events: auto; }
+#splash .sp-ad-stage img { width: auto; max-width: min(300px, 70vw); height: auto; max-height: 100%; object-fit: contain; border-radius: 0; }
