@@ -73,5 +73,7 @@
       setTimeout(() => { old.classList.add('reset'); old.classList.remove('gone'); void old.offsetWidth; old.classList.remove('reset'); }, 900);   /* กลับไปรออยู่ทางซ้ายแบบไม่มีแอนิเมชัน */
     }, Math.max(3000, (SHORT_ADS_TOTAL() / slides.length) * 1000));
   }
+  // ดึงรายชื่อสปอนเซอร์ที่ "เปิด" จากหลังบ้าน (ล้มเหลว/ไม่มี = ไม่โชว์ช่อง ไม่กระทบการเข้าเกม)
+  fetch('/api/game/sponsors', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && Array.isArray(d.sponsors) && d.sponsors.length) setSponsors(d.sponsors); }).catch(() => { /* ข้าม */ });
   window.SimSplash = { setSponsors, setAd(ad) { setSponsors(ad ? [ad] : []); } };
 })();

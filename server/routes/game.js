@@ -34,6 +34,37 @@ function ensureTable() {
   return ensured;
 }
 
+// ---- สปอนเซอร์หน้าเปิดเกม (โลโก้อย่างเดียว) — เก็บรูปในฐานข้อมูลเอง (ไฟล์เล็ก ไม่หายตอน deploy) ----
+// ตารางสร้างเองอัตโนมัติ เหมือนตารางผู้เล่น; จัดการ (อัปโหลด/เปิด-ปิด/ลบ) ผ่านหลังบ้าน /api/admin/game-sponsors
+const SPONSOR_MAX = 6;   // โชว์พร้อมกันได้สูงสุดกี่เจ้า (ตรงกับ AD_MAX ใน public/splash.js)
+let sponsorEnsured = null;
+function ensureSponsorTable() {
+  if (!sponsorEnsured) sponsorEnsured = query(`CREATE TABLE IF NOT EXISTS game_sponsors (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL DEFAULT '', link_url text NOT NULL DEFAULT '', mime text NOT NULL, data bytea NOT NULL,
+    enabled boolean NOT NULL DEFAULT false, sort_order int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`)
+    .then(() => query('ALTER TABLE game_sponsors ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { sponsorEnsured = null; throw e; });
+  return sponsorEnsured;
+}
+// รายชื่อที่เปิดอยู่ (ไม่มีข้อมูลรูป — รูปดึงผ่าน /sponsors/:id/img) ไม่ต้องล็อกอิน เพราะโชว์ก่อนเข้าเกม
+router.get('/sponsors', async (req, res) => {
+  try {
+    await ensureSponsorTable();
+    const r = await query('SELECT id, name, link_url, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors WHERE enabled ORDER BY sort_order, created_at LIMIT $1', [SPONSOR_MAX]);
+    res.set('Cache-Control', 'no-store');
+    res.json({ sponsors: r.rows.map((x) => ({ img: '/api/game/sponsors/' + x.id + '/img?v=' + x.v, link: x.link_url || '', label: x.name || '' })) });
+  } catch (err) { console.error('GET /api/game/sponsors error:', err.message); res.json({ sponsors: [] }); }   // ล้มเหลว = ไม่มีสปอนเซอร์ ไม่กระทบการเข้าเกม
+});
+router.get('/sponsors/:id/img', async (req, res) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).end();
+    await ensureSponsorTable();
+    const r = await query('SELECT mime, data FROM game_sponsors WHERE id = $1 AND enabled', [req.params.id]);
+    if (!r.rows[0]) return res.status(404).end();
+    res.set({ 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.end(r.rows[0].data);
+  } catch (err) { console.error('GET sponsor img error:', err.message); res.status(500).end(); }
+});
+
 // ---- ตัวจำกัดจำนวนครั้งต่อ IP (ทุกครั้งที่ล็อกอินต้องยิงตรวจกับ LINE) ----
 const hits = new Map(); const WINDOW = 10 * 60 * 1000, MAX = 40;
 function limited(ip) { const now = Date.now(), l = (hits.get(ip) || []).filter((t) => now - t < WINDOW); l.push(now); hits.set(ip, l); return l.length > MAX; }
@@ -111,5 +142,5 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
-router.readPlayer = readPlayer; router.ensureTable = ensureTable;
+router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX;
 module.exports = router;

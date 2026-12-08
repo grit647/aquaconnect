@@ -82,13 +82,23 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>เลือกหลังบ้าน</h2>
     <button class="choice" id="goSys" type="button"><b>1. หลังบ้านระบบ</b><small>ภาพรวม ผู้ใช้ เครดิต สลิป ค่าตั้งระบบ</small></button>
     <button class="choice" id="goSim" type="button"><b>2. ตั้งค่าเกม</b><small>จำลองเลี้ยง: สายพันธุ์ (กินอาหาร/อาหารธรรมชาติ) ราคา โมดูลน้ำ วัสดุถังผสม</small></button>
-    <button class="choice" id="goAds" type="button"><b>3. โฆษณาในเกม</b><small>ตั้งโฆษณา popup ตามอายุกุ้ง + เวลาในเกม (กำลังออกแบบ)</small></button>
+    <button class="choice" id="goAds" type="button"><b>3. โฆษณาในเกม</b><small>โลโก้สปอนเซอร์หน้าเปิดเกม (อัปโหลด/เปิด-ปิด) • popup ตามอายุกุ้ง (กำลังออกแบบ)</small></button>
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
   </main>
   <main id="adsMain" hidden>
     <h2>โฆษณาในเกม</h2>
+    <h3 style="margin:14px 0 6px">โลโก้สปอนเซอร์หน้าเปิดเกม</h3>
+    <div class="muted">โชว์เฉพาะ <b>โลโก้</b> ใต้แถบโหลดตอนเปิดเกม เลื่อนซ้าย→ขวา เวลาแบ่งเท่ากันทุกเจ้า (หน้านี้ 40 วินาที) • เปิดพร้อมกันได้สูงสุด <b id="spMax">6</b> เจ้า • อัปโหลดแล้วจะ "ปิด" ไว้ก่อน ต้องกดเปิดเอง • ภาพแนะนำ PNG พื้นโปร่งใส สัดส่วน 5:2 (750×300) ระบบย่อให้อัตโนมัติ • <b>ใส่เฉพาะโลโก้ของเจ้าที่ตกลงเป็นสปอนเซอร์จริงแล้วเท่านั้น</b></div>
+    <div class="box" id="spForm" style="margin-bottom:10px">
+      <input type="file" id="spFile" accept="image/png,image/jpeg,image/webp">
+      <input type="text" id="spName" maxlength="80" placeholder="ชื่อบริษัท (เห็นเฉพาะในหลังบ้าน)" style="min-width:200px">
+      <input type="text" id="spLink" maxlength="300" placeholder="ลิงก์เมื่อกดโลโก้ (https://… ไม่ใส่ก็ได้)" style="min-width:240px">
+      <button class="act" id="spAdd" type="button">⬆️ อัปโหลดโลโก้</button>
+    </div>
+    <div id="spList"></div>
+    <div class="muted" id="spEmpty" hidden>ยังไม่มีโลโก้ — หน้าเปิดเกมจะไม่แสดงช่องสปอนเซอร์</div>
     <div class="box">
-      <div><b>สถานะ: ยังไม่เปิดใช้ (กำลังออกแบบ)</b></div>
+      <div><b>popup โฆษณาตามอายุกุ้ง: ยังไม่เปิดใช้ (กำลังออกแบบ)</b> — ส่วน "โลโก้สปอนเซอร์หน้าเปิดเกม" ด้านบนใช้งานได้แล้ว</div>
       <div class="muted" style="margin-top:8px;line-height:1.7">แยกจาก "ตั้งค่าเกม" แล้ว — หน้านี้จะเป็นที่ลง/แก้/เปิด-ปิดโฆษณา และดูสถิติ (แสดงกี่ครั้ง กดลิงก์กี่ครั้ง)<br>
       <b>วิธีทำงานที่วางไว้:</b> โฆษณา 1 ชิ้นตั้งได้ว่า <b>อายุกุ้งกี่วัน</b> (วันเดียวหรือเป็นช่วง) และ <b>เวลาในเกม</b> (เช่น 12:00) ถึงเงื่อนไข popup ป้าย "สปอนเซอร์" จะเด้งในเกม (หยุดเกมชั่วคราว ปิดได้ทันที) • ตัวกรองเสริม: ระบบเลี้ยง (บ่อดิน/PE) และความเค็ม • ไม่กระทบผลจำลองใดๆ<br>
       <b>ช่วงนี้:</b> ผู้ลงโฆษณาติดต่อผ่านปุ่ม "ลงโฆษณาในเกม" ในริชเมนูของ OA เกม (ข้อความจะตอบรายละเอียดให้อัตโนมัติ) แล้วคุณเป็นผู้ตกลงรายละเอียดกับเขา</div>
@@ -305,7 +315,45 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const fmt = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
     g.recent.forEach((p) => { const r = el('tr'), nm = el('td'); if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode(p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); r.append(nm, el('td', fmt(p.createdAt)), el('td', fmt(p.lastLoginAt))); tb.appendChild(r); });
   }
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  // ---- โลโก้สปอนเซอร์หน้าเปิดเกม ----
+  async function loadSponsors() {
+    const d = await api('GET', '/api/admin/game-sponsors'); const list = $('spList'); list.textContent = ''; $('spMax').textContent = d.max; $('spEmpty').hidden = d.sponsors.length > 0;
+    const on = d.sponsors.filter((x) => x.enabled).length;
+    d.sponsors.forEach((x, i) => {
+      const row = el('div', undefined, 'box'); row.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px';
+      const img = document.createElement('img'); img.src = x.img; img.alt = x.name || 'โลโก้'; img.style.cssText = 'width:150px;height:60px;object-fit:contain;background:#fff;border-radius:8px'; row.appendChild(img);
+      const nm = document.createElement('input'); nm.type = 'text'; nm.value = x.name; nm.maxLength = 80; nm.placeholder = 'ชื่อบริษัท'; nm.style.minWidth = '150px';
+      const lk = document.createElement('input'); lk.type = 'text'; lk.value = x.link; lk.maxLength = 300; lk.placeholder = 'ลิงก์ https://…'; lk.style.minWidth = '200px';
+      const sv = el('button', 'บันทึกชื่อ/ลิงก์', 'act'); sv.addEventListener('click', async () => { try { await api('PATCH', '/api/admin/game-sponsors/' + x.id, { name: nm.value, link: lk.value }); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
+      const tg = el('button', x.enabled ? '✅ เปิดอยู่ (กดเพื่อปิด)' : '⚪ ปิดอยู่ (กดเพื่อเปิด)', 'act' + (x.enabled ? '' : ' danger'));
+      tg.addEventListener('click', async () => { try { await api('PATCH', '/api/admin/game-sponsors/' + x.id, { enabled: !x.enabled }); await loadSponsors(); } catch (e) { toast(e.message); } });
+      const up = el('button', '⬆️', 'act'), dn = el('button', '⬇️', 'act'); up.disabled = i === 0; dn.disabled = i === d.sponsors.length - 1;
+      const swap = async (o) => { try { await api('PATCH', '/api/admin/game-sponsors/' + x.id, { order: o.order }); await api('PATCH', '/api/admin/game-sponsors/' + o.id, { order: x.order }); await loadSponsors(); } catch (e) { toast(e.message); } };
+      up.addEventListener('click', () => swap(d.sponsors[i - 1])); dn.addEventListener('click', () => swap(d.sponsors[i + 1]));
+      const del = el('button', '🗑️ ลบ', 'act danger'); del.addEventListener('click', async () => { if (!confirm('ลบโลโก้นี้ถาวร?')) return; try { await api('DELETE', '/api/admin/game-sponsors/' + x.id); await loadSponsors(); } catch (e) { toast(e.message); } });
+      [nm, lk, sv, tg, up, dn, del].forEach((n) => row.appendChild(n)); list.appendChild(row);
+    });
+    if (d.sponsors.length) { const s = el('div', 'เปิดอยู่ ' + on + ' / ' + d.max + ' เจ้า', 'muted'); list.appendChild(s); }
+  }
+  // ย่อรูปในเบราว์เซอร์ให้ไม่เกิน 750×300 (ไม่ขยาย) แล้วส่งเป็น PNG/WEBP (รักษาพื้นโปร่งใส)
+  function shrinkLogo(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        URL.revokeObjectURL(url); const k = Math.min(1, 750 / im.naturalWidth, 300 / im.naturalHeight), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+        let mime = 'image/png', u = c.toDataURL(mime); if (u.length > 1100000) { mime = 'image/webp'; u = c.toDataURL(mime, 0.9); }
+        if (!u.startsWith('data:' + mime)) return reject(new Error('เบราว์เซอร์นี้แปลงรูปไม่ได้ ลองใช้ PNG ขนาดเล็กกว่านี้'));
+        resolve({ mimeType: mime, data: u.slice(u.indexOf(',') + 1) });
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('เปิดไฟล์รูปไม่ได้')); }; im.src = url;
+    });
+  }
+  $('spAdd').addEventListener('click', async () => {
+    const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
+    try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
+  });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
