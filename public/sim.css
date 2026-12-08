@@ -679,6 +679,9 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 
 /* สปอนเซอร์ (โลโก้อย่างเดียว) สลับทีละเจ้า */
 #splash .sp-ad-stage { position: relative; height: clamp(70px, 14vh, 120px); }
-#splash .sp-ad-stage .sp-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .7s ease; pointer-events: none; }
-#splash .sp-ad-stage .sp-slide.on { opacity: 1; pointer-events: auto; }
+#splash .sp-ad-stage { overflow: hidden; }
+#splash .sp-ad-stage .sp-slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: translateX(-100%); transition: transform .8s ease; pointer-events: none; }
+#splash .sp-ad-stage .sp-slide.on { transform: translateX(0); pointer-events: auto; }
+#splash .sp-ad-stage .sp-slide.gone { transform: translateX(100%); }
+#splash .sp-ad-stage .sp-slide.reset { transition: none; }
 #splash .sp-ad-stage img { width: auto; max-width: min(300px, 70vw); height: auto; max-height: 100%; object-fit: contain; border-radius: 0; }

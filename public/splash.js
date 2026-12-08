@@ -8,7 +8,7 @@
   const SKIP_AFTER = 0;         // ปุ่ม "ข้าม" โผล่หลังกี่วินาที (0 = ไม่มีปุ่มข้าม — ปิดไว้เพื่อให้สปอนเซอร์ถูกเห็นเต็มเวลา)
   const REPEAT_WITHIN_MIN = 0;  // ถ้าเพิ่งผ่านหน้านี้ไม่ถึงกี่นาที (เช่นรีเฟรชหน้า) → ใช้แบบสั้น
   const SHORT_SEC = 3;          //   ...แบบสั้นกี่วินาที
-  const AD_SEC = 9;             // สปอนเซอร์แต่ละเจ้าโชว์กี่วินาทีก่อนสลับเจ้าถัดไป
+  const AD_MAX = 6;             // สปอนเซอร์สูงสุดกี่เจ้า — เวลาแบ่งเท่ากันทุกเจ้า = SPLASH_SEC ÷ จำนวนเจ้า (6 เจ้า ≈ 6.7 วินาที/เจ้า)
   const STAGES = [              // ขั้นตอน (น้ำหนักรวม = 1) — ข้อความที่ผู้เล่นเห็น
     { t: 'กำลังโหลดเกม…', w: 0.14 }, { t: 'เตรียมบ่อเลี้ยงและแหล่งน้ำ…', w: 0.22 }, { t: 'โหลดอุปกรณ์ในฟาร์ม…', w: 0.2 },
     { t: 'โหลดกราฟิก 3 มิติ…', w: 0.28 }, { t: 'ตรวจสอบระบบจำลอง…', w: 0.12 }, { t: 'พร้อมเข้าสู่ฟาร์ม', w: 0.04 }
@@ -54,10 +54,10 @@
   // สปอนเซอร์: โชว์ "โลโก้อย่างเดียว" (บริษัทกุ้ง/อาหาร/เวชภัณฑ์) สลับทีละเจ้าตามเวลา — ไม่มีสปอนเซอร์ = ซ่อนทั้งช่อง
   // ใช้: window.SimSplash.setSponsors([{ img: 'https://…/logo.png', link: 'https://…', label: 'ชื่อบริษัท' }, …]) — เรียกก่อนหน้าเปิดเกมจบ (ภาพต้อง https หรือพาธในเว็บเอง เช่น /brand/x.png)
   const okSrc = (u) => String(u || '').startsWith('https://') || /^\/[^/]/.test(String(u || ''));
-  let adTimer = 0;
+  let adTimer = 0; const SHORT_ADS_TOTAL = () => (total / 1000);
   function setSponsors(list) {
     const box = $('spAd'); if (!box) return; clearInterval(adTimer); box.textContent = '';
-    const ads = (Array.isArray(list) ? list : []).filter((a) => a && okSrc(a.img)).slice(0, 6); if (!ads.length) { box.hidden = true; return; }
+    const ads = (Array.isArray(list) ? list : []).filter((a) => a && okSrc(a.img)).slice(0, AD_MAX); if (!ads.length) { box.hidden = true; return; }
     const lab = document.createElement('div'); lab.className = 'sp-ad-l'; lab.textContent = 'สปอนเซอร์'; box.appendChild(lab);
     const stage = document.createElement('div'); stage.className = 'sp-ad-stage'; box.appendChild(stage);
     const slides = ads.map((a) => {
@@ -65,8 +65,13 @@
       let node = document.createElement('div'); node.appendChild(img); if (String(a.link || '').startsWith('https://')) { node = document.createElement('a'); node.href = a.link; node.target = '_blank'; node.rel = 'noopener sponsored'; node.appendChild(img); }
       node.className = 'sp-slide'; stage.appendChild(node); return node;
     });
-    let k = 0; const show = () => slides.forEach((n, i) => n.classList.toggle('on', i === k)); show(); box.hidden = false;
-    if (slides.length > 1) adTimer = setInterval(() => { if (done) return clearInterval(adTimer); k = (k + 1) % slides.length; show(); }, AD_SEC * 1000);
+    // เลื่อนจากซ้ายไปขวา: เจ้าเก่าเลื่อนออกทางขวา เจ้าใหม่เลื่อนเข้ามาจากทางซ้าย
+    let k = 0; slides[0].classList.add('on'); box.hidden = false;
+    if (slides.length > 1) adTimer = setInterval(() => {
+      if (done) return clearInterval(adTimer);
+      const old = slides[k]; k = (k + 1) % slides.length; old.classList.remove('on'); old.classList.add('gone'); slides[k].classList.add('on');
+      setTimeout(() => { old.classList.add('reset'); old.classList.remove('gone'); void old.offsetWidth; old.classList.remove('reset'); }, 900);   /* กลับไปรออยู่ทางซ้ายแบบไม่มีแอนิเมชัน */
+    }, Math.max(3000, (SHORT_ADS_TOTAL() / slides.length) * 1000));
   }
   window.SimSplash = { setSponsors, setAd(ad) { setSponsors(ad ? [ad] : []); } };
 })();
