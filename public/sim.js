@@ -1984,13 +1984,47 @@
   (async function () {
     try {
       const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); const j = await r.json();
-      const url = j && j.user && j.user.pictureUrl;
+      const url = j && j.user && j.user.pictureUrl; if (j && j.user) window.__simSecretaryUser = true;   /* ผู้ใช้เลขาล็อกอินอยู่: ผู้เล่นเกมไม่ทับชื่อ/รูป */
       if (url && /^https:\/\/profile\.line-scdn\.net\//.test(url)) {
         const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer';
         img.onload = () => { ['setupAv', 'creditAv'].forEach((id, k) => { const el = $(id); el.textContent = ''; el.appendChild(k ? img.cloneNode() : img); }); };
         img.src = url;
       }
     } catch (e) { /* ใช้รูปกุ้งต่อไป */ }
+  })();
+
+  // ===== ผู้เล่นเกมผ่าน OA เกม (LINE Login + LIFF, เจ้าของสั่ง 2026-12-08) =====
+  // แยกจากเลขา: ตาราง game_players + คุกกี้ aq_game (server/routes/game.js) • ล็อกอินไม่บังคับ — ไม่ล็อกอินเล่นแบบทดลองได้ • ตอนนี้ล็อกอินแค่ยืนยันตัวตน (ชื่อ+รูป) เซฟเกมยังเก็บในเครื่อง
+  (function () {
+    const acct = $('gfxAcct'); if (!acct) return;
+    let player = null, liffPromise = null;
+    const paint = () => {
+      const nm = $('creditTxt'), tx = $('gfxAcctTxt'), li = $('gfxLogin'), lo = $('gfxLogout');
+      if (player && !window.__simSecretaryUser) { nm.textContent = player.name; if (player.picture && /^https:\/\/profile\.line-scdn\.net\//.test(player.picture)) { const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onload = () => { const el = $('creditAv'); el.textContent = ''; el.appendChild(img); }; img.src = player.picture; } }
+      tx.textContent = player ? 'เข้าสู่ระบบเกมแล้ว: ' + player.name : 'ยังไม่ได้เข้าสู่ระบบเกม — เล่นแบบทดลองได้'; li.hidden = !!player; lo.hidden = !player;
+    };
+    const loadLiff = () => liffPromise || (liffPromise = (async () => {
+      const cfg = await (await fetch('/api/game/config', { cache: 'no-store' })).json(); if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF ของเกม');
+      if (!window.liff) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.onload = ok; sc.onerror = () => bad(new Error('โหลดตัวล็อกอิน LINE ไม่ได้ (ตรวจอินเทอร์เน็ต)')); document.head.appendChild(sc); });
+      await window.liff.init({ liffId: cfg.liffId }); return window.liff;
+    })());
+    async function loginWithLine() {
+      const liff = await loadLiff();
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      const idToken = liff.getIDToken(); if (!idToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE');
+      const r = await fetch('/api/game/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) }), j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); player = j.player; paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
+    }
+    $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => toast(e.message || 'เข้าสู่ระบบไม่สำเร็จ')); });
+    $('gfxLogout').addEventListener('click', async () => { try { await fetch('/api/game/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ข้าม */ } try { if (window.liff && window.liff.isLoggedIn()) window.liff.logout(); } catch (e) { /* ข้าม */ } player = null; $('creditTxt').textContent = 'ทดลองใช้งาน'; if (!window.__simSecretaryUser) { const el = $('creditAv'); el.textContent = '👤'; } paint(); toast('ออกจากระบบเกมแล้ว'); });
+    (async function boot() {
+      try {
+        const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; paint(); return; }
+        paint();
+        const inLine = / Line\//i.test(navigator.userAgent) || /[?&]liff\.state=|[?&]code=.*[&]?liffClientId=/i.test(location.search);   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
+        if (inLine) await loginWithLine();
+      } catch (e) { /* ล็อกอินไม่สำเร็จ = เล่นแบบทดลองต่อได้ ไม่รบกวนผู้เล่น */ }
+    })();
   })();
 
   // ขนาดเวทีตามพื้นที่เห็นจริงของเบราว์เซอร์ (100dvh บางเครื่องล้ำไปใต้แถบปุ่มระบบ ทำให้ปุ่มขวาหาย)

@@ -13,8 +13,8 @@ function isConfigured() {
 }
 
 // ตรวจว่า webhook มาจาก LINE จริง (HMAC-SHA256 ของ body ดิบ ด้วย Channel secret) — ไม่ผ่านต้องไม่ประมวลผลอะไรเลย
-function verifySignature(rawBody, signature) {
-  const secret = process.env.LINE_CHANNEL_SECRET;
+function verifySignature(rawBody, signature, secretOverride) {   // secretOverride = secret ของ OA ตัวอื่น (เช่น OA เกม) — ไม่ส่ง = ของเลขาเหมือนเดิม
+  const secret = secretOverride || process.env.LINE_CHANNEL_SECRET;
   if (!secret || !signature || !rawBody) return false;
   const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('base64');
   const a = Buffer.from(expected);
@@ -22,10 +22,10 @@ function verifySignature(rawBody, signature) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-async function lineApi(path, body) {
+async function lineApi(path, body, tokenOverride) {   // tokenOverride = access token ของ OA ตัวอื่น
   const res = await fetch(API + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.LINE_CHANNEL_ACCESS_TOKEN}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenOverride || process.env.LINE_CHANNEL_ACCESS_TOKEN}` },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -39,8 +39,8 @@ let sender = lineApi;
 function setSenderForTests(fn) { sender = fn || lineApi; }
 
 // ตอบกลับข้อความที่ผู้ใช้ส่งมา (reply ไม่นับโควตา push รายเดือน)
-function replyText(replyToken, text) {
-  return sender('/message/reply', { replyToken, messages: [{ type: 'text', text }] });
+function replyText(replyToken, text, tokenOverride) {
+  return sender('/message/reply', { replyToken, messages: [{ type: 'text', text }] }, tokenOverride);
 }
 
 // ส่งข้อความหาผู้ใช้โดยตรง (push — นับโควตารายเดือนของ OA ใช้เฉพาะเรื่องสำคัญ)
@@ -66,8 +66,8 @@ function safePictureUrl(u) {
 }
 
 // ตรวจ ID token ที่ LIFF ให้มา กับ LINE โดยตรง (ปลอมไม่ได้) — คืน { lineUserId, name, picture }
-async function realVerifyIdToken(idToken) {
-  const clientId = process.env.LINE_LOGIN_CHANNEL_ID;
+async function realVerifyIdToken(idToken, clientIdOverride) {   // clientIdOverride = Channel ID ของช่อง LINE Login อื่น (เช่นของเกม)
+  const clientId = clientIdOverride || process.env.LINE_LOGIN_CHANNEL_ID;
   if (!clientId) throw new Error('ยังไม่ได้ตั้งค่า LINE_LOGIN_CHANNEL_ID');
   const res = await fetch('https://api.line.me/oauth2/v2.1/verify', {
     method: 'POST',
@@ -81,7 +81,7 @@ async function realVerifyIdToken(idToken) {
 }
 
 let verifyIdTokenImpl = realVerifyIdToken;
-function verifyIdToken(idToken) { return verifyIdTokenImpl(idToken); }
+function verifyIdToken(idToken, clientId) { return verifyIdTokenImpl(idToken, clientId); }
 function setVerifyIdTokenForTests(fn) { verifyIdTokenImpl = fn || realVerifyIdToken; } // ทดสอบโดยไม่ต้องคุยกับ LINE จริง
 
 module.exports = { safePictureUrl, isConfigured, verifySignature, replyText, pushText, pushButtons, verifyIdToken, setVerifyIdTokenForTests, setSenderForTests };

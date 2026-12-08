@@ -1,0 +1,58 @@
+// ทดสอบล็อกอินผู้เล่นเกม + webhook ของ OA เกม (จำลอง db และการตรวจ LINE ในหน่วยความจำ — ไม่แตะระบบจริง)
+// รัน: node server/gameLoginTest.js
+process.env.GAME_LINE_CHANNEL_SECRET = 'test-game-secret'; process.env.GAME_LINE_CHANNEL_ACCESS_TOKEN = 'test-game-token'; process.env.JWT_SECRET = 'test-jwt';
+process.env.LINE_CHANNEL_SECRET = 'test-secretary-secret';
+const path = require('path'), crypto = require('crypto'), express = require('express'), cookieParser = require('cookie-parser');
+const stub = (rel, exp) => { const f = require.resolve(path.join(__dirname, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports: exp }; };
+const players = new Map();   // จำลองตาราง game_players
+let bootSql = 0;
+stub('db.js', { query: async (sql, params) => {
+  if (/CREATE TABLE IF NOT EXISTS game_players|ENABLE ROW LEVEL SECURITY/i.test(sql)) { bootSql++; return { rows: [] }; }
+  if (/INSERT INTO game_players/i.test(sql)) { const [lid, name, pic] = params; let p = players.get(lid); if (!p) { p = { id: crypto.randomUUID(), line_user_id: lid, name, picture_url: pic, status: 'active' }; players.set(lid, p); } else { p.name = name; if (pic) p.picture_url = pic; } return { rows: [p] }; }
+  if (/SELECT id, name, picture_url, status FROM game_players/i.test(sql)) { const p = [...players.values()].find((x) => x.id === params[0]); return { rows: p ? [p] : [] }; }
+  return { rows: [] };
+}, getPool: () => null });
+const line = require('./line'), auth = require('./auth');
+const sent = []; line.setSenderForTests(async (p, body, token) => { sent.push({ p, body, token }); });
+const verifyCalls = []; line.setVerifyIdTokenForTests(async (idToken, clientId) => { verifyCalls.push({ idToken, clientId }); if (idToken === 'bad') throw new Error('x'); return { lineUserId: idToken === 'tokB' ? 'U_game_B' : 'U_game_A', name: idToken === 'tokB' ? 'ผู้เล่น B' : 'ผู้เล่น A', picture: 'https://profile.line-scdn.net/abc123' }; });
+let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('❌', m); } else console.log('✅', m); };
+const app = express(); app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } })); app.use(cookieParser()); app.set('trust proxy', 1);
+app.use('/api/game', require('./routes/game'));
+app.get('/secretary-only', auth.requireAuth, (req, res) => res.json({ ok: true, user: req.user.id }));   // ตัวแทน API ของเลขา
+const server = app.listen(0), BASE = 'http://localhost:' + server.address().port;
+const call = async (method, p, body, cookie, headers) => { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...(headers || {}) }, body: body ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined }); let j = {}; try { j = await r.json(); } catch (e) { /* ไม่มี body */ } return { s: r.status, j, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; };
+const sign = (raw, secret) => crypto.createHmac('sha256', secret).update(raw).digest('base64');
+(async () => {
+  let r = await call('GET', '/api/game/config'); ok(r.s === 200 && r.j.liffId === '2013068430-WLM3bPqD', 'ค่าสาธารณะ: LIFF ID ของเกม (ค่าสำรองถูกต้อง)');
+  r = await call('GET', '/api/game/me'); ok(r.j.player === null, 'ยังไม่ล็อกอิน → player = null');
+  r = await call('POST', '/api/game/login', { idToken: 'bad' }); ok(r.s === 401, 'โทเคน LINE ไม่ผ่าน → 401');
+  r = await call('POST', '/api/game/login', {}); ok(r.s === 400, 'ไม่ส่งโทเคน → 400');
+  r = await call('POST', '/api/game/login', { idToken: 'tokA' }); const ck = r.cookie;
+  ok(r.s === 200 && r.j.ok && r.j.player.name === 'ผู้เล่น A' && /^aq_game=/.test(ck), 'ล็อกอินสำเร็จ → ได้คุกกี้ aq_game + ชื่อผู้เล่น');
+  ok(verifyCalls.every((c) => c.clientId === '2013068430'), 'ตรวจโทเคนกับ Channel ID ของ "ช่องเกม" (2013068430) ไม่ใช่ของเลขา');
+  ok(players.size === 1 && bootSql >= 1, 'สร้างตาราง + บันทึกผู้เล่นใหม่ 1 คน (ไม่มีเบอร์/PIN)');
+  r = await call('POST', '/api/game/login', { idToken: 'tokA' }); ok(players.size === 1, 'ล็อกอินซ้ำคนเดิม → ไม่สร้างบัญชีซ้ำ');
+  r = await call('POST', '/api/game/login', { idToken: 'tokB' }); ok(players.size === 2, 'อีกคน → บัญชีใหม่');
+  r = await call('GET', '/api/game/me', null, ck); ok(r.j.player && r.j.player.name === 'ผู้เล่น A' && r.j.player.picture === 'https://profile.line-scdn.net/abc123', 'คุกกี้ → ดึงข้อมูลผู้เล่นได้ (ชื่อ+รูป)');
+  // ความแยกจากเลขา
+  r = await call('GET', '/secretary-only', null, ck); ok(r.s === 401, 'คุกกี้ผู้เล่นเกม ใช้เข้า API ของเลขาไม่ได้ (401)');
+  { const jwt = require('jsonwebtoken'); const tok = ck.split('=')[1]; let sameKey = true; try { jwt.verify(tok, 'test-jwt'); } catch (e) { sameKey = false; } ok(!sameKey, 'โทเคนเกมเซ็นด้วยกุญแจคนละดอกกับของเลขา (ตรวจด้วยกุญแจเลขาไม่ผ่าน)');
+    const secTok = jwt.sign({ id: crypto.randomUUID(), phone: '0999', name: 'x', isAdmin: false }, 'test-jwt'); /* โทเคนเลขาจริงเซ็นด้วย JWT_SECRET */ const rr = await call('GET', '/api/game/me', null, 'aq_game=' + secTok); ok(rr.j.player === null, 'โทเคนของเลขา ใช้เป็นผู้เล่นเกมไม่ได้'); }
+  r = await call('GET', '/api/game/me', null, 'aq_game=garbage'); ok(r.j.player === null, 'คุกกี้เสีย → ถือว่าไม่ได้ล็อกอิน');
+  // ระงับบัญชี
+  players.get('U_game_A').status = 'banned'; r = await call('POST', '/api/game/login', { idToken: 'tokA' }); ok(r.s === 403, 'บัญชีถูกระงับ → ล็อกอินไม่ได้ (403)'); r = await call('GET', '/api/game/me', null, ck); ok(r.j.player === null, 'บัญชีถูกระงับ → /me เป็น null'); players.get('U_game_A').status = 'active';
+  r = await call('POST', '/api/game/logout', {}, ck); ok(r.j.ok, 'ออกจากระบบ (ล้างคุกกี้)');
+  // webhook
+  const evFollow = JSON.stringify({ events: [{ type: 'follow', replyToken: 'rt1', webhookEventId: 'e1', source: { userId: 'U1' } }] });
+  r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'wrong') }); ok(r.s === 401 && sent.length === 0, 'ลายเซ็นผิด → ทิ้ง (401) ไม่ส่งอะไร');
+  r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-secretary-secret') }); ok(r.s === 401, 'ลายเซ็นของ OA เลขา ใช้กับ webhook เกมไม่ได้');
+  r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100));
+  ok(r.s === 200 && sent.length === 1 && /ยินดีต้อนรับสู่ Aqua Farm Simulator/.test(sent[0].body.messages[0].text) && sent[0].token === 'test-game-token', 'เพิ่มเพื่อน → ตอบต้อนรับ ด้วยโทเคนของ OA เกม');
+  r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 1, 'เหตุการณ์ซ้ำ (webhookEventId เดิม) → ไม่ตอบซ้ำ');
+  const evAd = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt2', webhookEventId: 'e2', message: { type: 'text', text: 'ลงโฆษณา' }, source: { userId: 'U1' } }] });
+  await call('POST', '/api/game/webhook', evAd, null, { 'x-line-signature': sign(evAd, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 2 && /ลงโฆษณาในเกม/.test(sent[1].body.messages[0].text), 'พิมพ์/กดเมนู "ลงโฆษณา" → ตอบรายละเอียดการลงโฆษณา');
+  const evOther = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt3', webhookEventId: 'e3', message: { type: 'text', text: 'สวัสดี' }, source: { userId: 'U1' } }] });
+  await call('POST', '/api/game/webhook', evOther, null, { 'x-line-signature': sign(evOther, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 3 && /เข้าเล่นเกม/.test(sent[2].body.messages[0].text), 'ข้อความอื่น → ชี้ไปที่เมนู');
+  line.setSenderForTests(null); line.setVerifyIdTokenForTests(null);
+  console.log(fail ? '\n❌ ไม่ผ่าน ' + fail + ' ข้อ' : '\n✅ ผ่านทั้งหมด'); process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error('FAIL', e.stack || e.message); process.exit(1); });

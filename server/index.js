@@ -34,6 +34,7 @@ app.use(cookieParser());
 app.use('/api/auth', authRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/line', lineRouter);
+app.use('/api/game', require('./routes/game'));   // ผู้เล่นเกมผ่าน OA เกม (แยกจากเลขา: ตาราง/คุกกี้/กุญแจแยก)
 app.use('/api/credits', creditsRouter);
 app.use('/api/connect', connectRouter);
 app.use('/api/calendar', calendarRouter);

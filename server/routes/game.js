@@ -1,0 +1,103 @@
+// ผู้เล่นเกม Aqua Farm Simulator ที่เข้าผ่าน LINE OA "เกม" (แยกจากเลขา AI โดยสิ้นเชิง) — เจ้าของสั่ง 2026-12-08
+//  • ล็อกอินด้วย LINE (LIFF) ของช่อง LINE Login ของเกม ที่อยู่คนละ Provider กับเลขา → ไอดี LINE ต่างชุด = คนละบัญชีโดยธรรมชาติ
+//  • ตารางแยก `game_players` (ไม่แตะตาราง users) + คุกกี้แยก `aq_game` + กุญแจเซ็นแยก → ผู้เล่นเกมเข้า API ของเลขา/เครดิต/หลังบ้านไม่ได้เลย
+//  • webhook ของ OA เกม: ตอบต้อนรับ + ตอบเมื่อผู้เล่นกดเมนู/พิมพ์ (ตอบแบบ reply ไม่กินโควตา push)
+// ตั้งค่า (Render → Environment): GAME_LINE_CHANNEL_SECRET, GAME_LINE_CHANNEL_ACCESS_TOKEN (ความลับ 2 ตัวของช่อง Messaging API ของ OA เกม)
+//   GAME_LINE_LOGIN_CHANNEL_ID, GAME_LIFF_ID (ไม่ใช่ความลับ — มีค่าสำรองเป็นของจริงด้านล่างถ้าไม่ได้ตั้ง)
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const { query } = require('../db');
+const line = require('../line');
+
+const router = express.Router();
+
+const DEFAULT_LOGIN_CHANNEL_ID = '2013068430';           // ช่อง LINE Login ของเกม (ตัวเลขนี้ไม่ใช่ความลับ)
+const DEFAULT_LIFF_ID = '2013068430-WLM3bPqD';            // LIFF ของเกม (อยู่ในลิงก์สาธารณะอยู่แล้ว)
+const COOKIE = 'aq_game';
+const JWT_KEY = () => (process.env.JWT_SECRET || 'dev-secret-change-me') + ':game';   // กุญแจแยกจากของเลขา — โทเคนเกมใช้เป็นโทเคนเลขาไม่ได้ (และกลับกัน)
+const cfg = () => ({
+  secret: process.env.GAME_LINE_CHANNEL_SECRET || '', token: process.env.GAME_LINE_CHANNEL_ACCESS_TOKEN || '',
+  loginId: process.env.GAME_LINE_LOGIN_CHANNEL_ID || DEFAULT_LOGIN_CHANNEL_ID, liffId: process.env.GAME_LIFF_ID || DEFAULT_LIFF_ID,
+});
+
+// ---- ตาราง (สร้างเองอัตโนมัติถ้ายังไม่มี — เครื่องนี้ไม่มี DATABASE_URL จึงรัน migration เองไม่ได้; ไฟล์ migrations/034 เก็บไว้เป็นบันทึก) ----
+let ensured = null;
+function ensureTable() {
+  if (!ensured) ensured = query(`CREATE TABLE IF NOT EXISTS game_players (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), line_user_id text NOT NULL UNIQUE, name text NOT NULL DEFAULT '', picture_url text,
+    status text NOT NULL DEFAULT 'active', created_at timestamptz NOT NULL DEFAULT now(), last_login_at timestamptz NOT NULL DEFAULT now())`)
+    .then(() => query('ALTER TABLE game_players ENABLE ROW LEVEL SECURITY')).catch((e) => { ensured = null; throw e; });
+  return ensured;
+}
+
+// ---- ตัวจำกัดจำนวนครั้งต่อ IP (ทุกครั้งที่ล็อกอินต้องยิงตรวจกับ LINE) ----
+const hits = new Map(); const WINDOW = 10 * 60 * 1000, MAX = 40;
+function limited(ip) { const now = Date.now(), l = (hits.get(ip) || []).filter((t) => now - t < WINDOW); l.push(now); hits.set(ip, l); return l.length > MAX; }
+
+const publicPlayer = (p) => ({ name: p.name || 'ผู้เล่น', picture: p.picture_url || null });
+function readPlayer(req) {
+  const t = req.cookies && req.cookies[COOKIE]; if (!t) return null;
+  try { const p = jwt.verify(t, JWT_KEY()); return p && p.kind === 'game' && /^[0-9a-f-]{36}$/i.test(String(p.pid)) ? p : null; } catch (e) { return null; }
+}
+function setCookie(req, res, pid) {
+  res.cookie(COOKIE, jwt.sign({ pid, kind: 'game' }, JWT_KEY(), { expiresIn: '90d' }), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 90 * 24 * 60 * 60 * 1000 });
+}
+
+// ค่าสาธารณะให้หน้าเกม (LIFF ID ไม่ใช่ความลับ)
+router.get('/config', (req, res) => { res.json({ liffId: cfg().liffId, loginReady: !!cfg().loginId }); });
+
+router.post('/login', async (req, res) => {
+  try {
+    const { idToken } = req.body || {};
+    if (typeof idToken !== 'string' || !idToken) return res.status(400).json({ error: 'ไม่พบข้อมูลยืนยันตัวตนจาก LINE' });
+    if (limited(req.ip)) return res.status(429).json({ error: 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
+    let info; try { info = await line.verifyIdToken(idToken, cfg().loginId); } catch (e) { return res.status(401).json({ error: 'ยืนยันตัวตนกับ LINE ไม่สำเร็จ ลองเปิดจากเมนูไลน์อีกครั้ง' }); }
+    await ensureTable();
+    const name = String(info.name || '').slice(0, 60), pic = line.safePictureUrl(info.picture);
+    const r = await query(`INSERT INTO game_players (line_user_id, name, picture_url) VALUES ($1, $2, $3)
+      ON CONFLICT (line_user_id) DO UPDATE SET name = EXCLUDED.name, picture_url = COALESCE(EXCLUDED.picture_url, game_players.picture_url), last_login_at = now()
+      RETURNING id, name, picture_url, status`, [info.lineUserId, name, pic]);
+    const p = r.rows[0];
+    if (!p || p.status !== 'active') return res.status(403).json({ error: 'บัญชีนี้ถูกระงับการใช้งาน' });
+    setCookie(req, res, p.id);
+    res.json({ ok: true, player: publicPlayer(p) });
+  } catch (err) { console.error('POST /api/game/login error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ ลองใหม่อีกครั้ง' }); }
+});
+
+router.get('/me', async (req, res) => {
+  try {
+    const t = readPlayer(req); if (!t) return res.json({ player: null });
+    await ensureTable();
+    const r = await query('SELECT id, name, picture_url, status FROM game_players WHERE id = $1', [t.pid]);
+    const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.json({ player: null }); }
+    res.json({ player: publicPlayer(p) });
+  } catch (err) { console.error('GET /api/game/me error:', err); res.json({ player: null }); }
+});
+
+router.post('/logout', (req, res) => { res.clearCookie(COOKIE); res.json({ ok: true }); });
+
+// ---- webhook ของ OA เกม ----
+const seen = new Map();
+function alreadySeen(id) { if (!id) return false; const now = Date.now(); for (const [k, t] of seen) if (now - t > 30 * 60 * 1000) seen.delete(k); if (seen.has(id)) return true; seen.set(id, now); return false; }
+const WELCOME = 'ยินดีต้อนรับสู่ Aqua Farm Simulator 🌊\nเกมจำลองฟาร์มสัตว์น้ำ ฝึกเลี้ยงได้โดยไม่เสียหายจริง\n\nกดเมนูด้านล่าง "เข้าเล่นเกม" ได้เลยครับ';
+const AD_INFO = 'สนใจลงโฆษณาในเกม Aqua Farm Simulator 📣\nโฆษณาจะแสดงให้ผู้เล่นเห็นตามช่วงอายุกุ้งและเวลาในเกม (ตรงกลุ่ม เช่น อาหารกุ้ง โปรไบโอติก แร่ธาตุ)\n\nส่งชื่อธุรกิจ สินค้า และช่วงอายุกุ้งที่ต้องการให้แสดง ทิ้งไว้ในแชทนี้ ทีมงานจะติดต่อกลับครับ';
+const FALLBACK = 'กดเมนูด้านล่างเพื่อ "เข้าเล่นเกม" หรือ "ลงโฆษณาในเกม" ได้เลยครับ';
+async function handleEvent(ev) {
+  if (alreadySeen(ev.webhookEventId)) return;
+  const token = cfg().token; if (!token || !ev.replyToken) return;
+  if (ev.type === 'follow') return line.replyText(ev.replyToken, WELCOME, token);
+  if (ev.type === 'message' && ev.message && ev.message.type === 'text') {
+    const text = String(ev.message.text || '').trim();
+    if (/โฆษณา|ads?\b|advert/i.test(text)) return line.replyText(ev.replyToken, AD_INFO, token);
+    return line.replyText(ev.replyToken, FALLBACK, token);
+  }
+}
+router.post('/webhook', (req, res) => {
+  const c = cfg();
+  if (!c.secret || !line.verifySignature(req.rawBody, req.get('x-line-signature'), c.secret)) return res.status(401).end();   // ไม่ตั้ง secret หรือลายเซ็นไม่ตรง = ทิ้งทันที
+  res.status(200).end();
+  for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
+});
+
+router.readPlayer = readPlayer;
+module.exports = router;

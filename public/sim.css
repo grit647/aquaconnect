@@ -651,3 +651,6 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 /* ป้ายบอกโหมด Graphics ที่เลือกไว้ (อยู่เหนือป้ายโปรไฟล์) */
 .gfx-tag { position: absolute; left: 6px; bottom: calc(100% + 4px); white-space: nowrap; font-size: .72em; font-weight: 800; letter-spacing: .02em; padding: 2px 9px; border-radius: 999px; background: rgba(19, 26, 48, .88); border: 1px solid var(--line); color: var(--muted); pointer-events: auto; }
 .gfx-tag.hot { color: var(--neon); border-color: var(--neon); }
+.gfx-acct { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.gfx-acct .btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text); text-align: center; }
+#creditTxt { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
