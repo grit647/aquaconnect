@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1e">
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=7">
+<link rel="stylesheet" href="/sim.css?v=8">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -38,7 +38,7 @@
 
 <div id="app">
   <header class="top">
-    <a class="btn ghost small" href="/" id="backBtn">← <span class="lbl">กลับ</span></a>
+    <a class="btn ghost small exit-game" href="/" id="backBtn">← <span class="lbl">ออกจากเกม</span></a>
     <div class="chips">
       <span class="chip"><span class="lbl">อากาศ </span>🌤 <b id="chipWx">–</b></span>
       <span class="chip cash"><span class="lbl">เงินสด </span>💰 <b id="chipCash">–</b></span>
@@ -218,7 +218,7 @@
     <div class="muted tiny" id="fRule"></div>
     <div class="muted tiny">เริ่มเกมแล้ว บ่อเลี้ยงจะ <b>ยังไม่มีน้ำ</b> — ต้องเตรียมบ่อ → เตรียมน้ำ → ปล่อยกุ้ง ก่อนเข้าสู่โหมดเลี้ยง • บ่อพักมีให้ 7 ไร่ (ลึกสูงสุด 3 ม.) น้ำเริ่มต้นสุ่มให้</div>
     <div class="row">
-      <a class="btn ghost" href="/">← กลับ</a>
+      <a class="btn ghost exit-game" href="/">← ออกจากเกม</a>
       <span class="row-mid"><button class="btn ghost" id="saveBtn" type="button">💾 บันทึก</button><button class="btn ghost danger" id="delBtn" type="button">🗑 ลบ</button></span>
       <button class="btn" id="startBtn">▶ เริ่มเกม</button>
     </div>
@@ -623,7 +623,7 @@
 <script src="/shrimp.js"></script>
 <script src="/pond3d.js"></script>
 <script src="/music.js"></script>
-<script src="/splash.js?v=9"></script>
+<script src="/splash.js?v=10"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/sim.js"></script>
