@@ -63,7 +63,12 @@
     const stage = document.createElement('div'); stage.className = 'sp-ad-stage'; box.appendChild(stage);
     const slides = ads.map((a) => {
       const img = document.createElement('img'); img.src = a.img; img.alt = a.label || 'โลโก้'; img.referrerPolicy = 'no-referrer';
-      let node = document.createElement('div'); node.appendChild(img); if (String(a.link || '').startsWith('https://')) { node = document.createElement('a'); node.href = a.link; node.target = '_blank'; node.rel = 'noopener sponsored'; node.appendChild(img); }
+      const node = document.createElement('div'); node.appendChild(img);
+      // ใต้โลโก้: ชื่อบริษัท + (ถ้ามีลิงก์) ไอคอนลิงก์เล็กๆ กดแล้วเปิดเว็บของเจ้านั้นในแท็บใหม่
+      const cap = document.createElement('div'); cap.className = 'sp-cap';
+      if (a.label) { const nm = document.createElement('span'); nm.textContent = a.label; cap.appendChild(nm); }
+      if (String(a.link || '').startsWith('https://')) { const lk = document.createElement('a'); lk.href = a.link; lk.target = '_blank'; lk.rel = 'noopener sponsored'; lk.textContent = '🔗'; lk.title = 'เปิดเว็บไซต์'; lk.setAttribute('aria-label', 'เปิดเว็บไซต์ ' + (a.label || '')); cap.appendChild(lk); }
+      if (cap.childNodes.length) node.appendChild(cap);
       node.className = 'sp-slide'; stage.appendChild(node); return node;
     });
     const secOf = (a) => { const n = Number(a.sec); return Number.isFinite(n) && n >= 1 && n <= 30 ? n : 6; };
