@@ -33,6 +33,10 @@ body {
   #stage.in-setup { inset: 0; top: 0; left: 0; width: auto; height: auto; transform: none; }
   #stage.in-setup #setup .card { width: 100%; max-height: 100%; overflow-y: auto; }
   #stage.in-setup #setup.modal { align-items: flex-start; bottom: 0; padding-top: max(8px, env(safe-area-inset-top)); }   /* ชิดบน (เดิมกฎ .modal ทั่วไปดันลงล่าง) */
+  #stage.in-setup .scene > * { visibility: hidden; }   /* ซ่อนกล่องฉากเกมที่ทะลุหลังการ์ด เหลือแต่ภาพพื้นหลัง */
+  #stage.in-setup #setup .card > .row { flex-wrap: nowrap; gap: 6px; align-items: stretch; }
+  #stage.in-setup #setup .card > .row .btn { padding: 9px 8px; font-size: .9em; white-space: nowrap; text-align: center; }
+  #stage.in-setup #setup .row-mid { display: flex; gap: 6px; }
   #stage.in-setup .form { grid-template-columns: 1fr 1fr; }
   #stage.in-setup .form .wide, #stage.in-setup .form .w2 { grid-column: span 2; }
 }
