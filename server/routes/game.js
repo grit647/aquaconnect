@@ -43,6 +43,7 @@ function ensureSponsorTable() {
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL DEFAULT '', link_url text NOT NULL DEFAULT '', mime text NOT NULL, data bytea NOT NULL,
     enabled boolean NOT NULL DEFAULT false, sort_order int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`)
     .then(() => query('ALTER TABLE game_sponsors ENABLE ROW LEVEL SECURITY'))
+    .then(() => query('ALTER TABLE game_sponsors ADD COLUMN IF NOT EXISTS duration_sec int NOT NULL DEFAULT 6'))   /* เจ้านี้โชว์กี่วินาที (เจ้าของกำหนดเอง) */
     .catch((e) => { sponsorEnsured = null; throw e; });
   return sponsorEnsured;
 }
@@ -50,9 +51,9 @@ function ensureSponsorTable() {
 router.get('/sponsors', async (req, res) => {
   try {
     await ensureSponsorTable();
-    const r = await query('SELECT id, name, link_url, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors WHERE enabled ORDER BY sort_order, created_at LIMIT $1', [SPONSOR_MAX]);
+    const r = await query('SELECT id, name, link_url, duration_sec, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors WHERE enabled ORDER BY sort_order, created_at LIMIT $1', [SPONSOR_MAX]);
     res.set('Cache-Control', 'no-store');
-    res.json({ sponsors: r.rows.map((x) => ({ img: '/api/game/sponsors/' + x.id + '/img?v=' + x.v, link: x.link_url || '', label: x.name || '' })) });
+    res.json({ sponsors: r.rows.map((x) => ({ img: '/api/game/sponsors/' + x.id + '/img?v=' + x.v, link: x.link_url || '', label: x.name || '', sec: x.duration_sec })) });
   } catch (err) { console.error('GET /api/game/sponsors error:', err.message); res.json({ sponsors: [] }); }   // ล้มเหลว = ไม่มีสปอนเซอร์ ไม่กระทบการเข้าเกม
 });
 router.get('/sponsors/:id/img', async (req, res) => {

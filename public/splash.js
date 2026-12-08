@@ -8,7 +8,7 @@
   const SKIP_AFTER = 0;         // ปุ่ม "ข้าม" โผล่หลังกี่วินาที (0 = ไม่มีปุ่มข้าม — ปิดไว้เพื่อให้สปอนเซอร์ถูกเห็นเต็มเวลา)
   const REPEAT_WITHIN_MIN = 0;  // ถ้าเพิ่งผ่านหน้านี้ไม่ถึงกี่นาที (เช่นรีเฟรชหน้า) → ใช้แบบสั้น
   const SHORT_SEC = 3;          //   ...แบบสั้นกี่วินาที
-  const AD_MAX = 6;             // สปอนเซอร์สูงสุดกี่เจ้า — เวลาแบ่งเท่ากันทุกเจ้า = SPLASH_SEC ÷ จำนวนเจ้า (6 เจ้า ≈ 6.7 วินาที/เจ้า)
+  const AD_MAX = 6;             // สปอนเซอร์สูงสุดกี่เจ้า — เวลาของแต่ละเจ้าเจ้าของตั้งเองในหลังบ้าน (วินาที) รวมกันควรไม่เกิน SPLASH_SEC
   const STAGES = [              // ขั้นตอน (น้ำหนักรวม = 1) — ข้อความที่ผู้เล่นเห็น
     { t: 'กำลังโหลดเกม…', w: 0.14 }, { t: 'เตรียมบ่อเลี้ยงและแหล่งน้ำ…', w: 0.22 }, { t: 'โหลดอุปกรณ์ในฟาร์ม…', w: 0.2 },
     { t: 'โหลดกราฟิก 3 มิติ…', w: 0.28 }, { t: 'ตรวจสอบระบบจำลอง…', w: 0.12 }, { t: 'พร้อมเข้าสู่ฟาร์ม', w: 0.04 }
@@ -54,24 +54,28 @@
   // สปอนเซอร์: โชว์ "โลโก้อย่างเดียว" (บริษัทกุ้ง/อาหาร/เวชภัณฑ์) สลับทีละเจ้าตามเวลา — ไม่มีสปอนเซอร์ = ซ่อนทั้งช่อง
   // ใช้: window.SimSplash.setSponsors([{ img: 'https://…/logo.png', link: 'https://…', label: 'ชื่อบริษัท' }, …]) — เรียกก่อนหน้าเปิดเกมจบ (ภาพต้อง https หรือพาธในเว็บเอง เช่น /brand/x.png)
   const okSrc = (u) => String(u || '').startsWith('https://') || /^\/[^/]/.test(String(u || ''));
-  let adTimer = 0; const SHORT_ADS_TOTAL = () => (total / 1000);
+  // เล่นทีละเจ้า "ตามเวลาที่เจ้าของกำหนดของแต่ละเจ้า" (sec วินาที) เลื่อนซ้าย→ขวา เล่นครบแล้วช่องหายไป (ไม่วนซ้ำ) — มีเจ้าเดียวก็โชว์ตามเวลาแล้วหายไป
+  // ไม่โชว์ข้อความ "สปอนเซอร์" (เจ้าของสั่งซ่อน) — โชว์โลโก้อย่างเดียว
+  let adTimer = 0;
   function setSponsors(list) {
-    const box = $('spAd'); if (!box) return; clearInterval(adTimer); box.textContent = '';
+    const box = $('spAd'); if (!box) return; clearTimeout(adTimer); box.textContent = '';
     const ads = (Array.isArray(list) ? list : []).filter((a) => a && okSrc(a.img)).slice(0, AD_MAX); if (!ads.length) { box.hidden = true; return; }
-    const lab = document.createElement('div'); lab.className = 'sp-ad-l'; lab.textContent = 'สปอนเซอร์'; box.appendChild(lab);
     const stage = document.createElement('div'); stage.className = 'sp-ad-stage'; box.appendChild(stage);
     const slides = ads.map((a) => {
-      const img = document.createElement('img'); img.src = a.img; img.alt = a.label || 'สปอนเซอร์'; img.referrerPolicy = 'no-referrer';
+      const img = document.createElement('img'); img.src = a.img; img.alt = a.label || 'โลโก้'; img.referrerPolicy = 'no-referrer';
       let node = document.createElement('div'); node.appendChild(img); if (String(a.link || '').startsWith('https://')) { node = document.createElement('a'); node.href = a.link; node.target = '_blank'; node.rel = 'noopener sponsored'; node.appendChild(img); }
       node.className = 'sp-slide'; stage.appendChild(node); return node;
     });
-    // เลื่อนจากซ้ายไปขวา: เจ้าเก่าเลื่อนออกทางขวา เจ้าใหม่เลื่อนเข้ามาจากทางซ้าย
-    let k = 0; slides[0].classList.add('on'); box.hidden = false;
-    if (slides.length > 1) adTimer = setInterval(() => {
-      if (done) return clearInterval(adTimer);
-      const old = slides[k]; k = (k + 1) % slides.length; old.classList.remove('on'); old.classList.add('gone'); slides[k].classList.add('on');
-      setTimeout(() => { old.classList.add('reset'); old.classList.remove('gone'); void old.offsetWidth; old.classList.remove('reset'); }, 900);   /* กลับไปรออยู่ทางซ้ายแบบไม่มีแอนิเมชัน */
-    }, Math.max(3000, (SHORT_ADS_TOTAL() / slides.length) * 1000));
+    const secOf = (a) => { const n = Number(a.sec); return Number.isFinite(n) && n >= 1 && n <= 30 ? n : 6; };
+    box.hidden = false; box.classList.remove('end');
+    const play = (i) => {
+      if (done) return; slides[i].classList.add('on');
+      adTimer = setTimeout(() => {
+        if (done) return; slides[i].classList.remove('on'); slides[i].classList.add('gone');
+        if (i + 1 < slides.length) play(i + 1); else adTimer = setTimeout(() => { box.hidden = true; }, 900);
+      }, secOf(ads[i]) * 1000);
+    };
+    setTimeout(() => play(0), 60);   /* เว้นเฟรมแรกไว้ให้เห็นโลโก้เลื่อนเข้า */
   }
   // ดึงรายชื่อสปอนเซอร์ที่ "เปิด" จากหลังบ้าน (ล้มเหลว/ไม่มี = ไม่โชว์ช่อง ไม่กระทบการเข้าเกม)
   fetch('/api/game/sponsors', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && Array.isArray(d.sponsors) && d.sponsors.length) setSponsors(d.sponsors); }).catch(() => { /* ข้าม */ });

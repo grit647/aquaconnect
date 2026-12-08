@@ -338,12 +338,13 @@ async function readSimModules() {
 }
 // ---- สปอนเซอร์หน้าเปิดเกม (โลโก้): อัปโหลด / เปิด-ปิด / เรียงลำดับ / ลบ ----
 const SPONSOR_IMG_MAX = 900 * 1024;   // ขนาดไฟล์ภาพสูงสุด (หน้าเว็บย่อเหลือ ≤750×300 อยู่แล้ว)
-const sponsorRow = (x) => ({ id: x.id, name: x.name, link: x.link_url, enabled: x.enabled, order: x.sort_order, img: '/api/admin/game-sponsors/' + x.id + '/img?v=' + x.v });
+const sponsorRow = (x) => ({ id: x.id, name: x.name, link: x.link_url, enabled: x.enabled, order: x.sort_order, sec: x.duration_sec, img: '/api/admin/game-sponsors/' + x.id + '/img?v=' + x.v });
+const cleanSec = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 30 ? n : null; };   // วินาทีที่โชว์ต่อเจ้า 1–30
 const cleanLink = (v) => { const t = String(v || '').trim().slice(0, 300); return t === '' || /^https:\/\/[^\s]+$/.test(t) ? t : null; };
 router.get('/game-sponsors', async (req, res) => {
   try {
     await gameRouter.ensureSponsorTable();
-    const r = await query('SELECT id, name, link_url, enabled, sort_order, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors ORDER BY sort_order, created_at');
+    const r = await query('SELECT id, name, link_url, enabled, sort_order, duration_sec, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors ORDER BY sort_order, created_at');
     res.json({ max: gameRouter.SPONSOR_MAX, sponsors: r.rows.map(sponsorRow) });
   } catch (err) { console.error('admin game-sponsors error:', err); res.status(500).json({ error: 'อ่านรายการสปอนเซอร์ไม่สำเร็จ' }); }
 });
@@ -357,7 +358,7 @@ router.get('/game-sponsors/:id/img', async (req, res) => {   // ดูรูป�
 });
 router.post('/game-sponsors', async (req, res) => {
   try {
-    const { name, link, mimeType, data } = req.body || {};
+    const { name, link, mimeType, data } = req.body || {}; const sec = req.body && req.body.sec === undefined ? 6 : cleanSec(req.body.sec); if (sec === null) return res.status(400).json({ error: 'เวลาแสดงต้องเป็นเลข 1–30 วินาที' });
     if (!/^image\/(png|jpeg|webp)$/.test(String(mimeType))) return res.status(400).json({ error: 'ต้องเป็นรูป PNG, JPG หรือ WEBP' });
     if (typeof data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(data)) return res.status(400).json({ error: 'ไฟล์รูปไม่ถูกต้อง' });
     const buf = Buffer.from(data, 'base64'); if (!buf.length || buf.length > SPONSOR_IMG_MAX) return res.status(400).json({ error: 'ไฟล์ใหญ่เกินไป (ไม่เกิน ~900 KB)' });
@@ -366,7 +367,7 @@ router.post('/game-sponsors', async (req, res) => {
     const lk = cleanLink(link); if (lk === null) return res.status(400).json({ error: 'ลิงก์ต้องขึ้นต้นด้วย https://' });
     await gameRouter.ensureSponsorTable();
     const n = await query('SELECT count(*)::int AS c, coalesce(max(sort_order), 0) AS m FROM game_sponsors'); if (n.rows[0].c >= 30) return res.status(400).json({ error: 'มีสปอนเซอร์ในคลังเกิน 30 รายการ ลบอันที่ไม่ใช้ก่อน' });
-    const r = await query("INSERT INTO game_sponsors (name, link_url, mime, data, enabled, sort_order) VALUES ($1, $2, $3, $4, false, $5) RETURNING id", [String(name || '').trim().slice(0, 80), lk, mimeType, buf, n.rows[0].m + 1]);
+    const r = await query("INSERT INTO game_sponsors (name, link_url, mime, data, enabled, sort_order, duration_sec) VALUES ($1, $2, $3, $4, false, $5, $6) RETURNING id", [String(name || '').trim().slice(0, 80), lk, mimeType, buf, n.rows[0].m + 1, sec]);
     res.json({ ok: true, id: r.rows[0].id });   // อัปโหลดแล้วยัง "ปิด" อยู่ — ต้องกดเปิดเอง
   } catch (err) { console.error('admin game-sponsors add error:', err); res.status(500).json({ error: 'บันทึกสปอนเซอร์ไม่สำเร็จ' }); }
 });
@@ -381,6 +382,7 @@ router.patch('/game-sponsors/:id', async (req, res) => {
       if (b.enabled) { const c = await query('SELECT count(*)::int AS c FROM game_sponsors WHERE enabled AND id <> $1', [req.params.id]); if (c.rows[0].c >= gameRouter.SPONSOR_MAX) return res.status(400).json({ error: 'เปิดได้พร้อมกันสูงสุด ' + gameRouter.SPONSOR_MAX + ' เจ้า — ปิดเจ้าอื่นก่อน' }); }
       vals.push(b.enabled); sets.push('enabled = $' + vals.length);
     }
+    if (b.sec !== undefined) { const sc = cleanSec(b.sec); if (sc === null) return res.status(400).json({ error: 'เวลาแสดงต้องเป็นเลข 1–30 วินาที' }); vals.push(sc); sets.push('duration_sec = $' + vals.length); }
     if (Number.isInteger(b.order)) { vals.push(b.order); sets.push('sort_order = $' + vals.length); }
     if (!sets.length) return res.status(400).json({ error: 'ไม่มีข้อมูลให้แก้' });
     vals.push(req.params.id); const r = await query('UPDATE game_sponsors SET ' + sets.join(', ') + ', updated_at = now() WHERE id = $' + vals.length + ' RETURNING id', vals);

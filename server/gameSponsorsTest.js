@@ -7,12 +7,12 @@ const rows = [];
 stub('db.js', { query: async (sql, p) => {
   if (/CREATE TABLE IF NOT EXISTS game_sponsors|ENABLE ROW LEVEL SECURITY/i.test(sql)) return { rows: [] };
   if (/SELECT count\(\*\)::int AS c, coalesce\(max/i.test(sql)) return { rows: [{ c: rows.length, m: rows.reduce((a, r) => Math.max(a, r.sort_order), 0) }] };
-  if (/INSERT INTO game_sponsors/i.test(sql)) { const r = { id: crypto.randomUUID(), name: p[0], link_url: p[1], mime: p[2], data: p[3], enabled: false, sort_order: p[4], v: 1 }; rows.push(r); return { rows: [{ id: r.id }] }; }
+  if (/INSERT INTO game_sponsors/i.test(sql)) { const r = { id: crypto.randomUUID(), name: p[0], link_url: p[1], mime: p[2], data: p[3], enabled: false, sort_order: p[4], duration_sec: p[5], v: 1 }; rows.push(r); return { rows: [{ id: r.id }] }; }
   if (/SELECT count\(\*\)::int AS c FROM game_sponsors WHERE enabled/i.test(sql)) return { rows: [{ c: rows.filter((r) => r.enabled && r.id !== p[0]).length }] };
   if (/^UPDATE game_sponsors SET/i.test(sql)) { const r = rows.find((x) => x.id === p[p.length - 1]); if (!r) return { rows: [] }; const m = sql.match(/SET (.*), updated_at/)[1].split(', '); m.forEach((a, i) => { const col = a.split(' = ')[0]; r[col === 'link_url' ? 'link_url' : col] = p[i]; }); return { rows: [{ id: r.id }] }; }
   if (/^DELETE FROM game_sponsors/i.test(sql)) { const i = rows.findIndex((x) => x.id === p[0]); if (i >= 0) rows.splice(i, 1); return { rows: [] }; }
   if (/SELECT id, name, link_url, enabled, sort_order/i.test(sql)) return { rows: [...rows].sort((a, b) => a.sort_order - b.sort_order) };
-  if (/SELECT id, name, link_url, extract.*WHERE enabled/is.test(sql)) return { rows: rows.filter((r) => r.enabled).sort((a, b) => a.sort_order - b.sort_order).slice(0, p[0]) };
+  if (/SELECT id, name, link_url, duration_sec, extract.*WHERE enabled/is.test(sql)) return { rows: rows.filter((r) => r.enabled).sort((a, b) => a.sort_order - b.sort_order).slice(0, p[0]) };
   if (/SELECT mime, data FROM game_sponsors WHERE id = \$1 AND enabled/i.test(sql)) { const r = rows.find((x) => x.id === p[0] && x.enabled); return { rows: r ? [r] : [] }; }
   if (/SELECT mime, data FROM game_sponsors WHERE id = \$1/i.test(sql)) { const r = rows.find((x) => x.id === p[0]); return { rows: r ? [r] : [] }; }
   return { rows: [] };
@@ -36,9 +36,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   r = await call('GET', '/api/game/sponsors/' + ids[0] + '/img'); ok(r.s === 404, 'รูปที่ปิดอยู่ → เกมดึงรูปตรงๆ ไม่ได้ (404)');
   for (let i = 0; i < 6; i++) { r = await call('PATCH', '/api/admin/game-sponsors/' + ids[i], { enabled: true }); ok(r.s === 200, 'เปิดเจ้าที่ ' + (i + 1)); }
   r = await call('PATCH', '/api/admin/game-sponsors/' + ids[6], { enabled: true }); ok(r.s === 400 && /6/.test(r.j.error), 'เปิดเจ้าที่ 7 → ปฏิเสธ (สูงสุด 6)');
-  r = await call('GET', '/api/game/sponsors'); ok(r.j.sponsors.length === 6 && /^\/api\/game\/sponsors\/[0-9a-f-]{36}\/img\?v=\d+$/.test(r.j.sponsors[0].img) && r.j.sponsors[0].link === 'https://example.com', 'เกมเห็น 6 เจ้า เรียงตามลำดับ พร้อมลิงก์รูป/ลิงก์เว็บ');
+  r = await call('GET', '/api/game/sponsors'); ok(r.j.sponsors.every((x) => x.sec === 6) && r.j.sponsors.length === 6 && /^\/api\/game\/sponsors\/[0-9a-f-]{36}\/img\?v=\d+$/.test(r.j.sponsors[0].img) && r.j.sponsors[0].link === 'https://example.com', 'เกมเห็น 6 เจ้า เรียงตามลำดับ พร้อมลิงก์รูป/ลิงก์เว็บ');
   r = await call('GET', r.j.sponsors[0].img.replace(/\?.*/, '')); ok(r.s === 200 && /image\/png/.test(r.ct), 'ดึงรูปที่เปิดอยู่ได้ (image/png)');
   r = await call('PATCH', '/api/admin/game-sponsors/' + ids[0], { enabled: false }); r = await call('GET', '/api/game/sponsors'); ok(r.j.sponsors.length === 5, 'ปิดเจ้าหนึ่ง → หายจากเกมทันที');
+  r = await call('PATCH', '/api/admin/game-sponsors/' + ids[1], { sec: 12 }); ok(r.s === 200, 'ตั้งเวลาแสดงเจ้าที่ 2 เป็น 12 วินาที'); r = await call('GET', '/api/game/sponsors'); ok(r.j.sponsors.some((x) => x.sec === 12), 'เกมได้ค่าวินาทีของแต่ละเจ้า (sec=12)');
+  r = await call('PATCH', '/api/admin/game-sponsors/' + ids[1], { sec: 0 }); ok(r.s === 400, 'เวลาแสดง 0 วินาที → ปฏิเสธ'); r = await call('PATCH', '/api/admin/game-sponsors/' + ids[1], { sec: 99 }); ok(r.s === 400, 'เวลาแสดง 99 วินาที → ปฏิเสธ (สูงสุด 30)');
+  r = await call('POST', '/api/admin/game-sponsors', { name: 'y', sec: 'abc', mimeType: 'image/png', data: PNG }); ok(r.s === 400, 'อัปโหลดพร้อมเวลาที่ไม่ใช่ตัวเลข → ปฏิเสธ');
   r = await call('PATCH', '/api/admin/game-sponsors/' + ids[1], { link: 'http://insecure.com' }); ok(r.s === 400, 'แก้ลิงก์เป็น http ธรรมดา → ปฏิเสธ');
   r = await call('DELETE', '/api/admin/game-sponsors/' + ids[6]); r = await call('GET', '/api/admin/game-sponsors'); ok(r.j.sponsors.length === 6 && r.j.max === 6, 'ลบแล้วเหลือ 6 รายการในหลังบ้าน');
   r = await call('GET', '/api/admin/game-sponsors/' + ids[0] + '/img'); ok(r.s === 200, 'หลังบ้านดูรูปที่ปิดอยู่ได้');
