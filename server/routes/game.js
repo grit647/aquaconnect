@@ -26,7 +26,11 @@ function ensureTable() {
   if (!ensured) ensured = query(`CREATE TABLE IF NOT EXISTS game_players (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), line_user_id text NOT NULL UNIQUE, name text NOT NULL DEFAULT '', picture_url text,
     status text NOT NULL DEFAULT 'active', created_at timestamptz NOT NULL DEFAULT now(), last_login_at timestamptz NOT NULL DEFAULT now())`)
-    .then(() => query('ALTER TABLE game_players ENABLE ROW LEVEL SECURITY')).catch((e) => { ensured = null; throw e; });
+    .then(() => query('ALTER TABLE game_players ENABLE ROW LEVEL SECURITY'))
+    // บันทึก "วันที่ผู้เล่นแต่ละคนเข้าเกม" (1 แถวต่อคนต่อวัน เวลาไทย) ไว้ทำแดชบอร์ดหลังบ้าน: จำนวนผู้เล่นที่เข้าเกมต่อวัน/7 วัน/30 วัน
+    .then(() => query(`CREATE TABLE IF NOT EXISTS game_login_days (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, day date NOT NULL, PRIMARY KEY (player_id, day))`))
+    .then(() => query('ALTER TABLE game_login_days ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { ensured = null; throw e; });
   return ensured;
 }
 
@@ -34,6 +38,14 @@ function ensureTable() {
 const hits = new Map(); const WINDOW = 10 * 60 * 1000, MAX = 40;
 function limited(ip) { const now = Date.now(), l = (hits.get(ip) || []).filter((t) => now - t < WINDOW); l.push(now); hits.set(ip, l); return l.length > MAX; }
 
+// จดว่าผู้เล่นคนนี้เข้าเกมวันนี้ (เวลาไทย) — เขียนฐานข้อมูลวันละครั้งต่อคนต่อเซิร์ฟเวอร์เท่านั้น (จำไว้ในหน่วยความจำ) ล้มเหลวไม่กระทบการเล่น
+const dayNoted = new Map();
+async function noteDay(pid) {
+  try {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); if (dayNoted.get(pid) === today) return; dayNoted.set(pid, today); if (dayNoted.size > 5000) dayNoted.clear();
+    await query("INSERT INTO game_login_days (player_id, day) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date) ON CONFLICT DO NOTHING", [pid]);
+  } catch (e) { dayNoted.delete(pid); console.error('[game] noteDay error:', e.message); }
+}
 const publicPlayer = (p) => ({ name: p.name || 'ผู้เล่น', picture: p.picture_url || null });
 function readPlayer(req) {
   const t = req.cookies && req.cookies[COOKIE]; if (!t) return null;
@@ -59,7 +71,7 @@ router.post('/login', async (req, res) => {
       RETURNING id, name, picture_url, status`, [info.lineUserId, name, pic]);
     const p = r.rows[0];
     if (!p || p.status !== 'active') return res.status(403).json({ error: 'บัญชีนี้ถูกระงับการใช้งาน' });
-    setCookie(req, res, p.id);
+    setCookie(req, res, p.id); await noteDay(p.id);
     res.json({ ok: true, player: publicPlayer(p) });
   } catch (err) { console.error('POST /api/game/login error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ ลองใหม่อีกครั้ง' }); }
 });
@@ -70,7 +82,7 @@ router.get('/me', async (req, res) => {
     await ensureTable();
     const r = await query('SELECT id, name, picture_url, status FROM game_players WHERE id = $1', [t.pid]);
     const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.json({ player: null }); }
-    res.json({ player: publicPlayer(p) });
+    noteDay(p.id); res.json({ player: publicPlayer(p) });   /* ผู้เล่นที่ล็อกอินค้างไว้แล้วเปิดเกมอีกวัน ก็นับว่าเข้าเกมวันนั้น */
   } catch (err) { console.error('GET /api/game/me error:', err); res.json({ player: null }); }
 });
 
@@ -99,5 +111,5 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
-router.readPlayer = readPlayer;
+router.readPlayer = readPlayer; router.ensureTable = ensureTable;
 module.exports = router;

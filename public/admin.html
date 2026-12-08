@@ -81,7 +81,29 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   <main id="chooser">
     <h2>เลือกหลังบ้าน</h2>
     <button class="choice" id="goSys" type="button"><b>1. หลังบ้านระบบ</b><small>ภาพรวม ผู้ใช้ เครดิต สลิป ค่าตั้งระบบ</small></button>
-    <button class="choice" id="goSim" type="button"><b>2. จำลองเลี้ยงกุ้ง</b><small>ปรับ % เทียบ feed ของแต่ละสายพันธุ์ (std × %)</small></button>
+    <button class="choice" id="goSim" type="button"><b>2. ตั้งค่าเกม</b><small>จำลองเลี้ยง: สายพันธุ์ (กินอาหาร/อาหารธรรมชาติ) ราคา โมดูลน้ำ วัสดุถังผสม</small></button>
+    <button class="choice" id="goAds" type="button"><b>3. โฆษณาในเกม</b><small>ตั้งโฆษณา popup ตามอายุกุ้ง + เวลาในเกม (กำลังออกแบบ)</small></button>
+    <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
+  </main>
+  <main id="adsMain" hidden>
+    <h2>โฆษณาในเกม</h2>
+    <div class="box">
+      <div><b>สถานะ: ยังไม่เปิดใช้ (กำลังออกแบบ)</b></div>
+      <div class="muted" style="margin-top:8px;line-height:1.7">แยกจาก "ตั้งค่าเกม" แล้ว — หน้านี้จะเป็นที่ลง/แก้/เปิด-ปิดโฆษณา และดูสถิติ (แสดงกี่ครั้ง กดลิงก์กี่ครั้ง)<br>
+      <b>วิธีทำงานที่วางไว้:</b> โฆษณา 1 ชิ้นตั้งได้ว่า <b>อายุกุ้งกี่วัน</b> (วันเดียวหรือเป็นช่วง) และ <b>เวลาในเกม</b> (เช่น 12:00) ถึงเงื่อนไข popup ป้าย "สปอนเซอร์" จะเด้งในเกม (หยุดเกมชั่วคราว ปิดได้ทันที) • ตัวกรองเสริม: ระบบเลี้ยง (บ่อดิน/PE) และความเค็ม • ไม่กระทบผลจำลองใดๆ<br>
+      <b>ช่วงนี้:</b> ผู้ลงโฆษณาติดต่อผ่านปุ่ม "ลงโฆษณาในเกม" ในริชเมนูของ OA เกม (ข้อความจะตอบรายละเอียดให้อัตโนมัติ) แล้วคุณเป็นผู้ตกลงรายละเอียดกับเขา</div>
+    </div>
+  </main>
+  <main id="playersMain" hidden>
+    <h2>ผู้เล่นเกม (ล็อกอินด้วย LINE ผ่าน OA เกม)</h2>
+    <div class="muted">นับเฉพาะคนที่ <b>ล็อกอินด้วย LINE</b> ในเกม — ผู้เล่นแบบทดลองที่ไม่ได้ล็อกอิน และผู้ใช้เลขาที่เข้ามาเล่นเกม ไม่นับในหน้านี้ • วันนับตามเวลาไทย • "เข้าเกม" = เปิดเกมในวันนั้นขณะล็อกอินอยู่ (นับคนละ 1 ครั้งต่อวัน)</div>
+    <div class="cards" id="gpCards"></div>
+    <h2>ผู้เล่นที่เข้าเกมต่อวัน (14 วันล่าสุด)</h2>
+    <div class="box"><div class="bars" id="gpActive"></div></div>
+    <h2>ผู้เล่นใหม่ต่อวัน (14 วันล่าสุด)</h2>
+    <div class="box"><div class="bars" id="gpNew"></div></div>
+    <h2>ผู้เล่นล่าสุด 20 คน</h2>
+    <div class="box tablewrap"><table id="gpRecent"></table></div>
   </main>
   <main id="simMain" hidden>
     <h2>ตั้งค่าตามสายพันธุ์กุ้ง</h2>
@@ -273,8 +295,18 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const lk = lockable([inp], [sv]), td2 = el('td'); td2.append(lk.ed, sv, lk.cn); r.append(el('td', s.name), td, td2); tb.appendChild(r);
     });
   }
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('toMenu').hidden = v === 'menu'; if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
-  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  async function loadGamePlayers() {
+    const g = await api('GET', '/api/admin/game-players'), cards = $('gpCards'); cards.textContent = '';
+    cards.append(card(g.total, 'ผู้เล่นทั้งหมด'), card(g.newToday, 'ใหม่วันนี้'), card(g.new7d, 'ใหม่ 7 วัน'), card(g.new30d, 'ใหม่ 30 วัน'), card(g.activeToday, 'เข้าเกมวันนี้'), card(g.active7d, 'เข้าเกม 7 วัน'), card(g.active30d, 'เข้าเกม 30 วัน'), card(g.suspended, 'ถูกระงับ'));
+    const draw = (id, key) => { const box = $(id); box.textContent = ''; const max = Math.max(1, ...g.daily.map((d) => d[key])); g.daily.forEach((d) => { const b = el('div', undefined, 'bar'); b.appendChild(el('span', String(d[key]))); const i = el('i'); i.style.height = Math.max(2, Math.round((d[key] / max) * 80)) + 'px'; b.appendChild(i); b.appendChild(el('span', d.day.slice(5))); box.appendChild(b); }); };
+    draw('gpActive', 'active'); draw('gpNew', 'new');
+    const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['ผู้เล่น', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    if (!g.recent.length) { const r = el('tr'), td = el('td', 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 3; r.appendChild(td); tb.appendChild(r); }
+    const fmt = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
+    g.recent.forEach((p) => { const r = el('tr'), nm = el('td'); if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode(p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); r.append(nm, el('td', fmt(p.createdAt)), el('td', fmt(p.lastLoginAt))); tb.appendChild(r); });
+  }
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');

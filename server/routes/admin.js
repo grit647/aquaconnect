@@ -3,6 +3,7 @@ const express = require('express');
 const { query } = require('../db');
 const { requireAdmin } = require('../auth');
 const credits = require('../credits');
+const gameRouter = require('./game');   // ตารางผู้เล่นเกม (สร้างเองอัตโนมัติ) ใช้ทำแดชบอร์ด
 const Bio = require('../../public/bio.js');   // ทะเบียนโมดูลน้ำ (ชื่อ + ปิดได้/ไม่ได้) — ใช้ไฟล์เดียวกับเกม ไม่ซ้ำซ้อน
 const Shrimp = require('../../public/shrimp.js');   // ตารางสายพันธุ์กุ้ง (ชื่อ + ค่าเริ่มต้น % เทียบ feed) ใช้ร่วมกับหน้า /sim
 
@@ -348,6 +349,32 @@ router.put('/sim-modules', async (req, res) => {
   } catch (err) { console.error('admin sim-modules save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.readSimModules = readSimModules;
+
+// แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)
+router.get('/game-players', async (req, res) => {
+  try {
+    await gameRouter.ensureTable();
+    const TD = "(now() AT TIME ZONE 'Asia/Bangkok')::date";
+    const t = (await query(`SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE (created_at AT TIME ZONE 'Asia/Bangkok')::date = ${TD})::int AS new_today,
+      count(*) FILTER (WHERE created_at >= now() - interval '7 days')::int AS new_7d,
+      count(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS new_30d,
+      count(*) FILTER (WHERE status <> 'active')::int AS suspended FROM game_players`)).rows[0] || {};
+    const a = (await query(`SELECT count(DISTINCT player_id) FILTER (WHERE day = ${TD})::int AS a1,
+      count(DISTINCT player_id) FILTER (WHERE day >= ${TD} - 6)::int AS a7,
+      count(DISTINCT player_id) FILTER (WHERE day >= ${TD} - 29)::int AS a30 FROM game_login_days`)).rows[0] || {};
+    const daily = (await query(`SELECT to_char(d::date, 'YYYY-MM-DD') AS day,
+      (SELECT count(*) FROM game_login_days l WHERE l.day = d::date)::int AS active,
+      (SELECT count(*) FROM game_players p WHERE (p.created_at AT TIME ZONE 'Asia/Bangkok')::date = d::date)::int AS new
+      FROM generate_series(${TD} - 13, ${TD}, interval '1 day') AS d ORDER BY d`)).rows;
+    const recent = (await query('SELECT name, picture_url, created_at, last_login_at, status FROM game_players ORDER BY last_login_at DESC LIMIT 20')).rows;
+    res.json({
+      total: t.total || 0, newToday: t.new_today || 0, new7d: t.new_7d || 0, new30d: t.new_30d || 0, suspended: t.suspended || 0,
+      activeToday: a.a1 || 0, active7d: a.a7 || 0, active30d: a.a30 || 0, daily,
+      recent: recent.map((r) => ({ name: r.name || 'ผู้เล่น', picture: require('../line').safePictureUrl(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active' })),
+    });
+  } catch (err) { console.error('admin game-players error:', err); res.status(500).json({ error: 'อ่านข้อมูลผู้เล่นเกมไม่สำเร็จ' }); }
+});
 
 // ตารางราคา ปูน/แร่ธาตุ/ปุ๋ย/อินทรีย์/สารเคมี/อื่นๆ (฿/กก.) — เจ้าของจะกรอกราคาทีหลัง; ว่าง (null) = ยังไม่ตั้งราคา (ไม่เดาราคาแทน)
 // รายการตรงกับวัสดุถังผสมใน sim.js (id เดียวกัน) + สารเคมีใน bio.js CHEMX (chem_*) + สีน้ำเทียม/ซูเปอร์ฟอสเฟต (ที่แผนปรับความขุ่นใสใช้)

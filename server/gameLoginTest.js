@@ -5,9 +5,10 @@ process.env.LINE_CHANNEL_SECRET = 'test-secretary-secret';
 const path = require('path'), crypto = require('crypto'), express = require('express'), cookieParser = require('cookie-parser');
 const stub = (rel, exp) => { const f = require.resolve(path.join(__dirname, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports: exp }; };
 const players = new Map();   // จำลองตาราง game_players
-let bootSql = 0;
+let bootSql = 0; const dayRows = [];   /* จำลองตาราง game_login_days */
 stub('db.js', { query: async (sql, params) => {
-  if (/CREATE TABLE IF NOT EXISTS game_players|ENABLE ROW LEVEL SECURITY/i.test(sql)) { bootSql++; return { rows: [] }; }
+  if (/CREATE TABLE IF NOT EXISTS game_players|CREATE TABLE IF NOT EXISTS game_login_days|ENABLE ROW LEVEL SECURITY/i.test(sql)) { bootSql++; return { rows: [] }; }
+  if (/INSERT INTO game_login_days/i.test(sql)) { dayRows.push(params[0]); return { rows: [] }; }
   if (/INSERT INTO game_players/i.test(sql)) { const [lid, name, pic] = params; let p = players.get(lid); if (!p) { p = { id: crypto.randomUUID(), line_user_id: lid, name, picture_url: pic, status: 'active' }; players.set(lid, p); } else { p.name = name; if (pic) p.picture_url = pic; } return { rows: [p] }; }
   if (/SELECT id, name, picture_url, status FROM game_players/i.test(sql)) { const p = [...players.values()].find((x) => x.id === params[0]); return { rows: p ? [p] : [] }; }
   return { rows: [] };
@@ -31,7 +32,7 @@ const sign = (raw, secret) => crypto.createHmac('sha256', secret).update(raw).di
   ok(r.s === 200 && r.j.ok && r.j.player.name === 'ผู้เล่น A' && /^aq_game=/.test(ck), 'ล็อกอินสำเร็จ → ได้คุกกี้ aq_game + ชื่อผู้เล่น');
   ok(verifyCalls.every((c) => c.clientId === '2013068430'), 'ตรวจโทเคนกับ Channel ID ของ "ช่องเกม" (2013068430) ไม่ใช่ของเลขา');
   ok(players.size === 1 && bootSql >= 1, 'สร้างตาราง + บันทึกผู้เล่นใหม่ 1 คน (ไม่มีเบอร์/PIN)');
-  r = await call('POST', '/api/game/login', { idToken: 'tokA' }); ok(players.size === 1, 'ล็อกอินซ้ำคนเดิม → ไม่สร้างบัญชีซ้ำ');
+  ok(dayRows.length === 1, 'ล็อกอินแล้วจดวันที่เข้าเกม (game_login_days) 1 แถว'); r = await call('POST', '/api/game/login', { idToken: 'tokA' }); ok(players.size === 1, 'ล็อกอินซ้ำคนเดิม → ไม่สร้างบัญชีซ้ำ'); ok(dayRows.length === 1, 'ล็อกอินซ้ำในวันเดียวกัน → ไม่จดซ้ำ (เขียนฐานข้อมูลวันละครั้งต่อคน)');
   r = await call('POST', '/api/game/login', { idToken: 'tokB' }); ok(players.size === 2, 'อีกคน → บัญชีใหม่');
   r = await call('GET', '/api/game/me', null, ck); ok(r.j.player && r.j.player.name === 'ผู้เล่น A' && r.j.player.picture === 'https://profile.line-scdn.net/abc123', 'คุกกี้ → ดึงข้อมูลผู้เล่นได้ (ชื่อ+รูป)');
   // ความแยกจากเลขา
