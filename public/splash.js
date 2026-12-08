@@ -41,7 +41,7 @@
   // โหลดเสร็จ: ไม่ปิดหน้าเปิดเกมเอง แต่ให้ผู้เล่น "กด" ก่อน — มือถือยังเป็นแนวตั้ง ป๊อปอัปของเกมจึงต้องมาแสดงทับหน้านี้
   //  • มีเกมที่บันทึกไว้ → เล่นต่อ / เริ่มใหม่ (ส่งต่อให้ปุ่มเดิมของเกม #resumeYes/#resumeNew ทำงาน — เกมจึงมีทางเดียว)
   //  • ยังไม่มีเกมที่บันทึก → ปุ่ม "เริ่มเกม"
-  // ทุกปุ่มสั่งเต็มจอ + ล็อกแนวนอน (ต้องมาจากการกดของผู้เล่น เบราว์เซอร์ถึงยอม) แล้วค่อยเลื่อนหน้านี้ออก
+  // เฉพาะ "เล่นต่อ" ที่สั่งเต็มจอ + ล็อกแนวนอน (ต้องมาจากการกดของผู้เล่น); "เริ่มเกม/เริ่มใหม่" ไปหน้าตั้งค่าฟาร์มแนวตั้งก่อน แล้วปุ่ม "เริ่มเกม" ของหน้านั้น (startBtn) ค่อยสั่งเต็มจอ
   function showGate() {
     if (done) return;
     try {
@@ -50,14 +50,15 @@
       st.textContent = 'พร้อมเข้าสู่ฟาร์ม'; tipBox.hidden = true;
       $('spGateT').textContent = saved ? '💾 มีเกมที่บันทึกไว้' : 'พร้อมแล้ว';
       $('spGateInfo').textContent = saved ? (($('resumeInfo') || {}).textContent || '') : '';
-      const go = (btnId) => () => {
-        try { window.__autoFs && window.__autoFs(); } catch (e) { /* ข้าม */ }
+      const go = (btnId, fs) => () => {
+        if (fs) { try { window.__autoFs && window.__autoFs(); } catch (e) { /* ข้าม */ } }   /* เล่นต่อ = เต็มจอแนวนอนทันที ; เริ่มเกมใหม่ = ไปหน้าตั้งค่าฟาร์ม (แนวตั้ง) ก่อน แล้วปุ่ม "เริ่มเกม" ของหน้านั้นค่อยสั่งเต็มจอ */
         const b = btnId && $(btnId); if (b) b.click();
         finish();
       };
       const r = $('spGoResume'), n = $('spGoNew'), s0 = $('spGoStart');
       r.hidden = n.hidden = !saved; s0.hidden = saved;
-      r.onclick = go('resumeYes'); n.onclick = go('resumeNew'); s0.onclick = go(null);
+      r.onclick = go('resumeYes', true); n.onclick = go('resumeNew', false); s0.onclick = go(null, false);
+      $('spGateN').hidden = !saved;
       g.hidden = false; (saved ? r : s0).focus();
     } catch (e) { finish(); }   /* พังตรงไหน ต้องไม่ค้างหน้าเปิดเกม */
   }

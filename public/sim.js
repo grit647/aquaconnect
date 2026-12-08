@@ -108,7 +108,7 @@
   };
   window.addEventListener('resize', fitUi); setInterval(fitUi, 700); setTimeout(fitUi, 50);
   // ซ่อนปุ่มหน้าเล่นเกมตอนอยู่หน้าเริ่มเกม (การ์ดตั้งค่า)
-  (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => st.classList.toggle('in-setup', !su.hidden); sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
+  (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => { st.classList.toggle('in-setup', !su.hidden); if (window.__updateHint) window.__updateHint(); if (window.__fitStage) window.__fitStage(); }; sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
   $('fsBtn').addEventListener('click', async () => {
     try {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
@@ -2036,7 +2036,11 @@
     if (typing) return;
     const vv = window.visualViewport;
     const W = Math.floor(vv ? vv.width : window.innerWidth), H = Math.floor(Math.min(window.innerHeight, vv ? vv.height : window.innerHeight));
-    if (window.matchMedia('(orientation: portrait)').matches) {
+    if (window.matchMedia('(orientation: portrait)').matches && stageEl.classList.contains('in-setup')) {
+      /* หน้าตั้งค่าฟาร์ม: ตั้งตรงตามจอแนวตั้ง (ไม่หมุน 90°) — CSS #stage.in-setup จัดให้ */
+      stageEl.style.width = ''; stageEl.style.height = ''; stageEl.style.left = '';
+      document.documentElement.style.setProperty('--u', (W / 100) + 'px');
+    } else if (window.matchMedia('(orientation: portrait)').matches) {
       stageEl.style.width = H + 'px'; stageEl.style.height = W + 'px'; stageEl.style.left = W + 'px';
       document.documentElement.style.setProperty('--u', (W / 100) + 'px');
     } else {
@@ -2044,7 +2048,7 @@
       document.documentElement.style.setProperty('--u', (H / 100) + 'px');
     }
   }
-  fitStage();
+  fitStage(); window.__fitStage = fitStage;
   window.addEventListener('resize', fitStage); window.addEventListener('orientationchange', () => setTimeout(fitStage, 150));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitStage);
 
@@ -2053,12 +2057,12 @@
   let hintTimer = null;
   function updateHint() {
     const h = $('rotHint');
-    if (portraitMq && portraitMq.matches) { h.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.hidden = true; }, 7000); }
+    if (portraitMq && portraitMq.matches && !$('stage').classList.contains('in-setup')) {   /* หน้าตั้งค่าฟาร์มโชว์ตั้งตรงแนวตั้ง ไม่ต้องบอกให้หมุนจอ */ h.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.hidden = true; }, 7000); }
     else { h.hidden = true; clearTimeout(hintTimer); }
   }
   $('rotHint').addEventListener('click', () => { $('rotHint').hidden = true; });
   if (portraitMq) { (portraitMq.addEventListener ? portraitMq.addEventListener('change', updateHint) : portraitMq.addListener(updateHint)); }
-  updateHint();
+  updateHint(); window.__updateHint = updateHint;
 
   renderParams();
   selectPond('culture');
