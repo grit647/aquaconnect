@@ -38,11 +38,34 @@
     if (done) return; done = true; el.classList.add('out'); document.documentElement.classList.remove('splash-on');
     setTimeout(() => { el.remove(); }, 650); window.dispatchEvent(new Event('splash-done'));
   }
+  // โหลดเสร็จ: ไม่ปิดหน้าเปิดเกมเอง แต่ให้ผู้เล่น "กด" ก่อน — มือถือยังเป็นแนวตั้ง ป๊อปอัปของเกมจึงต้องมาแสดงทับหน้านี้
+  //  • มีเกมที่บันทึกไว้ → เล่นต่อ / เริ่มใหม่ (ส่งต่อให้ปุ่มเดิมของเกม #resumeYes/#resumeNew ทำงาน — เกมจึงมีทางเดียว)
+  //  • ยังไม่มีเกมที่บันทึก → ปุ่ม "เริ่มเกม"
+  // ทุกปุ่มสั่งเต็มจอ + ล็อกแนวนอน (ต้องมาจากการกดของผู้เล่น เบราว์เซอร์ถึงยอม) แล้วค่อยเลื่อนหน้านี้ออก
+  function showGate() {
+    if (done) return;
+    try {
+      const rb = $('resumeBox'), saved = !!(rb && !rb.hidden), g = $('spGate');
+      if (!g) return finish();
+      st.textContent = 'พร้อมเข้าสู่ฟาร์ม'; tipBox.hidden = true;
+      $('spGateT').textContent = saved ? '💾 มีเกมที่บันทึกไว้' : 'พร้อมแล้ว';
+      $('spGateInfo').textContent = saved ? (($('resumeInfo') || {}).textContent || '') : '';
+      const go = (btnId) => () => {
+        try { window.__autoFs && window.__autoFs(); } catch (e) { /* ข้าม */ }
+        const b = btnId && $(btnId); if (b) b.click();
+        finish();
+      };
+      const r = $('spGoResume'), n = $('spGoNew'), s0 = $('spGoStart');
+      r.hidden = n.hidden = !saved; s0.hidden = saved;
+      r.onclick = go('resumeYes'); n.onclick = go('resumeNew'); s0.onclick = go(null);
+      g.hidden = false; (saved ? r : s0).focus();
+    } catch (e) { finish(); }   /* พังตรงไหน ต้องไม่ค้างหน้าเปิดเกม */
+  }
   let loaded = document.readyState === 'complete'; if (!loaded) window.addEventListener('load', () => { loaded = true; });
   function frame(now) {
     if (done) return; const f = Math.min(1, (now - t0) / total), r = progress(f);
     bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text;
-    if (f >= 1 && loaded) { bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(finish, 350); }
+    if (f >= 1 && loaded) { bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
     if (f >= 1) st.textContent = 'กำลังโหลดไฟล์ให้ครบ…';   /* หน้าเว็บยังโหลดไฟล์จริงไม่เสร็จ รอก่อน (ไม่ปิดหน้าเปิดเกมเร็วเกินจริง) */
     requestAnimationFrame(frame);
   }
