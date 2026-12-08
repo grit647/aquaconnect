@@ -33,6 +33,7 @@ body {
   #stage.in-setup { inset: 0; top: 0; left: 0; width: auto; height: auto; transform: none; }
   #stage.in-setup #setup .card { width: 100%; max-height: 100%; overflow-y: auto; }
   #stage.in-setup #setup.modal { align-items: flex-start; bottom: 0; padding-top: max(8px, env(safe-area-inset-top)); }   /* ชิดบน (เดิมกฎ .modal ทั่วไปดันลงล่าง) */
+  #stage.in-setup .scene { background-image: linear-gradient(rgba(8, 14, 32, .5), rgba(8, 14, 32, .72)), url('/sim-assets/bg-pond-portrait.jpg'); }   /* ภาพแนวตั้ง 9:16 เฉพาะหน้าตั้งค่าบนมือถือ */
   #stage.in-setup .scene > * { visibility: hidden; }   /* ซ่อนกล่องฉากเกมที่ทะลุหลังการ์ด เหลือแต่ภาพพื้นหลัง */
   #stage.in-setup #setup .card > .row { flex-wrap: nowrap; gap: 6px; align-items: stretch; }
   #stage.in-setup #setup .card > .row .btn { padding: 9px 8px; font-size: .9em; white-space: nowrap; text-align: center; }
@@ -74,7 +75,7 @@ body {
 .actions button.danger { color: var(--danger); }
 
 /* กลาง */
-.scene { flex: 1 1 auto; min-height: 0; position: relative; background: linear-gradient(rgba(8, 14, 32, .55), rgba(8, 14, 32, .78)), radial-gradient(ellipse at 50% 40%, #15305a 0%, #0c1a33 70%); background-image: linear-gradient(rgba(8, 14, 32, .55), rgba(8, 14, 32, .78)), url('/sim-assets/bg-pond.jpg'); background-size: cover; background-position: center; border: 1px solid var(--line); border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.scene { flex: 1 1 auto; min-height: 0; position: relative; background: linear-gradient(rgba(8, 14, 32, .55), rgba(8, 14, 32, .78)), radial-gradient(ellipse at 50% 40%, #15305a 0%, #0c1a33 70%); background-image: linear-gradient(rgba(8, 14, 32, .55), rgba(8, 14, 32, .78)), url('/sim-assets/bg-pond-v2.jpg'); background-size: cover; background-position: center; border: 1px solid var(--line); border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .flow { width: 100%; height: 100%; max-height: 100%; }
 .flow path { stroke: var(--neon); stroke-width: 2.5; fill: none; }
 .flow .lbl { fill: var(--muted); font-size: 12px; }
