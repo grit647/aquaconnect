@@ -843,7 +843,7 @@
   window.__onTruckSpot = (id, x, z, why, th) => {
     const tr = trFind(id); if (!tr) { window.__p3TruckPick = null; return; }
     if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — รถปล่อยจากคันบ่อได้ไม่เกินประมาณ 15 ม. จากขอบน้ำ' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะให้ใกล้ขอบน้ำ (ไม่เกินประมาณ 10 ม.)'); return; }
-    tr.spot = { x, z }; tr.th = th; if (tr.st === 'wait') { tr.st = 'to_spot'; } toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' กำลังไปจุดปล่อย'); const nx = trNextWait(); window.__p3TruckPick = nx ? nx.id : null; if (nx) toast('เลือกจุดปล่อยของรถคันที่ ' + ((nx.q || 0) + 1) + ' ต่อ');
+    if (tr.st === 'parked') tr.prevTh = tr.th; tr.spot = { x, z }; tr.th = th; if (tr.st === 'wait' || tr.st === 'parked') { tr.st = 'to_spot'; } toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' กำลังไปจุดปล่อย'); const nx = trNextWait(); window.__p3TruckPick = nx ? nx.id : null; if (nx) toast('เลือกจุดปล่อยของรถคันที่ ' + ((nx.q || 0) + 1) + ' ต่อ');
   };
   window.__onTruckTap = (id) => {
     const tr = trFind(id); if (!tr) return;
@@ -857,6 +857,9 @@
     $('truckTemp').textContent = 'อุณหภูมิน้ำในถังขนส่ง ~' + PL_TRANSPORT_T.toFixed(1) + ' °C (ลูกกุ้งถูกทำให้เย็นระหว่างขนส่ง) • น้ำบ่อตอนนี้ ' + T.toFixed(1) + ' °C • ต่างกัน ' + Math.abs(T - PL_TRANSPORT_T).toFixed(1) + ' °C — ควรปรับอุณหภูมิให้ใกล้กันก่อนปล่อย (ขั้นตอนปรับอุณหภูมิจะเพิ่มในรอบถัดไป)';
     $('truckBox').hidden = false;
   }
+  // ย้ายจุดปล่อย: ปิดหน้าต่าง → แตะผิวน้ำจุดใหม่ → รถขับออกแล้วถอยท้ายเข้าจุดใหม่ (แตะที่รถอีกครั้ง = ยกเลิก)
+  $('truckMove').addEventListener('click', () => { const tr = trFind(truckSel); $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return; window.__p3TruckPick = tr.id; toast('📍 แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยใหม่ (แตะที่รถ = ยกเลิก)'); });
+  window.__onTruckPickCancel = () => { const id = window.__p3TruckPick; window.__p3TruckPick = null; const tr = trFind(id); if (tr && tr.st === 'wait') toast('ยกเลิกแล้ว — แตะที่รถอีกครั้งเมื่อพร้อมเลือกจุดปล่อย'); else toast('ยกเลิกการย้ายจุดปล่อย'); };
   $('truckClose').addEventListener('click', () => { $('truckBox').hidden = true; truckSel = null; });
   $('truckBox').addEventListener('click', (ev) => { if (ev.target === $('truckBox')) { $('truckBox').hidden = true; truckSel = null; } });
   $('truckRelease').addEventListener('click', () => {
@@ -867,7 +870,7 @@
     }, 3200);
   });
   // โหลดเกมที่บันทึกไว้: รถที่ค้างกลางทางเริ่มใหม่จากถนน (สถานะรอ/จอด → วิ่งใหม่ไปจุดเดิม) ; กำลังปล่อย = ปล่อยเสร็จแล้ว
-  function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
+  function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; t.prevTh = null; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
   // กดปุ่มปล่อยกุ้งสำเร็จ = ยืนยันการปล่อย ปิดป๊อปอัพทันที (เจ้าของสั่ง 2026-12-06)
   function releasePanel(box, wet) {
     const c = state.cfg; $('bioTitle').textContent = '🦐 กุ้ง'; $('bioNote').textContent = state.stocked ? '' : 'ยังไม่ได้ปล่อยกุ้ง — ' + (wet ? 'บ่อมีน้ำแล้ว เลือกสายพันธุ์/จำนวนแล้วปล่อยลูกกุ้ง (PL ขนาด ~0.01 ก.)' : 'บ่อยังไม่มีน้ำ');

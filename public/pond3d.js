@@ -1667,6 +1667,15 @@
     for (let i = 1; i <= 6; i++) { const u = i / 6; out.push({ x: S.x + (P.x - S.x) * u, z: S.z + (P.z - S.z) * u, rev: true }); }   // ถอยหลังเข้าจุดจอด
     return out;
   }
+  function trRepark(thOld, thNew) {
+    const P0 = trRingPt(thOld), S0 = trRingPt(thOld, 9), out = [P0, S0]; trArc(thOld, thNew, 9).slice(1).forEach((p) => out.push(p));
+    const S1 = out[out.length - 1], pv = out[out.length - 2], S2 = trRingPt(thNew, 18), P1 = trRingPt(thNew);
+    let tx = S1.x - pv.x, tz = S1.z - pv.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; let nx = S2.x - P1.x, nz = S2.z - P1.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+    const p1 = { x: S1.x + tx * 6, z: S1.z + tz * 6 }, p2 = { x: S2.x - nx * 6, z: S2.z - nz * 6 };
+    for (let i = 1; i <= 16; i++) { const u = i / 16, a = (1 - u) * (1 - u) * (1 - u), b = 3 * (1 - u) * (1 - u) * u, c = 3 * (1 - u) * u * u, d = u * u * u; out.push({ x: a * S1.x + b * p1.x + c * p2.x + d * S2.x, z: a * S1.z + b * p1.z + c * p2.z + d * S2.z }); }
+    for (let i = 1; i <= 8; i++) { const u = i / 8; out.push({ x: S2.x + (P1.x - S2.x) * u, z: S2.z + (P1.z - S2.z) * u, rev: true }); }
+    return out;
+  }
   function trLeavePath(th) { const P = trRingPt(th), S = trRingPt(th, 9); return [P, S].concat(trArc(th, TR.TH0, 9).slice(1)).concat(trRoadOut(9).slice(1)); }
   // โมเดลรถกระบะขนส่งลูกกุ้ง — ปรับจากโค้ดที่เจ้าของส่งมา (2026-12-10): ขนาดจริง ยาว ~5.1 ม. กว้าง 1.85 ม. ; หน้ารถ = +z ในโมเดล (ตอนใช้หมุนเป็น +x) ; วัสดุ Standard ลดความเป็นโลหะ (ฉากไม่มีแผนที่แสงสะท้อน ถ้าโลหะสูงรถจะดำสนิท) ; กระจกบังลมสองด้าน + กระจกข้าง/หลัง ; สายรัดพาดบนฝาถัง
   // โมเดลรถกระบะขนส่งลูกกุ้ง v3 (เจ้าของสั่ง 2026-12-10 "เหมือนจริง ~70%"): ตัวรถ = เส้นขอบด้านข้างที่วัดจากภาพรถของเจ้าของ (public/sim-assets/eq-truck-ref.jpg) ดันเป็นแท่นกว้าง 1.85 ม. + ปะภาพด้านข้าง/หน้า/บนของรถลงผิวแต่ละด้านตามทิศหน้าที่ของหน้านั้น ; ล้อ 3 มิติจริงวางทับ ; หน้ารถ = +x ในโมเดล (ไม่ต้องหมุน)
@@ -1732,7 +1741,7 @@
   function trStep(tr, dt) {
     if (tr.delay > 0) { tr.delay -= dt; return; }
     if (tr.st === 'drive_in') { if (trMove(tr, TR.cache('in' + tr.q, () => trRoadIn().concat(tr.q ? trArc(TR.TH0, trWaitTh(tr.q)).slice(1) : [])), dt)) trSet(tr, 'wait'); }
-    else if (tr.st === 'to_spot') { if (trMove(tr, TR.cache('to' + tr.id + ':' + tr.th, () => trParkPath(trWaitTh(tr.q), tr.th)), dt)) trSet(tr, 'parked'); }
+    else if (tr.st === 'to_spot') { if (trMove(tr, TR.cache('to' + tr.id + ':' + tr.th + ':' + (tr.prevTh == null ? '' : tr.prevTh), () => tr.prevTh != null ? trRepark(tr.prevTh, tr.th) : trParkPath(trWaitTh(tr.q), tr.th)), dt)) { tr.prevTh = null; trSet(tr, 'parked'); } }
     else if (tr.st === 'leaving') { if (trMove(tr, TR.cache('out' + tr.id, () => tr.th == null ? trArc(trWaitTh(tr.q), TR.TH0).concat(trRoadOut().slice(1)) : trLeavePath(tr.th)), dt)) trSet(tr, 'gone'); }
   }
   TR.cacheMap = {}; TR.cache = (k, fn) => { if (!TR.cacheMap[k]) TR.cacheMap[k] = fn(); return TR.cacheMap[k]; };
@@ -1784,7 +1793,7 @@
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
-    if (window.__p3TruckPick) { trSpotFromTap(e); return; }
+    if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
     const hits = tapRay.intersectObjects(S.picks, false); let hit = hits[0]; const th = hits.find((q) => q.object.userData.kind === 'tray'); if (th) hit = th;   // ยอมีลำดับก่อน (วางอยู่ในวงเครื่องหว่าน/ใกล้เครื่องอื่นได้)
     if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
