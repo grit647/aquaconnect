@@ -46,7 +46,7 @@
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
   function getCfg() { const c = window.__pond3dCfg || {}; return { sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
@@ -122,6 +122,20 @@
     if (!_gearTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.fillStyle = '#ffd24a'; g.strokeStyle = '#0b0f1e'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 0.5) / 16 * Math.PI * 2, r1 = i % 2 ? 44 : 33; g.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); g.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fillStyle = '#0b0f1e'; g.fill(); _gearTex = new THREE.CanvasTexture(c); }
     const m = new THREE.SpriteMaterial({ map: _gearTex, depthTest: false, transparent: true }); S.gears.push(m); return m;
   }
+  // ===== เครื่องตีน้ำหลายแบบ (เจ้าของสั่ง 2026-12-09): e.model = paddle (เดิม) | paddle4 | arm | spiron =====
+  // แกนของโมเดล: ทิศพ่นน้ำ = +x ของกลุ่ม (rot) • แกนเพลา = +z ของกลุ่ม (ตั้งฉากกับทิศพ่น)
+  const AERM = { paddle: { kw: 2.2 }, paddle4: { kw: 1.5 }, arm: { kw: 2.2 }, spiron: { kw: 2.2 } };   // kW ที่ 100 รอบ/นาที — ต้องตรงกับ AER_MODELS ใน sim.js
+  const aerSegs = (e) => Math.max(1, Math.min(4, Math.floor(Number(e && e.segs) || 1)));
+  function aerEmitters(e) {   // จุดพ่นน้ำของเครื่อง 1 เครื่อง [{ x, z, hx, hz, w }] — ผลรวม w = กำลังไฟเทียบเครื่องเดิม 2.2 kW (แรงน้ำ/ออกซิเจนเฉพาะที่ ∝ กำลังไฟ)
+    const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), qx = Math.sin(rot), qz = Math.cos(rot), m = e.model || 'paddle', kf = (AERM[m] || AERM.paddle).kw / 2.2, out = [];
+    const at = (sz, w) => out.push({ x: e.x + qx * sz, z: e.z + qz * sz, hx, hz, w });
+    if (m === 'paddle4') { at(1.2, kf / 2); at(-1.2, kf / 2); }
+    else if (m === 'arm') { const n = 3 * aerSegs(e); for (let i = 0; i < n; i++) at(1.7 + 2 * i, kf / n); }   // ใบพัดเรียงทุก 1 ม. รวมเป็นคู่ละ 1 จุดพ่น
+    else if (m === 'spiron') { at(1.95, kf / 2); at(4.15, kf / 2); }
+    else out.push({ x: e.x, z: e.z, hx, hz, w: kf });
+    return out;
+  }
+  window.__aerEmit = aerEmitters;
   function headArrow(x, y, z, hx, hz, len, color) {   // ลูกศรเส้นเล็กๆ ชี้ทิศทางการทำงาน
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
     const st = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.07), mat); st.position.x = len / 2;
@@ -160,8 +174,10 @@
     const splat = (x, z, ax, az) => { const i0 = Math.max(0, Math.floor((x - R - x0) / cs)), i1 = Math.min(nx - 1, Math.ceil((x + R - x0) / cs)), j0 = Math.max(0, Math.floor((z - R - z0) / cs)), j1 = Math.min(nz - 1, Math.ceil((z + R - z0) / cs)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + i * cs - x, z0 + j * cs - z); if (d < R) { const w = 1 - d / R; vx[j * nx + i] += ax * w; vz[j * nx + i] += az * w; } } };
     eqs.forEach((e) => {
       if (e.type !== 'aerator' || !e.on || nrm(e.x, e.z) > 0.97 * nw) return;
-      const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), cur = currentPaths(e.x, e.z, hx, hz, nw, 30); paths.push({ id: e.id, cur });
-      cur.paths.forEach((pts, si) => { for (let k = 0; k < pts.length - 1; k++) { const dx = pts[k + 1].x - pts[k].x, dz = pts[k + 1].z - pts[k].z, l = Math.hypot(dx, dz) || 1, v = 0.35 * Math.exp(-k / 18) * (si === 1 ? 1 : 0.55); splat(pts[k].x, pts[k].z, dx / l * v, dz / l * v); } });
+      aerEmitters(e).forEach((em) => {
+        const cur = currentPaths(em.x, em.z, em.hx, em.hz, nw, 30); paths.push({ id: e.id, cur });
+        cur.paths.forEach((pts, si) => { for (let k = 0; k < pts.length - 1; k++) { const dx = pts[k + 1].x - pts[k].x, dz = pts[k + 1].z - pts[k].z, l = Math.hypot(dx, dz) || 1, v = 0.35 * em.w * Math.exp(-k / 18) * (si === 1 ? 1 : 0.55); splat(pts[k].x, pts[k].z, dx / l * v, dz / l * v); } });
+      });
     });
     const kd = 0.7 / (1 + 0.6 * cfg.water), bx = new Float32Array(N), bz = new Float32Array(N);
     for (let n = 0; n < N; n++) { bx[n] = -kd * vx[n]; bz[n] = -kd * vz[n]; }
@@ -262,12 +278,15 @@
     const dep = Math.max(0.5, cfg.water), Amp = FLOW.A * (1.2 / dep);
     (cfg.equip || []).forEach((e) => {
       if (e.type === 'aerator' && e.on && nrm(e.x, e.z) < 0.97 * nw) {
-        F.hasForce = true; const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), rpmK = ([60, 80, 100, 120].indexOf(Number(e.rpm)) >= 0 ? Number(e.rpm) : 60) / 100;   // แรงดันน้ำ ∝ รอบ/นาที (เริ่มต้น 60 รอบ; ค่าอ้างอิง 100)
-        const i0 = Math.max(1, Math.floor((e.x - 17 - F.x0) / cs)), i1 = Math.min(nx - 2, Math.ceil((e.x + 17 - F.x0) / cs)), j0 = Math.max(1, Math.floor((e.z - 17 - F.z0) / cs)), j1 = Math.min(nz - 2, Math.ceil((e.z + 17 - F.z0) / cs));
+        F.hasForce = true; const rpmK0 = ([60, 80, 100, 120].indexOf(Number(e.rpm)) >= 0 ? Number(e.rpm) : 60) / 100;   // แรงดันน้ำ ∝ รอบ/นาที (เริ่มต้น 60 รอบ; ค่าอ้างอิง 100) × กำลังไฟของแบบเครื่อง (em.w)
+        aerEmitters(e).forEach((em) => {
+        const hx = em.hx, hz = em.hz, rpmK = rpmK0 * em.w;
+        const i0 = Math.max(1, Math.floor((em.x - 17 - F.x0) / cs)), i1 = Math.min(nx - 2, Math.ceil((em.x + 17 - F.x0) / cs)), j0 = Math.max(1, Math.floor((em.z - 17 - F.z0) / cs)), j1 = Math.min(nz - 2, Math.ceil((em.z + 17 - F.z0) / cs));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const rx = F.x0 + i * cs - e.x, rz = F.z0 + j * cs - e.z, s = rx * hx + rz * hz; if (s < 0.5 || s > 16) continue;
+          const rx = F.x0 + i * cs - em.x, rz = F.z0 + j * cs - em.z, s = rx * hx + rz * hz; if (s < 0.5 || s > 16) continue;
           const t = -rx * hz + rz * hx, sg = 1.2 + 0.12 * s, wgt = Math.exp(-Math.pow(t / sg, 2)) * Math.exp(-s / 9) * sstep((s - 0.5) / 1.5), n = j * nx + i; F.fx[n] += Amp * rpmK * wgt * hx; F.fz[n] += Amp * rpmK * wgt * hz;
         }
+        });
       }
       if (e.type === 'blower' && e.on) {
         if (!S) return; const gm = linkGeom(e); if (!gm.ok || !gm.diff) return; F.hasForce = true;
@@ -442,7 +461,7 @@
     for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 1.5 || f !== pf || k === len - 1) { out.push([p[0], p[1], f]); acc = 0; } prev = p; pf = f; }
     // สิ่งกีดขวางจริง: เรือ (อยู่ในน้ำ) ต้องอ้อมอุปกรณ์ในน้ำ — คนเดินหว่าน (ริมคัน) ต้องอ้อมอุปกรณ์บนคัน; จุดทางเดินที่ชนสิ่งกีดขวางจะถูกดันออกไปรอบๆ
     const hand = inset < 0, obs = [];
-    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); });
+    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); if (e.type === 'aerator' && e.model && e.model !== 'paddle') { const Ln = e.model === 'arm' ? 6 * aerSegs(e) + 1 : e.model === 'spiron' ? 5.3 : 0, rr = Number(e.rot || 0); for (let sd = 3; sd <= Ln; sd += 3) obs.push([e.x + Math.sin(rr) * sd, e.z + Math.cos(rr) * sd, 2.2 + (hand ? 0.8 : 1.7)]); } });
     const inWater = (x, z) => nrm(x, z) < 0.95 * nw;
     obs.forEach((o) => {   // ช่วงทางเดินที่ทะลุสิ่งกีดขวาง → แทนด้วยส่วนโค้งอ้อมรอบสิ่งกีดขวาง (เรืออ้อมด้านในบ่อ / คนเดินอ้อมด้านนอกคัน; ถ้าด้านนั้นไม่มีที่ ใช้อีกด้าน)
       for (let guard = 0; guard < 40; guard++) {
@@ -584,7 +603,7 @@
   window.__p3ShrimpGrid = () => { const F = FS; return F ? { nx: F.nx, nz: F.nz, x0: F.x0, z0: F.z0, cs: F.cs, N: F.N, mask: F.mask } : null; };
   window.__p3ShrimpField = (bulkDO, aer) => {   // DO รายเซลล์ = ค่าเฉลี่ยทั้งบ่อ + เติมรอบเครื่องตีน้ำที่เปิด (รัศมี ~10 ม.) − พื้นก้นหลุมที่เลนหนา (ออกซิเจนต่ำที่พื้น)
     const F = FS; if (!F) return null; const doL = F.doL || (F.doL = new Float32Array(F.N)); let mm = 0, cnt = 0; if (F.mudInit) for (let n = 0; n < F.N; n++) if (F.mask[n]) { mm += F.mud[n]; cnt++; } mm = cnt ? mm / cnt : 1;
-    for (let n = 0; n < F.N; n++) { if (!F.mask[n]) continue; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs; let v = bulkDO; for (let k = 0; k < aer.length; k++) { const d2 = ((x - aer[k].x) * (x - aer[k].x) + (z - aer[k].z) * (z - aer[k].z)) / 100; if (d2 < 4) v += 2.2 * Math.exp(-d2); } if (F.mudInit) v -= 1.3 * Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 2.5)); doL[n] = Math.max(0.1, v); }
+    for (let n = 0; n < F.N; n++) { if (!F.mask[n]) continue; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs; let v = bulkDO; for (let k = 0; k < aer.length; k++) { const d2 = ((x - aer[k].x) * (x - aer[k].x) + (z - aer[k].z) * (z - aer[k].z)) / 100; if (d2 < 4) v += 2.2 * (aer[k].w == null ? 1 : aer[k].w) * Math.exp(-d2); } if (F.mudInit) v -= 1.3 * Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 2.5)); doL[n] = Math.max(0.1, v); }
     return { doL, feed: F.feed };
   };
   window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
@@ -650,7 +669,7 @@
     const F = FS; if (!F) return null; const i = Math.round((x - F.x0) / F.cs), j = Math.round((z - F.z0) / F.cs); if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) return null; const n = j * F.nx + i, Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000;
     return { ca: F.pCa[n] / Vc, mg: F.pMg[n] / Vc, alk: F.pAlk[n] / Vc, ct: F.pCt[n] / Vc, sal: F.pSal[n] / Vc, mic: F.pMic[n] / (Vc * 1000) };
   };
-  const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2) + '|' + (cfg.equip || []).map((e) => e.type === 'aerator' ? (e.rpm || 60) : '').join(',');   // รอบเครื่องตีน้ำอยู่ที่นี่ ไม่อยู่ใน eqSig — เปลี่ยนรอบแล้วคำนวณกระแสน้ำใหม่เฉยๆ ไม่ต้องสร้างฉากน้ำใหม่ (กันภาพสะดุด)
+  const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2) + '|' + (cfg.equip || []).map((e) => e.type === 'aerator' ? (e.rpm || 60) + (e.model || '') + (e.segs || '') : '').join(',');   // รอบเครื่องตีน้ำอยู่ที่นี่ ไม่อยู่ใน eqSig — เปลี่ยนรอบแล้วคำนวณกระแสน้ำใหม่เฉยๆ ไม่ต้องสร้างฉากน้ำใหม่ (กันภาพสะดุด)
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
     const cfg = getCfg(); if (cfg.water < 0.05) return;
@@ -1083,10 +1102,51 @@
       const lim = 0.8 * Math.min(1, nw);
       let eqs = cfg.equip;
       if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
+      // เครื่องตีน้ำแบบใหม่ (paddle4 / arm / spiron): ประกอบจากชิ้นส่วน 3 มิติ — ใบพัด/ดุมสไปล่อนหมุนตามรอบ, มีน้ำกระเซ็น/ฟองอากาศ/ลูกศรทิศพ่นเหมือนเครื่องเดิม
+      const buildNewAer = (e, g, x, z, rot, hx, hz) => {
+        const m = e.model, matOf = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c })), qx = Math.sin(rot), qz = Math.cos(rot);
+        const BLUE = 0x2f6fd6, GREEN = 0x2fae6b, STEEL = 0xc5ccd6, DARK = 0x2c3139, ORANGE = 0xf08c1a, WHEEL = 0x24b26a;
+        const box = (sx, sy, sz, c, px, py, pz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matOf(c)); b.position.set(px, py, pz); g.add(b); return b; };
+        const cyl = (r, len, c, px, py, pz, axis) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), matOf(c)); if (axis === 'z') b.rotation.x = Math.PI / 2; else if (axis === 'x') b.rotation.z = Math.PI / 2; b.position.set(px, py, pz); g.add(b); return b; };
+        const spinners = [];
+        const wheel = (pz, dia, th, nb, c) => { const w = new THREE.Group(); w.position.set(0.3, 0.42, pz); w.userData.axis = 'z'; for (let i = 0; i < nb; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(dia, 0.05, th), matOf(c)); bl.rotation.z = i * Math.PI / nb; w.add(bl); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, th, 8), matOf(DARK)); hub.rotation.x = Math.PI / 2; w.add(hub); g.add(w); spinners.push(w); };
+        const drum = (pz, len) => { const d = new THREE.Group(); d.position.set(0.3, 0.42, pz); d.userData.axis = 'z'; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 12), matOf(DARK)); core.rotation.x = Math.PI / 2; d.add(core); for (let r = 0; r < 6; r++) for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4 + (r % 2) * Math.PI / 8, p = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), matOf(0x30353d)); p.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, (r - 2.5) * (len / 6)); p.rotation.z = ang - Math.PI / 2; d.add(p); } g.add(d); spinners.push(d); };
+        const zc = [0];   // จุดแตะเลือก (ตามความยาวเครื่อง)
+        let midZ = 0;
+        if (m === 'paddle4') {
+          box(1.8, 0.32, 0.45, BLUE, 0, 0.08, 0.55); box(1.8, 0.32, 0.45, BLUE, 0, 0.08, -0.55);
+          box(0.12, 0.08, 1.7, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.7, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
+          cyl(0.04, 3.1, STEEL, 0.3, 0.42, 0, 'z'); [1.0, 1.3, -1.0, -1.3].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
+        } else if (m === 'arm') {
+          const S6 = aerSegs(e), L = 6 * S6;
+          box(1.8, 0.32, 0.45, GREEN, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, GREEN, 0, 0.08, -0.5); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
+          cyl(0.045, L + 0.8, STEEL, 0.3, 0.42, (0.4 + L + 1.2) / 2, 'z');
+          for (let i = 0; i < 6 * S6; i++) wheel(1.2 + i, 0.8, 0.26, 4, ORANGE);
+          for (let j = 0; j < 3 * S6; j++) { box(1.0, 0.3, 0.5, GREEN, 0.3, 0.05, 1.7 + 2 * j); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, 1.7 + 2 * j); }
+          for (let t = 4; t < L; t += 4) zc.push(t); midZ = L / 2;
+        } else if (m === 'spiron') {
+          [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, -0.5 + o)); box(0.4, 0.14, 0.4, BLUE, 0.3, 0.3, -0.5); cyl(0.25, 0.9, BLUE, 0.3, 0.55, -0.5, 'z');
+          cyl(0.04, 5.2, STEEL, 0.3, 0.42, 2.7, 'z');
+          [1.1, 3.1, 5.25].forEach((pz) => { [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
+          drum(1.95, 1.2); drum(4.15, 1.2); zc.push(2.6, 5.2); midZ = 2.6;
+        }
+        // มุมมองปกติโชว์เฉพาะกลุ่ม wdec (ภาพแบน) ส่วน wprim โชว์เฉพาะโหมดสำรวจใต้น้ำ → ใส่โมเดลทั้งสองกลุ่ม (สำเนาใช้ทรัพยากรร่วมกัน)
+        const g2 = g.clone(true); wdec.add(g); wprim.add(g2);
+        const ems = aerEmitters(e);
+        if (e.on) {
+          g.children.concat(g2.children).filter((c) => c.userData && c.userData.axis).forEach((w) => { w.userData.eq = e; S.wheels.push(w); });
+          if (window.PondFX) ems.filter((q, i) => i % Math.max(1, Math.ceil(ems.length / 4)) === 0).forEach((q) => addFx(PondFX.createBubbles({ count: 50, center: { x: q.x, z: q.z }, radius: 1.3, floorY: Math.max(floorY(q.x, q.z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg));
+          ems.filter((q, i) => i % Math.max(1, Math.ceil(ems.length / 6)) === 0).forEach((q) => { const sp = makeSpray(q.x + q.hx * 1.0, yw + 0.2, q.z + q.hz * 1.0, q.hx, q.hz); S.sprays.push(sp); wg.add(sp.pts); });
+        }
+        { const ar = headArrow(x + qx * midZ + hx * 2.4, yw + 0.4, z + qz * midZ + hz * 2.4, hx, hz, 1.6, 0xffd24a); ar.userData = { id: e.id, always: !!(cfg.flowOn && e.on) }; S.selObjs.push(ar); wg.add(ar); }
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
+        zc.forEach((q) => { const pick = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x + qx * q, yw + 0.8, z + qz * q); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick); });
+      };
       eqs.forEach((e) => {
         if (e.type !== 'aerator') return; const x = e.x, z = e.z; if (nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
         const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z); g.rotation.y = rot;
+        if (e.model && e.model !== 'paddle') { buildNewAer(e, g, x, z, rot, hx, hz); return; }
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
         wprim.add(g);
@@ -1347,7 +1407,7 @@
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
     S.pipeMats.forEach((p) => { p.mat.uniforms.uTime.value = ptime; p.mat.uniforms.uOn.value = p.key === 'rel:C' ? ((((window.__pond3dCfg || {}).tankView || {}).valve) ? 1 : 0) : p.key === 'rel:M' ? ((((window.__pond3dCfg || {}).ptankView || {}).valve) ? 1 : 0) : String(p.key).indexOf('eq:') === 0 ? ((S.cfg.equip || []).some((q) => 'eq:' + q.id === p.key && q.on) ? 1 : 0) : (p.key === 'intake' ? S.cfg.pumpingRes : (p.key === 'transfer' ? S.cfg.pumping : S.cfg.draining)) ? 1 : 0; });
     if (R.tex && R.tex['tex-water.jpg']) { const wt = R.tex['tex-water.jpg']; wt.offset.x = (time * 0.012) % 1; wt.offset.y = (time * 0.007) % 1; }
-    S.wheels.forEach((w) => { const q = w.userData.eq, rpm = [60, 80, 100, 120].indexOf(Number(q && q.rpm)) >= 0 ? Number(q.rpm) : 60; w.rotation.x += dtRun * rpm * Math.PI / 30; });   // หมุนตามรอบ/นาทีจริง (rpm × 2π/60 เรเดียน/วินาที)
+    S.wheels.forEach((w) => { const q = w.userData.eq, rpm = [60, 80, 100, 120].indexOf(Number(q && q.rpm)) >= 0 ? Number(q.rpm) : 60; w.rotation[w.userData.axis || 'x'] += dtRun * rpm * Math.PI / 30; });   // หมุนตามรอบ/นาทีจริง (rpm × 2π/60 เรเดียน/วินาที)
     (S.feedInd || []).forEach((q) => {
       const e = q.e, cyc = (e.cast || 6) + (e.rest || 180), casting = e.on && ((e.ph || 0) % cyc) < (e.cast || 6);
       q.lOff.visible = !e.on; q.gr.visible = !!e.on && !casting; q.lOn.visible = casting && (Math.floor(ptime * 4) % 2 === 0);

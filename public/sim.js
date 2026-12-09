@@ -444,8 +444,17 @@
   // ความเร็วรอบเครื่องตีน้ำ (2026-12-07 เจ้าของสั่ง): ตัวเลือก 60/80/100/120 รอบ/นาที • 100 รอบ = ค่าเดิม (2.2 kW)
   // กำลังไฟ ออกซิเจนที่เติม (และการไล่ CO₂) และแรงดันน้ำ เพิ่มตามรอบแบบเส้นตรง — งานวิจัย (Ahmad & Boyd 1988 ที่อ้างใน Boyd) ว่ากำลังและ SOTR เพิ่มเป็นเส้นตรงตามความเร็วรอบ, น้ำไหลแรงขึ้นตามรอบ
   // ⚠ ไม่มีสูตรตายตัวสำหรับบ่อกุ้งจริง จึงเป็นค่าประมาณ (ประสิทธิภาพ O₂/kWh เท่ากันทุกรอบ — ของจริงมีจุดที่คุ้มสุด) ปรับตามเครื่องจริงของเจ้าของได้ (ดู CLAUDE.md ต่อ 99)
+  // แบบของเครื่องตีน้ำ (เจ้าของสั่งเพิ่ม 2026-12-09): kw = กำลังไฟที่ 100 รอบ/นาที • paddle4: มอเตอร์ 2 แรงม้า ≈ 1.5 kW (จากสเปกสินค้าจริง) • arm: 3 แรงม้า ≈ 2.2 kW เท่าเครื่องเดิม ไม่ขึ้นกับความยาวแขน (เจ้าของกำหนด) •
+  // spiron: ยังไม่มีสเปกจริง ใช้ 2.2 kW เท่าเครื่องเดิมเป็นค่าประมาณ (est) — ออกซิเจนที่เติมใช้สูตรเดียวกับทุกแบบ (∝ kW) จึงยังไม่มีค่าประสิทธิภาพเฉพาะแบบ
+  const AER_MODELS = {
+    paddle: { name: 'เครื่องตีน้ำใบพัด', kw: 2.2 },
+    paddle4: { name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', kw: 1.5, img: 'eq-aerator4.png', note: 'มอเตอร์ 2 แรงม้า (≈1.5 kW) ใบพัด 4 ชุด พ่นน้ำ 2 จุดสองข้างเครื่อง' },
+    arm: { name: 'เครื่องตีน้ำแบบต่อแขน', kw: 2.2, img: 'eq-aerator-arm.png', seg: 6, maxSeg: 4, note: 'แท่นเครื่อง + แขนยาว 6 ม. ต่อเพิ่มได้ช่วงละ 6 ม. • กิน 3 แรงม้า (≈2.2 kW) เท่าเดิมไม่ว่าแขนยาวเท่าไร' },
+    spiron: { name: 'เครื่องตีน้ำแบบสไปล่อน', kw: 2.2, img: 'eq-aerator-spiron.png', est: true, note: 'แท่นเครื่อง + ชุดสไปล่อน 2 ชุด (ท่อ PVC/PE) • กำลังไฟ 2.2 kW เป็นค่าประมาณ รอข้อมูลจริง' },
+  };
+  const aerModel = (e) => AER_MODELS[(e && e.model) || 'paddle'] || AER_MODELS.paddle;
   const AER_RPMS = [60, 80, 100, 120], AER_REF_RPM = 100, AER_DEF_RPM = 60;   // ค่าเริ่มต้นทุกเครื่อง 60 รอบ (เจ้าของสั่ง 2026-12-07) • AER_REF_RPM = รอบอ้างอิงของ 2.2 kW
-  const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_DEF_RPM, aerKwOf = (e) => EQ_KINDS.aerator.kw * aerRpm(e) / AER_REF_RPM;
+  const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_DEF_RPM, aerKwOf = (e) => aerModel(e).kw * aerRpm(e) / AER_REF_RPM;
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
@@ -717,7 +726,7 @@
     while (ran < 4 && (ran === 0 || performance.now() - _bt0 < 18)) {   // งบเวลา: อย่างน้อย 1 ชิ้นต่อรอบ แล้วทำต่อเฉพาะถ้ายังไม่เกิน ~18 ms (กันค้างเฟรม)
       const k = pop.cursor % nS, last = pop.lastT[k], dts = Math.min(7200, now - last); if (dts < 120) break;
       const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water });
-      const aer = []; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) aer.push({ x: e.x, z: e.z }); });
+      const aer = []; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on) { const em = window.__aerEmit ? window.__aerEmit(e) : [{ x: e.x, z: e.z, w: 1 }]; em.forEach((q) => aer.push({ x: q.x, z: q.z, w: q.w })); } });
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 1.25 * (0.5 * Math.min(1, vw.Pt / 2) + 0.3 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.1) + 0.2 * Math.min(1, bio / 5)));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
@@ -1331,8 +1340,8 @@
     if (id === '__ptank' || id === '__relM') { openPTank(); return; }
     if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
     ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
-    const idx = state.cfg.equip.filter((q) => q.type === e.type).indexOf(e) + 1;
-    $('eqImg').src = '/sim-assets/' + k.img; $('eqName').textContent = k.name + ' #' + idx;
+    const idx = state.cfg.equip.filter((q) => q.type === e.type && (q.model || '') === (e.model || '')).indexOf(e) + 1, am = e.type === 'aerator' ? aerModel(e) : null;
+    $('eqImg').src = '/sim-assets/' + (am && am.img ? am.img : k.img); $('eqName').textContent = (am ? am.name : k.name) + ' #' + idx;
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
@@ -1355,8 +1364,11 @@
   function aerRpmUI(e) {
     const box = $('eqAer'); if (!box) return; box.hidden = !e || e.type !== 'aerator'; if (box.hidden) return; const r = aerRpm(e), kw = aerKwOf(e);
     qsa('[data-rpm]', box).forEach((b) => b.classList.toggle('on', Number(b.dataset.rpm) === r));
-    $('eqAerSum').textContent = r + ' รอบ/นาที • ไฟ ' + kw.toFixed(2) + ' kW ≈ ' + baht(kw * PRICE.kwh) + '/ชม. • ออกซิเจนที่เติม ' + Math.round(r / AER_REF_RPM * 100) + '% • แรงดันน้ำ ' + Math.round(r / AER_REF_RPM * 100) + '% (เทียบที่ 100 รอบ)';
+    const am = aerModel(e), segs = Math.max(1, Math.min(4, Math.floor(Number(e.segs) || 1))); $('eqArm').hidden = e.model !== 'arm'; if (e.model === 'arm') { $('eqArmLen').textContent = (segs * 6) + ' ม. (' + segs + ' ช่วง)'; $('eqArmLess').disabled = segs <= 1; $('eqArmMore').disabled = segs >= 4; }
+    $('eqAerSum').textContent = (am.note ? am.note + ' — ' : '') + r + ' รอบ/นาที • ไฟ ' + kw.toFixed(2) + ' kW ≈ ' + baht(kw * PRICE.kwh) + '/ชม. • ออกซิเจนที่เติม ' + Math.round(r / AER_REF_RPM * am.kw / 2.2 * 100) + '% • แรงดันน้ำ ' + Math.round(r / AER_REF_RPM * am.kw / 2.2 * 100) + '% (เทียบเครื่องใบพัดเดิมที่ 100 รอบ)';
   }
+  const armSegs = (d) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator' || e.model !== 'arm') return; const n = Math.max(1, Math.min(4, (Math.floor(Number(e.segs) || 1)) + d)); if (n === (e.segs || 1)) return; e.segs = n; log((d > 0 ? 'ต่อแขน ' : 'ลดแขน ') + aerModel(e).name + ' (' + e.id + ') เป็น ' + (n * 6) + ' ม.'); aerRpmUI(e); if (window.__p3Refresh) window.__p3Refresh(); };
+  $('eqArmMore').addEventListener('click', () => armSegs(1)); $('eqArmLess').addEventListener('click', () => armSegs(-1));
   qsa('#eqAer [data-rpm]').forEach((b) => b.addEventListener('click', () => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator') return; e.rpm = Number(b.dataset.rpm); aerRpmUI(e); log('ตั้ง ' + EQ_KINDS.aerator.name + ' (' + e.id + ') เป็น ' + e.rpm + ' รอบ/นาที'); }));   // ไม่เรียก __p3Refresh (สร้างฉากน้ำใหม่ทั้งฉาก ทำให้ภาพสะดุด) — ใบพัดอ่านรอบทุกเฟรม, กระแสน้ำคำนวณใหม่เองจาก fsSig
   window.__onEquipTap = showEqCard;
   window.__onEquipMove = (id, x, z) => { if (typeof id === 'string' && id.indexOf('__slp:') === 0) { const q = state.cfg && state.cfg.equip && state.cfg.equip.find((u) => u.id === id.slice(6)); if (q) { q.sx = x; q.sz = z; } return; } if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) e.link = window.__p3Link(e); if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
@@ -1424,12 +1436,12 @@
     const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
     const nm = EQ_KINDS[c.equip[i].type].name; c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; selPush(); log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
   });
-  function addEquip(type) {
+  function addEquip(type, model) {
     ensureEquip(); const c = state.cfg, k = EQ_KINDS[type];
     if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
     if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, tank: k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
@@ -1853,14 +1865,10 @@
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
     { cat: 'air', add: 'aerator', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
-    // เครื่องตีน้ำ 4 ใบพัด (เจ้าของสั่งเพิ่ม 2026-12-09 — เพิ่มเป็นรายการใหม่ ไม่แทนที่ "เครื่องตีน้ำใบพัด" เดิม) ภาพสร้างด้วย Gemini ; ข้อมูลจำเพาะมาจากรายละเอียดสินค้าของร้านค้าออนไลน์ที่เจ้าของส่งมา ;
-    // ยังไม่มี 'add' (วางในบ่อไม่ได้) เพราะยังไม่ได้กำหนดโมเดล 3 มิติ/ค่าการให้ออกซิเจนของรุ่นนี้ (ห้ามเดาตัวเลข — ต้องมีข้อมูลจริงก่อน)
-    { cat: 'air', img: 'eq-aerator4.png', name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', d: 'กังหันตีน้ำลอยน้ำ 4 ใบพัด ทุ่นพลาสติกสีฟ้า 2 ลูก โครงสแตนเลส ใบพัดพลาสติกสีเขียว 2 ชุดต่อด้าน — รุ่นสำหรับฟาร์มที่เดินระบบไฟโรงงาน', s: 'ข้อมูลจากสินค้าจริง: มอเตอร์ 2 แรงม้า • ไฟ 3 เฟส 380V • ราคาอ้างอิงร้านออนไลน์ ~15,000 บาท (สินค้าใหม่ ธ.ค. 2569) • ยังไม่เปิดใช้ในเกม (ยังไม่กำหนดค่าการให้ออกซิเจนต่อกำลังไฟ)', on: false },
-    // เครื่องตีน้ำแบบต่อแขน (เจ้าของสั่งเพิ่ม 2026-12-09): แท่นเครื่อง + แขนยาว 6 ม. ต่อแขนเพิ่มได้ช่วงละ 6 ม. ; กฎในเกมที่เจ้าของกำหนด: กินไฟเท่าเครื่องตีน้ำใบพัดเดิม (3 แรงม้า) และเลือกรอบ/นาทีได้เหมือนเดิม
-    // ยังไม่มี 'add' — ต้องทำโมเดล 3 มิติ/ปุ่มต่อแขนก่อน และตกลงว่าความยาวแขนมีผลต่อการให้ออกซิเจนอย่างไร (ยังไม่กำหนด ห้ามเดา)
-    { cat: 'air', img: 'eq-aerator-arm.png', name: 'เครื่องตีน้ำแบบต่อแขน (แท่นเครื่อง + แขน 6 ม.)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมแขนใบพัดตีน้ำยาว 6 เมตร (ใบพัด 6 ชุด) ปลายแขนมีหน้าแปลนต่อแขนเพิ่มได้ — เหมาะบ่อใหญ่', s: 'กติกาในเกม: เริ่มต้น 1 แท่น + แขน 6 ม. • ต่อแขนเพิ่มได้ช่วงละ 6 ม. • กินไฟเท่าเครื่องตีน้ำใบพัดเดิม (3 แรงม้า ~2.2 kW) • เลือกรอบ/นาทีได้เหมือนเดิม • ยังไม่เปิดใช้ในเกม (ยังไม่กำหนดผลต่อออกซิเจนเมื่อแขนยาวขึ้น)', on: false },
-    // เครื่องตีน้ำแบบสไปล่อน (เจ้าของสั่งเพิ่ม 2026-12-09 จากภาพฟาร์มจริง): แท่นเครื่อง + ชุดสไปล่อน (ดุมทรงกระบอกมีท่อ PVC/PE ปลายตัดเฉียงยื่นรอบแกน — ไม่ใช่ใบเกลียว) 2 ชุด วัสดุ PVC หรือ PE — ยังไม่มีข้อมูลกำลังไฟ/การให้ออกซิเจน จึงยังไม่มี 'add' (ห้ามเดา)
-    { cat: 'air', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ยังไม่เปิดใช้ในเกม (ยังไม่กำหนดกำลังไฟและค่าการให้ออกซิเจน)', on: false },
+    // เครื่องตีน้ำ 3 แบบใหม่ (paddle4 / arm / spiron — เจ้าของสั่งเพิ่ม 2026-12-09) ใช้ในเกมจริงแล้ว: วางในบ่อได้ผ่าน addEquip('aerator', model) • กำลังไฟ/ช่วงแขน/จุดพ่นน้ำ ดู AER_MODELS ใน sim.js และ AERM/aerEmitters ใน pond3d.js
+    { cat: 'air', add: 'aerator', model: 'paddle4', img: 'eq-aerator4.png', name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', d: 'กังหันตีน้ำลอยน้ำ 4 ใบพัด ทุ่นพลาสติกสีฟ้า 2 ลูก โครงสแตนเลส ใบพัดพลาสติกสีเขียว 2 ชุดต่อด้าน — รุ่นสำหรับฟาร์มที่เดินระบบไฟโรงงาน', s: 'ข้อมูลจากสินค้าจริง: มอเตอร์ 2 แรงม้า • ไฟ 3 เฟส 380V • ราคาอ้างอิงร้านออนไลน์ ~15,000 บาท (สินค้าใหม่ ธ.ค. 2569) • ใช้ในเกมแล้ว — ไฟ ≈1.5 kW ที่ 100 รอบ เลือกรอบ 60–120 ได้ • ออกซิเจนเติมตามกำลังไฟ (เทียบเครื่องใบพัดเดิม 2.2 kW)', on: true },
+    { cat: 'air', add: 'aerator', model: 'arm', img: 'eq-aerator-arm.png', name: 'เครื่องตีน้ำแบบต่อแขน (แท่นเครื่อง + แขน 6 ม.)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมแขนใบพัดตีน้ำยาว 6 เมตร (ใบพัด 6 ชุด) ปลายแขนมีหน้าแปลนต่อแขนเพิ่มได้ — เหมาะบ่อใหญ่', s: 'กติกาในเกม: เริ่มต้น 1 แท่น + แขน 6 ม. • ต่อแขนเพิ่มได้ช่วงละ 6 ม. • กินไฟเท่าเครื่องตีน้ำใบพัดเดิม (3 แรงม้า ~2.2 kW) • เลือกรอบ/นาทีได้เหมือนเดิม • ใช้ในเกมแล้ว — ต่อแขน/ลดแขนได้ในการ์ดอุปกรณ์ • ออกซิเจนรวมตามกำลังไฟ (คงที่) แต่น้ำถูกตีกระจายกว้างขึ้นเมื่อแขนยาวขึ้น', on: true },
+    { cat: 'air', add: 'aerator', model: 'spiron', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ใช้ในเกมแล้ว — กำลังไฟ 2.2 kW เป็นค่าประมาณ (รอข้อมูลจริง) • ออกซิเจนเติมตามกำลังไฟ', on: true },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
@@ -1894,7 +1902,7 @@
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;
       const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
       c.append(im, t, d, sp, tag);
-      if (it.add) { const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn small ci-add'; ab.textContent = EQ_KINDS[it.add].ground ? '➕ วางในฟาร์ม' : '➕ วางลงบ่อเลี้ยง'; ab.addEventListener('click', () => addEquip(it.add)); c.appendChild(ab); }
+      if (it.add) { const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn small ci-add'; ab.textContent = EQ_KINDS[it.add].ground ? '➕ วางในฟาร์ม' : '➕ วางลงบ่อเลี้ยง'; ab.addEventListener('click', () => addEquip(it.add, it.model)); c.appendChild(ab); }
       grid.appendChild(c);
     });
   }

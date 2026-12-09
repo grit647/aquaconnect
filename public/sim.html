@@ -477,6 +477,7 @@
     <div class="eqf-t">⚙️ ความเร็วรอบใบพัด</div>
     <div class="row" style="display:flex;gap:6px"><button type="button" class="btn small ghost" data-rpm="60">60</button><button type="button" class="btn small ghost" data-rpm="80">80</button><button type="button" class="btn small ghost" data-rpm="100">100</button><button type="button" class="btn small ghost" data-rpm="120">120</button><span class="muted" style="align-self:center">รอบ/นาที</span></div>
     <div class="eq-note" id="eqAerSum" style="font-weight:700;color:var(--neon);line-height:1.5"></div>
+    <div id="eqArm" hidden style="margin-top:6px"><div class="eqf-t">📏 ความยาวแขน</div><div class="row" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn small ghost" id="eqArmLess">− แขน 6 ม.</button><b id="eqArmLen" style="min-width:6em;text-align:center"></b><button type="button" class="btn small ghost" id="eqArmMore">+ แขน 6 ม.</button></div><div class="eq-note muted">ต่อแขนได้ช่วงละ 6 ม. (สูงสุด 4 ช่วง = 24 ม.) • กำลังไฟเท่าเดิม — ออกซิเจนรวมคงที่ตามกำลังไฟ แต่กระจายกว้างขึ้นตามความยาวแขน</div></div>
     <div class="eq-note muted">ค่าไฟ/ออกซิเจน/แรงดันน้ำเพิ่มตามรอบแบบเส้นตรง (ค่าประมาณจากงานวิจัย)</div>
   </div>
   <div class="eq-feed" id="eqFeed" hidden>
@@ -661,6 +662,6 @@
 <script src="/splash.js?v=11"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=9"></script>
+<script src="/sim.js?v=13"></script>
 </body>
 </html>
