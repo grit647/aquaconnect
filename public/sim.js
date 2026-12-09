@@ -828,7 +828,7 @@
   }
   // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09): รถวิ่งเข้าฟาร์ม → ผู้เล่นเลือกจุดปล่อย → รถไปจอดที่คันบ่อ → แตะรถเปิดหน้าต่างปล่อย (รอบ 2: เพิ่มขั้นตอนปรับอุณหภูมิน้ำก่อนปล่อย) =====
   const TRUCK_MAX = 250000, PL_TRANSPORT_T = 24.5;   // รถ 1 คันบรรทุก ≤ 250,000 ตัว (เจ้าของกำหนด) ; อุณหภูมิถังขนส่ง ~24–25 °C (เจ้าของบอก)
-  const trSync = () => { if (window.__pond3dCfg) window.__pond3dCfg.trucks = (state.cfg && state.cfg.trucks) || []; };
+  const trSync = () => { if (window.__pond3dCfg) { window.__pond3dCfg.trucks = (state.cfg && state.cfg.trucks) || []; window.__pond3dCfg.ritual = (state.cfg && state.cfg.ritual) || null; } };
   function orderTrucks(strain, n) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
@@ -840,7 +840,7 @@
   window.__onTruckState = (tr, st) => {
     if (st === 'wait') { toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' มาถึงแล้ว — แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย'); if (!window.__p3TruckPick) window.__p3TruckPick = tr.id; }
     else if (st === 'parked') toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ถึงจุดปล่อยแล้ว — แตะที่รถเพื่อปล่อยลูกกุ้ง');
-    else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.stockPlan = null; trSync(); } }
+    else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.ritual = null; c.stockPlan = null; trSync(); } }
   };
   window.__onTruckSpot = (id, x, z, why, th) => {
     const tr = trFind(id); if (!tr) { window.__p3TruckPick = null; return; }
@@ -868,6 +868,23 @@
     $('truckAccBar').style.width = Math.max(0, Math.min(100, (1 - g / g0) * 100)) + '%';
   }
   $('truckAcc').addEventListener('click', () => { const tr = trFind(truckSel); if (!tr || tr.st !== 'parked' || tr.accOn) return; tr.accOn = true; tr.accT0 = PL_TRANSPORT_T; tr.accT = PL_TRANSPORT_T; tr.accDone = Math.abs(PL_TRANSPORT_T - wTc(state.cfg)) < 0.05; trSync(); renderTruckAcc(tr); toast('🌡️ เริ่มปรับอุณหภูมิถัง — จะปล่อยก่อนครบก็ได้'); });
+  // ===== ไหว้บ่อก่อนปล่อย (ของเล่นลับ ไม่ประกาศบอกผู้เล่น): เลือกเครื่องเซ่น → แตะพื้นคันบ่อวาง → จุดธูปเทียน → ได้เลขธูป 3 หลัก → แชร์ =====
+  const RITUAL_ITEMS = [['🍌', 'ผลไม้'], ['🍗', 'ไก่ต้ม'], ['🥃', 'เหล้าขาว'], ['🌸', 'ดอกไม้'], ['🍬', 'ขนม']], GAME_SHARE_URL = 'https://liff.line.me/2013068430-WLM3bPqD', RITUAL_BURN_MS = 9000;
+  let ritualKind = null, ritualTimer = null;
+  $('ritualOpts').innerHTML = RITUAL_ITEMS.map((x, i) => '<button class="btn ghost" data-ri="' + i + '" type="button" style="font-size:18px">' + x[0] + ' ' + x[1] + '</button>').join('');
+  $('truckRitual').addEventListener('click', () => { const tr = trFind(truckSel), c = state.cfg; if (!tr || tr.st !== 'parked') return; if (c.ritual) { toast('ไหว้ไปแล้ว'); return; } $('truckBox').hidden = true; $('ritualBox').hidden = false; });
+  $('ritualCancel').addEventListener('click', () => { $('ritualBox').hidden = true; });
+  $('ritualOpts').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ri]'); if (!b) return; ritualKind = RITUAL_ITEMS[Number(b.dataset.ri)][0]; $('ritualBox').hidden = true; window.__p3RitualPick = true; toast('🙏 แตะพื้นคันบ่อจุดที่จะวางเครื่องเซ่น'); });
+  window.__onRitualSpot = (x, z) => {
+    if (x == null) { toast('จุดนี้ไกลจากบ่อเกินไป — แตะที่คันบ่อใกล้ขอบน้ำ'); return; }
+    window.__p3RitualPick = null; const c = state.cfg; if (!c) return; c.ritual = { x, z, kind: ritualKind || '🍌', t0: Date.now(), num: String(Math.floor(Math.random() * 1000)).padStart(3, '0') }; trSync(); toast('🕯️ จุดธูปจุดเทียนแล้ว...'); ritualWatch();
+  };
+  function ritualWatch() { clearTimeout(ritualTimer); const c = state.cfg; if (!c || !c.ritual || c.ritual.shown) return; ritualTimer = setTimeout(() => { if (!state.cfg || !state.cfg.ritual) return; state.cfg.ritual.shown = true; $('ritualNum').textContent = state.cfg.ritual.num; $('ritualRes').hidden = false; }, Math.max(500, RITUAL_BURN_MS - (Date.now() - c.ritual.t0))); }
+  $('ritualResClose').addEventListener('click', () => { $('ritualRes').hidden = true; });
+  $('ritualShare').addEventListener('click', () => {
+    const c = state.cfg, num = c && c.ritual ? c.ritual.num : '', txt = 'จุดธูปไหว้บ่อในเกมเลี้ยงกุ้ง AquaConnect ได้เลข ' + num + ' 😄 มาเล่นด้วยกัน ' + GAME_SHARE_URL;
+    if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://line.me/R/share?text=' + encodeURIComponent(txt), '_blank');
+  });
   // ย้ายจุดปล่อย: ปิดหน้าต่าง → แตะผิวน้ำจุดใหม่ → รถขับออกแล้วถอยท้ายเข้าจุดใหม่ (แตะที่รถอีกครั้ง = ยกเลิก)
   $('truckMove').addEventListener('click', () => { const tr = trFind(truckSel); $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return; window.__p3TruckPick = tr.id; toast('📍 แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยใหม่ (แตะที่รถ = ยกเลิก)'); });
   window.__onTruckPickCancel = () => { const id = window.__p3TruckPick; window.__p3TruckPick = null; const tr = trFind(id); if (tr && tr.st === 'wait') toast('ยกเลิกแล้ว — แตะที่รถอีกครั้งเมื่อพร้อมเลือกจุดปล่อย'); else toast('ยกเลิกการย้ายจุดปล่อย'); };
@@ -1869,7 +1886,7 @@
       applyForm(d.form || {});
       Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: 0 });
       if (window.__p3Import) window.__p3Import(g.floor || null); state.pop = null; state.popSaved = g.pop || null;
-      trNormalize(); paintGame(); $('resumeBox').hidden = true;
+      trNormalize(); ritualWatch(); paintGame(); $('resumeBox').hidden = true;
       log('โหลดเกมที่บันทึกไว้ (บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ') • เวลาหยุดอยู่ กด ▶ เพื่อเดินต่อ');
       toast('เล่นต่อจากที่บันทึกไว้');
     };
