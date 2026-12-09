@@ -1562,7 +1562,7 @@
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       // ไฟสถานะเปิด/ปิด + ฟันเฟืองเหนือเครื่อง: ซูมเข้าใกล้ → ย่อลง (ไม่ให้ใหญ่กลบเครื่อง) ; ไกลเท่าเดิม (2026-12-10)
       if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x, sy: o.scale.y }); }); }
-      S.iconSp.forEach((q) => { const k = Math.max(0.42, Math.min(1, c.position.distanceTo(q.o.position) / 55)); q.o.scale.set(q.sx * k, q.sy * k, 1); });
+      S.iconSp.forEach((q) => { const k = 0.7 * Math.max(0.42, Math.min(1, c.position.distanceTo(q.o.position) / 55)); q.o.scale.set(q.sx * k, q.sy * k, 1); });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
