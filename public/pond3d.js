@@ -1758,6 +1758,7 @@
       if (!o) { o = trBuild(tr); TR.objs[tr.id] = o; TR.group.add(o.g); if (tr.x == null) { const e = F.roadPts[F.roadPts.length - 1]; tr.x = e.x; tr.z = e.z; tr.hd = Math.PI; } }
       if (['drive_in', 'to_spot', 'leaving'].indexOf(tr.st) >= 0) trStep(tr, dt);
       else if (tr.st === 'wait' || tr.st === 'parked' || tr.st === 'releasing') { /* จอดอยู่กับที่ */ }
+      if (tr.accOn && !tr.accDone && tr.st !== 'leaving') { if (!o.gear) { o.gear = new THREE.Sprite(gearMat()); o.gear.scale.set(1.8, 1.8, 1); o.gear.position.set(0, 4.6, 0); o.g.add(o.gear); } o.gear.visible = true; } else if (o.gear) o.gear.visible = false;
       if (tr.delay > 0 && tr.st === 'drive_in') { o.g.visible = false; } else o.g.visible = true;
       o.g.position.set(tr.x, groundY(tr.x, tr.z), tr.z); o.g.rotation.y = -(tr.hd || 0);
       const lab = { drive_in: 'กำลังเข้าฟาร์ม', wait: 'มาถึงแล้ว — แตะที่ผิวน้ำ|ใกล้คันบ่อเพื่อเลือกจุดปล่อย', to_spot: 'กำลังไปจุดปล่อย', parked: 'ถึงจุดปล่อยแล้ว|แตะที่รถ', releasing: 'กำลังปล่อยลูกกุ้ง...', leaving: 'ปล่อยแล้ว — กำลังออก' }[tr.st] || '';

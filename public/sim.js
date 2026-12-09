@@ -857,8 +857,17 @@
     $('truckTitle').textContent = '🚚 รถขนส่งลูกกุ้ง คันที่ ' + ((tr.q || 0) + 1) + ' จาก ' + ((c.trucks || []).length);
     $('truckInfo').textContent = 'ลูกกุ้ง (PL) ' + fmt(tr.n) + ' ตัว • สายพันธุ์ ' + ((window.Shrimp && Shrimp.STRAINS[plan.strain]) ? Shrimp.STRAINS[plan.strain].name : '-') + ' • จอดที่คันบ่อ ปล่อยลงน้ำตรงจุดที่เลือก';
     $('truckTemp').textContent = 'อุณหภูมิน้ำในถังขนส่ง ~' + PL_TRANSPORT_T.toFixed(1) + ' °C (ลูกกุ้งถูกทำให้เย็นระหว่างขนส่ง) • น้ำบ่อตอนนี้ ' + T.toFixed(1) + ' °C • ต่างกัน ' + Math.abs(T - PL_TRANSPORT_T).toFixed(1) + ' °C — ควรปรับอุณหภูมิให้ใกล้กันก่อนปล่อย (ขั้นตอนปรับอุณหภูมิจะเพิ่มในรอบถัดไป)';
-    $('truckBox').hidden = false;
+    $('truckBox').hidden = false; renderTruckAcc(tr);
   }
+  // ปรับอุณหภูมิก่อนปล่อย (สอนอย่างเดียว ไม่มีบทลงโทษ): อุณหภูมิถังค่อยๆ เข้าใกล้น้ำบ่อ ; อัตรา 1 °C ต่อ 60 วินาทีเกม (ค่าออกแบบเกม ประมาณการ ไม่ใช่ค่าจริง)
+  const TRUCK_ACC_SEC_PER_C = 60;
+  function renderTruckAcc(tr) {
+    const w = $('truckAccWrap'); if (!w || !tr) return; const T = wTc(state.cfg); $('truckAcc').hidden = tr.accOn || tr.st !== 'parked';
+    if (!tr.accOn) { w.hidden = true; return; } w.hidden = false; const g0 = Math.abs(tr.accT0 - T) || 1, g = Math.abs(tr.accT - T), done = g < 0.05;
+    $('truckAccTxt').textContent = done ? '✅ อุณหภูมิถัง ' + tr.accT.toFixed(1) + ' °C เท่าน้ำบ่อแล้ว' : '🌡️ ถัง ' + tr.accT.toFixed(1) + ' °C → น้ำบ่อ ' + T.toFixed(1) + ' °C • ต่างกัน ' + g.toFixed(1) + ' °C (กำลังลดลง)';
+    $('truckAccBar').style.width = Math.max(0, Math.min(100, (1 - g / g0) * 100)) + '%';
+  }
+  $('truckAcc').addEventListener('click', () => { const tr = trFind(truckSel); if (!tr || tr.st !== 'parked' || tr.accOn) return; tr.accOn = true; tr.accT0 = PL_TRANSPORT_T; tr.accT = PL_TRANSPORT_T; tr.accDone = Math.abs(PL_TRANSPORT_T - wTc(state.cfg)) < 0.05; trSync(); renderTruckAcc(tr); toast('🌡️ เริ่มปรับอุณหภูมิถัง — จะปล่อยก่อนครบก็ได้'); });
   // ย้ายจุดปล่อย: ปิดหน้าต่าง → แตะผิวน้ำจุดใหม่ → รถขับออกแล้วถอยท้ายเข้าจุดใหม่ (แตะที่รถอีกครั้ง = ยกเลิก)
   $('truckMove').addEventListener('click', () => { const tr = trFind(truckSel); $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return; window.__p3TruckPick = tr.id; toast('📍 แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยใหม่ (แตะที่รถ = ยกเลิก)'); });
   window.__onTruckPickCancel = () => { const id = window.__p3TruckPick; window.__p3TruckPick = null; const tr = trFind(id); if (tr && tr.st === 'wait') toast('ยกเลิกแล้ว — แตะที่รถอีกครั้งเมื่อพร้อมเลือกจุดปล่อย'); else toast('ยกเลิกการย้ายจุดปล่อย'); };
@@ -873,6 +882,7 @@
   const TRUCK_REL_BASE = 12, TRUCK_REL_PER100K = 8;   // ค่าออกแบบเกม (ประมาณการ ไม่ใช่ค่าจริง): วินาทีเกมต่อการปล่อย = 12 + 8 ต่อ 100,000 ตัว
   function truckTick(dt) {
     const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
+    c.trucks.forEach((tr) => { if (!tr.accOn || tr.accDone || tr.st === 'gone') return; const T = wTc(c), d = T - tr.accT, step = dt / TRUCK_ACC_SEC_PER_C; if (Math.abs(d) <= step) { tr.accT = T; tr.accDone = true; toast('🌡️ รถคันที่ ' + ((tr.q || 0) + 1) + ' ปรับอุณหภูมิถังเท่าน้ำบ่อแล้ว'); } else tr.accT += Math.sign(d) * step; if (!$('truckBox').hidden && truckSel === tr.id) renderTruckAcc(tr); });
     c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;
       tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((t) => !t.rel).length; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว');
       if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((t) => ({ x: t.spot.x, z: t.spot.z, n: t.n }))); } else if (left) toast('ปล่อยแล้ว — เหลืออีก ' + left + ' คัน'); trSync(); });
