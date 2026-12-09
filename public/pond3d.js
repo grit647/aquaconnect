@@ -1673,11 +1673,12 @@
     let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นขาวของภาพทำให้เกิดขอบขาว
     geo.translate(0, 0, -W / 2); geo = geo.toNonIndexed();
     const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2), AW = TRK.AW, AH = TRK.AH, s2 = 0.01035, s3 = 0.00783, s4 = 0.00789;
-    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), isSide = [];
     for (let i = 0; i < pos.count; i += 3) {
       A.fromBufferAttribute(pos, i); B.fromBufferAttribute(pos, i + 1); C.fromBufferAttribute(pos, i + 2); N.subVectors(C, B).cross(new THREE.Vector3().subVectors(A, B)).normalize();
       // ฉายภาพลงแต่ละหน้าตามทิศของหน้านั้น: ข้าง / บน / หน้า / ท้าย ; ใต้ท้องใช้สีตัวถังเทา
       const mode = Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > Math.abs(N.x)) ? 'top' : (N.x >= 0.5) ? 'front' : (N.x <= -0.5) ? 'rear' : 'plain';
+      isSide.push(mode === 'side');
       [A, B, C].forEach((P, k) => {
         let xi, yi;
         if (mode === 'side') { xi = cx - P.x / s; yi = gr - P.y / s; }
@@ -1688,8 +1689,10 @@
         uv[(i + k) * 2] = xi / AW; uv[(i + k) * 2 + 1] = 1 - yi / AH;
       });
     }
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
-    T.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 })));
+    // แยกเป็น 2 ชิ้น: ผิวด้านข้างตัดขอบโปร่งใสตามรูปรถ (alphaTest) ; ผิวบน/หน้า/ท้าย/ใต้ท้อง ไม่ตัด (สีตัวรถไหลต่อออกไปในส่วนโปร่งใสของภาพแล้ว) → ไม่มีช่องมองทะลุเป็นเส้นสีพื้นดินตามขอบ + รอยต่อเนียนขึ้น
+    const mkPart = (flag) => { const P = [], U = []; for (let t = 0; t < isSide.length; t++) { if (isSide[t] !== flag) continue; for (let k = 0; k < 3; k++) { const j = t * 3 + k; P.push(pos.getX(j), pos.getY(j), pos.getZ(j)); U.push(uv[j * 2], uv[j * 2 + 1]); } } if (!P.length) return null; const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g2.computeVertexNormals(); return g2; };
+    const lit = (extra) => new THREE.MeshLambertMaterial(Object.assign({ map: tex, color: 0x808080, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.7 }, extra || {}));   // แสงตามทิศหน้าเบาลง สีจากภาพเด่น → รอยต่อระหว่างหน้าข้าง/บนไม่ต่างกันมาก
+    const gS = mkPart(true), gO = mkPart(false); if (gS) T.add(new THREE.Mesh(gS, lit({ alphaTest: 0.5 }))); if (gO) T.add(new THREE.Mesh(gO, lit()));
     // ล้อจริง: หน้าล้อพร้อมแม็ก (ภาพเจ้าของ) + ดอกยาง ; ยางเส้นผ่านศูนย์กลาง 0.76 ม. กว้าง 0.26 ม.
     const wf = loadAsset('eq-wheel-face.png'), wt = loadAsset('eq-wheel-tread.jpg'); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(3, 1);
     const sideM = new THREE.MeshLambertMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.25 }), faceM = new THREE.MeshLambertMaterial({ map: wf, emissive: 0xffffff, emissiveMap: wf, emissiveIntensity: 0.35 });
@@ -1703,7 +1706,15 @@
     const c = document.createElement('canvas'); c.width = 460; c.height = 110; const tex = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(6.0, 1.45, 1); sp.position.set(0, 3.6, 0); sp.renderOrder = 40; g.add(sp);
     return { g, pick, lbl: { c, tex, txt: '' }, sp, ring: null, rel: false };
   }
-  function trLabel(o, text, hi) { if (o.lbl.txt === text) return; o.lbl.txt = text; const c = o.lbl.c, x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.fillStyle = hi ? 'rgba(14,116,144,0.92)' : 'rgba(15,23,42,0.85)'; x.strokeStyle = hi ? '#22d3ee' : '#94a3b8'; x.lineWidth = 3; const r = 16; x.beginPath(); x.moveTo(r, 4); x.lineTo(c.width - r, 4); x.quadraticCurveTo(c.width - 4, 4, c.width - 4, r); x.lineTo(c.width - 4, c.height - r); x.quadraticCurveTo(c.width - 4, c.height - 4, c.width - r, c.height - 4); x.lineTo(r, c.height - 4); x.quadraticCurveTo(4, c.height - 4, 4, c.height - r); x.lineTo(4, r); x.quadraticCurveTo(4, 4, r, 4); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; const ls = text.split('|'); ls.forEach((t, i) => x.fillText(t, c.width / 2, c.height / 2 + (i - (ls.length - 1) / 2) * 40)); o.lbl.tex.needsUpdate = true; }
+  function trLabel(o, text, hi) {   // ป้ายข้อความเหนือรถ: ขนาดพอดีกับข้อความ (วัดความกว้างจริง + เผื่อขอบ) ไม่ล้นกรอบ
+    if (o.lbl.txt === text) return; o.lbl.txt = text; const c = o.lbl.c, ls = text.split('|'), FS = 30, LH = 40, PAD = 22;
+    let x = c.getContext('2d'); x.font = 'bold ' + FS + 'px sans-serif'; let wmax = 0; ls.forEach((t) => { wmax = Math.max(wmax, x.measureText(t).width); });
+    c.width = Math.ceil(wmax + PAD * 2); c.height = ls.length * LH + PAD; x = c.getContext('2d');   // ตั้งขนาดใหม่ = ล้างภาพ
+    const W = c.width, H = c.height, r = 14; x.fillStyle = hi ? 'rgba(14,116,144,0.94)' : 'rgba(15,23,42,0.88)'; x.strokeStyle = hi ? '#22d3ee' : '#94a3b8'; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(r, 3); x.lineTo(W - r, 3); x.quadraticCurveTo(W - 3, 3, W - 3, r); x.lineTo(W - 3, H - r); x.quadraticCurveTo(W - 3, H - 3, W - r, H - 3); x.lineTo(r, H - 3); x.quadraticCurveTo(3, H - 3, 3, H - r); x.lineTo(3, r); x.quadraticCurveTo(3, 3, r, 3); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold ' + FS + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; ls.forEach((t, i) => x.fillText(t, W / 2, PAD / 2 + LH / 2 + i * LH + 2));
+    o.lbl.tex.dispose(); o.lbl.tex.needsUpdate = true; if (o.sp) o.sp.scale.set(W * 0.0125, H * 0.0125, 1);
+  }
   function trSet(tr, st) { if (tr.st === st) return; tr.st = st; if (window.__onTruckState) window.__onTruckState(tr, st); }
   function trMove(tr, path, dt) {   // เดินตามเส้นทาง; คืน true เมื่อถึงปลายทาง
     let p = TR.paths.get(tr); if (!p || p.src !== path) { p = { src: path, i: 0 }; TR.paths.set(tr, p); if (tr.x == null) { tr.x = path[0].x; tr.z = path[0].z; } }
