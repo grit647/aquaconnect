@@ -1111,6 +1111,7 @@
         const m = e.model, matOf = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c })), qx = Math.sin(rot), qz = Math.cos(rot);
         const BLUE = 0x2f6fd6, GREEN = 0x2fae6b, STEEL = 0xc5ccd6, DARK = 0x2c3139, ORANGE = 0xf08c1a, WHEEL = 0x24b26a;
         const box = (sx, sy, sz, c, px, py, pz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matOf(c)); b.position.set(px, py, pz); g.add(b); return b; };
+        const flt = (len, ht, wd, c, px, py, pz, ax) => { const r = wd / 2, m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - wd), 4, 12), matOf(c)); if (ax === 'z') { m.rotation.x = Math.PI / 2; m.scale.set(1, 1, ht / wd); } else { m.rotation.z = Math.PI / 2; m.scale.set(ht / wd, 1, 1); } m.position.set(px, py, pz); g.add(m); return m; };   // ทุนพลาสติกทรงเรียวปลายมน (เจ้าของสั่ง 2026-12-09: ไม่ใช่กล่อง)
         const cyl = (r, len, c, px, py, pz, axis) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), matOf(c)); if (axis === 'z') b.rotation.x = Math.PI / 2; else if (axis === 'x') b.rotation.z = Math.PI / 2; b.position.set(px, py, pz); g.add(b); return b; };
         const spinners = [];
         const wheel = (pz, dia, th, nb, c) => { const w = new THREE.Group(); w.position.set(0.3, 0.42, pz); w.userData.axis = 'z'; for (let i = 0; i < nb; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(dia, 0.05, th), matOf(c)); bl.rotation.z = i * Math.PI / nb; w.add(bl); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, th, 8), matOf(DARK)); hub.rotation.x = Math.PI / 2; w.add(hub); g.add(w); spinners.push(w); };
@@ -1121,22 +1122,22 @@
         let midZ = 0;
         if (m === 'paddle4') {
           dc('eq-top-paddle4.png', 2.2, 2.238, 0);
-          box(1.8, 0.32, 0.45, BLUE, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, BLUE, 0, 0.08, -0.5);
+          flt(2.0, 0.34, 0.5, BLUE, 0, 0.1, 0.5); flt(2.0, 0.34, 0.5, BLUE, 0, 0.1, -0.5);
           box(0.12, 0.08, 1.6, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.6, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
           cyl(0.04, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
         } else if (m === 'arm') {
           const S6 = aerSegs(e), L = 6 * S6;
           dc('eq-top-arm-head.png', 1.8, 1.58, 0.45); for (let k = 0; k < S6; k++) dc('eq-top-arm-seg.png', 1.25, 6.0, 4.12 + 6 * k);
-          box(1.8, 0.32, 0.45, GREEN, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, GREEN, 0, 0.08, -0.5); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
+          flt(2.0, 0.34, 0.5, GREEN, 0, 0.1, 0.5); flt(2.0, 0.34, 0.5, GREEN, 0, 0.1, -0.5); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
           cyl(0.045, L + 0.9, STEEL, 0.3, 0.42, (0.4 + L + 1.24) / 2, 'z');
           [0.116, 0.274, 0.425, 0.575, 0.727, 0.885].forEach((f) => { for (let k = 0; k < S6; k++) wheel(1.12 + 6 * k + f * 6, 0.8, 0.26, 4, ORANGE); });
-          [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; box(1.0, 0.3, 0.5, GREEN, 0.3, 0.05, pz); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, pz); } });
+          [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; flt(1.2, 0.3, 0.5, GREEN, 0.3, 0.07, pz); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, pz); } });
           for (let t = 4; t < L; t += 4) zc.push(1.12 + t); midZ = L / 2;
         } else if (m === 'spiron') {
           dc('eq-top-spiron.png', 1.5, 4.5, 1.93);
-          [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, 0 + o)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
+          [-0.27, 0.27].forEach((o) => flt(1.4, 0.3, 0.4, GREEN, 0.3, 0.08, 0 + o)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
           cyl(0.04, 4.2, STEEL, 0.3, 0.42, 2.0, 'z');
-          [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
+          [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => flt(1.4, 0.3, 0.4, GREEN, 0.3, 0.08, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
           drum(1.41, 1.0); drum(3.11, 1.0); zc.push(1.7, 3.4); midZ = 2.0;
         }
         wprim.add(g);   // โมเดล 3 มิติโชว์เฉพาะโหมดสำรวจใต้น้ำ (wprim) ; มุมมองปกติโชว์ภาพแบนใน wdec
@@ -1155,8 +1156,15 @@
         const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z); g.rotation.y = rot;
         if (e.model && e.model !== 'paddle') { buildNewAer(e, g, x, z, rot, hx, hz); return; }
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 1), mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 }))));
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.6, 8), mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b }))); wh.rotation.z = Math.PI / 2; wh.position.y = 0.2; g.add(wh);
+        { const wm = mkMat(new THREE.MeshLambertMaterial({ color: 0xe8e8e8 })), mf = (len, ht, wd, px, pz, ax) => { const r = wd / 2, m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - wd), 4, 12), wm); if (ax === 'z') { m.rotation.x = Math.PI / 2; m.scale.set(1, 1, ht / wd); } else { m.rotation.z = Math.PI / 2; m.scale.set(ht / wd, 1, 1); } m.position.set(px, 0.05, pz); g.add(m); }; mf(3.0, 0.45, 0.42, 0, 0.42, 'x'); mf(3.0, 0.45, 0.42, 0, -0.42, 'x'); mf(1.2, 0.45, 0.42, -1.25, 0, 'z'); }
+        const wh = new THREE.Group(); wh.position.set(1.35, 0.3, 0); wh.userData.axis = 'z';   // ล้อใบพัดแกนนอนตามขวาง (ตีน้ำไปข้างหน้า +x)
+        { const om = mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b })), dm = mkMat(new THREE.MeshLambertMaterial({ color: 0x2c3139 }));
+          for (let i = 0; i < 6; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.07, 1.7), om); bl.rotation.z = i * Math.PI / 6; wh.add(bl); }
+          [-0.85, 0.85].forEach((zz) => { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 6, 20), om); rim.position.z = zz; wh.add(rim); });
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.0, 8), dm); hub.rotation.x = Math.PI / 2; wh.add(hub); }
+        g.add(wh);
+        { const mm = mkMat(new THREE.MeshLambertMaterial({ color: 0xd9dde3 })), sm = mkMat(new THREE.MeshLambertMaterial({ color: 0xc5ccd6 })), mb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.55), mm); mb.position.set(0.1, 0.45, 0); g.add(mb);
+          [0.5, -0.5].forEach((zz) => { const br = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.09), sm); br.position.set(0, 0.32, zz); g.add(br); }); }
         wprim.add(g);
         if (e.on) { wh.userData.eq = e; S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x - 0.4, yw + 0.1, z - 0.3, rot, wdec, 0.3); decal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x, yw + 0.12, z, rot, wdec);
