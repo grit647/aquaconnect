@@ -1664,37 +1664,37 @@
   function trLeavePath(th) { const P = trRingPt(th), S = trRingPt(th, 9); return [P, S].concat(trArc(th, TR.TH0, 9).slice(1)).concat(trRoadOut(9).slice(1)); }
   // โมเดลรถกระบะขนส่งลูกกุ้ง — ปรับจากโค้ดที่เจ้าของส่งมา (2026-12-10): ขนาดจริง ยาว ~5.1 ม. กว้าง 1.85 ม. ; หน้ารถ = +z ในโมเดล (ตอนใช้หมุนเป็น +x) ; วัสดุ Standard ลดความเป็นโลหะ (ฉากไม่มีแผนที่แสงสะท้อน ถ้าโลหะสูงรถจะดำสนิท) ; กระจกบังลมสองด้าน + กระจกข้าง/หลัง ; สายรัดพาดบนฝาถัง
   // โมเดลรถกระบะขนส่งลูกกุ้ง v3 (เจ้าของสั่ง 2026-12-10 "เหมือนจริง ~70%"): ตัวรถ = เส้นขอบด้านข้างที่วัดจากภาพรถของเจ้าของ (public/sim-assets/eq-truck-ref.jpg) ดันเป็นแท่นกว้าง 1.85 ม. + ปะภาพด้านข้าง/หน้า/บนของรถลงผิวแต่ละด้านตามทิศหน้าที่ของหน้านั้น ; ล้อ 3 มิติจริงวางทับ ; หน้ารถ = +x ในโมเดล (ไม่ต้องหมุน)
-  const TRK = { prof: '48,393 54,381 60,373 66,369 72,367 78,365 84,364 90,362 96,361 102,360 108,359 114,358 120,358 126,357 132,356 138,356 144,355 150,354 156,353 162,351 168,349 174,345 180,340 186,336 192,332 198,328 204,324 210,320 216,317 222,314 228,310 234,305 240,299 246,308 252,308 258,307 264,307 270,306 276,306 282,306 288,306 294,307 300,307 306,307 312,292 318,288 324,288 330,288 336,287 342,287 348,285 354,284 360,283 366,283 372,283 378,284 384,284 390,285 396,286 402,286 408,286 414,284 420,284 426,283 432,283 438,283 444,284 450,285 456,287 462,287 468,287 474,287 480,287 486,287 492,293 498,353 504,354 510,355 516,366 522,414', s: 0.0111, cx: 286, ground: 477, base: 432, AW: 1344, AH: 756 };
+  const TRK = { prof: '32,288 38,275 44,266 50,262 56,259 62,257 68,256 74,254 80,253 86,252 92,251 98,250 104,249 110,249 116,248 122,247 128,246 134,246 140,245 146,245 152,244 158,241 164,239 170,235 176,230 182,226 188,222 194,217 200,214 206,210 212,206 218,203 224,200 230,196 236,191 248,194 254,194 260,193 266,193 272,193 278,192 284,192 290,192 296,192 302,194 308,195 314,193 320,177 326,172 332,172 338,172 344,172 350,171 356,171 362,169 368,167 374,167 380,167 386,167 392,167 398,167 404,168 410,169 416,170 422,170 428,170 434,168 440,167 446,167 452,167 458,167 464,167 470,168 476,169 482,172 488,171 494,171 500,172 506,172 512,171 518,172 524,178 530,244 536,245 542,245 548,266 554,311', s: 0.01011, cx: 294, ground: 378, base: 350, AW: 1152, AH: 864 };   // ภาพ eq-truck-ref.jpg (1152×864, 4 มุมมอง) — พิกเซลของมุมมองข้าง: ยาว 524 px = 5.3 ม.
   function trTruckModel() {
     const T = new THREE.Group(), s = TRK.s, cx = TRK.cx, gr = TRK.ground, W = 1.85;
     const tex = loadAsset('eq-truck-ref.jpg');
     const pts = TRK.prof.split(' ').map((p) => { const q = p.split(','); return new THREE.Vector2((cx - Number(q[0])) * s, (gr - Number(q[1])) * s); });
     const yb = (gr - TRK.base) * s; pts.push(new THREE.Vector2(pts[pts.length - 1].x, yb)); pts.push(new THREE.Vector2(pts[0].x, yb));
-    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นหลังสีขาวของภาพทำให้เกิดขอบขาว
+    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นขาวของภาพทำให้เกิดขอบขาว
     geo.translate(0, 0, -W / 2); geo = geo.toNonIndexed();
-    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2), AW = TRK.AW, AH = TRK.AH, s2 = 0.0114, s3 = 0.0111;
+    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2), AW = TRK.AW, AH = TRK.AH, s2 = 0.01035, s3 = 0.00783, s4 = 0.00789;
     const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
     for (let i = 0; i < pos.count; i += 3) {
       A.fromBufferAttribute(pos, i); B.fromBufferAttribute(pos, i + 1); C.fromBufferAttribute(pos, i + 2); N.subVectors(C, B).cross(new THREE.Vector3().subVectors(A, B)).normalize();
-      const mode = Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > N.x) ? 'top' : (N.x >= 0.5) ? 'front' : 'plain';
+      // ฉายภาพลงแต่ละหน้าตามทิศของหน้านั้น: ข้าง / บน / หน้า / ท้าย ; ใต้ท้องใช้สีตัวถังเทา
+      const mode = Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > Math.abs(N.x)) ? 'top' : (N.x >= 0.5) ? 'front' : (N.x <= -0.5) ? 'rear' : 'plain';
       [A, B, C].forEach((P, k) => {
         let xi, yi;
         if (mode === 'side') { xi = cx - P.x / s; yi = gr - P.y / s; }
-        else if (mode === 'top') { xi = 799.5 - P.x / s2; yi = 381.5 + P.z / s2; }
-        else if (mode === 'front') { xi = 1188 + P.z / s3; yi = 487 - P.y / s3; }
-        else { xi = 250; yi = 420; }   // ด้านท้าย/ใต้ท้อง = สีตัวถังเทากลาง ๆ
+        else if (mode === 'top') { xi = 859 - P.x / s2; yi = 274 - P.z / s2; }
+        else if (mode === 'front') { xi = 286.5 - P.z / s3; yi = 801 - P.y / s3; }
+        else if (mode === 'rear') { xi = 863.5 + P.z / s4; yi = 801 - P.y / s4; }
+        else { xi = 250; yi = 330; }
         uv[(i + k) * 2] = xi / AW; uv[(i + k) * 2 + 1] = 1 - yi / AH;
       });
     }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
-    const bodyM = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 });
-    T.add(new THREE.Mesh(geo, bodyM));
-    const tire = new THREE.MeshLambertMaterial({ color: 0x121416 }), rimM = new THREE.MeshLambertMaterial({ color: 0x5a5f66 });
-    const tireG = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 24), rimG = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 16);
-    const ax1 = (cx - 125) * s, ax2 = (cx - 408) * s;   // ตำแหน่งเพลาหน้า/หลังตามภาพข้าง (ศูนย์กลางล้อหน้า ~125 px / ล้อหลัง ~408 px)
-    [[-0.86, ax1], [0.86, ax1], [-0.86, ax2], [0.86, ax2]].forEach((p) => { const wg = new THREE.Group(), t = new THREE.Mesh(tireG, tire), r = new THREE.Mesh(rimG, rimM); t.rotation.x = Math.PI / 2; r.rotation.x = Math.PI / 2; wg.add(t, r); wg.position.set(p[1], 0.38, p[0]); T.add(wg); });
-    const tailM = new THREE.MeshLambertMaterial({ color: 0x8a1010, emissive: 0xaa1010 }), tg = new THREE.BoxGeometry(0.05, 0.12, 0.18);
-    [-0.8, 0.8].forEach((z) => { const m = new THREE.Mesh(tg, tailM); m.position.set(-2.64, 0.98, z); T.add(m); });
+    T.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 })));
+    // ล้อจริง: หน้าล้อพร้อมแม็ก (ภาพเจ้าของ) + ดอกยาง ; ยางเส้นผ่านศูนย์กลาง 0.76 ม. กว้าง 0.26 ม.
+    const wf = loadAsset('eq-wheel-face.png'), wt = loadAsset('eq-wheel-tread.jpg'); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(3, 1);
+    const sideM = new THREE.MeshLambertMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.25 }), faceM = new THREE.MeshLambertMaterial({ map: wf, emissive: 0xffffff, emissiveMap: wf, emissiveIntensity: 0.35 });
+    const tireG = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 40), ax1 = (cx - 115) * s, ax2 = (cx - 430) * s;   // ศูนย์กลางล้อหน้า/หลังในภาพข้าง ~115 / ~430 px
+    [[-0.86, ax1], [0.86, ax1], [-0.86, ax2], [0.86, ax2]].forEach((p) => { const w = new THREE.Mesh(tireG, [sideM, faceM, faceM]); w.rotation.x = Math.PI / 2; w.position.set(p[1], 0.38, p[0]); T.add(w); });
     return T;
   }
   function trBuild(tr) {
