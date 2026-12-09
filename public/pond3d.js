@@ -1036,9 +1036,9 @@
       const rt = loadAsset('tex-road.jpg'); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 4;
       const road = new THREE.Mesh(ribbon(F.roadPts, F.rw, -0.55, F.rw), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide })); road.userData.farm = true; group.add(road);
       { // ถนนเข้าบ่อเลี้ยง + ถนนรอบบ่อบนสันคัน (เจ้าของสั่ง 2026-12-10: รถขนส่งต้องวิ่งบนถนน) — เส้นทางเดียวกับที่รถขนส่งใช้ (trRoadIn / trRingPt)
-        const hy = (p) => groundY(p.x, p.z) + 0.07, rm = new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const hy = (p) => Math.max(groundY(p.x, p.z), groundY(p.x + 1.8, p.z), groundY(p.x - 1.8, p.z), groundY(p.x, p.z + 1.8), groundY(p.x, p.z - 1.8)) + 0.09, rm = new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         const e0 = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e0.x, p.z - e0.z); if (d < bd) { bd = d; bi = i; } });
-        const acc = []; for (let i = 0; i <= 28; i++) { const u = i / 28; acc.push({ x: F.roadPts[bi].x + (e0.x - F.roadPts[bi].x) * u, z: F.roadPts[bi].z + (e0.z - F.roadPts[bi].z) * u }); }
+        const alen = Math.hypot(e0.x - F.roadPts[bi].x, e0.z - F.roadPts[bi].z) || 1, u0 = -1.2 / alen, u1 = 1 + 1.8 / alen, acc = []; for (let i = 0; i <= 32; i++) { const u = u0 + (u1 - u0) * i / 32; acc.push({ x: F.roadPts[bi].x + (e0.x - F.roadPts[bi].x) * u, z: F.roadPts[bi].z + (e0.z - F.roadPts[bi].z) * u }); }
         const ringPts = []; for (let i = 0; i <= 160; i++) ringPts.push(trRingPt(TR.TH0 + (i / 160) * 2 * Math.PI));
         [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); }); }
     }
