@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1e">
+<script>
+/* ปุ่มโปรไฟล์/ติชมในริชเมนูเปิดผ่าน LIFF ซึ่งอาจพาเข้า /sim ก่อน (พร้อมพารามิเตอร์ liff.state=/me?tab=…) — ต้องเด้งไปหน้าของมันทันที ก่อนหน้าเปิดเกมจะโผล่ (เจ้าของสั่ง: ปุ่มพวกนี้ห้ามขึ้นหน้าโหลดเกม)
+   เก็บพารามิเตอร์อื่นของ LIFF (code/state ฯลฯ) และ # ไปด้วย เพื่อให้ขั้นล็อกอินของ LIFF ทำต่อที่หน้าปลายทางได้ */
+(function () {
+  try {
+    var u = new URL(location.href), st = u.searchParams.get('liff.state');
+    if (!st || st.indexOf('/me') !== 0 || (st.length > 3 && st.charAt(3) !== '?') || st.indexOf('#') >= 0) return;   /* รับเฉพาะ /me หรือ /me?... (กันเด้งไปที่อื่น) */
+    var t = new URL('/sim' + st, location.origin);
+    u.searchParams.delete('liff.state');
+    u.searchParams.forEach(function (v, k) { if (!t.searchParams.has(k)) t.searchParams.set(k, v); });
+    t.hash = location.hash;
+    location.replace(t.href);
+  } catch (e) { /* ผิดพลาด = เปิดหน้าเกมตามปกติ */ }
+})();
+</script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
 <link rel="stylesheet" href="/sim.css?v=12">
 </head>
