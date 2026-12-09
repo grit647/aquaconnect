@@ -125,13 +125,14 @@
   // ===== เครื่องตีน้ำหลายแบบ (เจ้าของสั่ง 2026-12-09): e.model = paddle (เดิม) | paddle4 | arm | spiron =====
   // แกนของโมเดล: ทิศพ่นน้ำ = +x ของกลุ่ม (rot) • แกนเพลา = +z ของกลุ่ม (ตั้งฉากกับทิศพ่น)
   const AERM = { paddle: { kw: 2.2 }, paddle4: { kw: 1.5 }, arm: { kw: 2.2 }, spiron: { kw: 2.2 } };   // kW ที่ 100 รอบ/นาที — ต้องตรงกับ AER_MODELS ใน sim.js
+  const ARM_EM = [2.29, 4.12, 5.96];   // ตำแหน่งจุดพ่นของช่วงแขนแรก (ม. จากแท่นเครื่องตามแนวเพลา) — ช่วงถัดไป +6 ม. ; หัวแท่นยาวถึง 1.24 ม. ช่วงแขนเริ่มที่ 1.12 ม.
   const aerSegs = (e) => Math.max(1, Math.min(4, Math.floor(Number(e && e.segs) || 1)));
   function aerEmitters(e) {   // จุดพ่นน้ำของเครื่อง 1 เครื่อง [{ x, z, hx, hz, w }] — ผลรวม w = กำลังไฟเทียบเครื่องเดิม 2.2 kW (แรงน้ำ/ออกซิเจนเฉพาะที่ ∝ กำลังไฟ)
     const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), qx = Math.sin(rot), qz = Math.cos(rot), m = e.model || 'paddle', kf = (AERM[m] || AERM.paddle).kw / 2.2, out = [];
     const at = (sz, w) => out.push({ x: e.x + qx * sz, z: e.z + qz * sz, hx, hz, w });
-    if (m === 'paddle4') { at(1.2, kf / 2); at(-1.2, kf / 2); }
-    else if (m === 'arm') { const n = 3 * aerSegs(e); for (let i = 0; i < n; i++) at(1.7 + 2 * i, kf / n); }   // ใบพัดเรียงทุก 1 ม. รวมเป็นคู่ละ 1 จุดพ่น
-    else if (m === 'spiron') { at(1.95, kf / 2); at(4.15, kf / 2); }
+    if (m === 'paddle4') { at(0.9, kf / 2); at(-0.9, kf / 2); }
+    else if (m === 'arm') { const S = aerSegs(e); for (let k = 0; k < S; k++) ARM_EM.forEach((d) => at(d + 6 * k, kf / (3 * S))); }   // ใบพัด 6 ชุดต่อช่วง รวมเป็นคู่ → 3 จุดพ่นต่อช่วง
+    else if (m === 'spiron') { at(1.41, kf / 2); at(3.11, kf / 2); }
     else out.push({ x: e.x, z: e.z, hx, hz, w: kf });
     return out;
   }
@@ -461,7 +462,7 @@
     for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 1.5 || f !== pf || k === len - 1) { out.push([p[0], p[1], f]); acc = 0; } prev = p; pf = f; }
     // สิ่งกีดขวางจริง: เรือ (อยู่ในน้ำ) ต้องอ้อมอุปกรณ์ในน้ำ — คนเดินหว่าน (ริมคัน) ต้องอ้อมอุปกรณ์บนคัน; จุดทางเดินที่ชนสิ่งกีดขวางจะถูกดันออกไปรอบๆ
     const hand = inset < 0, obs = [];
-    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); if (e.type === 'aerator' && e.model && e.model !== 'paddle') { const Ln = e.model === 'arm' ? 6 * aerSegs(e) + 1 : e.model === 'spiron' ? 5.3 : 0, rr = Number(e.rot || 0); for (let sd = 3; sd <= Ln; sd += 3) obs.push([e.x + Math.sin(rr) * sd, e.z + Math.cos(rr) * sd, 2.2 + (hand ? 0.8 : 1.7)]); } });
+    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); if (e.type === 'aerator' && e.model && e.model !== 'paddle') { const Ln = e.model === 'arm' ? 6 * aerSegs(e) + 1 : e.model === 'spiron' ? 4.2 : 0, rr = Number(e.rot || 0); for (let sd = 3; sd <= Ln; sd += 3) obs.push([e.x + Math.sin(rr) * sd, e.z + Math.cos(rr) * sd, 2.2 + (hand ? 0.8 : 1.7)]); } });
     const inWater = (x, z) => nrm(x, z) < 0.95 * nw;
     obs.forEach((o) => {   // ช่วงทางเดินที่ทะลุสิ่งกีดขวาง → แทนด้วยส่วนโค้งอ้อมรอบสิ่งกีดขวาง (เรืออ้อมด้านในบ่อ / คนเดินอ้อมด้านนอกคัน; ถ้าด้านนั้นไม่มีที่ ใช้อีกด้าน)
       for (let guard = 0; guard < 40; guard++) {
@@ -1110,31 +1111,35 @@
         const cyl = (r, len, c, px, py, pz, axis) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), matOf(c)); if (axis === 'z') b.rotation.x = Math.PI / 2; else if (axis === 'x') b.rotation.z = Math.PI / 2; b.position.set(px, py, pz); g.add(b); return b; };
         const spinners = [];
         const wheel = (pz, dia, th, nb, c) => { const w = new THREE.Group(); w.position.set(0.3, 0.42, pz); w.userData.axis = 'z'; for (let i = 0; i < nb; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(dia, 0.05, th), matOf(c)); bl.rotation.z = i * Math.PI / nb; w.add(bl); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, th, 8), matOf(DARK)); hub.rotation.x = Math.PI / 2; w.add(hub); g.add(w); spinners.push(w); };
-        const drum = (pz, len) => { const d = new THREE.Group(); d.position.set(0.3, 0.42, pz); d.userData.axis = 'z'; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 12), matOf(DARK)); core.rotation.x = Math.PI / 2; d.add(core); for (let r = 0; r < 6; r++) for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4 + (r % 2) * Math.PI / 8, p = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), matOf(0x30353d)); p.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, (r - 2.5) * (len / 6)); p.rotation.z = ang - Math.PI / 2; d.add(p); } g.add(d); spinners.push(d); };
+        const drum = (pz, len) => { const d = new THREE.Group(); d.position.set(0.3, 0.42, pz); d.userData.axis = 'z'; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 12), matOf(DARK)); core.rotation.x = Math.PI / 2; d.add(core); for (let r = 0; r < 6; r++) for (let a2 = 0; a2 < 8; a2++) { const ang = a2 * Math.PI / 4 + (r % 2) * Math.PI / 8, p = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), matOf(0x30353d)); p.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, (r - 2.5) * (len / 6)); p.rotation.z = ang - Math.PI / 2; d.add(p); } g.add(d); spinners.push(d); };
+        // ภาพจากด้านบน (Gemini) วางบนผิวน้ำ — แกนภาพ: ขวา = ทิศพ่นน้ำ (+x), ล่าง = ตามแนวเพลา (+z) ; ขนาด/ตำแหน่งตามของจริง (ม.) ; ภาพหัวแท่น/ช่วงแขน/สไปล่อนต่อกันตามเพลา
+        const dc = (name, w, h, lz) => { const px = x + qx * lz, pz = z + qz * lz; shadowDecal(name, w, h, px - 0.2, yw + 0.1, pz - 0.15, rot, wdec, 0.2); decal(name, w, h, px, yw + 0.12, pz, rot, wdec); };
         const zc = [0];   // จุดแตะเลือก (ตามความยาวเครื่อง)
         let midZ = 0;
         if (m === 'paddle4') {
-          box(1.8, 0.32, 0.45, BLUE, 0, 0.08, 0.55); box(1.8, 0.32, 0.45, BLUE, 0, 0.08, -0.55);
-          box(0.12, 0.08, 1.7, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.7, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
-          cyl(0.04, 3.1, STEEL, 0.3, 0.42, 0, 'z'); [1.0, 1.3, -1.0, -1.3].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
+          dc('eq-top-paddle4.png', 2.2, 2.124, 0);
+          box(1.8, 0.32, 0.45, BLUE, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, BLUE, 0, 0.08, -0.5);
+          box(0.12, 0.08, 1.6, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.6, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
+          cyl(0.04, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.75, 1.05, -0.75, -1.05].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
         } else if (m === 'arm') {
           const S6 = aerSegs(e), L = 6 * S6;
+          dc('eq-top-arm-head.png', 1.8, 1.58, 0.45); for (let k = 0; k < S6; k++) dc('eq-top-arm-seg.png', 1.25, 6.0, 4.12 + 6 * k);
           box(1.8, 0.32, 0.45, GREEN, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, GREEN, 0, 0.08, -0.5); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
-          cyl(0.045, L + 0.8, STEEL, 0.3, 0.42, (0.4 + L + 1.2) / 2, 'z');
-          for (let i = 0; i < 6 * S6; i++) wheel(1.2 + i, 0.8, 0.26, 4, ORANGE);
-          for (let j = 0; j < 3 * S6; j++) { box(1.0, 0.3, 0.5, GREEN, 0.3, 0.05, 1.7 + 2 * j); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, 1.7 + 2 * j); }
-          for (let t = 4; t < L; t += 4) zc.push(t); midZ = L / 2;
+          cyl(0.045, L + 0.9, STEEL, 0.3, 0.42, (0.4 + L + 1.24) / 2, 'z');
+          [0.116, 0.274, 0.425, 0.575, 0.727, 0.885].forEach((f) => { for (let k = 0; k < S6; k++) wheel(1.12 + 6 * k + f * 6, 0.8, 0.26, 4, ORANGE); });
+          [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; box(1.0, 0.3, 0.5, GREEN, 0.3, 0.05, pz); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, pz); } });
+          for (let t = 4; t < L; t += 4) zc.push(1.12 + t); midZ = L / 2;
         } else if (m === 'spiron') {
-          [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, -0.5 + o)); box(0.4, 0.14, 0.4, BLUE, 0.3, 0.3, -0.5); cyl(0.25, 0.9, BLUE, 0.3, 0.55, -0.5, 'z');
-          cyl(0.04, 5.2, STEEL, 0.3, 0.42, 2.7, 'z');
-          [1.1, 3.1, 5.25].forEach((pz) => { [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
-          drum(1.95, 1.2); drum(4.15, 1.2); zc.push(2.6, 5.2); midZ = 2.6;
+          dc('eq-top-spiron.png', 1.5, 4.5, 1.93);
+          [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, 0 + o)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
+          cyl(0.04, 4.2, STEEL, 0.3, 0.42, 2.0, 'z');
+          [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => box(1.3, 0.28, 0.4, GREEN, 0.3, 0.07, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
+          drum(1.41, 1.0); drum(3.11, 1.0); zc.push(1.7, 3.4); midZ = 2.0;
         }
-        // มุมมองปกติโชว์เฉพาะกลุ่ม wdec (ภาพแบน) ส่วน wprim โชว์เฉพาะโหมดสำรวจใต้น้ำ → ใส่โมเดลทั้งสองกลุ่ม (สำเนาใช้ทรัพยากรร่วมกัน)
-        const g2 = g.clone(true); wdec.add(g); wprim.add(g2);
+        wprim.add(g);   // โมเดล 3 มิติโชว์เฉพาะโหมดสำรวจใต้น้ำ (wprim) ; มุมมองปกติโชว์ภาพแบนใน wdec
         const ems = aerEmitters(e);
         if (e.on) {
-          g.children.concat(g2.children).filter((c) => c.userData && c.userData.axis).forEach((w) => { w.userData.eq = e; S.wheels.push(w); });
+          g.children.filter((c) => c.userData && c.userData.axis).forEach((w) => { w.userData.eq = e; S.wheels.push(w); });
           if (window.PondFX) ems.filter((q, i) => i % Math.max(1, Math.ceil(ems.length / 4)) === 0).forEach((q) => addFx(PondFX.createBubbles({ count: 50, center: { x: q.x, z: q.z }, radius: 1.3, floorY: Math.max(floorY(q.x, q.z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg));
           ems.filter((q, i) => i % Math.max(1, Math.ceil(ems.length / 6)) === 0).forEach((q) => { const sp = makeSpray(q.x + q.hx * 1.0, yw + 0.2, q.z + q.hz * 1.0, q.hx, q.hz); S.sprays.push(sp); wg.add(sp.pts); });
         }
