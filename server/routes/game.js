@@ -84,6 +84,7 @@ router.post('/feedback', async (req, res) => {
 
 // ---- สปอนเซอร์หน้าเปิดเกม (โลโก้อย่างเดียว) — เก็บรูปในฐานข้อมูลเอง (ไฟล์เล็ก ไม่หายตอน deploy) ----
 // ตารางสร้างเองอัตโนมัติ เหมือนตารางผู้เล่น; จัดการ (อัปโหลด/เปิด-ปิด/ลบ) ผ่านหลังบ้าน /api/admin/game-sponsors
+const SPLASH_SEC = 40;   // ความยาวหน้าเปิดเกม (วินาที) — ต้องตรงกับ SPLASH_SEC ใน public/splash.js ; หลังบ้านใช้คำนวณ "เวลาที่เหลือ" ของสปอนเซอร์
 const SPONSOR_MAX = 6;   // โชว์พร้อมกันได้สูงสุดกี่เจ้า (ตรงกับ AD_MAX ใน public/splash.js)
 let sponsorEnsured = null;
 function ensureSponsorTable() {
@@ -192,5 +193,5 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
-router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX;
+router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
 module.exports = router;

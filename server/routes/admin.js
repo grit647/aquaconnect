@@ -370,7 +370,7 @@ router.get('/game-sponsors', async (req, res) => {
   try {
     await gameRouter.ensureSponsorTable();
     const r = await query('SELECT id, name, link_url, enabled, sort_order, duration_sec, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors ORDER BY sort_order, created_at');
-    res.json({ max: gameRouter.SPONSOR_MAX, sponsors: r.rows.map(sponsorRow) });
+    res.json({ max: gameRouter.SPONSOR_MAX, splashSec: gameRouter.SPLASH_SEC, sponsors: r.rows.map(sponsorRow) });
   } catch (err) { console.error('admin game-sponsors error:', err); res.status(500).json({ error: 'อ่านรายการสปอนเซอร์ไม่สำเร็จ' }); }
 });
 router.get('/game-sponsors/:id/img', async (req, res) => {   // ดูรูปในหลังบ้านแม้ยังปิดอยู่
