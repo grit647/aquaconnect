@@ -770,15 +770,17 @@
   let _plateTex = null;
   function plateTex() { if (_plateTex) return _plateTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f08c1a'; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16, 8 + j * 16, 4.2, 0, 6.3); x.fill(); } _plateTex = new THREE.CanvasTexture(c); return _plateTex; }
   function makePaddleWheel(style, dia, th) {
-    const R = dia / 2, w = new THREE.Group(); w.userData.axis = 'z';
+    const R = (style === 'black' ? 0.66 : dia) / 2, w = new THREE.Group(); w.userData.axis = 'z';
     const lm = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })), dark = lm(0x2c3139);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.04, 0.1 * R), Math.max(0.04, 0.1 * R), th * 1.1, 10), dark); hub.rotation.x = Math.PI / 2; w.add(hub);
     if (style === 'black') {
-      const bm = lm(0x23262b), disc = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * R, 0.38 * R, th * 0.5, 16), bm); disc.rotation.x = Math.PI / 2; w.add(disc);
+      const bm = lm(0x23262b), BW = 0.14, nI = Math.max(1, Math.round(th / 0.26)), spI = th / nI;   // ใบดำ: เส้นผ่านศูนย์กลาง ~66 ซม. (63–69) ความกว้างหน้าใบ ~14 ซม. (10–18) ตามข้อมูลที่เจ้าของส่งมา — ล้อกว้างเรียงหลายแผ่นต่อกันบนเพลา
+      for (let k = 0; k < nI; k++) { const zc = (k - (nI - 1) / 2) * spI; const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * R, 0.38 * R, BW * 0.6, 16), bm); disc.rotation.x = Math.PI / 2; disc.position.z = zc; w.add(disc);
       for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
         const t0 = j / 4, t1 = (j + 1) / 4, r0 = (0.38 + 0.62 * t0) * R, r1 = (0.38 + 0.62 * t1) * R, f0 = i * Math.PI / 4 + 1.0 * t0 * t0, f1 = i * Math.PI / 4 + 1.0 * t1 * t1;
         const x0 = r0 * Math.cos(f0), y0 = r0 * Math.sin(f0), x1 = r1 * Math.cos(f1), y1 = r1 * Math.sin(f1), len = Math.hypot(x1 - x0, y1 - y0) + 0.01;
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1 * R * (1 - 0.45 * t0), th), bm); seg.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); seg.rotation.z = Math.atan2(y1 - y0, x1 - x0); w.add(seg);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1 * R * (1 - 0.45 * t0), BW), bm); seg.position.set((x0 + x1) / 2, (y0 + y1) / 2, zc); seg.rotation.z = Math.atan2(y1 - y0, x1 - x0); w.add(seg);
+      }
       }
     } else {
       const om = lm(0xf08c1a), pm = mkMat(new THREE.MeshLambertMaterial({ map: plateTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
