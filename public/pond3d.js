@@ -1719,11 +1719,11 @@
   function trBuild(tr) {
     const g = new THREE.Group(); const mdl = trTruckModel(); g.add(mdl);   // หมุนให้หน้ารถชี้ +x (ระบบรถใช้ +x เป็นทิศหน้า)
     const pick = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.4, 0); pick.userData.truckId = tr.id; g.add(pick); TR.picks.push(pick);
-    const c = document.createElement('canvas'); c.width = 460; c.height = 110; const tex = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(6.0, 1.45, 1); sp.position.set(0, 3.6, 0); sp.renderOrder = 40; g.add(sp);
+    const c = null, tex = null, sp = null;   // ไม่มีป้ายเหนือรถ (เจ้าของสั่ง 2026-12-10) — ข้อความแนะนำขึ้นเป็น toast ด้านล่างจอ
     return { g, pick, lbl: { c, tex, txt: '' }, sp, ring: null, rel: false };
   }
-  function trLabel(o, text, hi) {   // ป้ายข้อความเหนือรถ: ขนาดพอดีกับข้อความ (วัดความกว้างจริง + เผื่อขอบ) ไม่ล้นกรอบ
-    if (o.lbl.txt === text) return; o.lbl.txt = text; const c = o.lbl.c, ls = text.split('|'), FS = 30, LH = 40, PAD = 22;
+  function trLabel(o, text, hi) {   // ป้ายข้อความเหนือรถ (ปิดใช้งาน: o.sp = null)
+    if (!o.sp || o.lbl.txt === text) return; o.lbl.txt = text; const c = o.lbl.c, ls = text.split('|'), FS = 30, LH = 40, PAD = 22;
     let x = c.getContext('2d'); x.font = 'bold ' + FS + 'px sans-serif'; let wmax = 0; ls.forEach((t) => { wmax = Math.max(wmax, x.measureText(t).width); });
     c.width = Math.ceil(wmax + PAD * 2); c.height = ls.length * LH + PAD; x = c.getContext('2d');   // ตั้งขนาดใหม่ = ล้างภาพ
     const W = c.width, H = c.height, r = 14; x.fillStyle = hi ? 'rgba(14,116,144,0.94)' : 'rgba(15,23,42,0.88)'; x.strokeStyle = hi ? '#22d3ee' : '#94a3b8'; x.lineWidth = 3;
