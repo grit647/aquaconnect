@@ -1208,7 +1208,7 @@
           ems.filter((q, i) => i % Math.max(1, Math.ceil(ems.length / 6)) === 0).forEach((q) => { const sp = makeSpray(q.x + q.hx * 1.0, yw + 0.2, q.z + q.hz * 1.0, q.hx, q.hz); S.sprays.push(sp); wg.add(sp.pts); });
         }
         { const ar = headArrow(x + qx * midZ + hx * 2.4, yw + 0.4, z + qz * midZ + hz * 2.4, hx, hz, 1.6, 0xffd24a); ar.userData = { id: e.id, always: !!(cfg.flowOn && e.on) }; S.selObjs.push(ar); wg.add(ar); }
-        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.renderOrder = 45; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         zc.forEach((q) => { const pick = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x + qx * q, yw + 0.8, z + qz * q); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick); });
       };
       eqs.forEach((e) => {
@@ -1227,7 +1227,7 @@
         if (e.on) { const sp = makeSpray(x + hx * 1.1, yw + 0.2, z + hz * 1.1, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
         { const ar = headArrow(x + hx * 2.2, yw + 0.4, z + hz * 2.2, hx, hz, 1.6, 0xffd24a); ar.userData = { id: e.id, always: !!(cfg.flowOn && e.on) }; S.selObjs.push(ar); wg.add(ar); }
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
-        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.renderOrder = 45; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       });
       // ตะกอนลอย
@@ -1282,12 +1282,12 @@
       if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
       wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
       if (LAMP_T[e.type]) {
-        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
+        const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(1.5, 1.5, 1); lamp.userData.icon = true; lamp.renderOrder = 45; lamp.position.set(e.x, gy + v[1] * v[2] + 1.0, e.z); wg.add(lamp);
         if (e.on) { const gr = new THREE.Sprite(gearMat()); gr.scale.set(1.7, 1.7, 1); gr.position.set(e.x, gy + v[1] * v[2] + 2.7, e.z); gr.renderOrder = 30; wg.add(gr); }
       }
       if (e.type === 'feeder') {   // ตัวบอกสถานะ: ปิด = ไฟเทา • เปิดรอหว่านตามเวลา = ฟันเฟืองหมุน • กำลังหว่าน = ไฟเขียวกระพริบ
         const iy = gy + v[1] * v[2] + 2.0, lOff = new THREE.Sprite(lampMat(false)), lOn = new THREE.Sprite(lampMat(true)), gr = new THREE.Sprite(gearMat());
-        [lOff, lOn].forEach((q) => { q.scale.set(1.6, 1.6, 1); q.position.set(e.x, iy, e.z); q.renderOrder = 30; wg.add(q); }); gr.scale.set(1.8, 1.8, 1); gr.position.set(e.x, iy, e.z); gr.renderOrder = 30; wg.add(gr);
+        [lOff, lOn].forEach((q) => { q.scale.set(1.6, 1.6, 1); q.position.set(e.x, iy, e.z); q.renderOrder = 45; wg.add(q); }); gr.scale.set(1.8, 1.8, 1); gr.position.set(e.x, iy, e.z); gr.renderOrder = 30; wg.add(gr);
         const cc = document.createElement('canvas'); cc.width = 320; cc.height = 88; const ctx2 = new THREE.CanvasTexture(cc), cd = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctx2, depthTest: false, transparent: true })); cd.center.set(0, 0.5); cd.scale.set(4.0, 1.1, 1); cd.position.set(e.x, iy, e.z); cd.renderOrder = 31; wg.add(cd);
         S.feedInd.push({ e, lOff, lOn, gr, cd, cc, ctx2, last: '' });
       }
@@ -1561,7 +1561,7 @@
       shrU.value = ptime;
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       // ไฟสถานะเปิด/ปิด + ฟันเฟืองเหนือเครื่อง: ซูมเข้าใกล้ → ย่อลง (ไม่ให้ใหญ่กลบเครื่อง) ; ไกลเท่าเดิม (2026-12-10)
-      if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x, sy: o.scale.y }); }); }
+      if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.renderOrder === 45 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x, sy: o.scale.y }); }); }
       S.iconSp.forEach((q) => { const k = 0.7 * Math.max(0.42, Math.min(1, c.position.distanceTo(q.o.position) / 55)); q.o.scale.set(q.sx * k, q.sy * k, 1); });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     S.fx.forEach((f) => f.update(ptime));
