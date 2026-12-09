@@ -130,7 +130,7 @@
   function aerEmitters(e) {   // จุดพ่นน้ำของเครื่อง 1 เครื่อง [{ x, z, hx, hz, w }] — ผลรวม w = กำลังไฟเทียบเครื่องเดิม 2.2 kW (แรงน้ำ/ออกซิเจนเฉพาะที่ ∝ กำลังไฟ)
     const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), qx = Math.sin(rot), qz = Math.cos(rot), m = e.model || 'paddle', kf = (AERM[m] || AERM.paddle).kw / 2.2, out = [];
     const at = (sz, w) => out.push({ x: e.x + qx * sz, z: e.z + qz * sz, hx, hz, w });
-    if (m === 'paddle4') { at(0.9, kf / 2); at(-0.9, kf / 2); }
+    if (m === 'paddle4') { at(0.82, kf / 2); at(-0.82, kf / 2); }
     else if (m === 'arm') { const S = aerSegs(e); for (let k = 0; k < S; k++) ARM_EM.forEach((d) => at(d + 6 * k, kf / (3 * S))); }   // ใบพัด 6 ชุดต่อช่วง รวมเป็นคู่ → 3 จุดพ่นต่อช่วง
     else if (m === 'spiron') { at(1.41, kf / 2); at(3.11, kf / 2); }
     else out.push({ x: e.x, z: e.z, hx, hz, w: kf });
@@ -1117,10 +1117,10 @@
         const zc = [0];   // จุดแตะเลือก (ตามความยาวเครื่อง)
         let midZ = 0;
         if (m === 'paddle4') {
-          dc('eq-top-paddle4.png', 2.2, 2.124, 0);
+          dc('eq-top-paddle4.png', 2.2, 2.238, 0);
           box(1.8, 0.32, 0.45, BLUE, 0, 0.08, 0.5); box(1.8, 0.32, 0.45, BLUE, 0, 0.08, -0.5);
           box(0.12, 0.08, 1.6, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.6, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
-          cyl(0.04, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.75, 1.05, -0.75, -1.05].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
+          cyl(0.04, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
         } else if (m === 'arm') {
           const S6 = aerSegs(e), L = 6 * S6;
           dc('eq-top-arm-head.png', 1.8, 1.58, 0.45); for (let k = 0; k < S6; k++) dc('eq-top-arm-seg.png', 1.25, 6.0, 4.12 + 6 * k);
