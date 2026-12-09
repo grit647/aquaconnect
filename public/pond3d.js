@@ -1662,16 +1662,38 @@
     return out;
   }
   function trLeavePath(th) { const P = trRingPt(th), S = trRingPt(th, 9); return [P, S].concat(trArc(th, TR.TH0, 9).slice(1)).concat(trRoadOut(9).slice(1)); }
+  // โมเดลรถกระบะขนส่งลูกกุ้ง — ปรับจากโค้ดที่เจ้าของส่งมา (2026-12-10): ขนาดจริง ยาว ~5.1 ม. กว้าง 1.85 ม. ; หน้ารถ = +z ในโมเดล (ตอนใช้หมุนเป็น +x) ; วัสดุ Standard ลดความเป็นโลหะ (ฉากไม่มีแผนที่แสงสะท้อน ถ้าโลหะสูงรถจะดำสนิท) ; กระจกบังลมสองด้าน + กระจกข้าง/หลัง ; สายรัดพาดบนฝาถัง
+  function trTruckModel() {
+    const T = new THREE.Group(), SM = (c, m, r, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, metalness: m, roughness: r }, o || {}));
+    const body = SM(0x9ba1a8, 0.2, 0.45), trim = SM(0x1f2225, 0.1, 0.8), glass = SM(0x1a2634, 0.35, 0.15, { transparent: true, opacity: 0.9, side: THREE.DoubleSide }), purple = SM(0x7a35c0, 0.05, 0.45), purpleD = SM(0x60299c, 0.05, 0.5), strapM = SM(0x15171a, 0, 0.9), rimM = SM(0x5a5f66, 0.55, 0.35), tire = SM(0x121416, 0, 0.9);
+    const head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffee, emissiveIntensity: 0.8 }), tailM = new THREE.MeshStandardMaterial({ color: 0x8a1010, emissive: 0xaa1010, emissiveIntensity: 0.6 });
+    const add = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; T.add(m); return m; };
+    const BG = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+    add(BG(1.85, 0.25, 4.9), trim, 0, 0.45, 0);                                   // แชสซี
+    add(BG(1.82, 0.75, 1.55), body, 0, 0.85, 1.05);                               // ฐานห้องโดยสาร
+    add(BG(1.78, 0.55, 1.15), body, 0, 0.78, 2.15, 0.08);                         // ฝากระโปรง
+    add(BG(1.1, 0.38, 0.1), trim, 0, 0.75, 2.72);                                 // กระจังหน้า
+    [-0.68, 0.68].forEach((x) => add(BG(0.35, 0.16, 0.12), head, x, 0.82, 2.7));  // ไฟหน้า
+    add(BG(1.8, 0.16, 0.14), trim, 0, 0.5, 2.78); add(BG(1.8, 0.16, 0.14), trim, 0, 0.5, -2.36);   // กันชนหน้า/หลัง
+    add(BG(1.68, 0.62, 1.25), body, 0, 1.48, 0.92);                               // หลังคา/เก๋ง
+    add(new THREE.PlaneGeometry(1.56, 0.58), glass, 0, 1.48, 1.56, -0.35);        // กระจกบังลมหน้า
+    [-0.845, 0.845].forEach((x) => add(BG(0.02, 0.4, 1.0), glass, x, 1.5, 0.95)); // กระจกข้าง
+    add(BG(1.3, 0.36, 0.02), glass, 0, 1.5, 0.3);                                 // กระจกหลังเก๋ง
+    [-0.98, 0.98].forEach((x) => add(BG(0.18, 0.14, 0.12), trim, x, 1.25, 1.45)); // กระจกมองข้าง
+    add(BG(1.82, 0.15, 2.45), body, 0, 0.62, -1.05);                              // พื้นกระบะ
+    [-0.86, 0.86].forEach((x) => add(BG(0.12, 0.52, 2.45), body, x, 0.92, -1.05)); // ข้างกระบะ
+    add(BG(1.82, 0.52, 0.12), body, 0, 0.92, -2.25);                              // ฝาท้าย
+    [-0.8, 0.8].forEach((x) => add(BG(0.18, 0.12, 0.05), tailM, x, 0.95, -2.33)); // ไฟท้าย
+    const tankG = BG(0.74, 0.78, 0.72), lidG = BG(0.78, 0.08, 0.76), zs = [-0.28, -1.06, -1.84];
+    [-0.41, 0.41].forEach((tx) => zs.forEach((tz) => { add(tankG, purple, tx, 1.08, tz); add(lidG, purpleD, tx, 1.49, tz); }));   // ถังลูกกุ้ง 6 ใบ
+    zs.forEach((tz) => add(BG(1.75, 0.03, 0.05), strapM, 0, 1.545, tz));          // สายรัดพาดบนฝาถัง
+    [-0.41, 0.41].forEach((tx) => add(BG(0.05, 0.03, 2.3), strapM, tx, 1.545, -1.06));   // สายรัดตามยาว
+    const tireG = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 24), rimG = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 16);
+    [[-0.85, 1.65], [0.85, 1.65], [-0.85, -1.45], [0.85, -1.45]].forEach((p) => { const wg = new THREE.Group(), t = new THREE.Mesh(tireG, tire), r = new THREE.Mesh(rimG, rimM); t.rotation.z = Math.PI / 2; r.rotation.z = Math.PI / 2; wg.add(t, r); wg.position.set(p[0], 0.38, p[1]); T.add(wg); });
+    return T;
+  }
   function trBuild(tr) {
-    const g = new THREE.Group(), M = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
-    const box = (sx, sy, sz, c, x, y, z, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), M(c, o)); m.position.set(x, y, z); g.add(m); return m; };
-    const BODY = 0x8d9399, GLASS = 0x26303c, PURPLE = 0x6a3db8, DARKP = 0x55309a, STRAP = 0x4a4f57;
-    box(5.2, 0.5, 1.8, BODY, 0, 0.62, 0); box(1.5, 0.36, 1.78, BODY, 1.85, 0.98, 0); box(1.7, 0.72, 1.74, BODY, 0.55, 1.5, 0); box(1.5, 0.4, 1.78, GLASS, 0.55, 1.58, 0); box(0.06, 0.4, 1.5, GLASS, 1.4, 1.5, 0);
-    box(2.1, 0.3, 0.06, BODY, -1.55, 1.0, 0.87); box(2.1, 0.3, 0.06, BODY, -1.55, 1.0, -0.87); box(0.06, 0.3, 1.74, BODY, -2.58, 1.0, 0); box(0.06, 0.3, 1.74, BODY, -0.5, 1.0, 0);
-    [-0.7, 0, 0.7].forEach((dx) => [-0.43, 0.43].forEach((dz) => { box(0.64, 0.7, 0.8, PURPLE, -1.55 + dx, 1.2, dz); box(0.6, 0.06, 0.76, DARKP, -1.55 + dx, 1.58, dz); }));
-    [-0.7, 0, 0.7].forEach((dx) => box(0.04, 0.03, 1.8, STRAP, -1.55 + dx, 1.62, 0));
-    const wm = M(0x15171a); [[1.65, 0.9], [1.65, -0.9], [-1.55, 0.9], [-1.55, -0.9]].forEach((p) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 14), wm); w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.36, p[1]); g.add(w); });
-    box(0.1, 0.18, 1.5, 0x2c3139, 2.64, 0.66, 0);
+    const g = new THREE.Group(); const mdl = trTruckModel(); mdl.rotation.y = Math.PI / 2; g.add(mdl);   // หมุนให้หน้ารถชี้ +x (ระบบรถใช้ +x เป็นทิศหน้า)
     const pick = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.4, 0); pick.userData.truckId = tr.id; g.add(pick); TR.picks.push(pick);
     const c = document.createElement('canvas'); c.width = 460; c.height = 110; const tex = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(6.0, 1.45, 1); sp.position.set(0, 3.6, 0); sp.renderOrder = 40; g.add(sp);
     return { g, pick, lbl: { c, tex, txt: '' }, sp, ring: null, rel: false };
