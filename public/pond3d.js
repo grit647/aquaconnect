@@ -1360,7 +1360,7 @@
     // โหมดมองรอบบ่อ: เอียงน้อย (เกือบตรงลง) = ภาพวางแบนทั้งหมด • เอียงมาก = ของแบนใช้ภาพวางแบน แต่ของสูง (ถัง/ท่อ) ใช้รูปทรง 3 มิติ • โหมดสำรวจ = รูปทรง 3 มิติทั้งหมด
     const explore = mode === 'explore', flat = mode === 'top' && orb.pol < FLAT_POL, tilt = mode === 'top' && !flat; S.flat = flat;
     S.prim.visible = explore; S.primTall.visible = explore || tilt; S.decals.visible = !explore; S.decalsTall.visible = flat;
-    if (S.wprim) { S.wprim.visible = explore; S.wdec.visible = !explore; }
+    if (S.wprim) { S.wprim.visible = explore || tilt; S.wdec.visible = !explore && !tilt; }   // เจ้าของสั่ง 2026-12-09: มุมมองเฉียง (ปกติ) เห็นโมเดล 3 มิติ ใบพัดหมุนตามรอบ ; มองตรงจากด้านบนยังใช้ภาพนิ่งเหมือนเดิม
     S.decalSets.forEach((d) => { d.mesh.visible = flat; }); if (S.explSet) S.explSet.visible = !flat;
     if (S.shrimp) S.shrimp.visible = false;
     todApply(hourNow());
