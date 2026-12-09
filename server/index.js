@@ -87,6 +87,8 @@ app.get('*', (req, res) => {
 if (require.main === module) {
   const PORT = process.env.PORT || 8787;
   app.listen(PORT, () => console.log(`AquaConnect server running on port ${PORT}`));
+  // ริชเมนูของ OA เกมให้ตรงกับโค้ดเสมอหลัง Deploy (เช็คลายนิ้วมือ ถ้าตรงอยู่แล้วไม่ทำอะไร ; เฉพาะบน Render) — หน่วงไว้หลังเซิร์ฟเวอร์เปิดแล้ว ไม่ขวางการเริ่มทำงาน
+  setTimeout(() => require('./gameRichMenu').autoSyncOnBoot(), 8000);
   // ตัวจับเวลาแจ้งเตือนนัดหมายทุก 1 นาที (เฉพาะตอนรันจริง ไม่ทำงานตอนชุดทดสอบ require ไฟล์นี้)
   setInterval(() => runDueReminders().catch((e) => console.error('[reminders]', e.message)), 60000);
   setInterval(() => require('./groupAi').endDueSessions().catch((e) => console.error('[group-ai]', e.message)), 60000);
