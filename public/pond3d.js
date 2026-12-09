@@ -50,10 +50,11 @@
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
-  const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
-  EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805]; EQV.feederFloat = ['eq-feeder-float.png', 3.0, 0.936];
+  const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
+  EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 1.8, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805]; EQV.feederFloat = ['eq-feeder-float.png', 3.0, 0.936];
   const eqv = (e) => (e.type === 'feeder' && e.model === 'float') ? EQV.feederFloat : EQV[e.type];   // เครื่องหว่านอาหารลอยน้ำใช้ภาพคนละใบกับเครื่องเดิม
-  const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
+  const UNDER_T = { tray: 1, subpump: 1, sludgepump: 1 },   // ของใต้น้ำ: วางที่ก้นบ่อ (เจ้าของสั่ง 2026-12-09: แยก ลอยน้ำ / ใต้น้ำ / บนคันบ่อ ให้สมจริง ไม่ให้ลอยบนผิวน้ำ)
+    GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -83,9 +84,9 @@
     }
     if (e.type === 'subpump' || e.type === 'sludgepump') {
       const dst = e.dst || 'waste', c = edgeOf('culture', e.x, e.z), d = edgeOf(dst, e.x, e.z);
-      if (!c.inside) return { ok: false, reason: 'ปั๊มแช่ต้องอยู่ในน้ำของบ่อเลี้ยงถึงจะทำงานได้' };
+      if (!c.inside) return { ok: false, reason: 'ปั๊มแช่ต้องวางใต้น้ำที่ก้นบ่อเลี้ยง (ลากมาวางในน้ำ) ถึงจะทำงานได้' };
       if (d.d > 70) return { ok: false, reason: 'สายส่งไป' + cn[dst] + ' ไม่ถึง (ห่าง ' + Math.round(d.d) + ' ม. เกิน 70 ม.)' };
-      return { ok: true, ps: { x: e.x, z: e.z, y: c.y }, pm: { x: e.x, z: e.z, y: c.y + 0.5 }, pd: { x: d.x, z: d.z, y: d.y + 0.15 }, dDst: d.d };
+      const fyp = Math.max(floorY(e.x, e.z), c.y - 3) + 0.06; return { ok: true, ps: { x: e.x, z: e.z, y: fyp }, pm: { x: e.x, z: e.z, y: fyp + 0.5 }, pd: { x: d.x, z: d.z, y: d.y + 0.15 }, dDst: d.d };
     }
     const src = e.src || 'canal', dst = e.dst || 'reservoir';
     if (src === dst) return { ok: false, reason: 'ต้นทางกับปลายทางต้องเป็นคนละแหล่ง' };
@@ -1211,7 +1212,7 @@
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
       const v = eqv(e); if (!v) return;
-      const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (fl ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
+      const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (UNDER_T[e.type] ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
       if (!ground && !has) return;
       if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
       wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
