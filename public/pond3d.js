@@ -51,7 +51,8 @@
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 4.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
-  EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805];
+  EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 4.5, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805]; EQV.feederFloat = ['eq-feeder-float.png', 3.0, 0.936];
+  const eqv = (e) => (e.type === 'feeder' && e.model === 'float') ? EQV.feederFloat : EQV[e.type];   // เครื่องหว่านอาหารลอยน้ำใช้ภาพคนละใบกับเครื่องเดิม
   const GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
@@ -462,7 +463,7 @@
     for (let k = 0; k < len; k++) { const i = (start + k) % M, p = raw[i], f = sel[i]; if (prev) acc += Math.hypot(p[0] - prev[0], p[1] - prev[1]); if (!prev || acc >= 1.5 || f !== pf || k === len - 1) { out.push([p[0], p[1], f]); acc = 0; } prev = p; pf = f; }
     // สิ่งกีดขวางจริง: เรือ (อยู่ในน้ำ) ต้องอ้อมอุปกรณ์ในน้ำ — คนเดินหว่าน (ริมคัน) ต้องอ้อมอุปกรณ์บนคัน; จุดทางเดินที่ชนสิ่งกีดขวางจะถูกดันออกไปรอบๆ
     const hand = inset < 0, obs = [];
-    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = EQV[e.type], base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); if (e.type === 'aerator' && e.model && e.model !== 'paddle') { const Ln = e.model === 'arm' ? 6 * aerSegs(e) + 1 : e.model === 'spiron' ? 4.2 : 0, rr = Number(e.rot || 0); for (let sd = 3; sd <= Ln; sd += 3) obs.push([e.x + Math.sin(rr) * sd, e.z + Math.cos(rr) * sd, 2.2 + (hand ? 0.8 : 1.7)]); } });
+    (cfg.equip || []).forEach((e) => { const inW = nrm(e.x, e.z) < 0.97 * nw; if (hand ? inW : !inW) return; const v = eqv(e), base = e.type === 'aerator' ? 2.2 : e.type === 'feeder' ? 2.2 : e.type === 'sludgepump' ? 2.6 : e.type === 'tray' ? 0.7 : v ? v[1] * 0.5 + 0.2 : 1.2; obs.push([e.x, e.z, base + (hand ? 0.8 : 1.7)]); if (e.type === 'aerator' && e.model && e.model !== 'paddle') { const Ln = e.model === 'arm' ? 6 * aerSegs(e) + 1 : e.model === 'spiron' ? 4.2 : 0, rr = Number(e.rot || 0); for (let sd = 3; sd <= Ln; sd += 3) obs.push([e.x + Math.sin(rr) * sd, e.z + Math.cos(rr) * sd, 2.2 + (hand ? 0.8 : 1.7)]); } });
     const inWater = (x, z) => nrm(x, z) < 0.95 * nw;
     obs.forEach((o) => {   // ช่วงทางเดินที่ทะลุสิ่งกีดขวาง → แทนด้วยส่วนโค้งอ้อมรอบสิ่งกีดขวาง (เรืออ้อมด้านในบ่อ / คนเดินอ้อมด้านนอกคัน; ถ้าด้านนั้นไม่มีที่ ใช้อีกด้าน)
       for (let guard = 0; guard < 40; guard++) {
@@ -1209,7 +1210,7 @@
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
-      const v = EQV[e.type]; if (!v) return;
+      const v = eqv(e); if (!v) return;
       const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (fl ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
       if (!ground && !has) return;
       if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
