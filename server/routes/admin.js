@@ -366,6 +366,8 @@ const SPONSOR_IMG_MAX = 900 * 1024;   // ขนาดไฟล์ภาพสู
 const sponsorRow = (x) => ({ id: x.id, name: x.name, link: x.link_url, enabled: x.enabled, order: x.sort_order, sec: x.duration_sec, img: '/api/admin/game-sponsors/' + x.id + '/img?v=' + x.v });
 const cleanSec = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 30 ? n : null; };   // วินาทีที่โชว์ต่อเจ้า 1–30
 const cleanLink = (v) => { const t = String(v || '').trim().slice(0, 300); return t === '' || /^https:\/\/[^\s]+$/.test(t) ? t : null; };
+// แก้สปอนเซอร์ที่หลังบ้านแล้ว ล้างแคช 20 วินาทีของรายชื่อฝั่งเกมทันที (2026-12-09)
+router.use('/game-sponsors', (req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { try { require('./game').clearSponsorCache(); } catch (e) { /* ข้าม */ } }); next(); });
 router.get('/game-sponsors', async (req, res) => {
   try {
     await gameRouter.ensureSponsorTable();

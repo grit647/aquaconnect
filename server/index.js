@@ -64,7 +64,12 @@ app.get('/api/health', async (req, res) => {
 
 // หน้าหลักของเว็บคือหน้า AI เลขา (ai.html) — หน้าเว็บเก่าย้ายไปเก็บที่ legacy-site/ ไม่ถูกเสิร์ฟอีก
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-app.use(express.static(PUBLIC_DIR, { index: 'ai.html' }));
+// แคชไฟล์ในเบราว์เซอร์ผู้เล่น (2026-12-09): ไลบรารี 30 วัน ; ภาพ/โค้ดเกม 1 วัน (โค้ดมี ?v= ท้ายชื่ออยู่แล้ว) ; หน้า HTML ไม่แคชยาว — แก้ไฟล์ภาพทับชื่อเดิมอาจเห็นของเก่าได้ถึง 1 วัน (ให้เปลี่ยนชื่อไฟล์แทน)
+app.use(express.static(PUBLIC_DIR, { index: 'ai.html', setHeaders: (res, fp) => {
+  const f = fp.split(path.sep).join('/');
+  if (f.includes('/vendor/')) res.setHeader('Cache-Control', 'public, max-age=2592000');
+  else if (f.includes('/sim-assets/') || /\/(sim|pond3d|splash)\.(js|css)$/.test(f)) res.setHeader('Cache-Control', 'public, max-age=86400');
+} }));
 app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 // หน้าโมเดลจำลองการเลี้ยงกุ้ง (แนวนอน แยกจากหน้าเลขา) — ต้นแบบหน้าจอ
 // ค่า % เทียบ feed ของสายพันธุ์กุ้ง (ตั้งจากหลังบ้านแอดมิน) — อ่านได้ทุกคน ไม่มีข้อมูลส่วนตัว

@@ -54,7 +54,11 @@ router.get('/profile', async (req, res) => {
     res.json({ player: publicPlayer(p), profile: { displayName: p.display_name || '', status: p.profile_status || '', province: p.profile_province || '', exp: p.profile_exp || '' }, options: { status: PROFILE_STATUS, exp: PROFILE_EXP, kinds: FEEDBACK_KIND } });
   } catch (err) { console.error('GET /api/game/profile error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
-router.put('/profile', async (req, res) => {
+// ---- ตัวจำกัดจำนวนครั้งต่อ IP ของโปรไฟล์/ติชม (กันกดรัวหรือบอทดันฐานข้อมูล 5 สาย) (2026-12-09) ----
+const rlHits = new Map();
+function rl(name, max) { return (req, res, next) => { const now = Date.now(), k = name + ':' + req.ip, l = (rlHits.get(k) || []).filter((t) => now - t < 10 * 60 * 1000); l.push(now); rlHits.set(k, l); if (l.length > max) return res.status(429).json({ error: 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' }); next(); }; }
+setInterval(() => { const now = Date.now(); for (const [k, l] of rlHits) if (!l.some((t) => now - t < 10 * 60 * 1000)) rlHits.delete(k); }, 10 * 60 * 1000).unref();
+router.put('/profile', rl('profile', 30), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return;
     const b = req.body || {}, name = String(b.displayName || '').trim().slice(0, 40), province = String(b.province || '').trim().slice(0, 40);
@@ -67,7 +71,7 @@ router.put('/profile', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('PUT /api/game/profile error:', err); res.status(500).json({ error: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง' }); }
 });
-router.post('/feedback', async (req, res) => {
+router.post('/feedback', rl('feedback', 20), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return;
     const b = req.body || {}, msg = String(b.message || '').trim();
@@ -97,12 +101,15 @@ function ensureSponsorTable() {
   return sponsorEnsured;
 }
 // รายชื่อที่เปิดอยู่ (ไม่มีข้อมูลรูป — รูปดึงผ่าน /sponsors/:id/img) ไม่ต้องล็อกอิน เพราะโชว์ก่อนเข้าเกม
+let sponsorCache = null;   // { t, body } — หลังบ้านแก้สปอนเซอร์แล้วผู้เล่นเห็นภายใน ~20 วินาที
 router.get('/sponsors', async (req, res) => {
   try {
+    if (sponsorCache && Date.now() - sponsorCache.t < 20000) { res.set('Cache-Control', 'no-store'); return res.json(sponsorCache.body); }
     await ensureSponsorTable();
     const r = await query('SELECT id, name, link_url, duration_sec, extract(epoch FROM updated_at)::bigint AS v FROM game_sponsors WHERE enabled ORDER BY sort_order, created_at LIMIT $1', [SPONSOR_MAX]);
     res.set('Cache-Control', 'no-store');
-    res.json({ sponsors: r.rows.map((x) => ({ img: '/api/game/sponsors/' + x.id + '/img?v=' + x.v, link: x.link_url || '', label: x.name || '', sec: x.duration_sec })) });
+    const body = { sponsors: r.rows.map((x) => ({ img: '/api/game/sponsors/' + x.id + '/img?v=' + x.v, link: x.link_url || '', label: x.name || '', sec: x.duration_sec })) };
+    sponsorCache = { t: Date.now(), body }; res.json(body);
   } catch (err) { console.error('GET /api/game/sponsors error:', err.message); res.json({ sponsors: [] }); }   // ล้มเหลว = ไม่มีสปอนเซอร์ ไม่กระทบการเข้าเกม
 });
 router.get('/sponsors/:id/img', async (req, res) => {
@@ -193,5 +200,6 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
+router.clearSponsorCache = () => { sponsorCache = null; };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
 module.exports = router;
