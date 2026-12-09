@@ -1158,6 +1158,12 @@
         const BLUE = 0x2f6fd6, GREEN = 0x2fae6b, STEEL = 0xc5ccd6, DARK = 0x2c3139, ORANGE = 0xf08c1a, WHEEL = 0x24b26a;
         const box = (sx, sy, sz, c, px, py, pz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matOf(c)); b.position.set(px, py, pz); g.add(b); return b; };
         const flt = (len, ht, wd, c, px, py, pz, ax) => { const r = wd / 2, m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - wd), 4, 12), matOf(c)); if (ax === 'z') { m.rotation.x = Math.PI / 2; m.scale.set(1, 1, ht / wd); } else { m.rotation.z = Math.PI / 2; m.scale.set(ht / wd, 1, 1); } m.position.set(px, py, pz); g.add(m); return m; };   // ทุนพลาสติกทรงเรียวปลายมน (เจ้าของสั่ง 2026-12-09: ไม่ใช่กล่อง)
+        // เพลา: ท่อเหล็กชุบสีเงินเงา เส้นผ่านศูนย์กลาง 1 นิ้ว + แถบสีน้ำเงิน #0D5CA3 (เจ้าของส่งภาพ+รหัสสีมา 2026-12-09) ; แถบอยู่ใกล้ปลายทั้งสองข้าง (+ รอยต่อช่วงแขน) — ตำแหน่ง/จำนวนแถบเป็นการตีความจากภาพตัวอย่าง
+        const shaft = (len, cz, bandAt) => {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0127, 0.0127, len, 14), mkMat(new THREE.MeshPhongMaterial({ color: 0xbfc5cc, shininess: 70, specular: 0x777777 }))); m.rotation.x = Math.PI / 2; m.position.set(0.3, 0.42, cz); g.add(m);
+          const bm = mkMat(new THREE.MeshPhongMaterial({ color: 0x0d5ca3, shininess: 40, specular: 0x222222 }));
+          (bandAt || [-len / 2 + 0.12, len / 2 - 0.12]).forEach((dz) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0147, 0.0147, 0.05, 14), bm); b.rotation.x = Math.PI / 2; b.position.set(0.3, 0.42, cz + dz); g.add(b); });
+        };
         const cyl = (r, len, c, px, py, pz, axis) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), matOf(c)); if (axis === 'z') b.rotation.x = Math.PI / 2; else if (axis === 'x') b.rotation.z = Math.PI / 2; b.position.set(px, py, pz); g.add(b); return b; };
         const spinners = [];
         const wheel = (pz, dia, th, nb, c) => { const w = makePaddleWheel(e.blade, dia, th); w.position.set(0.3, 0.42, pz); g.add(w); spinners.push(w); };   // แบบใบตามที่ผู้เล่นเลือก (e.blade: 'orange' | 'black')
@@ -1170,19 +1176,19 @@
           dc('eq-top-paddle4.png', 2.2, 2.238, 0);
           realFloat(g, 0, 0.5, 0.3); realFloat(g, 0, -0.5, 0.3);
           box(0.12, 0.08, 1.6, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.6, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
-          cyl(0.0127, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
+          shaft(2.4, 0); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
         } else if (m === 'arm') {
           const S6 = aerSegs(e), L = 6 * S6;
           dc('eq-top-arm-head.png', 1.8, 1.58, 0.45); for (let k = 0; k < S6; k++) dc('eq-top-arm-seg.png', 1.25, 6.0, 4.12 + 6 * k);
           realFloat(g, 0, 0.5, 0.3); realFloat(g, 0, -0.5, 0.3); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
-          cyl(0.0127, L + 0.9, STEEL, 0.3, 0.42, (0.4 + L + 1.24) / 2, 'z');
+          { const slen = L + 0.9, scz = (0.4 + L + 1.24) / 2, bands = [-slen / 2 + 0.12, slen / 2 - 0.12]; for (let k = 1; k < S6; k++) bands.push(1.12 + 6 * k - scz); shaft(slen, scz, bands); }
           [0.116, 0.274, 0.425, 0.575, 0.727, 0.885].forEach((f) => { for (let k = 0; k < S6; k++) wheel(1.12 + 6 * k + f * 6, 0.8, 0.26, 4, ORANGE); });
           [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; realFloat(g, 0.3, pz); } });
           for (let t = 4; t < L; t += 4) zc.push(1.12 + t); midZ = L / 2;
         } else if (m === 'spiron') {
           dc('eq-top-spiron.png', 1.5, 4.5, 1.93);
           [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, 0 + o, 0, true)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
-          cyl(0.0127, 4.2, STEEL, 0.3, 0.42, 2.0, 'z');
+          shaft(4.2, 2.0);
           [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, pz + o, 0, true)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
           drum(1.41, 1.0); drum(3.11, 1.0); zc.push(1.7, 3.4); midZ = 2.0;
         }
