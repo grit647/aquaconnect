@@ -763,16 +763,17 @@
   }
   function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
   function mkMat(m) { S.clipped.push(m); return m; }
+  const loadAsset = (n, onLoad) => { const t = new THREE.TextureLoader().load((window.ASSET_BASE || '') + '/sim-assets/' + n, onLoad, undefined, () => { if (window.ASSET_BASE) new THREE.TextureLoader().load('/sim-assets/' + n, (tx) => { t.image = tx.image; t.needsUpdate = true; if (onLoad) onLoad(tx); }); }); return t; };   // โหลดภาพจาก Cloudflare ; พลาด → โหลดจาก Render แทน
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
   function tex(name, tileM) {
     R.tex = R.tex || {};
-    if (!R.tex[name]) { const t = new THREE.TextureLoader().load('/sim-assets/' + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.tex[name] = t; }
+    if (!R.tex[name]) { const t = loadAsset(name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.tex[name] = t; }
     const t = R.tex[name]; t.repeat.set(1 / tileM, 1 / tileM); return t;
   }
   // ภาพอุปกรณ์มุมบน (PNG โปร่งใส) วางแบนบนพื้น — ใช้แทนรูปทรงเรขาคณิตเฉพาะ "ท็อปวิว" (โหมดภาพตัด/สำรวจยังใช้รูปทรง 3 มิติ)
   function img(name) {
     R.img = R.img || {};
-    if (!R.img[name]) { const t = new THREE.TextureLoader().load('/sim-assets/' + name); t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.img[name] = t; }
+    if (!R.img[name]) { const t = loadAsset(name); t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.img[name] = t; }
     return R.img[name];
   }
   function decal(name, w, h, x, y, z, rotY, parent) {
@@ -984,13 +985,13 @@
       }
       gc.setAttribute('aW', new THREE.BufferAttribute(wc, 4)); gc.computeVertexNormals(); const gcm = new THREE.Mesh(gc, tmat); gcm.userData.farm = true; group.add(gcm);
       // ถนนเข้าฟาร์ม (ภาพพื้นผิวถนนจาก Gemini วนซ้ำตามความยาว)
-      const rt = new THREE.TextureLoader().load('/sim-assets/tex-road.jpg'); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 4;
+      const rt = loadAsset('tex-road.jpg'); rt.wrapS = rt.wrapT = THREE.RepeatWrapping; rt.anisotropy = 4;
       const road = new THREE.Mesh(ribbon(F.roadPts, F.rw, -0.55, F.rw), new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide })); road.userData.farm = true; group.add(road);
     }
 
     // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
     S.env = new THREE.Group(); scene.add(S.env);
-    { const gt = new THREE.TextureLoader().load('/sim-assets/tex-ground-grass2.jpg'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9); gt.anisotropy = 4;
+    { const gt = loadAsset('tex-ground-grass2.jpg'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(1 / 9, 1 / 9); gt.anisotropy = 4;
       const ring = new THREE.Shape();   // พื้นไกล = ห่วงสี่เหลี่ยมเจาะรูตรงบริเวณภูมิประเทศหลัก (ไม่งั้นบังตัวบ่อ)
       ring.moveTo(-640, -640); ring.lineTo(640, -640); ring.lineTo(640, 640); ring.lineTo(-640, 640); ring.closePath();
       const hole = new THREE.Path(); hole.moveTo(F.x0 + 2, F.z0 + 2); hole.lineTo(F.x0 + 2, F.z1 - 2); hole.lineTo(F.x1 - 2, F.z1 - 2); hole.lineTo(F.x1 - 2, F.z0 + 2); hole.closePath(); ring.holes.push(hole);
@@ -1047,7 +1048,7 @@
     S.pipeEnd = E;
     decal('eq-drain.png', 1.2, 1.2, 0, dy + 1.0, 0, 0, S.decals);
     decal('eq-platform-disc.png', 3.6, 3.6 * 280 / 275, px, platY + 0.6, 0, 0, FIXD);
-    { const len = Math.max(1, bx1 - px - 1.6), bt = new THREE.TextureLoader().load('/sim-assets/eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
+    { const len = Math.max(1, bx1 - px - 1.6), bt = loadAsset('eq-bridge-strip.png'); bt.wrapS = THREE.RepeatWrapping; bt.repeat.x = len / (1.9 * 212 / 102);
       const bmat = new THREE.MeshBasicMaterial({ map: bt, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(bmat); const bm = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9).rotateX(-Math.PI / 2), bmat); bm.position.set(px + 1.6 + len / 2, platY + 0.5, 0); FIXD.add(bm); }
     decal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx, 3.1, 0, 0, S.decalsTall);
     shadowDecal('eq-tank.png', 5.0, 5.0 * 502 / 482, tx - 1.4, 0.47, -1.1, 0, S.decals, 0.32);
@@ -1264,7 +1265,7 @@
       }
     });
     {   // เรือหว่านอาหาร / คนหว่านด้วยมือ (วาดเฉพาะตอนกำลังหว่าน) + เม็ดอาหารที่สาดเป็นครึ่งวงกลมหน้าเรือ
-      R.boatTex = R.boatTex || new THREE.TextureLoader().load('/sim-assets/eq-boat.png');
+      R.boatTex = R.boatTex || loadAsset('eq-boat.png');
       const bg = new THREE.Group(), bm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 4.4), new THREE.MeshBasicMaterial({ map: R.boatTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); bm.rotation.x = -Math.PI / 2; bm.renderOrder = 22; bg.add(bm); bg.visible = false; wg.add(bg);
       const hc = document.createElement('canvas'); hc.width = hc.height = 64; { const g2 = hc.getContext('2d'); g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.fillStyle = '#1b2a4e'; g2.fill(); g2.save(); g2.beginPath(); g2.arc(32, 32, 27, 0, 7); g2.clip(); g2.fillStyle = '#e8eefc'; g2.beginPath(); g2.arc(32, 25, 10, 0, 7); g2.fill(); g2.beginPath(); g2.ellipse(32, 55, 20, 17, 0, 0, 7); g2.fill(); g2.restore(); g2.lineWidth = 4; g2.strokeStyle = '#22d3ee'; g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.stroke(); }   // ไอคอนโปรไฟล์ (หัว+ไหล่ในวงกลม) แทนคนหว่าน
       const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), depthTest: false, transparent: true })); hs.scale.set(3.2, 3.2, 1); hs.renderOrder = 30; hs.visible = false; wg.add(hs);
@@ -1312,7 +1313,7 @@
   const hourNow = () => { const h = window.__pond3dCfg && window.__pond3dCfg.hour; return typeof h === 'number' ? ((h % 24) + 24) % 24 : 12; };
   function skyTex(key) {
     R.sky = R.sky || {};
-    if (!R.sky[key]) { const t = new THREE.TextureLoader().load('/sim-assets/sky-' + key + '.jpg', (tx) => { tx.userData.asp = tx.image.width / tx.image.height; }); t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.userData.asp = 2.2; R.sky[key] = t; }
+    if (!R.sky[key]) { const t = loadAsset('sky-' + key + '.jpg', (tx) => { tx.userData.asp = tx.image.width / tx.image.height; }); t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.userData.asp = 2.2; R.sky[key] = t; }
     return R.sky[key];
   }
   function todApply(h) {

@@ -327,6 +327,8 @@
     });
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====
+  const assetSrc = (n) => (window.ASSET_BASE || '') + '/sim-assets/' + n;   // ภาพจาก Cloudflare (ถ้าพร้อม) ไม่งั้นจาก Render
+  const assetImg = (el, n) => { el.onerror = () => { if (window.ASSET_BASE && el.src.indexOf(window.ASSET_BASE) === 0) { el.onerror = null; el.src = '/sim-assets/' + n; } }; el.src = assetSrc(n); };
   const EQ_KINDS = {
     aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) ที่ 100 รอบ/นาที (เริ่มต้น 60 รอบ) — เลือกรอบได้ 60–120 (รอบสูง = ไฟ/ออกซิเจน/แรงดันน้ำมากขึ้น) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
     subpump: { name: 'ปั๊มแช่สูบน้ำออก', img: 'eq-pump-drain.png', kw: 1.1, q: 60, water: true, max: 4, pump: true, fixedSrc: 'culture', note: 'ต้องจมอยู่ในน้ำถึงจะทำงาน • สูบน้ำจากบ่อเลี้ยงออก ~60 ลบ.ม./ชม. • กินไฟ 1.1 kW' },
@@ -792,7 +794,7 @@
     const org = [   // [x%, y%, ชื่อ, สี, ข้อความสั้น]
       [21, 32, 'ตา/หัว', G, ''], [44, 14, 'หนวด', col(r.antBroken, 0.15, 0.4), 'ขาด ' + pc(r.antBroken)], [43, 38, 'ตับ', r.liverOk >= 0.6 ? G : r.liverBad >= 0.3 ? Rd : Y, 'ปกติ ' + pc(r.liverOk)], [62, 34, 'ลำไส้', gutC, 'มีอาหาร ' + pc(r.gutMean)],
       [41, 47, 'เหงือก', col(r.gillDirty, 0.15, 0.4), 'สกปรก ' + pc(r.gillDirty)], [45, 29, 'หัวใจ/เครียด', col(r.stressMean, 0.25, 0.5), 'เครียด ' + pc(r.stressMean)], [68, 54, 'กล้ามเนื้อ', col(r.cramp, 0.2, 0.5), r.cramp >= 0.2 ? 'เสี่ยงตะคริว/ขาวขุ่น' : 'ปกติ'], [68, 24, 'เปลือก', col(r.soft, 0.12, 0.3), 'ตัวนิ่ม ' + pc(r.soft)], [90, 72, 'หางพัด', G, '']];
-    const img = document.createElement('div'); img.className = 'sp-img'; img.innerHTML = '<img src="/sim-assets/shrimp-anatomy.jpg" alt="กายวิภาคกุ้ง">'; org.forEach(([px, py, nm, c, tx]) => { const d = document.createElement('div'); d.className = 'sp-dot'; d.style.left = px + '%'; d.style.top = py + '%'; d.innerHTML = '<i></i><b></b>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = nm + (tx ? ' • ' + tx : ''); d.querySelector('b').style.color = c; img.appendChild(d); }); body.appendChild(img);
+    const img = document.createElement('div'); img.className = 'sp-img'; img.innerHTML = '<img src="' + assetSrc('shrimp-anatomy.jpg') + '" data-fb="/sim-assets/shrimp-anatomy.jpg" onerror="this.onerror=null;this.src=this.dataset.fb" alt="กายวิภาคกุ้ง">'; org.forEach(([px, py, nm, c, tx]) => { const d = document.createElement('div'); d.className = 'sp-dot'; d.style.left = px + '%'; d.style.top = py + '%'; d.innerHTML = '<i></i><b></b>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = nm + (tx ? ' • ' + tx : ''); d.querySelector('b').style.color = c; img.appendChild(d); }); body.appendChild(img);
     const store = []; const row = (c, t, s2) => { const d = document.createElement('div'); d.className = 'sp-row'; d.innerHTML = '<i></i><div><b></b><small></small></div>'; d.querySelector('i').style.background = c; d.querySelector('b').textContent = t; d.querySelector('small').textContent = s2 || ''; store.push(d); };
     row('#22d3ee', 'พบกุ้งในวงนี้ ' + r.n + ' ตัว (นับทั้งผิวน้ำ กลางน้ำ และพื้นบ่อ)', 'น้ำหนักเฉลี่ย ' + r.meanW.toFixed(r.meanW < 1 ? 3 : 2) + ' ก. (เล็กสุด ' + r.minW.toFixed(2) + ' • ใหญ่สุด ' + r.maxW.toFixed(2) + ') • ไซส์แตก ซีวี ' + pc(r.cv));
     row('#22d3ee', 'ชั้นน้ำที่เจอกุ้ง: ผิวน้ำ ' + r.layers.surf + ' • กลางน้ำ ' + r.layers.mid + ' • พื้นบ่อ ' + r.layers.bot + ' ตัว', 'กุ้งขาวอยู่พื้นเป็นหลัก ขึ้นกลางน้ำตอนกลางคืน/รอกินที่จุดอาหาร ขึ้นผิวน้ำเมื่อออกซิเจนต่ำ (ลอยหัว) หรือมีเม็ดลอย • ก่อนลอกคราบ/ตัวนิ่มหลบที่พื้น');
@@ -1345,7 +1347,7 @@
     if (id == null) { if (!$('eqCard').hidden) { $('eqCard').hidden = true; eqSel = null; selPush(); } return; }
     ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
     const idx = state.cfg.equip.filter((q) => q.type === e.type && (q.model || '') === (e.model || '')).indexOf(e) + 1, am = e.type === 'aerator' ? aerModel(e) : null;
-    const fm = e.type === 'feeder' ? FEEDER_MODELS[e.model] : null; $('eqImg').src = '/sim-assets/' + (am && am.img ? am.img : fm ? fm.img : k.img); $('eqName').textContent = (am ? am.name : fm ? fm.name : k.name) + ' #' + idx;
+    const fm = e.type === 'feeder' ? FEEDER_MODELS[e.model] : null; assetImg($('eqImg'), (am && am.img ? am.img : fm ? fm.img : k.img)); $('eqName').textContent = (am ? am.name : fm ? fm.name : k.name) + ' #' + idx;
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.feeder ? k.note.replace('75', String(feederTankMax(e))) : k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
@@ -1901,8 +1903,8 @@
     ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel)).forEach((it) => {
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
-      const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = '/sim-assets/' + it.img;
-      i.onerror = () => { im.textContent = '🖼️ ภาพกำลังมา'; }; im.appendChild(i);
+      const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
+      i.onerror = () => { if (window.ASSET_BASE && i.src.indexOf(window.ASSET_BASE) === 0) { i.onerror = () => { im.textContent = '🖼️ ภาพกำลังมา'; }; i.src = '/sim-assets/' + it.img; return; } im.textContent = '🖼️ ภาพกำลังมา'; }; im.appendChild(i);
       const t = document.createElement('b'); t.textContent = it.name;
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;

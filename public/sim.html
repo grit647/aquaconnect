@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script>
+// ภาพเกม (public/sim-assets) โหลดจาก Cloudflare ถ้าใช้ได้ — ลดโควต้าข้อมูลขาออกของ Render ; ถ้าเชื่อมไม่ได้ (หรือใส่ ?cdn=0) ใช้จาก Render เหมือนเดิม (ต่อ 124)
+window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.ASSET_BASE = '';
+(function () { if (/[?&]cdn=0/.test(location.search)) return; var i = new Image(), t = setTimeout(function () { i.onload = i.onerror = null; }, 5000); i.crossOrigin = 'anonymous'; i.onload = function () { clearTimeout(t); window.ASSET_BASE = window.CDN_BASE; }; i.onerror = function () { clearTimeout(t); }; i.src = window.CDN_BASE + '/sim-assets/tex-water.jpg'; })();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1e">
@@ -657,11 +663,11 @@
 <script src="/bio-parts/display.js"></script>
 <script src="/bio.js"></script>
 <script src="/shrimp.js"></script>
-<script src="/pond3d.js?v=7"></script>
+<script src="/pond3d.js?v=8"></script>
 <script src="/music.js"></script>
 <script src="/splash.js?v=11"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=16"></script>
+<script src="/sim.js?v=17"></script>
 </body>
 </html>
