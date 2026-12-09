@@ -1102,7 +1102,7 @@
       const wprim = new THREE.Group(), wdec = new THREE.Group(); wg.add(wprim, wdec); S.wprim = wprim; S.wdec = wdec;
       const lim = 0.8 * Math.min(1, nw);
       let eqs = cfg.equip;
-      if (!eqs) { eqs = []; const n = Math.max(2, Math.min(10, Math.round(cfg.rai * 2))), per = Math.ceil(n / 2); for (let i = 0; i < n; i++) eqs.push({ id: 'a' + i, type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (L - 12), z: (i % 2 ? 1 : -1) * WD * 0.24 }); }
+      if (!eqs) eqs = [];   // เจ้าของสั่ง (2026-12-09): เริ่มเกมใหม่บ่อต้องว่าง — เดิมวางเครื่องตีน้ำให้เองตามขนาดบ่อเมื่อยังไม่มี cfg.equip
       // เครื่องตีน้ำแบบใหม่ (paddle4 / arm / spiron): ประกอบจากชิ้นส่วน 3 มิติ — ใบพัด/ดุมสไปล่อนหมุนตามรอบ, มีน้ำกระเซ็น/ฟองอากาศ/ลูกศรทิศพ่นเหมือนเครื่องเดิม
       const buildNewAer = (e, g, x, z, rot, hx, hz) => {
         const m = e.model, matOf = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c })), qx = Math.sin(rot), qz = Math.cos(rot);
