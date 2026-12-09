@@ -472,8 +472,8 @@
         if (i0 < 0) break;
         if (i0 === 0 || i1 === out.length - 1) { for (let k = i0; k <= i1; k++) { const dx = out[k][0] - o[0], dz = out[k][1] - o[1], d = Math.hypot(dx, dz) || 0.01; out[k][0] = o[0] + dx / d * o[2]; out[k][1] = o[1] + dz / d * o[2]; } break; }
         const en = out[i0 - 1], ex = out[i1 + 1], a0 = Math.atan2(en[1] - o[1], en[0] - o[0]); let a1 = Math.atan2(ex[1] - o[1], ex[0] - o[0]), dA = a1 - a0; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
-        const pref = Math.atan2(hand ? o[1] : -o[1], hand ? o[0] : -o[0]), mid = (d2) => a0 + d2 / 2, score = (d2) => Math.cos(mid(d2) - pref), alt = dA > 0 ? dA - 2 * Math.PI : dA + 2 * Math.PI;
-        const okMid = (d2) => { const m = mid(d2), mx = o[0] + o[2] * Math.cos(m), mz = o[1] + o[2] * Math.sin(m); return hand ? true : inWater(mx, mz); };
+        const pref = Math.atan2(o[1], o[0]), mid = (d2) => a0 + d2 / 2, score = (d2) => Math.cos(mid(d2) - pref), alt = dA > 0 ? dA - 2 * Math.PI : dA + 2 * Math.PI;
+        const okMid = (d2) => { const m = mid(d2), mx = o[0] + o[2] * Math.cos(m), mz = o[1] + o[2] * Math.sin(m); return hand ? true : nrm(mx, mz) < 0.985 * nw; };
         let use = score(dA) >= score(alt) ? dA : alt; if (!okMid(use) && okMid(use === dA ? alt : dA)) use = use === dA ? alt : dA;
         const steps = Math.max(2, Math.ceil(Math.abs(use) / 0.35)), arc = []; for (let s3 = 1; s3 < steps; s3++) { const a = a0 + use * s3 / steps; arc.push([o[0] + o[2] * Math.cos(a), o[1] + o[2] * Math.sin(a), out[i0][2]]); }
         out.splice(i0, i1 - i0 + 1, ...arc);
