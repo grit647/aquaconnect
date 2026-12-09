@@ -1188,7 +1188,7 @@
   const FEEDER_MODELS = { float: { name: 'เครื่องหว่านอาหารลอยน้ำ', img: 'eq-feeder-float.png', tank: 100 } };
   const feederTankMax = (e) => (FEEDER_MODELS[e && e.model] || EQ_KINDS.feeder).tank;
   const feederFlow = (e, sz) => { const D0 = e.hole / 1000, d = sz.d / 1000; if (e.hole < 6 * sz.d) return 0; const eff = D0 - 1.4 * d; return eff <= 0 ? 0 : 0.58 * 600 * Math.sqrt(9.81) * Math.pow(eff, 2.5) * 1000; };
-  const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = feederTankMax(e); if (e.tank > feederTankMax(e)) e.tank = feederTankMax(e); if (e.rest > 3600) e.rest = 3600; };
+  const feederDefaults = (e) => { if (e.hole == null) e.hole = 15; if (e.rad == null) e.rad = 5; if (e.cast == null) e.cast = 6; if (e.rest == null) e.rest = 180; if (e.tank == null) e.tank = 0; if (e.tank > feederTankMax(e)) e.tank = feederTankMax(e); if (e.rest > 3600) e.rest = 3600; };
   function renderFeedBox() {
     const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '01' }; renderBoat(); feedSetBtnUpd();
     const pr = $('feedProt'), sz = $('feedSize'), ft = $('feedType'); pr.textContent = ''; sz.textContent = ''; ft.textContent = '';
@@ -1200,7 +1200,7 @@
   }
   // ===== หว่านอาหารด้วยเรือ / มือ (เทอาหารใส่เรือ → เรือวิ่งตามขอบบ่อด้านที่เลือก หว่านครึ่งวงกลมหน้าเรือ; ไม่มีตั้งเวลา ผู้เลี้ยงสั่งเอง) =====
   const BOAT_SIDES = ['A', 'B', 'C', 'D'];
-  function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 10, rad: 8, sides: ['A'] }; return c.boatSet; }
+  function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 0, rad: 8, sides: ['A'] }; return c.boatSet; }
   function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; if (window.__p3FeedFinish) window.__p3FeedFinish(); b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
   function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
     if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
@@ -1223,6 +1223,7 @@
     const c = state.cfg, s = boatCfg(); if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
     if (state.water < 0.05) { toast('บ่อยังไม่มีน้ำ — สูบน้ำเข้าก่อนถึงจะหว่านได้'); return; }
     if (!s.sides.length) { toast('เลือกด้านที่จะหว่านก่อน (A B C D)'); return; }
+    if (!(s.kg >= 1)) { toast('ตั้งปริมาณอาหารที่จะหว่านก่อน (ตอนนี้ 0 กก.)'); return; }
     if (c.boat && c.boat.active) { boatStop('ผู้เล่นสั่งหยุด'); return; }
     const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? -1.5 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
     let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { toast('เส้นทางสั้นเกินไป'); return; }
@@ -1265,7 +1266,7 @@
     if (e.restU == null) e.restU = (e.rest >= 120 && e.rest % 60 === 0) ? 60 : 1;
     if (e.restU === 60) e.rest = Math.min(60, Math.max(1, Math.round(e.rest / 60))) * 60; else e.rest = Math.min(60, Math.max(1, Math.round(e.rest)));
     if (e.tank <= 0.001 && e.tankSet > 0) { e.tank = Math.min(e.tankSet, feederTankMax(e)); log('ถังอาหารว่าง — ตั้งปริมาณเท่าที่เคยตั้งไว้ ' + Math.round(e.tank) + ' กก. (' + e.id + ')'); }
-    $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast; $('efRestU').value = String(e.restU); $('efRest').value = e.restU === 60 ? e.rest / 60 : e.rest; $('efTank').value = Math.round(e.tank); feederInfo(e);
+    $('efHole').value = e.hole; $('efRad').value = e.rad; $('efCast').value = e.cast; $('efRestU').value = String(e.restU); $('efRest').value = e.restU === 60 ? e.rest / 60 : e.rest; $('efTank').max = feederTankMax(e); $('efTankMax').textContent = feederTankMax(e); $('efTank').value = Math.round(e.tank); feederInfo(e);
   }
   (() => {
     const cur = () => state.cfg.equip.find((q) => q.id === eqSel), upd = () => { const e = cur(); if (!e) return; e.land = window.__p3FeedLand ? window.__p3FeedLand(e.x, e.z, e.rad) : e.land; feederInfo(e); if (window.__p3Refresh) window.__p3Refresh(); };
@@ -1345,7 +1346,7 @@
     ensureEquip(); const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; eqSel = id; selPush(); const k = EQ_KINDS[e.type];
     const idx = state.cfg.equip.filter((q) => q.type === e.type && (q.model || '') === (e.model || '')).indexOf(e) + 1, am = e.type === 'aerator' ? aerModel(e) : null;
     const fm = e.type === 'feeder' ? FEEDER_MODELS[e.model] : null; $('eqImg').src = '/sim-assets/' + (am && am.img ? am.img : fm ? fm.img : k.img); $('eqName').textContent = (am ? am.name : fm ? fm.name : k.name) + ' #' + idx;
-    $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.note;
+    $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.feeder ? k.note.replace('75', String(feederTankMax(e))) : k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
     $('eqSuck').hidden = !k.sludge; $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
@@ -1445,7 +1446,7 @@
     if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
     if (c.equip.filter((q) => q.type === type).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: (type === 'feeder' && FEEDER_MODELS[model] ? FEEDER_MODELS[model].tank : k.tank), hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); c.equip.push({ id, type, on: false, x: k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวางในฟาร์ม');
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); startMove(id); }, 400);
   }
 
@@ -1512,7 +1513,7 @@
   let feedSubKey = '';
   function feedMenuSubUpd() {
     const el = $('feedMenuSub'), c = state.cfg; if (!el) return; let t = '';
-    if (c && state.started) { const parts = ['เรือ ' + (c.boatSet && c.boatSet.kg != null ? c.boatSet.kg : 10) + ' กก.'], fe = (c.equip || []).filter((e) => e.type === 'feeder' && e.tank != null);
+    if (c && state.started) { const parts = ['เรือ ' + (c.boatSet && c.boatSet.kg != null ? c.boatSet.kg : 0) + ' กก.'], fe = (c.equip || []).filter((e) => e.type === 'feeder' && e.tank != null);
       if (fe.length) { let s = 0; fe.forEach((e) => { s += e.tank; }); parts.push('ถังเครื่อง ' + (s < 10 ? s.toFixed(1) : Math.round(s)) + ' กก.'); } t = parts.join(' • '); }
     if (t !== feedSubKey) { feedSubKey = t; el.textContent = t; }
   }

@@ -415,7 +415,7 @@
     </div>
     <div class="sec-t">③ หว่านอาหารด้วยเรือ / มือ <small class="muted">(เทอาหารใส่เรือแล้วหว่านเอง)</small></div>
     <div class="fchips" id="boatMode"></div>
-    <div class="efl blab">อาหารที่หว่านรอบนี้ <b id="boatKgV"></b> กก. (สูงสุด 30)<div class="stp"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="-1">−</button><input type="range" id="boatKg" min="1" max="30" step="1" value="10"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="1">＋</button></div></div>
+    <div class="efl blab">อาหารที่หว่านรอบนี้ <b id="boatKgV"></b> กก. (สูงสุด 30)<div class="stp"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="-1">−</button><input type="range" id="boatKg" min="0" max="30" step="1" value="0"><button type="button" class="btn small ghost" data-stp="boatKg" data-d="1">＋</button></div></div>
     <div class="efl blab">รัศมีหว่าน <b id="boatRadV"></b> ม. <small class="muted" id="boatRadHint">(ครึ่งวงกลมหน้าเรือ)</small><div class="stp"><button type="button" class="btn small ghost" data-stp="boatRad" data-d="-1">−</button><input type="range" id="boatRad" min="3" max="15" step="1" value="8"><button type="button" class="btn small ghost" data-stp="boatRad" data-d="1">＋</button></div></div>
     <div class="muted tiny">เลือกด้านที่หว่าน (เลือกได้หลายด้าน):</div>
     <div class="boat-sides"><div class="fchips" id="boatSides"></div>
@@ -487,7 +487,7 @@
     <div class="efl">หว่านครั้งละ <b id="efCastV"></b> วินาที<div class="stp"><button type="button" class="btn small ghost" data-stp="efCast" data-d="-1">−</button><input type="range" id="efCast" min="1" max="120" step="1"><button type="button" class="btn small ghost" data-stp="efCast" data-d="1">＋</button></div></div>
     <div class="efrest"><span>พักระหว่างรอบ <b id="efRestV"></b></span><select id="efRestU"><option value="1">วินาที (สูงสุด 60)</option><option value="60">นาที (สูงสุด 60)</option></select></div>
     <div class="stp"><button type="button" class="btn small ghost" data-stp="efRest" data-d="-1">−</button><input type="range" id="efRest" min="1" max="60" step="1"><button type="button" class="btn small ghost" data-stp="efRest" data-d="1">＋</button></div>
-    <div class="efl">อาหารในถัง <b id="efTankV"></b> กก. (สูงสุด 75)<div class="stp"><button type="button" class="btn small ghost" data-stp="efTank" data-d="-1">−</button><input type="range" id="efTank" min="0" max="75" step="1"><button type="button" class="btn small ghost" data-stp="efTank" data-d="1">＋</button></div></div>
+    <div class="efl">อาหารในถัง <b id="efTankV"></b> กก. (สูงสุด <b id="efTankMax">75</b>)<div class="stp"><button type="button" class="btn small ghost" data-stp="efTank" data-d="-1">−</button><input type="range" id="efTank" min="0" max="75" step="1"><button type="button" class="btn small ghost" data-stp="efTank" data-d="1">＋</button></div></div>
     <div class="tankbar" title="อาหารที่เหลือในเครื่อง"><i id="efTankBar"></i></div>
     <div class="eq-note" id="efSum" style="font-weight:700;color:var(--neon);line-height:1.5"></div>
     <div class="eq-note muted" id="efInfo"></div>
@@ -662,6 +662,6 @@
 <script src="/splash.js?v=11"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=15"></script>
+<script src="/sim.js?v=16"></script>
 </body>
 </html>
