@@ -2020,8 +2020,9 @@
     async function loginWithLine() {
       const liff = await loadLiff();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-      const idToken = liff.getIDToken(); if (!idToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE');
-      const r = await fetch('/api/game/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) }), j = await r.json();
+      const idToken = liff.getIDToken(), accessToken = idToken ? null : liff.getAccessToken();   /* ไม่มี ID token → ใช้ Access token แทน */
+      if (!idToken && !accessToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE');
+      const r = await fetch('/api/game/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(idToken ? { idToken } : { accessToken }) }), j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); player = j.player; paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
     }
     $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => toast(e.message || 'เข้าสู่ระบบไม่สำเร็จ')); });

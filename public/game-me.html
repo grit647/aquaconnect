@@ -103,8 +103,14 @@
     if (!window.liff) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.onload = ok; sc.onerror = () => bad(new Error('โหลดตัวล็อกอินไลน์ไม่สำเร็จ')); document.head.appendChild(sc); });
     await window.liff.init({ liffId: cfg.liffId });
     if (!window.liff.isLoggedIn()) { window.liff.login({ redirectUri: location.href }); return false; }
-    const idToken = window.liff.getIDToken(); if (!idToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจากไลน์');
-    await api('POST', '/api/game/login', { idToken }); return true;
+    const idToken = window.liff.getIDToken(), accessToken = idToken ? null : window.liff.getAccessToken();   // ไม่มี ID token → ใช้ Access token แทน
+    if (!idToken && !accessToken) {   // ไม่มีทั้งสองอย่าง → ล็อกเอาต์แล้วล็อกอินใหม่ 1 ครั้งเพื่อขอโทเคนใหม่ (กันลูปด้วยตัวจำใน sessionStorage)
+      let tried = false; try { tried = sessionStorage.getItem('meRelogin') === '1'; sessionStorage.setItem('meRelogin', '1'); } catch (e) { tried = true; }
+      if (!tried) { try { window.liff.logout(); } catch (e) { /* ข้าม */ } window.liff.login({ redirectUri: location.href }); return false; }
+      throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจากไลน์ (ในแอปไลน์: ' + (window.liff.isInClient() ? 'ใช่' : 'ไม่ใช่') + ') — ลองปิดแล้วเปิดจากเมนูไลน์อีกครั้ง');
+    }
+    try { sessionStorage.removeItem('meRelogin'); } catch (e) { /* ข้าม */ }
+    await api('POST', '/api/game/login', idToken ? { idToken } : { accessToken }); return true;
   }
 
   let kind = 'idea';

@@ -140,10 +140,11 @@ router.get('/config', (req, res) => { res.json({ liffId: cfg().liffId, loginRead
 
 router.post('/login', async (req, res) => {
   try {
-    const { idToken } = req.body || {};
-    if (typeof idToken !== 'string' || !idToken) return res.status(400).json({ error: 'ไม่พบข้อมูลยืนยันตัวตนจาก LINE' });
+    const { idToken, accessToken } = req.body || {};
+    const useId = typeof idToken === 'string' && idToken, useAccess = !useId && typeof accessToken === 'string' && accessToken;   // ปกติใช้ ID token ; ไม่มีก็ใช้ Access token แทน
+    if (!useId && !useAccess) return res.status(400).json({ error: 'ไม่พบข้อมูลยืนยันตัวตนจาก LINE' });
     if (limited(req.ip)) return res.status(429).json({ error: 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
-    let info; try { info = await line.verifyIdToken(idToken, cfg().loginId); } catch (e) { return res.status(401).json({ error: 'ยืนยันตัวตนกับ LINE ไม่สำเร็จ ลองเปิดจากเมนูไลน์อีกครั้ง' }); }
+    let info; try { info = useId ? await line.verifyIdToken(idToken, cfg().loginId) : await line.verifyAccessToken(accessToken, cfg().loginId); } catch (e) { return res.status(401).json({ error: 'ยืนยันตัวตนกับ LINE ไม่สำเร็จ ลองเปิดจากเมนูไลน์อีกครั้ง' }); }
     await ensureTable();
     const name = String(info.name || '').slice(0, 60), pic = line.safePictureUrl(info.picture);
     const r = await query(`INSERT INTO game_players (line_user_id, name, picture_url) VALUES ($1, $2, $3)

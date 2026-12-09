@@ -54,6 +54,11 @@ const sign = (raw, secret) => crypto.createHmac('sha256', secret).update(raw).di
   await call('POST', '/api/game/webhook', evAd, null, { 'x-line-signature': sign(evAd, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 2 && /ลงโฆษณาในเกม/.test(sent[1].body.messages[0].text), 'พิมพ์/กดเมนู "ลงโฆษณา" → ตอบรายละเอียดการลงโฆษณา');
   const evOther = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt3', webhookEventId: 'e3', message: { type: 'text', text: 'สวัสดี' }, source: { userId: 'U1' } }] });
   await call('POST', '/api/game/webhook', evOther, null, { 'x-line-signature': sign(evOther, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 3 && /เข้าเล่นเกม/.test(sent[2].body.messages[0].text), 'ข้อความอื่น → ชี้ไปที่เมนู');
+  { const acc = []; line.setVerifyAccessTokenForTests(async (t, clientId) => { acc.push({ t, clientId }); if (t === 'badacc') throw new Error('x'); return { lineUserId: 'U_game_ACC', name: 'ผู้เล่นทางสำรอง', picture: null }; });
+    let rr = await call('POST', '/api/game/login', { accessToken: 'badacc' }); ok(rr.s === 401, 'Access token ไม่ผ่าน → 401');
+    rr = await call('POST', '/api/game/login', { accessToken: 'goodacc' }); ok(rr.s === 200 && rr.j.player.name === 'ผู้เล่นทางสำรอง' && /^aq_game=/.test(rr.cookie) && acc[acc.length - 1].clientId === '2013068430', 'ไม่มี ID token → ล็อกอินด้วย Access token สำรองได้ (ตรวจกับ Channel ID ของช่องเกม)');
+    rr = await call('POST', '/api/game/login', { idToken: 'tokA', accessToken: 'goodacc' }); ok(rr.s === 200 && rr.j.player.name === 'ผู้เล่น A', 'มีทั้งคู่ → ใช้ ID token ก่อน');
+    line.setVerifyAccessTokenForTests(null); }
   line.setSenderForTests(null); line.setVerifyIdTokenForTests(null);
   console.log(fail ? '\n❌ ไม่ผ่าน ' + fail + ' ข้อ' : '\n✅ ผ่านทั้งหมด'); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FAIL', e.stack || e.message); process.exit(1); });

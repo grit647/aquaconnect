@@ -80,8 +80,27 @@ async function realVerifyIdToken(idToken, clientIdOverride) {   // clientIdOverr
   return { lineUserId: data.sub, name: data.name || '', picture: safePictureUrl(data.picture) };
 }
 
+// ทางสำรองเมื่อ LIFF ไม่ให้ ID token (liff.getIDToken() เป็น null) — ใช้ Access token แทน: ตรวจกับ LINE ว่าเป็นของช่อง LINE Login ของเกมจริง (client_id ตรง + ยังไม่หมดอายุ)
+// แล้วดึงโปรไฟล์ (userId/ชื่อ/รูป) จาก LINE เอง ปลอมไม่ได้ ; userId ชุดเดียวกับที่ ID token ให้ (sub) → ผู้เล่นคนเดิมไม่ซ้ำบัญชี
+async function realVerifyAccessToken(accessToken, clientIdOverride) {
+  const clientId = clientIdOverride || process.env.LINE_LOGIN_CHANNEL_ID;
+  if (!clientId) throw new Error('ยังไม่ได้ตั้งค่า LINE_LOGIN_CHANNEL_ID');
+  const v = await fetch('https://api.line.me/oauth2/v2.1/verify?access_token=' + encodeURIComponent(String(accessToken)));
+  if (!v.ok) throw new Error('ยืนยันตัวตนกับ LINE ไม่สำเร็จ');
+  const vd = await v.json();
+  if (String(vd.client_id) !== String(clientId) || !(Number(vd.expires_in) > 0)) throw new Error('ยืนยันตัวตนกับ LINE ไม่สำเร็จ');
+  const p = await fetch('https://api.line.me/v2/profile', { headers: { Authorization: 'Bearer ' + accessToken } });
+  if (!p.ok) throw new Error('ยืนยันตัวตนกับ LINE ไม่สำเร็จ');
+  const d = await p.json();
+  if (!d.userId) throw new Error('ยืนยันตัวตนกับ LINE ไม่สำเร็จ');
+  return { lineUserId: d.userId, name: d.displayName || '', picture: safePictureUrl(d.pictureUrl) };
+}
+let verifyAccessTokenImpl = realVerifyAccessToken;
+function verifyAccessToken(t, clientId) { return verifyAccessTokenImpl(t, clientId); }
+function setVerifyAccessTokenForTests(fn) { verifyAccessTokenImpl = fn || realVerifyAccessToken; }
+
 let verifyIdTokenImpl = realVerifyIdToken;
 function verifyIdToken(idToken, clientId) { return verifyIdTokenImpl(idToken, clientId); }
 function setVerifyIdTokenForTests(fn) { verifyIdTokenImpl = fn || realVerifyIdToken; } // ทดสอบโดยไม่ต้องคุยกับ LINE จริง
 
-module.exports = { safePictureUrl, isConfigured, verifySignature, replyText, pushText, pushButtons, verifyIdToken, setVerifyIdTokenForTests, setSenderForTests };
+module.exports = { safePictureUrl, isConfigured, verifySignature, replyText, pushText, pushButtons, verifyIdToken, setVerifyIdTokenForTests, verifyAccessToken, setVerifyAccessTokenForTests, setSenderForTests };
