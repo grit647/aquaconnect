@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=15">
+<link rel="stylesheet" href="/sim.css?v=16">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -451,6 +451,16 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   </div>
 </div>
 
+<!-- รถขนส่งลูกกุ้ง: หน้าต่างปล่อยลูกกุ้ง (รอบ 1 — รอบ 2 เพิ่มขั้นตอนปรับอุณหภูมิน้ำก่อนปล่อย) -->
+<div id="truckBox" class="modal" hidden style="z-index:57">
+  <div class="card pick-card">
+    <div class="card-t" id="truckTitle"></div>
+    <div class="muted" id="truckInfo"></div>
+    <div class="muted tiny" id="truckTemp"></div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="truckClose" type="button">ปิด</button><button class="btn" id="truckRelease" type="button">🦐 ปล่อยลูกกุ้งจากคันนี้</button></div>
+  </div>
+</div>
+
 <!-- ยืนยันก่อนออกจากเกม -->
 <div id="exitBox" class="modal" hidden style="z-index:61">
   <div class="card pick-card">
@@ -664,11 +674,11 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio-parts/display.js"></script>
 <script src="/bio.js"></script>
 <script src="/shrimp.js"></script>
-<script src="/pond3d.js?v=17"></script>
+<script src="/pond3d.js?v=20"></script>
 <script src="/music.js"></script>
 <script src="/splash.js?v=11"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=18"></script>
+<script src="/sim.js?v=19"></script>
 </body>
 </html>

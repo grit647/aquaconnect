@@ -702,12 +702,12 @@
     if (state.pop || !state.popSaved || !window.Shrimp || state.water < 0.05) return !!state.pop; const g = popGrid(); if (!g) return false;
     state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(256, Math.ceil(state.pop.n / 1200))); /* ชิ้นละ ~1,200 ตัว (≈ 30 ms ต่อชิ้น) — เดิม 20,000 ตัว/ชิ้น ใช้ 300–600 ms ค้างเธรดหลักทำให้ภาพกระตุก */ state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
   }
-  function releaseShrimp(strain, n) {
+  function releaseShrimp(strain, n, spots) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
-    c.wlog = []; const p = Shrimp.create({ n, strain, w0: 0.01, seed: (c.bseed || 1) + 77, grid: g }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * 0.01 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
+    c.wlog = []; const p = Shrimp.create({ n, strain, w0: 0.01, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * 0.01 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
     log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   // กุ้งกินอาหารธรรมชาติ → หักออกจากแหล่งอาหารในบ่อจริง (เจ้าของสั่ง 2026-12-07 "ก"): สัดส่วนเหมือนที่ใช้คิดความอุดมสมบูรณ์ (nat): แพลงก์ตอนพืช 50% • แพลงก์ตอนสัตว์ (โรติเฟอร์/โคพีพอด) 30% • สัตว์หน้าดิน 20%
@@ -824,6 +824,50 @@
     const cv = document.createElement('canvas'); cv.width = 520; cv.height = 130; cv.style.cssText = 'width:100%;background:#0e1a30;border:1px solid var(--line);border-radius:10px;margin-top:4px'; box.appendChild(cv); const g = cv.getContext('2d'), B = 12, lo = mn, hi = mx > mn ? mx : mn + 0.01, bins = new Array(B).fill(0); w.forEach((x) => { bins[Math.min(B - 1, Math.floor((x - lo) / (hi - lo) * B))]++; });
     const top = Math.max.apply(null, bins), bw = (cv.width - 20) / B; g.fillStyle = '#22d3ee'; bins.forEach((v, i) => { const h = v / top * 86; g.fillRect(10 + i * bw + 2, 100 - h, bw - 4, h); }); g.fillStyle = '#9fb0d0'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText(lo.toFixed(2) + ' ก.', 36, 120); g.fillText(((lo + hi) / 2).toFixed(2), cv.width / 2, 120); g.fillText(hi.toFixed(2) + ' ก.', cv.width - 36, 120);
   }
+  // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09): รถวิ่งเข้าฟาร์ม → ผู้เล่นเลือกจุดปล่อย → รถไปจอดที่คันบ่อ → แตะรถเปิดหน้าต่างปล่อย (รอบ 2: เพิ่มขั้นตอนปรับอุณหภูมิน้ำก่อนปล่อย) =====
+  const TRUCK_MAX = 250000, PL_TRANSPORT_T = 24.5;   // รถ 1 คันบรรทุก ≤ 250,000 ตัว (เจ้าของกำหนด) ; อุณหภูมิถังขนส่ง ~24–25 °C (เจ้าของบอก)
+  const trSync = () => { if (window.__pond3dCfg) window.__pond3dCfg.trucks = (state.cfg && state.cfg.trucks) || []; };
+  function orderTrucks(strain, n) {
+    const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
+    if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
+    const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); let left = n; const trs = []; for (let k = 0; left > 0; k++) { const q = Math.min(TRUCK_MAX, left); left -= q; trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 3, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
+    c.stockPlan = { strain, total: n }; c.trucks = trs; trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
+  }
+  const trFind = (id) => ((state.cfg && state.cfg.trucks) || []).find((t) => t.id === id);
+  function trNextWait() { return ((state.cfg && state.cfg.trucks) || []).find((t) => t.st === 'wait' && !t.spot); }
+  window.__onTruckState = (tr, st) => {
+    if (st === 'wait') { toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' มาถึงแล้ว — แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย'); if (!window.__p3TruckPick) window.__p3TruckPick = tr.id; }
+    else if (st === 'parked') toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ถึงจุดปล่อยแล้ว — แตะที่รถเพื่อปล่อยลูกกุ้ง');
+    else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.stockPlan = null; trSync(); } }
+  };
+  window.__onTruckSpot = (id, x, z, why, th) => {
+    const tr = trFind(id); if (!tr) { window.__p3TruckPick = null; return; }
+    if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — รถปล่อยจากคันบ่อได้ไม่เกินประมาณ 15 ม. จากขอบน้ำ' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะให้ใกล้ขอบน้ำ (ไม่เกินประมาณ 10 ม.)'); return; }
+    tr.spot = { x, z }; tr.th = th; if (tr.st === 'wait') { tr.st = 'to_spot'; } toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' กำลังไปจุดปล่อย'); const nx = trNextWait(); window.__p3TruckPick = nx ? nx.id : null; if (nx) toast('เลือกจุดปล่อยของรถคันที่ ' + ((nx.q || 0) + 1) + ' ต่อ');
+  };
+  window.__onTruckTap = (id) => {
+    const tr = trFind(id); if (!tr) return;
+    if (tr.st === 'parked') openTruckBox(tr); else if (tr.st === 'wait') { window.__p3TruckPick = tr.id; toast('แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยของรถคันที่ ' + ((tr.q || 0) + 1)); } else if (tr.st === 'drive_in' || tr.st === 'to_spot') toast('รถกำลังเดินทาง รอสักครู่'); 
+  };
+  let truckSel = null;
+  function openTruckBox(tr) {
+    truckSel = tr.id; const c = state.cfg, T = wTc(c), plan = c.stockPlan || {};
+    $('truckTitle').textContent = '🚚 รถขนส่งลูกกุ้ง คันที่ ' + ((tr.q || 0) + 1) + ' จาก ' + ((c.trucks || []).length);
+    $('truckInfo').textContent = 'ลูกกุ้ง (PL) ' + fmt(tr.n) + ' ตัว • สายพันธุ์ ' + ((window.Shrimp && Shrimp.STRAINS[plan.strain]) ? Shrimp.STRAINS[plan.strain].name : '-') + ' • จอดที่คันบ่อ ปล่อยลงน้ำตรงจุดที่เลือก';
+    $('truckTemp').textContent = 'อุณหภูมิน้ำในถังขนส่ง ~' + PL_TRANSPORT_T.toFixed(1) + ' °C (ลูกกุ้งถูกทำให้เย็นระหว่างขนส่ง) • น้ำบ่อตอนนี้ ' + T.toFixed(1) + ' °C • ต่างกัน ' + Math.abs(T - PL_TRANSPORT_T).toFixed(1) + ' °C — ควรปรับอุณหภูมิให้ใกล้กันก่อนปล่อย (ขั้นตอนปรับอุณหภูมิจะเพิ่มในรอบถัดไป)';
+    $('truckBox').hidden = false;
+  }
+  $('truckClose').addEventListener('click', () => { $('truckBox').hidden = true; truckSel = null; });
+  $('truckBox').addEventListener('click', (ev) => { if (ev.target === $('truckBox')) { $('truckBox').hidden = true; truckSel = null; } });
+  $('truckRelease').addEventListener('click', () => {
+    const tr = trFind(truckSel), c = state.cfg; $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return; tr.st = 'releasing'; trSync();
+    setTimeout(() => {
+      tr.rel = true; tr.st = 'leaving'; const all = c.trucks || [], left = all.filter((t) => !t.rel).length; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว');
+      if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((t) => ({ x: t.spot.x, z: t.spot.z, n: t.n }))); } else if (left) toast('ปล่อยแล้ว — เหลืออีก ' + left + ' คัน');
+    }, 3200);
+  });
+  // โหลดเกมที่บันทึกไว้: รถที่ค้างกลางทางเริ่มใหม่จากถนน (สถานะรอ/จอด → วิ่งใหม่ไปจุดเดิม) ; กำลังปล่อย = ปล่อยเสร็จแล้ว
+  function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
   // กดปุ่มปล่อยกุ้งสำเร็จ = ยืนยันการปล่อย ปิดป๊อปอัพทันที (เจ้าของสั่ง 2026-12-06)
   function releasePanel(box, wet) {
     const c = state.cfg; $('bioTitle').textContent = '🦐 กุ้ง'; $('bioNote').textContent = state.stocked ? '' : 'ยังไม่ได้ปล่อยกุ้ง — ' + (wet ? 'บ่อมีน้ำแล้ว เลือกสายพันธุ์/จำนวนแล้วปล่อยลูกกุ้ง (PL ขนาด ~0.01 ก.)' : 'บ่อยังไม่มีน้ำ');
@@ -831,7 +875,11 @@
     const lab1 = document.createElement('label'); lab1.className = 'blab'; lab1.textContent = 'สายพันธุ์กุ้งขาว'; const sel = document.createElement('select'); Object.keys(Shrimp.STRAINS).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = Shrimp.STRAINS[k].name; sel.appendChild(o); }); sel.value = c.shrimpStrain || 'cpf'; lab1.appendChild(sel);
     const lab2 = document.createElement('label'); lab2.className = 'blab'; const max = c.rai * 300000; lab2.textContent = 'จำนวนลูกกุ้ง (ตัว) สูงสุด ' + fmt(max); const inp = document.createElement('input'); inp.type = 'number'; inp.min = 1000; inp.max = max; inp.step = 10000; inp.value = Math.min(max, c.stock || 150000); lab2.appendChild(inp);
     const info = document.createElement('div'); info.className = 'muted tiny'; const upd = () => { const n = Number(inp.value) || 0; info.textContent = 'ความหนาแน่น ' + (n / (c.rai * 1600 * Math.max(0.3, state.water || c.level || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. • ลูกกุ้งตัวเล็กกินได้เฉพาะเม็ดเล็ก (เบอร์ 01–02) เม็ดใหญ่เกินปากจะกินไม่ได้ • ช่วงแรกพึ่งอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน) — เตรียมน้ำให้พร้อมก่อนปล่อย';  }; inp.addEventListener('input', upd); upd();
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🦐 ปล่อยกุ้ง'; b.disabled = !wet; b.addEventListener('click', () => { releaseShrimp(sel.value, Number(inp.value)); if (state.stocked) { $('bioBox').hidden = true; bioKey = null; toast('🦐 ปล่อยกุ้งแล้ว — ยืนยันการปล่อย'); } }); wrap.append(lab1, lab2, info, b); box.appendChild(wrap);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; const plan = c.stockPlan && c.trucks && c.trucks.length;
+    const nTr = () => Math.max(1, Math.ceil((Number(inp.value) || 0) / TRUCK_MAX)); b.textContent = plan ? '🚚 รถกำลังดำเนินการ — เปิดฉากบ่อ' : '🚚 เรียกรถขนส่งลูกกุ้ง (' + nTr() + ' คัน)'; inp.addEventListener('input', () => { if (!plan) b.textContent = '🚚 เรียกรถขนส่งลูกกุ้ง (' + nTr() + ' คัน)'; });
+    b.disabled = !wet; b.addEventListener('click', () => { if (plan) { $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d(); return; } orderTrucks(sel.value, Number(inp.value)); });
+    const note = document.createElement('div'); note.className = 'muted tiny'; note.textContent = 'รถขนส่ง 1 คันบรรทุกลูกกุ้งได้ไม่เกิน ' + fmt(TRUCK_MAX) + ' ตัว — ถ้ามากกว่านั้นเพิ่มจำนวนรถ • แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย แล้วแตะที่รถเพื่อปล่อย';
+    wrap.append(lab1, lab2, info, b, note); box.appendChild(wrap);
   }
   // อุณหภูมิน้ำ (เจ้าของสั่งเขียนใหม่ 2026-12-02): น้ำเก็บความร้อนได้ — ตามอุณหภูมิอากาศช้าๆ (ค่าเฉลี่ยน้ำ Tm ไล่ตาม อากาศ−2 ด้วยค่าคงที่เวลา ~30 ชม. → ถ้าอากาศเย็นลงจริง 2–3 วัน น้ำถึงค่อยเย็นลง)
   // + แกว่งรอบวันเล็กน้อย (30% ของส่วนต่างอากาศกับ Tm) และจำกัดให้ต่างจากค่าเฉลี่ยไม่เกิน ±3.5 °C → ช่วงรอบวันไม่เกิน 7 °C จากค่าสูงสุดของวัน
@@ -1644,7 +1692,7 @@
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     { const lv = state.water || 0; $('stageFill').style.width = Math.min(100, lv / 3 * 100) + '%'; $('stageTick').style.left = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%'; $('stageBarTxt').textContent = 'ระดับน้ำ ' + lv.toFixed(3) + ' / 3.0 ม.'; }
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { trucks: (state.cfg && state.cfg.trucks) || [], windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh, fdB = state.cost.feedBaht || 0;
     $('costFeed').textContent = baht(fdB) + ' (' + (state.cost.feedKg || 0).toFixed(1) + ' กก.)';
     $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costTotal').textContent = baht(fuel + el + fdB);
@@ -1801,7 +1849,7 @@
       applyForm(d.form || {});
       Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: 0 });
       if (window.__p3Import) window.__p3Import(g.floor || null); state.pop = null; state.popSaved = g.pop || null;
-      paintGame(); $('resumeBox').hidden = true;
+      trNormalize(); paintGame(); $('resumeBox').hidden = true;
       log('โหลดเกมที่บันทึกไว้ (บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ') • เวลาหยุดอยู่ กด ▶ เพื่อเดินต่อ');
       toast('เล่นต่อจากที่บันทึกไว้');
     };

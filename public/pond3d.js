@@ -1461,7 +1461,7 @@
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom();
-    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0;
+    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
@@ -1639,6 +1639,88 @@
     return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -(((e.clientY - r.top) / r.height) * 2 - 1) };
   }
   window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; };
+
+  // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09) =====
+  // สถานะรถ (เก็บใน cfg.trucks ฝั่ง sim.js — ที่นี่แค่ขยับ/วาด): drive_in → wait (รอผู้เล่นเลือกจุด) → to_spot → parked (แตะรถเปิดหน้าต่างปล่อย) → releasing → leaving → gone
+  // tr = { id, n, st, x, z, hd, q (ลำดับคิว), spot:{x,z} (จุดปล่อยในน้ำ), th (มุมจุดจอดรอบบ่อ), delay (วินาทีก่อนออกวิ่ง) }
+  const TR = { group: null, scene: null, objs: {}, picks: [], paths: new WeakMap(), fx: [], TH0: Math.PI / 2 };
+  const trRingR = (ex) => 1 + (6.5 + (ex || 0)) / REF();   // n ของแนวสันคันบ่อ (กลางสันคัน = 6.5 ม. จากขอบบ่อ) ; ex = ถอยออกด้านนอกอีกกี่เมตร
+  function trRingPt(th, ex) { const c = Math.cos(th), s = Math.sin(th), tgt = trRingR(ex); let lo = 0.5, hi = 500; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (nrm(m * c, m * s) < tgt) lo = m; else hi = m; } return { x: lo * c, z: lo * s }; }
+  function trArc(a, b, ex) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; const n = Math.max(1, Math.ceil(Math.abs(d) / 0.04)), out = []; for (let i = 0; i <= n; i++) out.push(trRingPt(a + d * i / n, ex)); return out; }
+  function trRoadIn() { const e = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; bi = i; } }); const pts = []; for (let i = F.roadPts.length - 1; i >= bi; i--) pts.push({ x: F.roadPts[i].x, z: F.roadPts[i].z }); return pts.concat([e]); }
+  function trRoadOut(ex) { const e = trRingPt(TR.TH0, ex); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; bi = i; } }); const pts = [e]; for (let i = bi; i < F.roadPts.length; i++) pts.push({ x: F.roadPts[i].x, z: F.roadPts[i].z }); return pts; }
+  const trWaitTh = (q) => TR.TH0 + 0.14 * (q || 0);
+  function trParkPath(waitTh, th) {
+    const arc = trArc(waitTh, th), P = arc[arc.length - 1], pv = arc.length > 1 ? arc[arc.length - 2] : trRingPt(th - 0.03), S = trRingPt(th, 9);
+    let tx = P.x - pv.x, tz = P.z - pv.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    let nx = S.x - P.x, nz = S.z - P.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+    const p1 = { x: P.x + tx * 6, z: P.z + tz * 6 }, p2 = { x: S.x - nx * 6, z: S.z - nz * 6 }, out = arc.slice();
+    for (let i = 1; i <= 16; i++) { const u = i / 16, a = (1 - u) * (1 - u) * (1 - u), b = 3 * (1 - u) * (1 - u) * u, c = 3 * (1 - u) * u * u, d = u * u * u; out.push({ x: a * P.x + b * p1.x + c * p2.x + d * S.x, z: a * P.z + b * p1.z + c * p2.z + d * S.z }); }
+    for (let i = 1; i <= 6; i++) { const u = i / 6; out.push({ x: S.x + (P.x - S.x) * u, z: S.z + (P.z - S.z) * u, rev: true }); }   // ถอยหลังเข้าจุดจอด
+    return out;
+  }
+  function trLeavePath(th) { const P = trRingPt(th), S = trRingPt(th, 9); return [P, S].concat(trArc(th, TR.TH0, 9).slice(1)).concat(trRoadOut(9).slice(1)); }
+  function trBuild(tr) {
+    const g = new THREE.Group(), M = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+    const box = (sx, sy, sz, c, x, y, z, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), M(c, o)); m.position.set(x, y, z); g.add(m); return m; };
+    const BODY = 0x8d9399, GLASS = 0x26303c, PURPLE = 0x6a3db8, DARKP = 0x55309a, STRAP = 0x4a4f57;
+    box(5.2, 0.5, 1.8, BODY, 0, 0.62, 0); box(1.5, 0.36, 1.78, BODY, 1.85, 0.98, 0); box(1.7, 0.72, 1.74, BODY, 0.55, 1.5, 0); box(1.5, 0.4, 1.78, GLASS, 0.55, 1.58, 0); box(0.06, 0.4, 1.5, GLASS, 1.4, 1.5, 0);
+    box(2.1, 0.3, 0.06, BODY, -1.55, 1.0, 0.87); box(2.1, 0.3, 0.06, BODY, -1.55, 1.0, -0.87); box(0.06, 0.3, 1.74, BODY, -2.58, 1.0, 0); box(0.06, 0.3, 1.74, BODY, -0.5, 1.0, 0);
+    [-0.7, 0, 0.7].forEach((dx) => [-0.43, 0.43].forEach((dz) => { box(0.64, 0.7, 0.8, PURPLE, -1.55 + dx, 1.2, dz); box(0.6, 0.06, 0.76, DARKP, -1.55 + dx, 1.58, dz); }));
+    [-0.7, 0, 0.7].forEach((dx) => box(0.04, 0.03, 1.8, STRAP, -1.55 + dx, 1.62, 0));
+    const wm = M(0x15171a); [[1.65, 0.9], [1.65, -0.9], [-1.55, 0.9], [-1.55, -0.9]].forEach((p) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 14), wm); w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.36, p[1]); g.add(w); });
+    box(0.1, 0.18, 1.5, 0x2c3139, 2.64, 0.66, 0);
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.4, 0); pick.userData.truckId = tr.id; g.add(pick); TR.picks.push(pick);
+    const c = document.createElement('canvas'); c.width = 460; c.height = 110; const tex = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(6.0, 1.45, 1); sp.position.set(0, 3.6, 0); sp.renderOrder = 40; g.add(sp);
+    return { g, pick, lbl: { c, tex, txt: '' }, sp, ring: null, rel: false };
+  }
+  function trLabel(o, text, hi) { if (o.lbl.txt === text) return; o.lbl.txt = text; const c = o.lbl.c, x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.fillStyle = hi ? 'rgba(14,116,144,0.92)' : 'rgba(15,23,42,0.85)'; x.strokeStyle = hi ? '#22d3ee' : '#94a3b8'; x.lineWidth = 3; const r = 16; x.beginPath(); x.moveTo(r, 4); x.lineTo(c.width - r, 4); x.quadraticCurveTo(c.width - 4, 4, c.width - 4, r); x.lineTo(c.width - 4, c.height - r); x.quadraticCurveTo(c.width - 4, c.height - 4, c.width - r, c.height - 4); x.lineTo(r, c.height - 4); x.quadraticCurveTo(4, c.height - 4, 4, c.height - r); x.lineTo(4, r); x.quadraticCurveTo(4, 4, r, 4); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; const ls = text.split('|'); ls.forEach((t, i) => x.fillText(t, c.width / 2, c.height / 2 + (i - (ls.length - 1) / 2) * 40)); o.lbl.tex.needsUpdate = true; }
+  function trSet(tr, st) { if (tr.st === st) return; tr.st = st; if (window.__onTruckState) window.__onTruckState(tr, st); }
+  function trMove(tr, path, dt) {   // เดินตามเส้นทาง; คืน true เมื่อถึงปลายทาง
+    let p = TR.paths.get(tr); if (!p || p.src !== path) { p = { src: path, i: 0 }; TR.paths.set(tr, p); if (tr.x == null) { tr.x = path[0].x; tr.z = path[0].z; } }
+    let left = (window.__trSpeed || 11) * dt;   // ความเร็ว 11 ม./วิ (เวลาจริง ไม่ผูกกับเวลาเกม)
+    while (left > 0 && p.i < path.length) { const t = path[p.i], dx = t.x - tr.x, dz = t.z - tr.z, d = Math.hypot(dx, dz), f = t.rev ? 0.4 : 1; if (d < 1e-6) { p.i++; continue; } if (!t.rev) tr.hd = Math.atan2(dz, dx); const av = left * f; if (d <= av) { tr.x = t.x; tr.z = t.z; left -= d / f; p.i++; } else { tr.x += dx / d * av; tr.z += dz / d * av; left = 0; } }
+    return p.i >= path.length;
+  }
+  function trStep(tr, dt) {
+    if (tr.delay > 0) { tr.delay -= dt; return; }
+    if (tr.st === 'drive_in') { if (trMove(tr, TR.cache('in' + tr.q, () => trRoadIn().concat(tr.q ? trArc(TR.TH0, trWaitTh(tr.q)).slice(1) : [])), dt)) trSet(tr, 'wait'); }
+    else if (tr.st === 'to_spot') { if (trMove(tr, TR.cache('to' + tr.id + ':' + tr.th, () => trParkPath(trWaitTh(tr.q), tr.th)), dt)) trSet(tr, 'parked'); }
+    else if (tr.st === 'leaving') { if (trMove(tr, TR.cache('out' + tr.id, () => tr.th == null ? trArc(trWaitTh(tr.q), TR.TH0).concat(trRoadOut().slice(1)) : trLeavePath(tr.th)), dt)) trSet(tr, 'gone'); }
+  }
+  TR.cacheMap = {}; TR.cache = (k, fn) => { if (!TR.cacheMap[k]) TR.cacheMap[k] = fn(); return TR.cacheMap[k]; };
+  function syncTrucks(dt) {
+    if (!S || !S.scene) return;
+    const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
+    if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
+    TR.group.visible = mode !== 'explore';
+    Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); if (o.ring) TR.group.remove(o.ring); TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
+    const yw = -MAXD + (S.cfg ? S.cfg.water : 0);
+    list.forEach((tr) => {
+      if (tr.st === 'gone') return;
+      let o = TR.objs[tr.id];
+      if (!o) { o = trBuild(tr); TR.objs[tr.id] = o; TR.group.add(o.g); if (tr.x == null) { const e = F.roadPts[F.roadPts.length - 1]; tr.x = e.x; tr.z = e.z; tr.hd = Math.PI; } }
+      if (['drive_in', 'to_spot', 'leaving'].indexOf(tr.st) >= 0) trStep(tr, dt);
+      else if (tr.st === 'wait' || tr.st === 'parked' || tr.st === 'releasing') { /* จอดอยู่กับที่ */ }
+      if (tr.delay > 0 && tr.st === 'drive_in') { o.g.visible = false; } else o.g.visible = true;
+      o.g.position.set(tr.x, groundY(tr.x, tr.z), tr.z); o.g.rotation.y = -(tr.hd || 0);
+      const lab = { drive_in: 'กำลังเข้าฟาร์ม', wait: 'มาถึงแล้ว — แตะที่ผิวน้ำ|ใกล้คันบ่อเพื่อเลือกจุดปล่อย', to_spot: 'กำลังไปจุดปล่อย', parked: 'ถึงจุดปล่อยแล้ว|แตะที่รถ', releasing: 'กำลังปล่อยลูกกุ้ง...', leaving: 'ปล่อยแล้ว — กำลังออก' }[tr.st] || '';
+      trLabel(o, '🚚 คันที่ ' + ((tr.q || 0) + 1) + ' • ' + (tr.n || 0).toLocaleString('en-US') + ' ตัว' + (lab ? '|' + lab : ''), tr.st === 'wait' || tr.st === 'parked');
+      if (tr.spot && tr.st !== 'leaving' && tr.st !== 'gone') { if (!o.ring) { o.ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); o.ring.rotation.x = Math.PI / 2; TR.group.add(o.ring); } o.ring.position.set(tr.spot.x, yw + 0.15, tr.spot.z); const k = 1 + 0.08 * Math.sin(performance.now() / 260); o.ring.scale.set(k, k, k); }
+      else if (o.ring) { TR.group.remove(o.ring); o.ring = null; }
+      if (tr.st === 'releasing' && !o.rel && tr.spot) { o.rel = true; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(tr.spot.x, yw + 0.12, tr.spot.z); TR.group.add(m); TR.fx.push({ m, t0: performance.now() + k * 450 }); } }
+    });
+    for (let i = TR.fx.length - 1; i >= 0; i--) { const f = TR.fx[i], a = (performance.now() - f.t0) / 2200; if (a < 0) { f.m.visible = false; continue; } f.m.visible = true; if (a >= 1) { TR.group.remove(f.m); TR.fx.splice(i, 1); continue; } const sc = 1 + a * 7; f.m.scale.set(sc, sc, sc); f.m.material.opacity = 0.9 * (1 - a); }
+  }
+  window.__p3TruckPick = null;   // sim.js ตั้ง id รถที่กำลังให้เลือกจุดปล่อย (แล้วแตะผิวน้ำ)
+  function trSpotFromTap(e) {
+    if (!S || !S.cfg) return;
+    const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
+    const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(); let x = pt.x, z = pt.z, ok = true, why = '';
+    if (n >= nw) { const dOut = (n - nw) * ref; if (dOut > 10) { ok = false; why = 'far'; } else { const k = (nw - 2.5 / ref) / n; x = pt.x * k; z = pt.z * k; } }
+    else { const dIn = (nw - n) * ref; if (dIn > 15) { ok = false; why = 'deep'; } }
+    if (window.__onTruckSpot) window.__onTruckSpot(window.__p3TruckPick, ok ? x : null, ok ? z : null, why, Math.atan2(z, x));
+  }
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
     tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && !!GROUND_T[me.type];
@@ -1655,6 +1737,8 @@
     if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
+    if (window.__p3TruckPick) { trSpotFromTap(e); return; }
+    { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
     const hits = tapRay.intersectObjects(S.picks, false); let hit = hits[0]; const th = hits.find((q) => q.object.userData.kind === 'tray'); if (th) hit = th;   // ยอมีลำดับก่อน (วางอยู่ในวงเครื่องหว่าน/ใกล้เครื่องอื่นได้)
     if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
   }

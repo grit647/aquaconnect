@@ -47,8 +47,10 @@
   function create(o) {
     const n = o.n | 0, rng = mulberry32(o.seed || 1), p = alloc(n); p.strain = o.strain || 'other'; p.rs = (o.seed || 1) >>> 0; p.slices = 1; p.lastT = new Float64Array(256); p.cursor = 0; p.t0 = o.t0 || 0;
     p.stats = { fed: 0, dead: 0, deadStarve: 0, deadDO: 0, deadWater: 0, deadMolt: 0, deadEaten: 0, deadDisease: 0, gain: 0, molts: 0, stocked: n };
+    const spots = Array.isArray(o.spots) && o.spots.length ? o.spots : null; let spK = 0, spEnd = 0; if (spots) { const tot = spots.reduce((a, q) => a + (q.n || 0), 0) || 1; let acc = 0; spots.forEach((q) => { acc += (q.n || 0) / tot * n; q.end = acc; }); spots[spots.length - 1].end = n; }   // เจ้าของสั่ง 2026-12-09: กุ้งเริ่มกระจุกตัวรอบจุดที่รถปล่อย
     for (let i = 0; i < n; i++) {
       const g = o.grid, c = pickCellEdge(g, rng, (o.w0 || 0.01) < 0.5); p.x[i] = g.x0 + (c % g.nx) * g.cs + (rng() - 0.5) * g.cs; p.z[i] = g.z0 + Math.floor(c / g.nx) * g.cs + (rng() - 0.5) * g.cs;
+      if (spots) { while (spK < spots.length - 1 && i >= spots[spK].end) spK++; const sp = spots[spK]; for (let t = 0; t < 8; t++) { const a1 = Math.max(1e-9, rng()), a2 = rng(), r0 = Math.sqrt(-2 * Math.log(a1)) * 2.6, gx = sp.x + r0 * Math.cos(2 * Math.PI * a2), gz = sp.z + r0 * Math.sin(2 * Math.PI * a2), cx = Math.round((gx - g.x0) / g.cs), cz = Math.round((gz - g.z0) / g.cs); if (cx >= 0 && cx < g.nx && cz >= 0 && cz < g.nz && g.mask[cz * g.nx + cx]) { p.x[i] = gx; p.z[i] = gz; break; } } }
       const u1 = Math.max(1e-9, rng()), u2 = rng(), nz = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
       p.gene[i] = clamp(Math.exp(0.12 * nz), 0.6, 1.6);   // ความต่างทางพันธุกรรมแต่ละตัว (ซีวี ~12%)
       p.w[i] = (o.w0 || 0.01) * (0.85 + 0.3 * rng()); p.gut[i] = 0.5; p.hp[i] = 1; p.moltT[i] = molt_days(p.w[i]) * 24 * rng(); p.ok[i] = 1; p.hd[i] = rng() * 6.28; p.cond[i] = 0.8; p.gill[i] = 0.03; p.ant[i] = 1; p.str[i] = 0.05;
