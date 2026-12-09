@@ -733,7 +733,7 @@
   }
   function makeSpray(x, y, z, hx, hz) {   // น้ำกระเด็นจากใบพัดเครื่องตีน้ำ
     const N = 100, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xeaf8ff, size: 0.7, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xeaf8ff, size: 0.35, map: dropTex(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
     const sp = { pts, pos, vel, age, N, x, y, z, hx, hz };
     sp.reset = (i, delay) => { const sd = 2.5 + Math.random() * 3.5, side = (Math.random() - 0.5) * 3.2; pos[i * 3] = x + (Math.random() - 0.5) * 0.4; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4; vel[i * 3] = hx * sd - hz * side; vel[i * 3 + 1] = 3.5 + Math.random() * 4.5; vel[i * 3 + 2] = hz * sd + hx * side; age[i] = -delay; };
     for (let i = 0; i < N; i++) sp.reset(i, Math.random() * 1.4);
