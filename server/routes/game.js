@@ -112,13 +112,21 @@ router.get('/sponsors', async (req, res) => {
     sponsorCache = { t: Date.now(), body }; res.json(body);
   } catch (err) { console.error('GET /api/game/sponsors error:', err.message); res.json({ sponsors: [] }); }   // ล้มเหลว = ไม่มีสปอนเซอร์ ไม่กระทบการเข้าเกม
 });
+// แคชไบต์ภาพสปอนเซอร์ (เจ้าของสั่ง ข้อ ค 2026-12-10): เก็บ ≤ 12 ภาพ นาน 10 นาที + รวมคำขอซ้อนที่มาพร้อมกันเป็นคำขอเดียว ; หลังบ้านแก้สปอนเซอร์ → ล้างแคชทันที (clearSponsorCache)
+const imgCache = new Map(), imgInflight = new Map(), IMG_TTL = 10 * 60 * 1000, IMG_MAX = 12;
+async function sponsorImg(id) {
+  const hit = imgCache.get(id); if (hit && Date.now() - hit.t < IMG_TTL) return hit.v;
+  if (imgInflight.has(id)) return imgInflight.get(id);
+  const p = (async () => { await ensureSponsorTable(); const r = await query('SELECT mime, data FROM game_sponsors WHERE id = $1 AND enabled', [id]); const v = r.rows[0] ? { mime: r.rows[0].mime, data: r.rows[0].data } : null;
+    if (v) { imgCache.set(id, { t: Date.now(), v }); while (imgCache.size > IMG_MAX) imgCache.delete(imgCache.keys().next().value); } else imgCache.delete(id); return v; })();
+  imgInflight.set(id, p); try { return await p; } finally { imgInflight.delete(id); }
+}
 router.get('/sponsors/:id/img', async (req, res) => {
   try {
     if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).end();
-    await ensureSponsorTable();
-    const r = await query('SELECT mime, data FROM game_sponsors WHERE id = $1 AND enabled', [req.params.id]);
-    if (!r.rows[0]) return res.status(404).end();
-    res.set({ 'Content-Type': r.rows[0].mime, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.end(r.rows[0].data);
+    const v = await sponsorImg(req.params.id);
+    if (!v) return res.status(404).end();
+    res.set({ 'Content-Type': v.mime, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.end(v.data);
   } catch (err) { console.error('GET sponsor img error:', err.message); res.status(500).end(); }
 });
 
@@ -200,6 +208,6 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
-router.clearSponsorCache = () => { sponsorCache = null; };
+router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
 module.exports = router;

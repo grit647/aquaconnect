@@ -1667,7 +1667,7 @@
   const TRK = { prof: '32,288 38,275 44,266 50,262 56,259 62,257 68,256 74,254 80,253 86,252 92,251 98,250 104,249 110,249 116,248 122,247 128,246 134,246 140,245 146,245 152,244 158,241 164,239 170,235 176,230 182,226 188,222 194,217 200,214 206,210 212,206 218,203 224,200 230,196 236,191 248,194 254,194 260,193 266,193 272,193 278,192 284,192 290,192 296,192 302,194 308,195 314,193 320,177 326,172 332,172 338,172 344,172 350,171 356,171 362,169 368,167 374,167 380,167 386,167 392,167 398,167 404,168 410,169 416,170 422,170 428,170 434,168 440,167 446,167 452,167 458,167 464,167 470,168 476,169 482,172 488,171 494,171 500,172 506,172 512,171 518,172 524,178 530,244 536,245 542,245 548,266 554,311', s: 0.01011, cx: 294, ground: 378, base: 350, AW: 1152, AH: 864 };   // ภาพ eq-truck-ref.jpg (1152×864, 4 มุมมอง) — พิกเซลของมุมมองข้าง: ยาว 524 px = 5.3 ม.
   function trTruckModel() {
     const T = new THREE.Group(), s = TRK.s, cx = TRK.cx, gr = TRK.ground, W = 1.85;
-    const tex = loadAsset('eq-truck-ref.jpg');
+    const tex = loadAsset('eq-truck-ref.png');   // ภาพ 4 มุมมองที่ตัดพื้นเขียวเป็นพื้นโปร่งใสแล้ว — ใช้ alphaTest ตัดขอบตามตัวรถ (ไม่เห็นขอบขาว)
     const pts = TRK.prof.split(' ').map((p) => { const q = p.split(','); return new THREE.Vector2((cx - Number(q[0])) * s, (gr - Number(q[1])) * s); });
     const yb = (gr - TRK.base) * s; pts.push(new THREE.Vector2(pts[pts.length - 1].x, yb)); pts.push(new THREE.Vector2(pts[0].x, yb));
     let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นขาวของภาพทำให้เกิดขอบขาว
@@ -1689,7 +1689,7 @@
       });
     }
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
-    T.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 })));
+    T.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 })));
     // ล้อจริง: หน้าล้อพร้อมแม็ก (ภาพเจ้าของ) + ดอกยาง ; ยางเส้นผ่านศูนย์กลาง 0.76 ม. กว้าง 0.26 ม.
     const wf = loadAsset('eq-wheel-face.png'), wt = loadAsset('eq-wheel-tread.jpg'); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(3, 1);
     const sideM = new THREE.MeshLambertMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.25 }), faceM = new THREE.MeshLambertMaterial({ map: wf, emissive: 0xffffff, emissiveMap: wf, emissiveIntensity: 0.35 });

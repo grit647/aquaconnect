@@ -29,8 +29,10 @@ function getPool() {
     ...buildConfig(),
     // Supabase บังคับเชื่อมต่อแบบเข้ารหัส (SSL) — ใบรับรองของ pooler ไม่อยู่ในรายการที่ Node รู้จัก จึงปิดการตรวจใบรับรองเฉพาะจุดนี้
     ssl: { rejectUnauthorized: false },
-    max: 5, // เชื่อมต่อพร้อมกันได้ไม่เกิน 5 สาย (แผนฟรีมีจำกัด)
-    idleTimeoutMillis: 30000,
+    // Supabase โหมด session (พอร์ต 5432) จำกัด 15 สายรวมทุกเครื่อง (เครื่องเว็บ + deploy ซ้อน + เครื่อง dev) — เคยเต็มจริงตอน deploy 2026-12-09 (EMAXCONNSESSION)
+    // → ลดสายสูงสุดของแอปนี้เหลือ 3 (ปรับได้ด้วย env DB_POOL_MAX) + คืนสายที่ว่างเร็วขึ้น (10 วินาที) ; และแนะนำให้ตั้ง DB_PORT=6543 (โหมด transaction ของ pooler ตัวเดิม) ให้รองรับ client พร้อมกันได้มากกว่ามาก
+    max: Math.max(1, Number(process.env.DB_POOL_MAX) || 3),
+    idleTimeoutMillis: 10000,
   });
   pool.on('error', (err) => console.error('[db] pool error:', err.message));
   return pool;
