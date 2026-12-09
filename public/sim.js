@@ -263,7 +263,9 @@
     const t = 6 * 3600 + state.simSec, d = Math.floor(t / 86400), s = t % 86400;
     return { hhmm: String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0'), day: d };
   }
+  function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone')); }
   function setSpeed(n) {
+    if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เร่งเวลาไม่ได้ — ปล่อยกุ้งต้องตีน้ำ (เปิดเครื่องตีน้ำไว้ด้วยครับ)'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
     if (state.started) toast(n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
@@ -830,8 +832,8 @@
   function orderTrucks(strain, n) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
-    const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); let left = n; const trs = []; for (let k = 0; left > 0; k++) { const q = Math.min(TRUCK_MAX, left); left -= q; trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 3, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
-    c.stockPlan = { strain, total: n }; c.trucks = trs; trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
+    const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); let left = n; const trs = []; for (let k = 0; left > 0; k++) { const q = Math.min(TRUCK_MAX, left); left -= q; trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
+    c.stockPlan = { strain, total: n }; c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
   }
   const trFind = (id) => ((state.cfg && state.cfg.trucks) || []).find((t) => t.id === id);
   function trNextWait() { return ((state.cfg && state.cfg.trucks) || []).find((t) => t.st === 'wait' && !t.spot); }
@@ -863,13 +865,18 @@
   $('truckClose').addEventListener('click', () => { $('truckBox').hidden = true; truckSel = null; });
   $('truckBox').addEventListener('click', (ev) => { if (ev.target === $('truckBox')) { $('truckBox').hidden = true; truckSel = null; } });
   $('truckRelease').addEventListener('click', () => {
-    const tr = trFind(truckSel), c = state.cfg; $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return; tr.st = 'releasing'; trSync();
-    setTimeout(() => {
-      tr.rel = true; tr.st = 'leaving'; const all = c.trucks || [], left = all.filter((t) => !t.rel).length; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว');
-      if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((t) => ({ x: t.spot.x, z: t.spot.z, n: t.n }))); } else if (left) toast('ปล่อยแล้ว — เหลืออีก ' + left + ' คัน');
-    }, 3200);
+    const tr = trFind(truckSel); $('truckBox').hidden = true; if (!tr || tr.st !== 'parked') return;
+    tr.st = 'releasing'; tr.relP = 0; tr.relDur = TRUCK_REL_BASE + TRUCK_REL_PER100K * tr.n / 100000; trSync();   // ใช้เวลาเกม (วินาที) — หยุดเวลา = หยุดปล่อย
+    toast('🦐 กำลังปล่อยลูกกุ้งผ่านท่อ ประมาณ ' + Math.round(tr.relDur) + ' วินาที — เปิดเครื่องตีน้ำไว้ระหว่างปล่อยครับ');
   });
   // โหลดเกมที่บันทึกไว้: รถที่ค้างกลางทางเริ่มใหม่จากถนน (สถานะรอ/จอด → วิ่งใหม่ไปจุดเดิม) ; กำลังปล่อย = ปล่อยเสร็จแล้ว
+  const TRUCK_REL_BASE = 12, TRUCK_REL_PER100K = 8;   // ค่าออกแบบเกม (ประมาณการ ไม่ใช่ค่าจริง): วินาทีเกมต่อการปล่อย = 12 + 8 ต่อ 100,000 ตัว
+  function truckTick(dt) {
+    const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
+    c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;
+      tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((t) => !t.rel).length; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว');
+      if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((t) => ({ x: t.spot.x, z: t.spot.z, n: t.n }))); } else if (left) toast('ปล่อยแล้ว — เหลืออีก ' + left + ' คัน'); trSync(); });
+  }
   function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; t.prevTh = null; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
   // กดปุ่มปล่อยกุ้งสำเร็จ = ยืนยันการปล่อย ปิดป๊อปอัพทันที (เจ้าของสั่ง 2026-12-06)
   function releasePanel(box, wet) {
@@ -1809,7 +1816,7 @@
   setInterval(() => {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
-    const dt = dtReal * state.speed; state.simSec += dt; alarmCheck(); pumpTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
+    const dt = dtReal * state.speed; state.simSec += dt; truckTick(dt); alarmCheck(); pumpTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
   }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====

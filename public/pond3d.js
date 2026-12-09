@@ -1750,7 +1750,7 @@
     const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
     if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
     TR.group.visible = mode !== 'explore';
-    Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); if (o.ring) TR.group.remove(o.ring); TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
+    Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); if (o.ring) TR.group.remove(o.ring); if (o.hose) TR.group.remove(o.hose.g); TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
     const yw = -MAXD + (S.cfg ? S.cfg.water : 0);
     list.forEach((tr) => {
       if (tr.st === 'gone') return;
@@ -1764,7 +1764,19 @@
       trLabel(o, '🚚 คันที่ ' + ((tr.q || 0) + 1) + ' • ' + (tr.n || 0).toLocaleString('en-US') + ' ตัว' + (lab ? '|' + lab : ''), tr.st === 'wait' || tr.st === 'parked');
       if (tr.spot && tr.st !== 'leaving' && tr.st !== 'gone') { if (!o.ring) { o.ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); o.ring.rotation.x = Math.PI / 2; TR.group.add(o.ring); } o.ring.position.set(tr.spot.x, yw + 0.15, tr.spot.z); const k = 1 + 0.08 * Math.sin(performance.now() / 260); o.ring.scale.set(k, k, k); }
       else if (o.ring) { TR.group.remove(o.ring); o.ring = null; }
-      if (tr.st === 'releasing' && !o.rel && tr.spot) { o.rel = true; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(tr.spot.x, yw + 0.12, tr.spot.z); TR.group.add(m); TR.fx.push({ m, t0: performance.now() + k * 450 }); } }
+      if (tr.st === 'releasing' && tr.spot) {   // ท่อปล่อยลูกกุ้งจากท้ายรถลงบ่อ จนกว่า sim.js นับความคืบหน้า (tr.relP) ครบ (2026-12-10)
+        const now = performance.now();
+        if (!o.hose) {
+          const hd = tr.hd || 0, rx = tr.x + Math.cos(hd) * -4.6, rz = tr.z + Math.sin(hd) * -4.6, gy = groundY(rx, rz) + 1.1;
+          const sx = tr.spot.x, sz = tr.spot.z, mx = (rx + sx) / 2, mz = (rz + sz) / 2;
+          const cur = new THREE.CatmullRomCurve3([new THREE.Vector3(rx, gy, rz), new THREE.Vector3(rx + (mx - rx) * 0.5, gy + 0.5, rz + (mz - rz) * 0.5), new THREE.Vector3(mx, Math.max(gy, groundY(mx, mz)) + 0.35, mz), new THREE.Vector3(sx, yw + 0.1, sz)]);
+          const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, 40, 0.14, 8, false), new THREE.MeshLambertMaterial({ color: 0x1f2937 })));
+          const dm = new THREE.MeshBasicMaterial({ color: 0xbff4ff }), dg = new THREE.SphereGeometry(0.1, 6, 5), drops = []; for (let k = 0; k < 16; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
+          TR.group.add(g); o.hose = { g, cur, drops, nextRip: 0 }; o.rel = true;
+        }
+        const h = o.hose; h.drops.forEach((d, k) => { const u = ((now / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
+        if (now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(tr.spot.x, yw + 0.12, tr.spot.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
+      } else if (o.hose) { TR.group.remove(o.hose.g); o.hose = null; }
     });
     for (let i = TR.fx.length - 1; i >= 0; i--) { const f = TR.fx[i], a = (performance.now() - f.t0) / 2200; if (a < 0) { f.m.visible = false; continue; } f.m.visible = true; if (a >= 1) { TR.group.remove(f.m); TR.fx.splice(i, 1); continue; } const sc = 1 + a * 7; f.m.scale.set(sc, sc, sc); f.m.material.opacity = 0.9 * (1 - a); }
   }
