@@ -1239,3 +1239,6 @@ Render ดึงจาก GitHub `grit647/aquaconnect` branch main อัตโ�
 
 ### ต่อ 117 — เริ่มเกมใหม่แล้วยังมีเครื่องตีน้ำลอย 3 ตัว (2026-12-09)
 สาเหตุ: `pond3d.js` มีค่าสำรอง "ถ้า cfg.equip ยังไม่มี → วางเครื่องตีน้ำให้เองตามไร่×2" ซึ่งทำงานก่อนที่ `ensureEquip()` จะตั้ง equip=[] ; แก้เป็น `eqs = []` ; `pond3d.js?v=4`. เทสต์ผ่านทั้งหมด
+
+### ต่อ 118 — เปิดการบีบอัดไฟล์ตอนส่ง (gzip) (2026-12-09)
+เพิ่มแพ็กเกจ `compression` + `app.use(require('compression')())` ใน `server/index.js` ; วัดจริง: sim.js 363→99 KB, pond3d.js 216→63 KB, three.min.js 608→153 KB, sim.html 67→14 KB ; PNG/JPG ไม่เปลี่ยน. ถอยกลับ = ลบบรรทัดนั้น
