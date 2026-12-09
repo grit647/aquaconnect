@@ -792,19 +792,22 @@
     }
     return w;
   }
-  function realFloat(g, px, pz) {
+  function realFloat(g, px, pz, mx, noMount) {   // mx = ระยะแท่นรองเพลาจากกลางทุนตามความยาวทุน (ม.) ให้ตรงแนวเพลา ; noMount = ไม่ใส่แท่น
     const gn = (L, W, depth, bev) => { const geo = new THREE.ExtrudeGeometry(stadiumPath(new THREE.Shape(), L, W), { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 3, curveSegments: 14 }); geo.rotateX(-Math.PI / 2); return geo; };
     if (!_flGeo.hull) {
       _flGeo.hull = gn(1.58, 0.24, 0.1, 0.03); _flGeo.hull.translate(0, -0.1, 0);
       _flGeo.deck = gn(1.72, 0.31, 0.04, 0.02); _flGeo.deck.translate(0, 0.0, 0);
       const rs = new THREE.Shape(); stadiumPath(rs, 1.72, 0.31); const hp = new THREE.Path(); stadiumPath(hp, 1.64, 0.23); rs.holes.push(hp);
       _flGeo.rim = new THREE.ExtrudeGeometry(rs, { depth: 0.03, bevelEnabled: false, curveSegments: 14 }); _flGeo.rim.rotateX(-Math.PI / 2); _flGeo.rim.translate(0, 0.06, 0);
-      _flGeo.plate = new THREE.BoxGeometry(0.34, 0.025, 0.31); _flGeo.riser = new THREE.BoxGeometry(0.2, 0.15, 0.2); _flGeo.saddle = new THREE.CylinderGeometry(0.04, 0.04, 0.26, 10); _flGeo.saddle.rotateX(Math.PI / 2);
+      // ตุ๊กตา (แท่นรองเพลา) ตามภาพเจ้าของ: แผ่นฐานมีช่องยึดน็อต + ตัวแท่นกลางต่ำมีช่องสี่เหลี่ยม + เสาตั้งสองข้างปลาย (ตามแนวเพลา = แกน z) มีเบ้ารองเพลาสีเทาด้านใน ; ขนาด ~ยาวตามเพลา 40 × ลึก 21 × สูง ~27 ซม. = **ค่าประมาณจากสัดส่วนในภาพ** (เจ้าของยังไม่ได้ให้ขนาดจริง)
+      _flGeo.plate = new THREE.BoxGeometry(0.21, 0.025, 0.40); _flGeo.body = new THREE.BoxGeometry(0.17, 0.1, 0.27); _flGeo.post = new THREE.BoxGeometry(0.17, 0.2425, 0.07); _flGeo.bush = new THREE.CylinderGeometry(0.03, 0.03, 0.075, 12); _flGeo.bush.rotateX(Math.PI / 2); _flGeo.holeT = new THREE.BoxGeometry(0.055, 0.004, 0.05); _flGeo.holeS = new THREE.BoxGeometry(0.004, 0.07, 0.06);
     }
     const GREEN = mkMat(new THREE.MeshLambertMaterial({ color: 0x1f9d55 })), GREEN2 = mkMat(new THREE.MeshLambertMaterial({ color: 0x178a48 })), BLUE = mkMat(new THREE.MeshLambertMaterial({ color: 0x1f4fd0 })), DK = mkMat(new THREE.MeshLambertMaterial({ color: 0x2c3139 }));
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(px + x, y + 0.08, pz + z); g.add(m); return m; };   // +0.08 = ยกทุนให้โผล่พ้นน้ำพอเห็นฝาบน/ขอบ/แท่นยึด
     add(_flGeo.hull, GREEN, 0, 0, 0); add(_flGeo.deck, GREEN, 0, 0, 0); add(_flGeo.rim, GREEN2, 0, 0, 0);
-    add(_flGeo.plate, BLUE, 0, 0.1, 0); add(_flGeo.riser, BLUE, 0, 0.1 + 0.0125 + 0.075, 0); add(_flGeo.saddle, DK, 0, 0.1 + 0.15 + 0.01, 0);
+    if (!noMount) { const mxx = mx || 0; add(_flGeo.plate, BLUE, mxx, 0.1, 0); add(_flGeo.body, BLUE, mxx, 0.1 + 0.0125 + 0.05, 0);
+      [-0.165, 0.165].forEach((zz) => { add(_flGeo.post, BLUE, mxx, 0.1 + 0.0125 + 0.12125, zz); add(_flGeo.bush, DK, mxx, 0.34, zz * 0.86); });
+      [-0.06, 0.06].forEach((zz) => add(_flGeo.holeT, DK, mxx, 0.1 + 0.0125 + 0.1 + 0.003, zz)); [-1, 1].forEach((sx) => [-0.07, 0.07].forEach((zz) => add(_flGeo.holeS, DK, mxx + sx * 0.0865, 0.16, zz))); }
   }
   const loadAsset = (n, onLoad) => { const t = new THREE.TextureLoader().load((window.ASSET_BASE || '') + '/sim-assets/' + n, onLoad, undefined, () => { if (window.ASSET_BASE) new THREE.TextureLoader().load('/sim-assets/' + n, (tx) => { t.image = tx.image; t.needsUpdate = true; if (onLoad) onLoad(tx); }); }); return t; };   // โหลดภาพจาก Cloudflare ; พลาด → โหลดจาก Render แทน
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
@@ -1165,22 +1168,22 @@
         let midZ = 0;
         if (m === 'paddle4') {
           dc('eq-top-paddle4.png', 2.2, 2.238, 0);
-          realFloat(g, 0, 0.5); realFloat(g, 0, -0.5);
+          realFloat(g, 0, 0.5, 0.3); realFloat(g, 0, -0.5, 0.3);
           box(0.12, 0.08, 1.6, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.6, STEEL, 0.5, 0.3, 0); box(0.55, 0.4, 0.5, BLUE, -0.15, 0.55, 0);
-          cyl(0.04, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
+          cyl(0.0127, 2.4, STEEL, 0.3, 0.42, 0, 'z'); [0.67, 0.97, -0.67, -0.97].forEach((pz) => wheel(pz, 0.9, 0.26, 3, WHEEL));
         } else if (m === 'arm') {
           const S6 = aerSegs(e), L = 6 * S6;
           dc('eq-top-arm-head.png', 1.8, 1.58, 0.45); for (let k = 0; k < S6; k++) dc('eq-top-arm-seg.png', 1.25, 6.0, 4.12 + 6 * k);
-          realFloat(g, 0, 0.5); realFloat(g, 0, -0.5); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
-          cyl(0.045, L + 0.9, STEEL, 0.3, 0.42, (0.4 + L + 1.24) / 2, 'z');
+          realFloat(g, 0, 0.5, 0.3); realFloat(g, 0, -0.5, 0.3); box(0.12, 0.08, 1.5, STEEL, -0.5, 0.3, 0); box(0.12, 0.08, 1.5, STEEL, 0.5, 0.3, 0); cyl(0.24, 0.8, BLUE, -0.2, 0.62, 0, 'x');
+          cyl(0.0127, L + 0.9, STEEL, 0.3, 0.42, (0.4 + L + 1.24) / 2, 'z');
           [0.116, 0.274, 0.425, 0.575, 0.727, 0.885].forEach((f) => { for (let k = 0; k < S6; k++) wheel(1.12 + 6 * k + f * 6, 0.8, 0.26, 4, ORANGE); });
-          [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; realFloat(g, 0.3, pz); box(0.3, 0.2, 0.3, BLUE, 0.3, 0.28, pz); } });
+          [0.205, 0.506, 0.804].forEach((f) => { for (let k = 0; k < S6; k++) { const pz = 1.12 + 6 * k + f * 6; realFloat(g, 0.3, pz); } });
           for (let t = 4; t < L; t += 4) zc.push(1.12 + t); midZ = L / 2;
         } else if (m === 'spiron') {
           dc('eq-top-spiron.png', 1.5, 4.5, 1.93);
-          [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, 0 + o)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
-          cyl(0.04, 4.2, STEEL, 0.3, 0.42, 2.0, 'z');
-          [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, pz + o)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
+          [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, 0 + o, 0, true)); cyl(0.25, 0.9, BLUE, 0.3, 0.55, 0, 'z');
+          cyl(0.0127, 4.2, STEEL, 0.3, 0.42, 2.0, 'z');
+          [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, pz + o, 0, true)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
           drum(1.41, 1.0); drum(3.11, 1.0); zc.push(1.7, 3.4); midZ = 2.0;
         }
         wprim.add(g);   // โมเดล 3 มิติโชว์เฉพาะโหมดสำรวจใต้น้ำ (wprim) ; มุมมองปกติโชว์ภาพแบนใน wdec
