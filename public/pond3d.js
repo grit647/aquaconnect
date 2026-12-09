@@ -1663,37 +1663,42 @@
   }
   function trLeavePath(th) { const P = trRingPt(th), S = trRingPt(th, 9); return [P, S].concat(trArc(th, TR.TH0, 9).slice(1)).concat(trRoadOut(9).slice(1)); }
   // โมเดลรถกระบะขนส่งลูกกุ้ง — ปรับจากโค้ดที่เจ้าของส่งมา (2026-12-10): ขนาดจริง ยาว ~5.1 ม. กว้าง 1.85 ม. ; หน้ารถ = +z ในโมเดล (ตอนใช้หมุนเป็น +x) ; วัสดุ Standard ลดความเป็นโลหะ (ฉากไม่มีแผนที่แสงสะท้อน ถ้าโลหะสูงรถจะดำสนิท) ; กระจกบังลมสองด้าน + กระจกข้าง/หลัง ; สายรัดพาดบนฝาถัง
+  // โมเดลรถกระบะขนส่งลูกกุ้ง v3 (เจ้าของสั่ง 2026-12-10 "เหมือนจริง ~70%"): ตัวรถ = เส้นขอบด้านข้างที่วัดจากภาพรถของเจ้าของ (public/sim-assets/eq-truck-ref.jpg) ดันเป็นแท่นกว้าง 1.85 ม. + ปะภาพด้านข้าง/หน้า/บนของรถลงผิวแต่ละด้านตามทิศหน้าที่ของหน้านั้น ; ล้อ 3 มิติจริงวางทับ ; หน้ารถ = +x ในโมเดล (ไม่ต้องหมุน)
+  const TRK = { prof: '48,393 54,381 60,373 66,369 72,367 78,365 84,364 90,362 96,361 102,360 108,359 114,358 120,358 126,357 132,356 138,356 144,355 150,354 156,353 162,351 168,349 174,345 180,340 186,336 192,332 198,328 204,324 210,320 216,317 222,314 228,310 234,305 240,299 246,308 252,308 258,307 264,307 270,306 276,306 282,306 288,306 294,307 300,307 306,307 312,292 318,288 324,288 330,288 336,287 342,287 348,285 354,284 360,283 366,283 372,283 378,284 384,284 390,285 396,286 402,286 408,286 414,284 420,284 426,283 432,283 438,283 444,284 450,285 456,287 462,287 468,287 474,287 480,287 486,287 492,293 498,353 504,354 510,355 516,366 522,414', s: 0.0111, cx: 286, ground: 477, base: 432, AW: 1344, AH: 756 };
   function trTruckModel() {
-    const T = new THREE.Group(), SM = (c, m, r, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, metalness: m, roughness: r }, o || {}));
-    const body = SM(0x9ba1a8, 0.2, 0.45), trim = SM(0x1f2225, 0.1, 0.8), glass = SM(0x1a2634, 0.35, 0.15, { transparent: true, opacity: 0.9, side: THREE.DoubleSide }), purple = SM(0x7a35c0, 0.05, 0.45), purpleD = SM(0x60299c, 0.05, 0.5), strapM = SM(0x15171a, 0, 0.9), rimM = SM(0x5a5f66, 0.55, 0.35), tire = SM(0x121416, 0, 0.9);
-    const head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffee, emissiveIntensity: 0.8 }), tailM = new THREE.MeshStandardMaterial({ color: 0x8a1010, emissive: 0xaa1010, emissiveIntensity: 0.6 });
-    const add = (geo, mat, x, y, z, rx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; T.add(m); return m; };
-    const BG = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-    add(BG(1.85, 0.25, 4.9), trim, 0, 0.45, 0);                                   // แชสซี
-    add(BG(1.82, 0.75, 1.55), body, 0, 0.85, 1.05);                               // ฐานห้องโดยสาร
-    add(BG(1.78, 0.55, 1.15), body, 0, 0.78, 2.15, 0.08);                         // ฝากระโปรง
-    add(BG(1.1, 0.38, 0.1), trim, 0, 0.75, 2.72);                                 // กระจังหน้า
-    [-0.68, 0.68].forEach((x) => add(BG(0.35, 0.16, 0.12), head, x, 0.82, 2.7));  // ไฟหน้า
-    add(BG(1.8, 0.16, 0.14), trim, 0, 0.5, 2.78); add(BG(1.8, 0.16, 0.14), trim, 0, 0.5, -2.36);   // กันชนหน้า/หลัง
-    add(BG(1.68, 0.62, 1.25), body, 0, 1.48, 0.92);                               // หลังคา/เก๋ง
-    add(new THREE.PlaneGeometry(1.56, 0.58), glass, 0, 1.48, 1.56, -0.35);        // กระจกบังลมหน้า
-    [-0.845, 0.845].forEach((x) => add(BG(0.02, 0.4, 1.0), glass, x, 1.5, 0.95)); // กระจกข้าง
-    add(BG(1.3, 0.36, 0.02), glass, 0, 1.5, 0.3);                                 // กระจกหลังเก๋ง
-    [-0.98, 0.98].forEach((x) => add(BG(0.18, 0.14, 0.12), trim, x, 1.25, 1.45)); // กระจกมองข้าง
-    add(BG(1.82, 0.15, 2.45), body, 0, 0.62, -1.05);                              // พื้นกระบะ
-    [-0.86, 0.86].forEach((x) => add(BG(0.12, 0.52, 2.45), body, x, 0.92, -1.05)); // ข้างกระบะ
-    add(BG(1.82, 0.52, 0.12), body, 0, 0.92, -2.25);                              // ฝาท้าย
-    [-0.8, 0.8].forEach((x) => add(BG(0.18, 0.12, 0.05), tailM, x, 0.95, -2.33)); // ไฟท้าย
-    const tankG = BG(0.74, 0.78, 0.72), lidG = BG(0.78, 0.08, 0.76), zs = [-0.28, -1.06, -1.84];
-    [-0.41, 0.41].forEach((tx) => zs.forEach((tz) => { add(tankG, purple, tx, 1.08, tz); add(lidG, purpleD, tx, 1.49, tz); }));   // ถังลูกกุ้ง 6 ใบ
-    zs.forEach((tz) => add(BG(1.75, 0.03, 0.05), strapM, 0, 1.545, tz));          // สายรัดพาดบนฝาถัง
-    [-0.41, 0.41].forEach((tx) => add(BG(0.05, 0.03, 2.3), strapM, tx, 1.545, -1.06));   // สายรัดตามยาว
+    const T = new THREE.Group(), s = TRK.s, cx = TRK.cx, gr = TRK.ground, W = 1.85;
+    const tex = loadAsset('eq-truck-ref.jpg');
+    const pts = TRK.prof.split(' ').map((p) => { const q = p.split(','); return new THREE.Vector2((cx - Number(q[0])) * s, (gr - Number(q[1])) * s); });
+    const yb = (gr - TRK.base) * s; pts.push(new THREE.Vector2(pts[pts.length - 1].x, yb)); pts.push(new THREE.Vector2(pts[0].x, yb));
+    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นหลังสีขาวของภาพทำให้เกิดขอบขาว
+    geo.translate(0, 0, -W / 2); geo = geo.toNonIndexed();
+    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2), AW = TRK.AW, AH = TRK.AH, s2 = 0.0114, s3 = 0.0111;
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i += 3) {
+      A.fromBufferAttribute(pos, i); B.fromBufferAttribute(pos, i + 1); C.fromBufferAttribute(pos, i + 2); N.subVectors(C, B).cross(new THREE.Vector3().subVectors(A, B)).normalize();
+      const mode = Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > N.x) ? 'top' : (N.x >= 0.5) ? 'front' : 'plain';
+      [A, B, C].forEach((P, k) => {
+        let xi, yi;
+        if (mode === 'side') { xi = cx - P.x / s; yi = gr - P.y / s; }
+        else if (mode === 'top') { xi = 799.5 - P.x / s2; yi = 381.5 + P.z / s2; }
+        else if (mode === 'front') { xi = 1188 + P.z / s3; yi = 487 - P.y / s3; }
+        else { xi = 250; yi = 420; }   // ด้านท้าย/ใต้ท้อง = สีตัวถังเทากลาง ๆ
+        uv[(i + k) * 2] = xi / AW; uv[(i + k) * 2 + 1] = 1 - yi / AH;
+      });
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    const bodyM = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.4 });
+    T.add(new THREE.Mesh(geo, bodyM));
+    const tire = new THREE.MeshLambertMaterial({ color: 0x121416 }), rimM = new THREE.MeshLambertMaterial({ color: 0x5a5f66 });
     const tireG = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 24), rimG = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 16);
-    [[-0.85, 1.65], [0.85, 1.65], [-0.85, -1.45], [0.85, -1.45]].forEach((p) => { const wg = new THREE.Group(), t = new THREE.Mesh(tireG, tire), r = new THREE.Mesh(rimG, rimM); t.rotation.z = Math.PI / 2; r.rotation.z = Math.PI / 2; wg.add(t, r); wg.position.set(p[0], 0.38, p[1]); T.add(wg); });
+    const ax1 = (cx - 125) * s, ax2 = (cx - 408) * s;   // ตำแหน่งเพลาหน้า/หลังตามภาพข้าง (ศูนย์กลางล้อหน้า ~125 px / ล้อหลัง ~408 px)
+    [[-0.86, ax1], [0.86, ax1], [-0.86, ax2], [0.86, ax2]].forEach((p) => { const wg = new THREE.Group(), t = new THREE.Mesh(tireG, tire), r = new THREE.Mesh(rimG, rimM); t.rotation.x = Math.PI / 2; r.rotation.x = Math.PI / 2; wg.add(t, r); wg.position.set(p[1], 0.38, p[0]); T.add(wg); });
+    const tailM = new THREE.MeshLambertMaterial({ color: 0x8a1010, emissive: 0xaa1010 }), tg = new THREE.BoxGeometry(0.05, 0.12, 0.18);
+    [-0.8, 0.8].forEach((z) => { const m = new THREE.Mesh(tg, tailM); m.position.set(-2.64, 0.98, z); T.add(m); });
     return T;
   }
   function trBuild(tr) {
-    const g = new THREE.Group(); const mdl = trTruckModel(); mdl.rotation.y = Math.PI / 2; g.add(mdl);   // หมุนให้หน้ารถชี้ +x (ระบบรถใช้ +x เป็นทิศหน้า)
+    const g = new THREE.Group(); const mdl = trTruckModel(); g.add(mdl);   // หมุนให้หน้ารถชี้ +x (ระบบรถใช้ +x เป็นทิศหน้า)
     const pick = new THREE.Mesh(new THREE.SphereGeometry(3.2, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(0, 1.4, 0); pick.userData.truckId = tr.id; g.add(pick); TR.picks.push(pick);
     const c = document.createElement('canvas'); c.width = 460; c.height = 110; const tex = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(6.0, 1.45, 1); sp.position.set(0, 3.6, 0); sp.renderOrder = 40; g.add(sp);
     return { g, pick, lbl: { c, tex, txt: '' }, sp, ring: null, rel: false };
