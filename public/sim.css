@@ -732,3 +732,7 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 @media (max-height: 700px) { #splash .sp-tipbox { display: none; } }
 @media (max-width: 380px) { #splash .sp-mods { font-size: .74em; gap: 2px 8px; } }
 #stage #exitBox.modal { align-items: center; bottom: 0; padding-top: 8px; }   /* ป๊อปอัปยืนยันออกจากเกม อยู่กลางจอเสมอ */
+/* ป๊อปอัปยืนยัน (ออกจากเกม / เล่นต่อจากที่บันทึก): พื้นหลังทึบอ่านชัด — เจ้าของแจ้งว่าใสเกินมองไม่ชัดเพราะกฎ .modal ทั่วไปทำให้โปร่งใสเห็นฉากเกมทะลุ */
+#exitBox.modal, #resumeBox.modal { background: rgba(5, 8, 20, 0.78); }
+#exitBox .card, #resumeBox .card { background: #131a30; border: 1px solid #3a4a75; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); text-shadow: none; }
+#exitBox .muted, #resumeBox .muted { color: #b9c6e4; }
