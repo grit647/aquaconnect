@@ -3,35 +3,48 @@
 <head>
 <meta charset="UTF-8">
 <style>
-  /* ภาพเมนูไลน์ของ OA "Aqua Farm Simulator" ขนาด 2500x843 (ขนาดเมนูแถวเดียวของ LINE) แบ่งซ้าย-ขวาเท่ากัน:
-     ซ้าย = เข้าเล่นเกม (เปิด LIFF) • ขวา = ลงโฆษณาในเกม (ส่งข้อความ "ลงโฆษณา")
-     เรนเดอร์เป็นภาพด้วย Edge: msedge --headless --screenshot=richmenu/game-richmenu.png --window-size=2500,843 richmenu/game-richmenu.html */
+  /* ภาพเมนูไลน์ของ OA "Aqua Farm Simulator" ขนาด 2500x1686 (เมนูใหญ่ 2 แถว x 2 ปุ่ม) — เจ้าของสั่งเพิ่ม "อัปโหลดโปรไฟล์" กับ "ติชม/เสนอแนะ" (2026-12-09)
+     บนซ้าย = เข้าเล่นเกม (LIFF) • บนขวา = อัปโหลดโปรไฟล์ (LIFF /me?tab=profile) • ล่างซ้าย = ติชม/เสนอแนะ (LIFF /me?tab=feedback) • ล่างขวา = ลงโฆษณาในเกม (ข้อความ "ลงโฆษณา")
+     เรนเดอร์เป็นภาพด้วย Edge: msedge --headless --disable-gpu --hide-scrollbars --screenshot=richmenu/game-richmenu.png --window-size=2500,1686 richmenu/game-richmenu.html */
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 2500px; height: 843px; overflow: hidden; }
+  html, body { width: 2500px; height: 1686px; overflow: hidden; }
   body {
     font-family: 'Leelawadee UI', 'Segoe UI', 'Noto Sans Thai', Tahoma, sans-serif;
-    display: flex; color: #fff;
+    display: grid; grid-template-columns: 1250px 1250px; grid-template-rows: 843px 843px; color: #fff;
     background: linear-gradient(135deg, #0b3b5c 0%, #0e7490 55%, #0891b2 100%);
   }
-  .btn { width: 1250px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
-  .ads { background: rgba(255, 255, 255, 0.13); border-left: 6px solid rgba(255, 255, 255, 0.55); }
+  .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; position: relative; }
+  .btn:nth-child(2n) { background: rgba(255, 255, 255, 0.10); border-left: 6px solid rgba(255, 255, 255, 0.5); }
+  .btn:nth-child(n+3) { border-top: 6px solid rgba(255, 255, 255, 0.5); }
+  .btn:nth-child(3) { background: rgba(255, 255, 255, 0.10); }
+  .btn:nth-child(4) { background: rgba(255, 255, 255, 0.04); }
   .icon { font-size: 230px; line-height: 1; margin-bottom: 22px; }
-  .title { font-size: 150px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
-  .sub { font-size: 76px; opacity: 0.92; margin-top: 10px; }
+  .title { font-size: 140px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+  .sub { font-size: 70px; opacity: 0.92; margin-top: 10px; }
   .tag { position: absolute; right: 36px; top: 20px; font-size: 54px; opacity: 0.6; letter-spacing: 6px; }
 </style>
 </head>
 <body>
-  <div class="btn play">
+  <div class="btn">
+    <div class="tag">TH · 2704</div>
     <div class="icon">🎮</div>
     <div class="title">เข้าเล่นเกม</div>
     <div class="sub">Aqua Farm Simulator</div>
   </div>
-  <div class="btn ads">
+  <div class="btn">
+    <div class="icon">👤</div>
+    <div class="title">อัปโหลดโปรไฟล์</div>
+    <div class="sub">บอกเราว่าคุณคือใคร</div>
+  </div>
+  <div class="btn">
+    <div class="icon">💬</div>
+    <div class="title">ติชม/เสนอแนะ</div>
+    <div class="sub">ช่วยกันพัฒนาเกม</div>
+  </div>
+  <div class="btn">
     <div class="icon">📣</div>
     <div class="title">ลงโฆษณาในเกม</div>
     <div class="sub">เจาะกลุ่มตามอายุกุ้ง</div>
   </div>
-  <div class="tag">TH · 2704</div>
 </body>
 </html>

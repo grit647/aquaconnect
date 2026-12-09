@@ -74,6 +74,7 @@ app.get('/api/sim/modules', async (req, res) => { try { res.json({ modules: awai
 app.get('/api/sim/prices', async (req, res) => { try { res.json({ prices: await adminRouter.readSimPrices() }); } catch (e) { res.json({ prices: null }); } });
 app.get('/api/sim/supplies', async (req, res) => { try { res.json({ prices: await adminRouter.readSimSupplies() }); } catch (e) { res.json({ prices: null }); } });
 app.get('/sim', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sim.html')));
+app.get('/sim/me', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'game-me.html')));   // หน้าโปรไฟล์/ติชมของผู้เล่นเกม (เปิดผ่าน LIFF /me จากริชเมนู — อยู่ใต้ Endpoint /sim ของ LIFF)
 // หน้าห้องสัมมนา/ประชุม (ลิงก์ที่ส่งให้คนอื่น — เปิดได้โดยไม่ต้องสมัคร)
 app.get('/meet/:code', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'meet.html')));
 

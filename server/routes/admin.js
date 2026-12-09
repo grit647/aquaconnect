@@ -336,6 +336,31 @@ async function readSimModules() {
   optionalModules().forEach((m) => { out[m.id] = saved[m.id] !== false; });
   return out;
 }
+// ---- ติชม/เสนอแนะจากผู้เล่นเกม (การ์ดที่ 5 ในหลังบ้าน) ----
+router.get('/game-feedback', async (req, res) => {
+  try {
+    await gameRouter.ensureTable();
+    const only = req.query.status === 'new' ? "WHERE f.status = 'new'" : '';
+    const r = await query(`SELECT f.id, f.kind, f.message, f.status, f.created_at, p.name, p.picture_url, p.display_name, p.profile_status, p.profile_province, p.profile_exp
+      FROM game_feedback f LEFT JOIN game_players p ON p.id = f.player_id ${only} ORDER BY f.created_at DESC LIMIT 200`);
+    const cnt = (await query("SELECT count(*) FILTER (WHERE status = 'new')::int AS n, count(*)::int AS total FROM game_feedback")).rows[0] || {};
+    res.json({ newCount: cnt.n || 0, total: cnt.total || 0, items: r.rows.map((x) => ({ id: x.id, kind: gameRouter.FEEDBACK_KIND[x.kind] || x.kind, kindKey: x.kind, message: x.message, status: x.status, createdAt: x.created_at,
+      player: { name: x.display_name || x.name || 'ผู้เล่น', picture: require('../line').safePictureUrl(x.picture_url), status: gameRouter.PROFILE_STATUS[x.profile_status] || '', province: x.profile_province || '', exp: gameRouter.PROFILE_EXP[x.profile_exp] || '' } })) });
+  } catch (err) { console.error('admin game-feedback error:', err); res.status(500).json({ error: 'อ่านข้อมูลติชม/เสนอแนะไม่สำเร็จ' }); }
+});
+router.patch('/game-feedback/:id', async (req, res) => {
+  try {
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'ไม่พบรายการ' });
+    const st = req.body && req.body.status; if (st !== 'new' && st !== 'read') return res.status(400).json({ error: 'สถานะไม่ถูกต้อง' });
+    await gameRouter.ensureTable(); const r = await query('UPDATE game_feedback SET status = $2 WHERE id = $1 RETURNING id', [req.params.id, st]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'ไม่พบรายการ' }); res.json({ ok: true });
+  } catch (err) { console.error('admin game-feedback patch error:', err); res.status(500).json({ error: 'แก้ไขไม่สำเร็จ' }); }
+});
+router.delete('/game-feedback/:id', async (req, res) => {
+  try { if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'ไม่พบรายการ' }); await gameRouter.ensureTable(); await query('DELETE FROM game_feedback WHERE id = $1', [req.params.id]); res.json({ ok: true }); }
+  catch (err) { console.error('admin game-feedback delete error:', err); res.status(500).json({ error: 'ลบไม่สำเร็จ' }); }
+});
+
 // ---- สปอนเซอร์หน้าเปิดเกม (โลโก้): อัปโหลด / เปิด-ปิด / เรียงลำดับ / ลบ ----
 const SPONSOR_IMG_MAX = 900 * 1024;   // ขนาดไฟล์ภาพสูงสุด (หน้าเว็บย่อเหลือ ≤750×300 อยู่แล้ว)
 const sponsorRow = (x) => ({ id: x.id, name: x.name, link: x.link_url, enabled: x.enabled, order: x.sort_order, sec: x.duration_sec, img: '/api/admin/game-sponsors/' + x.id + '/img?v=' + x.v });
@@ -426,9 +451,14 @@ router.get('/game-players', async (req, res) => {
       (SELECT count(*) FROM game_players p WHERE (p.created_at AT TIME ZONE 'Asia/Bangkok')::date = d::date)::int AS new
       FROM generate_series(${TD} - 13, ${TD}, interval '1 day') AS d ORDER BY d`)).rows;
     const recent = (await query('SELECT name, picture_url, created_at, last_login_at, status FROM game_players ORDER BY last_login_at DESC LIMIT 20')).rows;
+    // สถานะ/ประสบการณ์/จังหวัดจากโปรไฟล์ที่ผู้เล่นกรอกเอง (ปุ่ม "อัปโหลดโปรไฟล์" ในริชเมนู)
+    const grp = async (col, limit) => (await query('SELECT ' + col + ' AS k, count(*)::int AS n FROM game_players WHERE ' + col + ' IS NOT NULL GROUP BY ' + col + ' ORDER BY n DESC LIMIT ' + limit)).rows.map((r) => ({ key: r.k, count: r.n }));
+    const profiled = ((await query('SELECT count(*)::int AS n FROM game_players WHERE profile_status IS NOT NULL')).rows[0] || {}).n || 0;
+    const byStatus = await grp('profile_status', 10), byExp = await grp('profile_exp', 10), byProvince = await grp('profile_province', 8);
     res.json({
       total: t.total || 0, newToday: t.new_today || 0, new7d: t.new_7d || 0, new30d: t.new_30d || 0, suspended: t.suspended || 0,
       activeToday: a.a1 || 0, active7d: a.a7 || 0, active30d: a.a30 || 0, daily,
+      profiled, byStatus: byStatus.map((x) => ({ label: gameRouter.PROFILE_STATUS[x.key] || x.key, count: x.count })), byExp: byExp.map((x) => ({ label: gameRouter.PROFILE_EXP[x.key] || x.key, count: x.count })), byProvince: byProvince.map((x) => ({ label: x.key, count: x.count })),
       recent: recent.map((r) => ({ name: r.name || 'ผู้เล่น', picture: require('../line').safePictureUrl(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active' })),
     });
   } catch (err) { console.error('admin game-players error:', err); res.status(500).json({ error: 'อ่านข้อมูลผู้เล่นเกมไม่สำเร็จ' }); }

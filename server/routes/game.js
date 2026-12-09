@@ -30,9 +30,57 @@ function ensureTable() {
     // บันทึก "วันที่ผู้เล่นแต่ละคนเข้าเกม" (1 แถวต่อคนต่อวัน เวลาไทย) ไว้ทำแดชบอร์ดหลังบ้าน: จำนวนผู้เล่นที่เข้าเกมต่อวัน/7 วัน/30 วัน
     .then(() => query(`CREATE TABLE IF NOT EXISTS game_login_days (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, day date NOT NULL, PRIMARY KEY (player_id, day))`))
     .then(() => query('ALTER TABLE game_login_days ENABLE ROW LEVEL SECURITY'))
+    // โปรไฟล์ผู้เล่น (กรอกเองจากปุ่ม "อัปโหลดโปรไฟล์" ในริชเมนู) — ชื่อ/รูปมาจากไลน์อยู่แล้ว เก็บเพิ่มแค่ สถานะ/จังหวัด/ประสบการณ์
+    .then(() => query("ALTER TABLE game_players ADD COLUMN IF NOT EXISTS display_name text, ADD COLUMN IF NOT EXISTS profile_status text, ADD COLUMN IF NOT EXISTS profile_province text, ADD COLUMN IF NOT EXISTS profile_exp text, ADD COLUMN IF NOT EXISTS profile_updated_at timestamptz"))
+    // ติชม/เสนอแนะจากผู้เล่น (ปุ่มในริชเมนู) — ดูได้ที่หลังบ้านการ์ด "ติชม/เสนอแนะ"
+    .then(() => query(`CREATE TABLE IF NOT EXISTS game_feedback (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), player_id uuid REFERENCES game_players(id) ON DELETE SET NULL, kind text NOT NULL DEFAULT 'other',
+      message text NOT NULL, status text NOT NULL DEFAULT 'new', created_at timestamptz NOT NULL DEFAULT now())`))
+    .then(() => query('ALTER TABLE game_feedback ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { ensured = null; throw e; });
   return ensured;
 }
+
+// ---- โปรไฟล์ผู้เล่น + ติชม/เสนอแนะ (ต้องล็อกอินด้วยไลน์แล้ว = มีคุกกี้ aq_game) ----
+const PROFILE_STATUS = { farmer: 'เกษตรกรเลี้ยงกุ้ง/สัตว์น้ำ', student: 'นักเรียน/นักศึกษา', business: 'ผู้ประกอบการ/ผู้ขายสินค้าและบริการด้านประมง', academic: 'นักวิชาการ/เจ้าหน้าที่/ครู', general: 'ผู้สนใจทั่วไป' };
+const PROFILE_EXP = { none: 'ยังไม่เคยเลี้ยง', lt1: 'น้อยกว่า 1 ปี', y1_3: '1–3 ปี', y3_5: '3–5 ปี', y5_10: '5–10 ปี', gt10: 'มากกว่า 10 ปี' };
+const FEEDBACK_KIND = { bug: 'แจ้งปัญหา/บั๊ก', idea: 'ข้อเสนอแนะ', praise: 'คำชม', other: 'อื่นๆ' };
+function requirePlayer(req, res) { const t = readPlayer(req); if (!t) { res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); return null; } return t; }
+router.get('/profile', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return;
+    await ensureTable();
+    const r = await query('SELECT name, picture_url, display_name, profile_status, profile_province, profile_exp, status FROM game_players WHERE id = $1', [t.pid]);
+    const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); }
+    res.json({ player: publicPlayer(p), profile: { displayName: p.display_name || '', status: p.profile_status || '', province: p.profile_province || '', exp: p.profile_exp || '' }, options: { status: PROFILE_STATUS, exp: PROFILE_EXP, kinds: FEEDBACK_KIND } });
+  } catch (err) { console.error('GET /api/game/profile error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/profile', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return;
+    const b = req.body || {}, name = String(b.displayName || '').trim().slice(0, 40), province = String(b.province || '').trim().slice(0, 40);
+    if (!Object.prototype.hasOwnProperty.call(PROFILE_STATUS, b.status)) return res.status(400).json({ error: 'กรุณาเลือกสถานะ' });
+    if (!Object.prototype.hasOwnProperty.call(PROFILE_EXP, b.exp)) return res.status(400).json({ error: 'กรุณาเลือกประสบการณ์เลี้ยงกุ้ง' });
+    if (!province) return res.status(400).json({ error: 'กรุณาเลือกจังหวัด' });
+    await ensureTable();
+    const r = await query('UPDATE game_players SET display_name = $2, profile_status = $3, profile_province = $4, profile_exp = $5, profile_updated_at = now() WHERE id = $1 AND status = \'active\' RETURNING id', [t.pid, name, b.status, province, b.exp]);
+    if (!r.rows[0]) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' });
+    res.json({ ok: true });
+  } catch (err) { console.error('PUT /api/game/profile error:', err); res.status(500).json({ error: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง' }); }
+});
+router.post('/feedback', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return;
+    const b = req.body || {}, msg = String(b.message || '').trim();
+    const kind = Object.prototype.hasOwnProperty.call(FEEDBACK_KIND, b.kind) ? b.kind : 'other';
+    if (msg.length < 3) return res.status(400).json({ error: 'กรุณาพิมพ์ข้อความอย่างน้อย 3 ตัวอักษร' });
+    if (msg.length > 1000) return res.status(400).json({ error: 'ข้อความยาวเกิน 1,000 ตัวอักษร' });
+    await ensureTable();
+    const c = await query("SELECT count(*)::int AS c FROM game_feedback WHERE player_id = $1 AND created_at > now() - interval '1 day'", [t.pid]);
+    if ((c.rows[0] || {}).c >= 10) return res.status(429).json({ error: 'ส่งได้วันละไม่เกิน 10 ครั้ง พรุ่งนี้ส่งใหม่ได้ครับ' });
+    await query('INSERT INTO game_feedback (player_id, kind, message) VALUES ($1, $2, $3)', [t.pid, kind, msg]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/feedback error:', err); res.status(500).json({ error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' }); }
+});
 
 // ---- สปอนเซอร์หน้าเปิดเกม (โลโก้อย่างเดียว) — เก็บรูปในฐานข้อมูลเอง (ไฟล์เล็ก ไม่หายตอน deploy) ----
 // ตารางสร้างเองอัตโนมัติ เหมือนตารางผู้เล่น; จัดการ (อัปโหลด/เปิด-ปิด/ลบ) ผ่านหลังบ้าน /api/admin/game-sponsors
@@ -123,9 +171,9 @@ router.post('/logout', (req, res) => { res.clearCookie(COOKIE); res.json({ ok: t
 // ---- webhook ของ OA เกม ----
 const seen = new Map();
 function alreadySeen(id) { if (!id) return false; const now = Date.now(); for (const [k, t] of seen) if (now - t > 30 * 60 * 1000) seen.delete(k); if (seen.has(id)) return true; seen.set(id, now); return false; }
-const WELCOME = 'ยินดีต้อนรับสู่ Aqua Farm Simulator 🌊\nเกมจำลองฟาร์มสัตว์น้ำ ฝึกเลี้ยงได้โดยไม่เสียหายจริง\n\nกดเมนูด้านล่าง "เข้าเล่นเกม" ได้เลยครับ';
+const WELCOME = 'ยินดีต้อนรับสู่ Aqua Farm Simulator 🌊\nเกมจำลองฟาร์มสัตว์น้ำ ฝึกเลี้ยงได้โดยไม่เสียหายจริง\n\nกดเมนูด้านล่าง "เข้าเล่นเกม" ได้เลยครับ\nและอย่าลืมกด "อัปโหลดโปรไฟล์" บอกเราว่าคุณคือใคร จะได้ปรับเกมให้เหมาะกับคุณครับ';
 const AD_INFO = 'สนใจลงโฆษณาในเกม Aqua Farm Simulator 📣\nโฆษณาจะแสดงให้ผู้เล่นเห็นตามช่วงอายุกุ้งและเวลาในเกม (ตรงกลุ่ม เช่น อาหารกุ้ง โปรไบโอติก แร่ธาตุ)\n\nส่งชื่อธุรกิจ สินค้า และช่วงอายุกุ้งที่ต้องการให้แสดง ทิ้งไว้ในแชทนี้ ทีมงานจะติดต่อกลับครับ';
-const FALLBACK = 'กดเมนูด้านล่างเพื่อ "เข้าเล่นเกม" หรือ "ลงโฆษณาในเกม" ได้เลยครับ';
+const FALLBACK = 'กดเมนูด้านล่างเพื่อ "เข้าเล่นเกม" "อัปโหลดโปรไฟล์" "ติชม/เสนอแนะ" หรือ "ลงโฆษณาในเกม" ได้เลยครับ';
 async function handleEvent(ev) {
   if (alreadySeen(ev.webhookEventId)) return;
   const token = cfg().token; if (!token || !ev.replyToken) return;
@@ -143,5 +191,5 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
-router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX;
+router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX;
 module.exports = router;
