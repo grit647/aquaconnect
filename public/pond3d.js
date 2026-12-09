@@ -46,7 +46,7 @@
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
   function getCfg() { const c = window.__pond3dCfg || {}; return { sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || ''].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
@@ -766,6 +766,32 @@
   // ทุนเขียวทรงจริง: พื้นสนามกีฬาปลายมน (ยาว 1.72 × กว้าง 0.31 ม.) ฝาบนแบนมีขอบยก ตัวเรือเรียวลงด้านล่าง ยาว 1.60 × 0.25 + แท่นยึดสีน้ำเงินกลางทุน ; (0,0,0) = ศูนย์กลางทุน ผิวฝาบนอยู่ที่ y≈+0.09
   const _flGeo = {};
   function stadiumPath(P, L, W) { const r = W / 2, h = Math.max(0.001, L / 2 - r); P.moveTo(-h, -r); P.lineTo(h, -r); P.absarc(h, 0, r, -Math.PI / 2, Math.PI / 2, false); P.lineTo(-h, r); P.absarc(-h, 0, r, Math.PI / 2, Math.PI * 1.5, false); return P; }
+  // ล้อใบตีน้ำ 2 แบบ (เจ้าของส่งภาพสินค้าจริงมา 2026-12-09): 'orange' = ใบแผ่นเจาะรู 8 ใบบนก้านล้อ ; 'black' = ใบโค้ง 8 ใบ ดุมจานกลม — ต่างกันแค่รูปร่าง (ยังไม่มีข้อมูลสมรรถนะที่ต่างกัน)
+  let _plateTex = null;
+  function plateTex() { if (_plateTex) return _plateTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f08c1a'; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16, 8 + j * 16, 4.2, 0, 6.3); x.fill(); } _plateTex = new THREE.CanvasTexture(c); return _plateTex; }
+  function makePaddleWheel(style, dia, th) {
+    const R = dia / 2, w = new THREE.Group(); w.userData.axis = 'z';
+    const lm = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })), dark = lm(0x2c3139);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.04, 0.1 * R), Math.max(0.04, 0.1 * R), th * 1.1, 10), dark); hub.rotation.x = Math.PI / 2; w.add(hub);
+    if (style === 'black') {
+      const bm = lm(0x23262b), disc = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * R, 0.38 * R, th * 0.5, 16), bm); disc.rotation.x = Math.PI / 2; w.add(disc);
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
+        const t0 = j / 4, t1 = (j + 1) / 4, r0 = (0.38 + 0.62 * t0) * R, r1 = (0.38 + 0.62 * t1) * R, f0 = i * Math.PI / 4 + 1.0 * t0 * t0, f1 = i * Math.PI / 4 + 1.0 * t1 * t1;
+        const x0 = r0 * Math.cos(f0), y0 = r0 * Math.sin(f0), x1 = r1 * Math.cos(f1), y1 = r1 * Math.sin(f1), len = Math.hypot(x1 - x0, y1 - y0) + 0.01;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1 * R * (1 - 0.45 * t0), th), bm); seg.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); seg.rotation.z = Math.atan2(y1 - y0, x1 - x0); w.add(seg);
+      }
+    } else {
+      const om = lm(0xf08c1a), pm = mkMat(new THREE.MeshLambertMaterial({ map: plateTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62 * R, 0.035 * R, 6, 24), om); w.add(ring);
+      for (let i = 0; i < 8; i++) {
+        const pv = new THREE.Group(); pv.rotation.z = i * Math.PI / 4;
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.64 * R, 0.05 * R, Math.min(th * 0.3, 0.06)), om); sp.position.x = 0.34 * R; pv.add(sp);
+        const pg = new THREE.Group(); pg.position.x = 0.82 * R; pg.rotation.z = 0.65; const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.4 * R, th), pm); pl.rotation.x = Math.PI / 2; pg.add(pl); pv.add(pg);
+        w.add(pv);
+      }
+    }
+    return w;
+  }
   function realFloat(g, px, pz) {
     const gn = (L, W, depth, bev) => { const geo = new THREE.ExtrudeGeometry(stadiumPath(new THREE.Shape(), L, W), { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 3, curveSegments: 14 }); geo.rotateX(-Math.PI / 2); return geo; };
     if (!_flGeo.hull) {
@@ -1131,7 +1157,7 @@
         const flt = (len, ht, wd, c, px, py, pz, ax) => { const r = wd / 2, m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - wd), 4, 12), matOf(c)); if (ax === 'z') { m.rotation.x = Math.PI / 2; m.scale.set(1, 1, ht / wd); } else { m.rotation.z = Math.PI / 2; m.scale.set(ht / wd, 1, 1); } m.position.set(px, py, pz); g.add(m); return m; };   // ทุนพลาสติกทรงเรียวปลายมน (เจ้าของสั่ง 2026-12-09: ไม่ใช่กล่อง)
         const cyl = (r, len, c, px, py, pz, axis) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), matOf(c)); if (axis === 'z') b.rotation.x = Math.PI / 2; else if (axis === 'x') b.rotation.z = Math.PI / 2; b.position.set(px, py, pz); g.add(b); return b; };
         const spinners = [];
-        const wheel = (pz, dia, th, nb, c) => { const w = new THREE.Group(); w.position.set(0.3, 0.42, pz); w.userData.axis = 'z'; for (let i = 0; i < nb; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(dia, 0.05, th), matOf(c)); bl.rotation.z = i * Math.PI / nb; w.add(bl); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, th, 8), matOf(DARK)); hub.rotation.x = Math.PI / 2; w.add(hub); g.add(w); spinners.push(w); };
+        const wheel = (pz, dia, th, nb, c) => { const w = makePaddleWheel(e.blade, dia, th); w.position.set(0.3, 0.42, pz); g.add(w); spinners.push(w); };   // แบบใบตามที่ผู้เล่นเลือก (e.blade: 'orange' | 'black')
         const drum = (pz, len) => { const d = new THREE.Group(); d.position.set(0.3, 0.42, pz); d.userData.axis = 'z'; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 12), matOf(DARK)); core.rotation.x = Math.PI / 2; d.add(core); for (let r = 0; r < 6; r++) for (let a2 = 0; a2 < 8; a2++) { const ang = a2 * Math.PI / 4 + (r % 2) * Math.PI / 8, p = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), matOf(0x30353d)); p.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, (r - 2.5) * (len / 6)); p.rotation.z = ang - Math.PI / 2; d.add(p); } g.add(d); spinners.push(d); };
         // ภาพจากด้านบน (Gemini) วางบนผิวน้ำ — แกนภาพ: ขวา = ทิศพ่นน้ำ (+x), ล่าง = ตามแนวเพลา (+z) ; ขนาด/ตำแหน่งตามของจริง (ม.) ; ภาพหัวแท่น/ช่วงแขน/สไปล่อนต่อกันตามเพลา
         const dc = (name, w, h, lz) => { const px = x + qx * lz, pz = z + qz * lz; shadowDecal(name, w, h, px - 0.2, yw + 0.1, pz - 0.15, rot, wdec, 0.2); decal(name, w, h, px, yw + 0.12, pz, rot, wdec); };
@@ -1174,11 +1200,7 @@
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z); g.rotation.y = rot;
         if (e.model && e.model !== 'paddle') { buildNewAer(e, g, x, z, rot, hx, hz); return; }
         realFloat(g, -0.1, 0.6); realFloat(g, -0.1, -0.6);
-        const wh = new THREE.Group(); wh.position.set(1.2, 0.38, 0); wh.scale.set(0.62, 0.62, 0.62); wh.userData.axis = 'z';   // ล้อใบพัดแกนนอนตามขวาง (ตีน้ำไปข้างหน้า +x)
-        { const om = mkMat(new THREE.MeshLambertMaterial({ color: 0xf59e0b })), dm = mkMat(new THREE.MeshLambertMaterial({ color: 0x2c3139 }));
-          for (let i = 0; i < 6; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.07, 1.7), om); bl.rotation.z = i * Math.PI / 6; wh.add(bl); }
-          [-0.85, 0.85].forEach((zz) => { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 6, 20), om); rim.position.z = zz; wh.add(rim); });
-          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.0, 8), dm); hub.rotation.x = Math.PI / 2; wh.add(hub); }
+        const wh = makePaddleWheel(e.blade, 0.9, 1.05); wh.position.set(1.2, 0.38, 0);   // ล้อใบตีน้ำแบบที่เลือก (กว้าง 1.05 ม. เส้นผ่านศูนย์กลาง 0.9 ม.)
         g.add(wh);
         { const mm = mkMat(new THREE.MeshLambertMaterial({ color: 0xd9dde3 })), sm = mkMat(new THREE.MeshLambertMaterial({ color: 0xc5ccd6 })), mb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.55), mm); mb.position.set(0.1, 0.45, 0); g.add(mb);
           [0.5, -0.5].forEach((zz) => { const br = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.09), sm); br.position.set(0, 0.32, zz); g.add(br); }); }

@@ -651,7 +651,7 @@ body:not(.in-3d) .edge-lgroup, body:not(.in-3d) .edge-group, body:not(.in-3d) #p
 
 /* ปุ่มเลือกความเร็วรอบเครื่องตีน้ำ: อันที่เลือกอยู่ขึ้นแถบพื้นหลังสีเด่น */
 #eqAer [data-rpm] { min-width: 44px; }
-#eqAer [data-rpm].on { background: var(--neon); color: #04202a; border-color: var(--neon); font-weight: 900; box-shadow: 0 0 10px rgba(34, 211, 238, .55); }
+#eqAer [data-blade].on, #eqAer [data-rpm].on { background: var(--neon); color: #04202a; border-color: var(--neon); font-weight: 900; box-shadow: 0 0 10px rgba(34, 211, 238, .55); }
 
 /* หน้าต่างเลือกความละเอียดภาพ (แตะป้ายโปรไฟล์ซ้ายล่าง): Auto / Full / Smooth */
 .gfx-card { max-width: 440px; width: 94vw; display: flex; flex-direction: column; gap: 8px; }
