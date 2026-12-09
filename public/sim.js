@@ -207,7 +207,16 @@
     log('เริ่มเกม: ' + name + ' • ' + sel('fSpecies') + ' • ' + sel('fSystem') + ' • ความเค็ม ' + $('fSalinity').value + ' ppt • บ่อ ' + i.rai + ' ไร่ • ปล่อย ' + fmt(i.v) + ' ตัว • ระดับน้ำ ' + level.toFixed(1) + ' ม.');
     log('บ่อเลี้ยงยังไม่มีน้ำ — ขั้นต่อไป: เตรียมบ่อ → เตรียมน้ำ → ปล่อยกุ้ง จึงเข้าสู่โหมดเลี้ยง (ยังไม่เปิดใช้ในต้นแบบ)');
     log('บ่อพัก 7 ไร่ มีน้ำเริ่มต้น ' + resv.toFixed(1) + ' ม. (สุ่มให้ ต่ำสุด 1 ม. สูงสุด 3 ม.)');
+    showAerTip();
   });
+  // ป๊อปอัปแจ้ง (ไม่บังคับ): เริ่มเกมใหม่แล้วยังไม่มีเครื่องตีน้ำในบ่อ — แนะนำให้ลง แต่จะลงหรือไม่ก็ได้ ผู้เล่นตัดสินใจเอง
+  function showAerTip() {
+    ensureEquip(); const c = state.cfg; if (!c || (c.equip || []).some((q) => q.type === 'aerator')) return;
+    $('aerTipBox').hidden = false;
+  }
+  $('aerTipOpen').addEventListener('click', () => { $('aerTipBox').hidden = true; renderCatalog(); $('catalogBox').hidden = false; });
+  $('aerTipClose').addEventListener('click', () => { $('aerTipBox').hidden = true; });
+  $('aerTipBox').addEventListener('click', (e) => { if (e.target === $('aerTipBox')) $('aerTipBox').hidden = true; });
 
   // ----- กราฟแท่ง "ระดับน้ำ" + "ความจุ" ใต้บ่อพัก/บ่อเลี้ยง (ความจุ = ปริมาตรน้ำ เทียบตอนเต็ม 3 ม. ของพื้นที่บ่อ) -----
   function setBar(id, val, max, txt) { $(id + 'Bar').setAttribute('width', String(Math.max(0, Math.min(1, max ? val / max : 0)) * 120)); $(id + 'Txt').textContent = txt; }
@@ -336,8 +345,7 @@
     const c = state.cfg; if (c && c.wasteLevel == null) c.wasteLevel = 0.6; if (c && c.sludge == null) c.sludge = 15; if (c && !c.feed) c.feed = { protein: 38, size: '01' }; if (c) { wqInit(c); tankInit(c); ptankInit(c); } if (c && c.feedPond == null) c.feedPond = 0; if (c) { bioInit(c); wxEnsure(); }
     if (c && c.equip) ensureTrayNos(c);
     if (!c || c.equip) return;
-    const WDm = Math.sqrt(c.rai * 1600 / 1.5), Lm = WDm * 1.5, n = Math.max(2, Math.min(10, Math.round(c.rai * 2))), per = Math.ceil(n / 2); c.equip = [];
-    for (let i = 0; i < n; i++) c.equip.push({ id: 'a' + (i + 1), type: 'aerator', on: false, x: ((Math.floor(i / 2) + 0.5) / per - 0.5) * (Lm - 12), z: (i % 2 ? 1 : -1) * WDm * 0.24 });
+    c.equip = [];   /* เจ้าของสั่ง (2026-12-09): เริ่มเกมแล้วบ่อยังไม่มีอุปกรณ์ — ไม่วางเครื่องตีน้ำให้เอง ผู้เล่นตัดสินใจวางเองจากคลังอุปกรณ์ (เกมไม่บังคับ แค่แจ้ง) ; เซฟเก่าที่มี equip อยู่แล้วไม่กระทบ */
   }
 
   // ===== คลังปูน/แร่ธาตุ + เคมีน้ำ (ชุดข้อมูล + ถังผสมปูน) =====

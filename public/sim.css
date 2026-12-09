@@ -736,3 +736,7 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 #exitBox.modal, #resumeBox.modal { background: rgba(5, 8, 20, 0.78); }
 #exitBox .card, #resumeBox .card { background: #131a30; border: 1px solid #3a4a75; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); text-shadow: none; }
 #exitBox .muted, #resumeBox .muted { color: #b9c6e4; }
+#aerTipBox.modal { background: rgba(5, 8, 20, 0.78); }
+#aerTipBox .card { background: #131a30; border: 1px solid #3a4a75; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); text-shadow: none; }
+#aerTipBox .muted { color: #b9c6e4; }
+#stage #aerTipBox.modal { align-items: center; bottom: 0; padding-top: 8px; }

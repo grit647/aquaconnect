@@ -20,7 +20,7 @@
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=13">
+<link rel="stylesheet" href="/sim.css?v=14">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -435,6 +435,16 @@
   </div>
 </div>
 
+<!-- แจ้งหลังเริ่มเกมใหม่: บ่อยังไม่มีเครื่องตีน้ำ (ไม่บังคับ ผู้เล่นตัดสินใจเอง) -->
+<div id="aerTipBox" class="modal" hidden style="z-index:56">
+  <div class="card pick-card">
+    <div class="card-t">💨 ยังไม่มีเครื่องตีน้ำในบ่อ</div>
+    <div class="muted">เครื่องตีน้ำช่วยเติมออกซิเจนและให้น้ำหมุนเวียน แนะนำให้วางไว้ก่อนปล่อยกุ้ง — วางได้หลังสูบน้ำเข้าบ่อเลี้ยงแล้ว จากปุ่ม "คลังอุปกรณ์" (หมวดให้อากาศ)</div>
+    <div class="muted tiny">จะวางหรือไม่วางก็ได้ เกมไม่บังคับ — ผู้เล่นตัดสินใจเอง</div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="aerTipClose" type="button">รับทราบ</button><button class="btn" id="aerTipOpen" type="button">📦 ดูคลังอุปกรณ์</button></div>
+  </div>
+</div>
+
 <!-- ยืนยันก่อนออกจากเกม -->
 <div id="exitBox" class="modal" hidden style="z-index:61">
   <div class="card pick-card">
@@ -651,6 +661,6 @@
 <script src="/splash.js?v=11"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=3"></script>
+<script src="/sim.js?v=4"></script>
 </body>
 </html>
