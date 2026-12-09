@@ -1644,7 +1644,7 @@
   // สถานะรถ (เก็บใน cfg.trucks ฝั่ง sim.js — ที่นี่แค่ขยับ/วาด): drive_in → wait (รอผู้เล่นเลือกจุด) → to_spot → parked (แตะรถเปิดหน้าต่างปล่อย) → releasing → leaving → gone
   // tr = { id, n, st, x, z, hd, q (ลำดับคิว), spot:{x,z} (จุดปล่อยในน้ำ), th (มุมจุดจอดรอบบ่อ), delay (วินาทีก่อนออกวิ่ง) }
   const TR = { group: null, scene: null, objs: {}, picks: [], paths: new WeakMap(), fx: [], TH0: Math.PI / 2 };
-  const trRingR = (ex) => 1 + (6.5 + (ex || 0)) / REF();   // n ของแนวสันคันบ่อ (กลางสันคัน = 6.5 ม. จากขอบบ่อ) ; ex = ถอยออกด้านนอกอีกกี่เมตร
+  const trRingR = (ex) => 1 + (6.5 + (ex || 0)) / REF();   // n ของแนวสันคันบ่อ (กลางสันคันห่างขอบบ่อ 6.5 ม.) — ตัวแปร ex คือระยะถอยออกด้านนอกเพิ่ม (ม.)
   function trRingPt(th, ex) { const c = Math.cos(th), s = Math.sin(th), tgt = trRingR(ex); let lo = 0.5, hi = 500; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (nrm(m * c, m * s) < tgt) lo = m; else hi = m; } return { x: lo * c, z: lo * s }; }
   function trArc(a, b, ex) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d <= -Math.PI) d += 2 * Math.PI; const n = Math.max(1, Math.ceil(Math.abs(d) / 0.04)), out = []; for (let i = 0; i <= n; i++) out.push(trRingPt(a + d * i / n, ex)); return out; }
   function trRoadIn() { const e = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (d < bd) { bd = d; bi = i; } }); const pts = []; for (let i = F.roadPts.length - 1; i >= bi; i--) pts.push({ x: F.roadPts[i].x, z: F.roadPts[i].z }); return pts.concat([e]); }
