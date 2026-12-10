@@ -1619,8 +1619,8 @@
   const stopWalk = () => { clearTimeout(walkT); keys.f = 0; };
   // แถบเลื่อนซูม (แนวตั้ง): บน = ซูมออก, ล่าง = ซูมเข้า — ใช้บนมือถือแทนการบีบนิ้ว (สเกลลอการิทึม)
   // ซูมเข้าใกล้สุด: ปกติ 10 ม. ; ตอนมีรถขนส่งลูกกุ้งในฟาร์มจำกัดที่ TRUCK_ZOOM_MIN (กลบความหยาบของโมเดลรถ — เจ้าของสั่ง 2026-12-10) จนกว่าหลังบ้านเปิดสวิตช์ truckZoomFree
-  const TRUCK_ZOOM_MIN = 15;
-  const zoomMin = () => { const tl = (window.__pond3dCfg || {}).trucks; return (!window.__trZoomFree && Array.isArray(tl) && tl.some((t) => t.st !== 'gone')) ? TRUCK_ZOOM_MIN : 10; };
+  const TRUCK_ZOOM_FRAC = 0.6;   // ตำแหน่งสไลเดอร์ซูมสูงสุดที่อนุญาตตอนมีรถ (0 = ไกลสุด, 1 = ใกล้สุด) — เจ้าของสั่ง 60% (2026-12-10)
+  const zoomMin = () => { const tl = (window.__pond3dCfg || {}).trucks; return (!window.__trZoomFree && Array.isArray(tl) && tl.some((t) => t.st !== 'gone')) ? zMax() * Math.pow(10 / zMax(), TRUCK_ZOOM_FRAC) : 10; };
   const zMin = 10, zMax = () => Math.max(orb.d0 * 2.2, 650);
   const zoomBox = document.createElement('div'); zoomBox.className = 'zoomsl';
   zoomBox.innerHTML = '<span>－</span><input type="range" min="0" max="1000" step="1" value="500" aria-label="ซูม"><span>＋</span>';
