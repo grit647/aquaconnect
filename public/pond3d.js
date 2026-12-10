@@ -1774,7 +1774,7 @@
           const hd = tr.hd || 0, rx = tr.x + Math.cos(hd) * -4.6, rz = tr.z + Math.sin(hd) * -4.6, gy = groundY(rx, rz) + 1.1;
           const sx = tr.spot.x, sz = tr.spot.z, mx = (rx + sx) / 2, mz = (rz + sz) / 2;
           const cur = new THREE.CatmullRomCurve3([new THREE.Vector3(rx, gy, rz), new THREE.Vector3(rx + (mx - rx) * 0.5, gy + 0.5, rz + (mz - rz) * 0.5), new THREE.Vector3(mx, Math.max(gy, groundY(mx, mz)) + 0.35, mz), new THREE.Vector3(sx, yw + 0.1, sz)]);
-          const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, 40, 0.14, 8, false), new THREE.MeshLambertMaterial({ color: 0x1f2937 })));
+          const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, 40, 0.2, 8, false), new THREE.MeshLambertMaterial({ color: 0x374151 })));
           const dm = new THREE.MeshBasicMaterial({ color: 0xbff4ff }), dg = new THREE.SphereGeometry(0.1, 6, 5), drops = []; for (let k = 0; k < 16; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
           TR.group.add(g); o.hose = { g, cur, drops, nextRip: 0 }; o.rel = true;
         }
