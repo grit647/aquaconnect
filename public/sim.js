@@ -253,7 +253,7 @@
     ],
   };
   const PNAME = { reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' };
-  const SRC_MIN = 0.3;                       // ระดับน้ำต่ำสุดที่ยังสูบจากบ่อพักได้ (ม.)
+  const SRC_MIN = 0.8;                       // ระดับน้ำต่ำสุดที่ยังสูบจากบ่อพักได้ (ม.) — เจ้าของสั่ง 80 ซม. (2026-12-10) กันลืมปิดเครื่องแล้วบ่อแห้ง
   Object.assign(state, { pumps: { reservoir: null, culture: null }, simSec: 0, cost: { fuelL: 0, kwh: 0 }, pumpSel: { mode: 'engine', idx: 0 }, pumpPond: null });
   const aRes = () => state.cfg.reservoir.rai * 1600;
   const pondArea = (k) => (k === 'reservoir' ? aRes() : state.cfg.rai * 1600);
@@ -313,7 +313,7 @@
     state.pumps[k] = { mode: sel.mode, idx: sel.idx, vol: 0, sec: 0 };
     if (!state.speed) setSpeed(1);
     log('[' + clockText().hhmm + '] เริ่มสูบเข้า ' + PNAME[k] + ' ด้วย ' + eq.label + (eq.lph ? ' (เครื่องยนต์)' : ' (ไฟฟ้า)') + ' • เป้าหมาย ' + pondTarget(k).toFixed(1) + ' ม.');
-    renderPump(); refreshSim();
+    $('pumpBox').hidden = true; refreshSim();   // กดเริ่มสูบแล้วปิดหน้าต่าง ไม่ขึ้นหน้าต่างที่สอง — ผู้เล่นจัดการหยุดเอง (เจ้าของสั่ง 2026-12-10)
   }
   function stopPump(k, why) {
     const p = state.pumps[k]; if (!p) return; const eq = eqOf(p.mode, p.idx);
@@ -1564,7 +1564,7 @@
     const LV = {
       canal: { inf: true },
       reservoir: { get: () => c.reservoir.level, set: (v) => { c.reservoir.level = v; }, area: aRes(), min: SRC_MIN, max: 3.0 },
-      culture: { get: () => state.water, set: (v) => { state.water = v; }, area: c.rai * 1600, min: 0.1, max: Math.max(c.level, 0.5) },
+      culture: { get: () => state.water, set: (v) => { state.water = v; }, area: c.rai * 1600, min: SRC_MIN, max: Math.max(c.level, 0.5) },
       waste: { get: () => c.wasteLevel, set: (v) => { c.wasteLevel = v; }, area: 3900, min: 0, max: 2.5 }
     };
     c.equip.forEach((e) => {
