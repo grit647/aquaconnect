@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=22">
+<link rel="stylesheet" href="/sim.css?v=23">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -632,9 +632,13 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <canvas id="pond3dCanvas"></canvas>
   <div class="p3-bar">
     <button class="btn small ghost" id="p3Back" type="button">← กลับหน้าเดิม</button>
-    <button class="btn small ghost" data-p3="top" type="button">🔭 มองรอบบ่อ</button>
-    <button class="btn small ghost" data-p3="farm" type="button">🗺️ ทั้งฟาร์ม</button>
-    <button class="btn small ghost" data-p3="explore" type="button">🤿 สำรวจพื้นบ่อ</button>
+    <div class="p3-modes" id="p3Modes">
+      <button class="btn ghost p3-main" id="p3ModeMain" data-p3="top" type="button"><b>🔭 มองรอบบ่อ</b><small>แตะเพื่อเปลี่ยนมุมมอง ▾</small></button>
+      <div class="p3-more" id="p3More">
+        <button class="btn ghost" data-p3="farm" type="button">🗺️ ทั้งฟาร์ม</button>
+        <button class="btn ghost" data-p3="explore" type="button">🤿 สำรวจพื้นบ่อ</button>
+      </div>
+    </div>
   </div>
   <button class="btn ghost p3pan" id="p3Pan" type="button" title="เลื่อนภาพ: เปิดแล้วลากนิ้วเพื่อเลื่อนภาพ (หรือใช้สองนิ้วลาก / คลิกขวาลาก)">✋</button>
   <button class="p3alert lv0" id="p3Alert" type="button" hidden>✓</button>
@@ -704,6 +708,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=14"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=32"></script>
+<script src="/sim.js?v=33"></script>
 </body>
 </html>
