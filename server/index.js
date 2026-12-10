@@ -78,6 +78,7 @@ app.use('/api/sim', (req, res, next) => { res.set('Cache-Control', 'no-store'); 
 app.get('/api/sim/strain-pct', async (req, res) => { try { res.json({ pct: await adminRouter.readStrainPct(), cfg: await adminRouter.readStrainCfg() }); } catch (e) { res.json({ pct: null }); } });
 app.get('/api/sim/feed-sink', async (req, res) => { try { res.json({ sink: await adminRouter.readFeedSink() }); } catch (e) { res.json({ sink: null }); } });
 app.get('/api/sim/modules', async (req, res) => { try { res.json({ modules: await adminRouter.readSimModules() }); } catch (e) { res.json({ modules: null }); } });   // เปิด/ปิดโมดูลน้ำ (หลังบ้านแอดมิน) — ล้มเหลว = null = เกมใช้ค่าเริ่มต้น เปิดทุกตัว
+app.get('/api/sim/flags', async (req, res) => { try { res.json(await adminRouter.readSimFlags()); } catch (e) { res.json({ skipSplash: false }); } });
 app.get('/api/sim/prices', async (req, res) => { try { res.json({ prices: await adminRouter.readSimPrices() }); } catch (e) { res.json({ prices: null }); } });
 app.get('/api/sim/supplies', async (req, res) => { try { res.json({ prices: await adminRouter.readSimSupplies() }); } catch (e) { res.json({ prices: null }); } });
 app.get('/sim', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sim.html')));

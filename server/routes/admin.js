@@ -433,6 +433,15 @@ router.put('/sim-modules', async (req, res) => {
     res.json({ ok: true, modules: next });
   } catch (err) { console.error('admin sim-modules save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
+// สวิตช์ข้ามหน้าโหลด (หน้าเปิดเกม) — เจ้าของสั่ง 2026-12-10: เปิด = หน้าโหลดไม่รอตัวจับเวลา ไปหน้าปุ่ม "เริ่มเกม/เล่นต่อ" ทันทีที่หน้าเว็บโหลดเสร็จ
+async function readSimFlags() { const r = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = (r.rows[0] && r.rows[0].value) || {}; return { skipSplash: v.skipSplash === true }; }
+router.get('/sim-flags', async (req, res) => { try { res.json(await readSimFlags()); } catch (err) { console.error('admin sim-flags error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
+router.put('/sim-flags', async (req, res) => {
+  try { const b = req.body || {}; if (typeof b.skipSplash !== 'boolean') return res.status(400).json({ error: 'ค่าไม่ถูกต้อง' }); const next = Object.assign(await readSimFlags(), { skipSplash: b.skipSplash });
+    await query("INSERT INTO app_settings (key, value) VALUES ('sim_flags', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]); res.json({ ok: true, flags: next }); }
+  catch (err) { console.error('admin sim-flags save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readSimFlags = readSimFlags;
 router.readSimModules = readSimModules;
 
 // แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)

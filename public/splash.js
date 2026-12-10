@@ -23,7 +23,10 @@
   const $ = (id) => document.getElementById(id);
   let last = 0; try { last = Number(localStorage.getItem('simSplashAt')) || 0; } catch (e) { /* ข้าม */ }
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
-  const total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
+  let total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
+  // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์
+  try { if (localStorage.getItem('simSkipSplash') === '1') total = 1; } catch (e) { /* ข้าม */ }
+  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } total = on ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000; }).catch(() => {}); } catch (e) { /* ข้าม */ }
   try { localStorage.setItem('simSplashAt', String(Date.now())); } catch (e) { /* ข้าม */ }
   const t0 = performance.now(); let done = false, tipI = 0;
   const bar = $('spBar'), pct = $('spPct'), st = $('spStage'), tip = $('spTip'), skip = $('spSkip'), tipBox = $('spTipBox');
