@@ -823,7 +823,7 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 @media (pointer: coarse) { #tkX, #ptkX, #catClose, #bioClose, #alClose, #eqX, [id$="Close"] { min-width: 36px; min-height: 34px; } }
 
 /* โหมดชมฟาร์ม: ปุ่มทั้งหมดอยู่แถวล่างแถวเดียว (ป้ายโปรไฟล์ซ้าย • แถบชมฟาร์มกลาง • กระแสน้ำ/คลัง/สิ่งมีชีวิตขวา) ไม่ซ้อนกัน (เจ้าของสั่ง 2026-12-10) ; จอแคบ <1000px แถบชมฟาร์มยกขึ้นเป็นแถวเหนือแถวปุ่ม */
-@media (max-width: 1250px) { body.spectating .spec-hud { bottom: 50px; } }
+/* (ยกเลิกการยกแถบขึ้นเหนือแถวปุ่ม — เจ้าของสั่งให้อยู่แถวล่างสุดแถวเดียวกัน; จอแคบใช้แบบย่อแทน) */
 /* ฝั่งเจ้าของฟาร์ม: โปรไฟล์ผู้เข้าชมบนฉาก */
 .watch-hud { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 48; display: flex; align-items: center; gap: 6px; background: rgba(19, 26, 48, .92); border: 1px solid #fbbf24; border-radius: 999px; padding: 3px 12px 3px 4px; color: var(--text); font-size: .9em; white-space: nowrap; max-width: 92%; }
 .watch-hud[hidden] { display: none; }
@@ -833,3 +833,14 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 /* หน้าโหลด: รายการโมดูลทั้งหมดซ่อน (แสดงทีละข้อบนแถบ %) ; ข้อความบรรทัดแถบไม่ตัดขึ้นบรรทัดใหม่ */
 #splash #spMods, #splash .sp-mods { display: none !important; }
 #splash #spStage { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%; }
+
+/* โหมดชมฟาร์ม รอบ 3: แถบชมฟาร์มอยู่แถวล่างสุดแถวเดียวกับปุ่มอื่นทุกขนาดจอ — จอ ≤1250px ใช้แบบย่อ (ซ่อนคำ "ชมฟาร์ม" ปุ่มเหลือ "ออก") ; ป๊อปอัพเว้นที่ด้านล่างไม่ให้แถบทับ */
+.spec-hud .sh-short { display: none; }
+@media (max-width: 1250px) {
+  .spec-hud { gap: 6px; padding: 3px 4px 3px 10px; font-size: .88em; flex-wrap: nowrap; }
+  .spec-hud .sh-lbl, .spec-hud .sh-long { display: none; } .spec-hud .sh-short { display: inline; }
+  .spec-hud .sh-t b { max-width: 90px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+}
+body.spectating .modal { padding-bottom: 54px; }
+body.spectating .eqcard, body.spectating .tankcard { bottom: 54px; }
+.spec-hud .sh-msg { position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; background: rgba(19, 26, 48, .92); border-radius: 10px; padding: 2px 8px; flex-basis: auto; }
