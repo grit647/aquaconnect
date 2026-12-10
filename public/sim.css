@@ -765,3 +765,10 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .flow .lbl { font-size: 13px; }
 .flow .fi { font-size: 10px; }
 .flow .node rect.bar-bg { fill: #3a4a80; }
+
+/* หน้าต่างป๊อปอัพทั้งหมด: พื้นหลังสีส้มตามโลโก้เกม (ทึบ ไม่โปร่ง อ่านง่ายเวลาซ้อนทับ) — เจ้าของสั่ง 2026-12-10 */
+.modal .card, #resumeBox .card, #confirmBox .card, #chemCfBox .card { background: linear-gradient(160deg, rgba(247, 148, 29, 0.98), rgba(229, 91, 15, 0.98)); border: 1px solid rgba(255, 255, 255, 0.4); color: #fff; text-shadow: 0 1px 2px rgba(90, 30, 0, 0.55); }
+.modal .card .muted, .modal .card .tiny, .modal .card small, .modal .card .blab, .modal .card label { color: #fff4e6; }
+.modal .card .card-t, .modal .card h2, .modal .card h3, .modal .card b { color: #fff; }
+.modal .card .btn.ghost { background: rgba(60, 20, 0, 0.35); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
+.modal .card input, .modal .card select, .modal .card textarea { background: rgba(255, 250, 240, 0.97); color: #3b1d05; text-shadow: none; border: 1px solid rgba(90, 40, 0, 0.45); }
