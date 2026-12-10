@@ -6,6 +6,13 @@
 const express = require('express');
 const { query } = require('../db');
 const game = require('./game');
+const secAuth = require('../auth');   // ผู้ใช้ฝั่งเลขา (แอดมิน) เข้าเกมจากคอม = นับเป็น "ผู้เล่นแอดมิน" ได้ (เจ้าของสั่ง 2026-12-10)
+const ADMIN_PID = 'admin', ADMIN_PIC = '/brand/aqua-farm-simulator-logo.jpg', adminCache = new Map();
+async function isAdminReq(req) {
+  const u = secAuth.getUserFromReq(req); if (!u) return false; const c = adminCache.get(u.id); if (c && Date.now() - c.t < 5 * 60 * 1000) return c.ok;
+  let ok = false; try { const r = await query("SELECT is_admin FROM users WHERE id = $1 AND status = 'active'", [u.id]); ok = !!(r.rows[0] && r.rows[0].is_admin); } catch (e) { ok = false; }
+  adminCache.set(u.id, { ok, t: Date.now() }); return ok;
+}
 
 const router = express.Router();
 const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000;   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
@@ -15,9 +22,10 @@ const requests = new Map();  // id → { id, from, to, status: pending|accepted|
 const snaps = new Map();     // hostPid → { t, json }
 let reqSeq = 0;
 
-function auth(req, res) { const t = game.readPlayer(req); if (!t) { res.status(401).json({ error: 'ต้องล็อกอินด้วย LINE ก่อน' }); return null; } return t.pid; }
+async function auth(req, res) { const t = game.readPlayer(req); if (t) return t.pid; if (await isAdminReq(req)) return ADMIN_PID; res.status(401).json({ error: 'ต้องล็อกอินด้วย LINE ก่อน' }); return null; }
 async function profileOf(pid) {
   let p = players.get(pid); if (p && p.name && Date.now() - p.profAt < PROFILE_TTL_MS) return p;
+  if (pid === ADMIN_PID) { p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: 'แอดมิน', pic: ADMIN_PIC, profAt: Date.now() }); players.set(pid, p); return p; }
   try { await game.ensureTable(); const r = await query('SELECT name, picture_url, display_name, status FROM game_players WHERE id = $1', [pid]), row = r.rows[0];
     if (!row || row.status !== 'active') return null;
     p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: String(row.display_name || row.name || 'ผู้เล่น').slice(0, 40), pic: row.picture_url || '', profAt: Date.now() }); players.set(pid, p); return p;
@@ -39,7 +47,7 @@ const cleanFarm = (f) => (f && typeof f === 'object') ? { name: String(f.name ||
 // สัญญาณชีพ: ตอบจำนวนออนไลน์ + คำขอเข้าชมที่รออยู่ + สถานะคำขอของเราเอง + ผู้ชมที่กำลังดูฟาร์มเรา
 router.post('/ping', async (req, res) => {
   try {
-    const pid = auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
+    const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
     me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep(); expireVisits();
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
@@ -53,32 +61,32 @@ router.post('/ping', async (req, res) => {
 });
 
 // รายชื่อผู้เล่นที่ออนไลน์ (ไม่รวมตัวเอง) ให้เลือกขอเข้าเยี่ยม
-router.get('/online', (req, res) => {
-  const pid = auth(req, res); if (!pid) return;
+router.get('/online', async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return;
   res.json({ players: onlineList().filter((p) => p.pid !== pid).slice(0, 100).map(pub), total: onlineList().length });
 });
 
-router.post('/visit', (req, res) => {
-  const pid = auth(req, res); if (!pid) return; const to = String((req.body && req.body.toId) || '');
+router.post('/visit', async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return; const to = String((req.body && req.body.toId) || '');
   const host = players.get(to); if (!host || !isOnline(host) || to === pid) return res.status(400).json({ error: 'ผู้เล่นคนนี้ไม่ได้ออนไลน์แล้ว' });
   for (const r of requests.values()) if (r.from === pid && (r.status === 'pending' || r.status === 'accepted')) return res.status(400).json({ error: 'คุณมีคำขอ/การเข้าชมค้างอยู่แล้ว (ยกเลิกหรือออกก่อน)' });
   const id = 'v' + (++reqSeq) + Date.now().toString(36); requests.set(id, { id, from: pid, to, status: 'pending', t0: Date.now() }); res.json({ ok: true, id });
 });
-router.post('/visit/respond', (req, res) => {
-  const pid = auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
+router.post('/visit/respond', async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || r.to !== pid || r.status !== 'pending') return res.status(400).json({ error: 'คำขอนี้หมดเวลาหรือถูกจัดการแล้ว' });
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
-router.post('/visit/end', (req, res) => {
-  const pid = auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
+router.post('/visit/end', async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || (r.from !== pid && r.to !== pid)) return res.status(400).json({ error: 'ไม่พบรายการ' });
   if (r.status === 'pending' || r.status === 'accepted') r.status = 'ended'; res.json({ ok: true });
 });
 
 // สแนปชอตฟาร์ม: เจ้าของส่ง (เฉพาะตอนมีผู้ชม) / ผู้ชมที่ได้รับอนุญาตเท่านั้นที่ดึงได้
-router.post('/snapshot', express.raw({ type: 'application/octet-stream', limit: '1mb' }), (req, res) => {
-  const pid = auth(req, res); if (!pid) return; let obj;
+router.post('/snapshot', express.raw({ type: 'application/octet-stream', limit: '1mb' }), async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return; let obj;
   try {
     const raw = (Buffer.isBuffer(req.body) && req.body.length) ? zlib.gunzipSync(req.body, { maxOutputLength: SNAP_MAX }).toString('utf8') : null;   // เบราว์เซอร์บีบอัด gzip มาให้ (CompressionStream)
     obj = raw ? JSON.parse(raw) : req.body;
@@ -90,8 +98,8 @@ router.post('/snapshot', express.raw({ type: 'application/octet-stream', limit: 
   else { if (!prev || !prev.fullData) return res.status(409).json({ error: 'need-full' }); prev.t = Date.now(); prev.light = obj.data; }
   res.json({ ok: true });
 });
-router.get('/snapshot/:hostId', (req, res) => {
-  const pid = auth(req, res); if (!pid) return; const host = String(req.params.hostId || ''); expireVisits();
+router.get('/snapshot/:hostId', async (req, res) => {
+  const pid = await auth(req, res); if (!pid) return; const host = String(req.params.hostId || ''); expireVisits();
   let ok = false; for (const r of requests.values()) if (r.from === pid && r.to === host && r.status === 'accepted') ok = true;
   if (!ok) return res.status(403).json({ error: 'ยังไม่ได้รับอนุญาตให้เข้าชม' });
   const s = snaps.get(host); if (!s || !s.fullData) return res.json({ data: null });
@@ -99,5 +107,5 @@ router.get('/snapshot/:hostId', (req, res) => {
   res.json({ t: s.t, data });
 });
 
-router._test = { players, requests, snaps };
+router._test = { players, requests, snaps, adminCache };
 module.exports = router;

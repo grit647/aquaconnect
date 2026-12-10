@@ -33,6 +33,10 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
     // ปฏิเสธ + หมดเวลา 5 นาที
     r = await call('/visit', A, { toId: C }); await call('/visit/respond', C, { id: r.j.id, accept: false }); r = await call('/ping', A, {}); assert.strictEqual(r.j.outgoing.status, 'declined');
     r = await call('/visit', B, { toId: C }); for (const q of social._test.requests.values()) if (q.id === r.j.id) q.t0 -= 6 * 60 * 1000; r = await call('/ping', B, {}); assert.strictEqual(r.j.outgoing.status, 'expired', 'ไม่ตอบ 5 นาที = หมดเวลา');
+    // แอดมินจากฝั่งเลขา (ไม่มีคุกกี้เกม) = ผู้เล่น "แอดมิน" รูปโลโก้
+    { const AID = '44444444-4444-4444-4444-444444444444'; social._test.adminCache.set(AID, { ok: true, t: Date.now() }); const ac = 'aq_token=' + jwt.sign({ id: AID, phone: '0', name: 'x', isAdmin: true }, process.env.JWT_SECRET || 'dev-secret-change-me');
+      const rr = await fetch(base + '/ping', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: ac }, body: JSON.stringify({ farm: { name: 'ฟาร์มแอดมิน', day: 3, stocked: false } }) }); assert.strictEqual(rr.status, 200, 'แอดมินฝั่งเลขา ping ได้'); r = await call('/online', C); assert.ok(r.j.players.some((p) => p.name === 'แอดมิน' && /logo/.test(p.pic)), 'แอดมินขึ้นรายชื่อ ชื่อแอดมิน รูปโลโก้');
+      const bad = await fetch(base + '/ping', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: 'aq_token=' + jwt.sign({ id: '55555555-5555-5555-5555-555555555555', phone: '0', name: 'x' }, process.env.JWT_SECRET || 'dev-secret-change-me') }, body: '{}' }); assert.strictEqual(bad.status, 401, 'ผู้ใช้เลขาที่ไม่ใช่แอดมินยังเป็นผู้เล่นไม่ได้'); social._test.players.delete('admin'); }
     // ออฟไลน์เกิน 45 วิ ไม่นับ
     social._test.players.get(C).seen = Date.now() - 60 * 1000; r = await call('/ping', A, {}); assert.strictEqual(r.j.online, 2, 'คนที่หายเกิน 45 วิไม่นับออนไลน์');
     console.log('✅ ผ่านทั้งหมด');

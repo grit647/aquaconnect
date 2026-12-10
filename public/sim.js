@@ -2150,6 +2150,11 @@
     try {
       const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); const j = await r.json();
       const url = j && j.user && j.user.pictureUrl; if (j && j.user) window.__simSecretaryUser = true;   /* ผู้ใช้เลขาล็อกอินอยู่: ผู้เล่นเกมไม่ทับชื่อ/รูป */
+      if (j && j.user && j.user.isAdmin) {   /* แอดมิน (เจ้าของ) เข้าเกมจากฝั่งเลขาบนคอม = ผู้เล่น "แอดมิน" 1 คนในเกม รูปเป็นโลโก้ (เจ้าของสั่ง 2026-12-10) */
+        window.__simAdmin = true; window.__simPlayer = { name: 'แอดมิน', admin: true }; const lg = '/brand/aqua-farm-simulator-logo.jpg';
+        ['setupAv', 'creditAv'].forEach((id) => { const el = $(id); if (!el) return; el.textContent = ''; const im = document.createElement('img'); im.alt = ''; im.src = lg; im.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover'; el.appendChild(im); });
+        const nm = $('creditTxt'); if (nm) nm.textContent = 'แอดมิน'; window.dispatchEvent(new Event('sim-player')); return;
+      }
       if (url && /^https:\/\/profile\.line-scdn\.net\//.test(url)) {
         const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer';
         img.onload = () => { ['setupAv', 'creditAv'].forEach((id, k) => { const el = $(id); el.textContent = ''; el.appendChild(k ? img.cloneNode() : img); }); };
