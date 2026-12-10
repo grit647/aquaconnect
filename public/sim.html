@@ -462,6 +462,14 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   </div>
 </div>
 
+<div id="feeBox" class="modal" hidden style="z-index:59">
+  <div class="card pick-card">
+    <div class="card-t" id="feeTitle">🚚 ค่าขนส่ง</div>
+    <div class="muted" id="feeInfo"></div>
+    <label class="blab">ค่าขนส่งรถคันนี้ (บาท)<input type="number" id="feeAmt" min="0" step="1" inputmode="numeric" placeholder="เช่น 3500" style="width:100%"></label>
+    <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="feeFree" type="button">🆓 ฟรีค่าขนส่ง</button><button class="btn" id="feeOk" type="button">✅ ยืนยันค่าขนส่ง</button></div>
+  </div>
+</div>
 <div id="ritualBox" class="modal" hidden style="z-index:58">
   <div class="card pick-card">
     <div class="card-t">🙏 เลือกเครื่องเซ่นไหว้</div>
@@ -696,6 +704,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=14"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=28"></script>
+<script src="/sim.js?v=29"></script>
 </body>
 </html>

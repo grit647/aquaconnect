@@ -837,13 +837,14 @@
   function orderTrucks(strain, n) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
-    const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); let left = n; const trs = []; for (let k = 0; left > 0; k++) { const q = Math.min(TRUCK_MAX, left); left -= q; trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
+    const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); const nTrucks = Math.ceil(n / TRUCK_MAX), baseQ = Math.floor(n / nTrucks), remQ = n - baseQ * nTrucks, trs = []; for (let k = 0; k < nTrucks; k++) { const q = baseQ + (k < remQ ? 1 : 0);   /* แบ่งยอดเท่าๆ กันทุกคัน ไม่ใช่เต็ม 250,000 แล้วคันสุดท้ายเศษ (เจ้าของสั่ง 2026-12-10) */ trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
     c.stockPlan = { strain, total: n }; c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
   }
   const trFind = (id) => ((state.cfg && state.cfg.trucks) || []).find((t) => t.id === id);
   function trNextWait() { return ((state.cfg && state.cfg.trucks) || []).find((t) => t.st === 'wait' && !t.spot); }
   window.__onTruckState = (tr, st) => {
     if (st === 'wait') { toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' มาถึงแล้ว — แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย'); if (!window.__p3TruckPick) window.__p3TruckPick = tr.id; }
+    else if (st === 'parked' && tr.relDone) { tr.st = 'fee'; showNextFee(); }
     else if (st === 'parked') toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ถึงจุดปล่อยแล้ว — แตะที่รถเพื่อปล่อยลูกกุ้ง');
     else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.stockPlan = null; trSync(); } }
   };
@@ -854,7 +855,7 @@
   };
   window.__onTruckTap = (id) => {
     const tr = trFind(id); if (!tr) return;
-    if (tr.st === 'parked') openTruckBox(tr); else if (tr.st === 'wait') { window.__p3TruckPick = tr.id; toast('แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยของรถคันที่ ' + ((tr.q || 0) + 1)); } else if (tr.st === 'drive_in' || tr.st === 'to_spot') toast('รถกำลังเดินทาง รอสักครู่'); 
+    if (tr.st === 'fee') showNextFee(); else if (tr.st === 'parked') openTruckBox(tr); else if (tr.st === 'wait') { window.__p3TruckPick = tr.id; toast('แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยของรถคันที่ ' + ((tr.q || 0) + 1)); } else if (tr.st === 'drive_in' || tr.st === 'to_spot') toast('รถกำลังเดินทาง รอสักครู่'); 
   };
   let truckSel = null;
   function openTruckBox(tr) {
@@ -909,10 +910,25 @@
     const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
     c.trucks.forEach((tr) => { if (!tr.accOn || tr.accDone || tr.st === 'gone') return; const T = wTc(c), d = T - tr.accT, step = dt / TRUCK_ACC_SEC_PER_C; if (Math.abs(d) <= step) { tr.accT = T; tr.accDone = true; toast('🌡️ รถคันที่ ' + ((tr.q || 0) + 1) + ' ปรับอุณหภูมิถังเท่าน้ำบ่อแล้ว'); } else tr.accT += Math.sign(d) * step; if (!$('truckBox').hidden && truckSel === tr.id) renderTruckAcc(tr); });
     c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;
-      tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((t) => !t.rel).length; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว');
-      if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((t) => ({ x: t.spot.x, z: t.spot.z, n: t.n }))); } else if (left) toast('ปล่อยแล้ว — เหลืออีก ' + left + ' คัน'); trSync(); });
+      tr.st = 'fee'; tr.relDone = true; log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวลงบ่อแล้ว — รอบันทึกค่าขนส่งก่อนรถกลับ'); showNextFee(); trSync(); });
   }
-  function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; t.prevTh = null; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
+  // ค่าขนส่งลูกกุ้ง: ปล่อยเสร็จก่อนรถกลับ ขึ้นหน้าต่างให้กรอกค่าขนส่ง (หรือกด "ฟรีค่าขนส่ง") — จ่ายแยกคัน บันทึกเป็น "ค่าใช้จ่ายอื่นๆ" (เจ้าของสั่ง 2026-12-10)
+  let feeId = null;
+  function showNextFee() {
+    if (feeId) return; const c = state.cfg, tr = c && (c.trucks || []).find((q) => q.st === 'fee'); if (!tr) return;
+    feeId = tr.id; $('truckBox').hidden = true; $('feeTitle').textContent = '🚚 ค่าขนส่ง — รถคันที่ ' + ((tr.q || 0) + 1) + ' จาก ' + c.trucks.length;
+    $('feeInfo').textContent = 'ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวเสร็จแล้ว กรอกค่าขนส่งของรถคันนี้ (บาท) หรือเลือก "ฟรีค่าขนส่ง" แล้วรถจะกลับ'; $('feeAmt').value = ''; $('feeBox').hidden = false;
+  }
+  function finishTruck(tr, baht) {
+    const c = state.cfg; if (!c || !tr) return; feeId = null; $('feeBox').hidden = true;
+    if (baht > 0) { state.cost.otherBaht = (state.cost.otherBaht || 0) + baht; log('🚚 ค่าขนส่งลูกกุ้งรถคันที่ ' + ((tr.q || 0) + 1) + ': ' + baht.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); } else log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ': ฟรีค่าขนส่ง');
+    tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((q) => !q.rel).length;
+    if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((q) => ({ x: q.spot.x, z: q.spot.z, n: q.n }))); } else if (left) toast('เหลืออีก ' + left + ' คัน');
+    trSync(); showNextFee();
+  }
+  $('feeOk').addEventListener('click', () => { const tr = trFind(feeId); if (!tr) return; const v = Math.round(Number($('feeAmt').value)); if (!(v > 0)) { toast('กรอกค่าขนส่งเป็นตัวเลข หรือกด "ฟรีค่าขนส่ง"'); return; } finishTruck(tr, v); });
+  $('feeFree').addEventListener('click', () => { const tr = trFind(feeId); if (tr) finishTruck(tr, 0); });
+  function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st === 'fee') { t.st = 'parked'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; t.prevTh = null; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
   // กดปุ่มปล่อยกุ้งสำเร็จ = ยืนยันการปล่อย ปิดป๊อปอัพทันที (เจ้าของสั่ง 2026-12-06)
   function releasePanel(box, wet) {
     const c = state.cfg; $('bioTitle').textContent = '🦐 กุ้ง'; $('bioNote').textContent = state.stocked ? '' : 'ยังไม่ได้ปล่อยกุ้ง — ' + (wet ? 'บ่อมีน้ำแล้ว เลือกสายพันธุ์/จำนวนแล้วปล่อยลูกกุ้ง (PL ขนาด ~0.01 ก.)' : 'บ่อยังไม่มีน้ำ');
