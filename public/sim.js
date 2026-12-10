@@ -845,7 +845,7 @@
   window.__onTruckState = (tr, st) => {
     if (st === 'wait') { toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' มาถึงแล้ว — แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย'); if (!window.__p3TruckPick) window.__p3TruckPick = tr.id; }
     else if (st === 'parked') toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' ถึงจุดปล่อยแล้ว — แตะที่รถเพื่อปล่อยลูกกุ้ง');
-    else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.ritual = null; c.stockPlan = null; trSync(); } }
+    else if (st === 'gone') { const c = state.cfg; if (c && c.trucks && c.trucks.every((t) => t.st === 'gone')) { c.trucks = []; c.stockPlan = null; trSync(); } }
   };
   window.__onTruckSpot = (id, x, z, why, th) => {
     const tr = trFind(id); if (!tr) { window.__p3TruckPick = null; return; }
@@ -874,7 +874,7 @@
   }
   $('truckAcc').addEventListener('click', () => { const tr = trFind(truckSel); if (!tr || tr.st !== 'parked' || tr.accOn) return; tr.accOn = true; tr.accT0 = PL_TRANSPORT_T; tr.accT = PL_TRANSPORT_T; tr.accDone = Math.abs(PL_TRANSPORT_T - wTc(state.cfg)) < 0.05; trSync(); renderTruckAcc(tr); toast('🌡️ เริ่มปรับอุณหภูมิถัง — จะปล่อยก่อนครบก็ได้'); });
   // ===== ไหว้บ่อก่อนปล่อย (ของเล่นลับ ไม่ประกาศบอกผู้เล่น): เลือกเครื่องเซ่น → แตะพื้นคันบ่อวาง → จุดธูปเทียน → ได้เลขธูป 3 หลัก → แชร์ =====
-  const RITUAL_ITEMS = [['🍌', 'ผลไม้'], ['🍗', 'ไก่ต้ม'], ['🥃', 'เหล้าขาว'], ['🌸', 'ดอกไม้'], ['🍬', 'ขนม']], GAME_SHARE_URL = 'https://liff.line.me/2013068430-WLM3bPqD', RITUAL_BURN_MS = 9000, RITUAL_COST = 1000;
+  const RITUAL_ITEMS = [['🍌', 'ผลไม้'], ['🍗', 'ไก่ต้ม'], ['🥃', 'เหล้าขาว'], ['🌸', 'ดอกไม้'], ['🍬', 'ขนม']], GAME_SHARE_URL = 'https://liff.line.me/2013068430-WLM3bPqD', RITUAL_GAME_SEC = 600, RITUAL_COST = 1000;   // ธูปไหม้ 10 นาที "เวลาในเกม" (เจ้าของสั่ง) — หยุดเวลา = หยุดนับ
   let ritualKind = null, ritualTimer = null;
   $('ritualOpts').innerHTML = RITUAL_ITEMS.map((x, i) => '<button class="btn ghost" data-ri="' + i + '" type="button" style="font-size:18px">' + x[0] + ' ' + x[1] + '</button>').join('');
   $('truckRitual').addEventListener('click', () => { const tr = trFind(truckSel), c = state.cfg; if (!tr || tr.st !== 'parked') return; if (c.ritual) { toast('ไหว้ไปแล้ว'); return; } $('truckBox').hidden = true; ritualKind = '🙏'; window.__p3RitualPick = true; toast('🙏 แตะพื้นคันบ่อจุดที่จะตั้งโต๊ะไหว้ (ค่าชุดไหว้ 1,000 บาท)'); });   // ชุดเดียว ไม่ต้องเลือกรายการ ; ค่าใช้จ่ายอื่นๆ 1,000 บาทตอนวางโต๊ะ
@@ -882,10 +882,12 @@
   $('ritualOpts').addEventListener('click', (ev) => { const b = ev.target.closest('[data-ri]'); if (!b) return; ritualKind = RITUAL_ITEMS[Number(b.dataset.ri)][0]; $('ritualBox').hidden = true; window.__p3RitualPick = true; toast('🙏 แตะพื้นคันบ่อจุดที่จะวางเครื่องเซ่น'); });
   window.__onRitualSpot = (x, z) => {
     if (x == null) { toast('จุดนี้ไกลจากบ่อเกินไป — แตะที่คันบ่อใกล้ขอบน้ำ'); return; }
-    window.__p3RitualPick = null; const c = state.cfg; if (!c) return; state.cost.otherBaht = (state.cost.otherBaht || 0) + RITUAL_COST; log('🙏 ค่าชุดไหว้บ่อ ' + RITUAL_COST.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); c.ritual = { x, z, kind: ritualKind || '🙏', t0: Date.now(), num: String(Math.floor(Math.random() * 1000)).padStart(3, '0') }; trSync(); toast('🕯️ จุดธูปจุดเทียนแล้ว...'); ritualWatch();
+    window.__p3RitualPick = null; const c = state.cfg; if (!c) return; state.cost.otherBaht = (state.cost.otherBaht || 0) + RITUAL_COST; log('🙏 ค่าชุดไหว้บ่อ ' + RITUAL_COST.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); c.ritual = { x, z, kind: ritualKind || '🙏', s0: state.simSec, num: String(Math.floor(Math.random() * 1000)).padStart(3, '0') }; trSync(); toast('🕯️ จุดธูปจุดเทียนแล้ว — รอธูปไหม้ ~10 นาทีในเกม'); 
   };
-  function ritualWatch() { clearTimeout(ritualTimer); const c = state.cfg; if (!c || !c.ritual || c.ritual.shown) return; ritualTimer = setTimeout(() => { if (!state.cfg || !state.cfg.ritual) return; state.cfg.ritual.shown = true; $('ritualNum').textContent = state.cfg.ritual.num; $('ritualRes').hidden = false; }, Math.max(500, RITUAL_BURN_MS - (Date.now() - c.ritual.t0))); }
-  $('ritualResClose').addEventListener('click', () => { $('ritualRes').hidden = true; });
+  function ritualShow() { const r = state.cfg && state.cfg.ritual; if (!r) return; r.shown = true; $('ritualNum').textContent = r.num; $('truckBox').hidden = true; $('ritualRes').hidden = false; }   // ปิดหน้าต่างรถก่อน ไม่ให้ป๊อปอัพซ้อนทับ
+  function ritualWatch() { const c = state.cfg; if (c && c.ritual && c.ritual.shown) ritualShow(); }   // โหลดเกมที่บันทึกไว้ตอนเลขขึ้นแล้วแต่ยังไม่กดปิด
+  function ritualTick() { const r = state.cfg && state.cfg.ritual; if (r && !r.shown && state.simSec - (r.s0 || 0) >= RITUAL_GAME_SEC) ritualShow(); }
+  $('ritualResClose').addEventListener('click', () => { $('ritualRes').hidden = true; if (state.cfg) { state.cfg.ritual = null; trSync(); } });   // กดปิด = โต๊ะไหว้หายไป
   $('ritualShare').addEventListener('click', () => {
     const c = state.cfg, num = c && c.ritual ? c.ritual.num : '', txt = 'จุดธูปไหว้บ่อในเกมเลี้ยงกุ้ง AquaConnect ได้เลข ' + num + ' 😄 มาเล่นด้วยกัน ' + GAME_SHARE_URL;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://line.me/R/share?text=' + encodeURIComponent(txt), '_blank');
@@ -903,6 +905,7 @@
   // โหลดเกมที่บันทึกไว้: รถที่ค้างกลางทางเริ่มใหม่จากถนน (สถานะรอ/จอด → วิ่งใหม่ไปจุดเดิม) ; กำลังปล่อย = ปล่อยเสร็จแล้ว
   const TRUCK_REL_BASE = 12, TRUCK_REL_PER100K = 8;   // ค่าออกแบบเกม (ประมาณการ ไม่ใช่ค่าจริง): วินาทีเกมต่อการปล่อย = 12 + 8 ต่อ 100,000 ตัว
   function truckTick(dt) {
+    ritualTick();
     const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
     c.trucks.forEach((tr) => { if (!tr.accOn || tr.accDone || tr.st === 'gone') return; const T = wTc(c), d = T - tr.accT, step = dt / TRUCK_ACC_SEC_PER_C; if (Math.abs(d) <= step) { tr.accT = T; tr.accDone = true; toast('🌡️ รถคันที่ ' + ((tr.q || 0) + 1) + ' ปรับอุณหภูมิถังเท่าน้ำบ่อแล้ว'); } else tr.accT += Math.sign(d) * step; if (!$('truckBox').hidden && truckSel === tr.id) renderTruckAcc(tr); });
     c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;

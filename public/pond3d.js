@@ -1762,7 +1762,7 @@
     if (!S || !S.scene) return;
     const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
     if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
-    TR.group.visible = mode !== 'explore'; syncRitual();
+    TR.group.visible = mode !== 'explore'; syncRitual(); syncRitualRing();
     Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); if (o.ring) TR.group.remove(o.ring); if (o.hose) TR.group.remove(o.hose.g); TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
     const yw = -MAXD + (S.cfg ? S.cfg.water : 0);
     list.forEach((tr) => {
@@ -1795,9 +1795,20 @@
     for (let i = TR.fx.length - 1; i >= 0; i--) { const f = TR.fx[i], a = (performance.now() - f.t0) / 2200; if (a < 0) { f.m.visible = false; continue; } f.m.visible = true; if (a >= 1) { TR.group.remove(f.m); TR.fx.splice(i, 1); continue; } const sc = 1 + a * 7; f.m.scale.set(sc, sc, sc); f.m.material.opacity = 0.9 * (1 - a); }
   }
   window.__p3RitualPick = null;
-  function ritualFromTap() {
-    if (!S || !S.cfg) return; const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(yw + 0.6)), pt)) return;
-    const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(), dOut = (n - nw) * ref; const ok = dOut > 1.2 && dOut < 18; if (window.__onRitualSpot) window.__onRitualSpot(ok ? pt.x : null, ok ? pt.z : null);
+  function ritualCalc() {   // จุดบนคันบ่อที่ลำแสงชี้ + ใช้ได้ไหม (ห่างขอบน้ำ ~1.2–18 ม.)
+    if (!S || !S.cfg) return null; const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(yw + 0.6)), pt)) return null;
+    const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(), dOut = (n - nw) * ref; return { x: pt.x, z: pt.z, ok: dOut > 1.2 && dOut < 18 };
+  }
+  function ritualFromTap() { const r = ritualCalc(); TR.ritHover = r || TR.ritHover; if (r && window.__onRitualSpot) window.__onRitualSpot(r.ok ? r.x : null, r.ok ? r.z : null); }
+  // วงกลมเลือกตำแหน่งวางโต๊ะไหว้ (เจ้าของสั่ง 2026-12-10): โชว์ตอนอยู่ในโหมดเลือกตำแหน่ง เลื่อนตามเมาส์/นิ้ว ฟ้า = วางได้ แดง = ไกล/ใกล้น้ำเกินไป
+  function syncRitualRing() {
+    const on = !!window.__p3RitualPick && TR.group && mode !== 'explore';
+    if (!on) { if (TR.ritRing) TR.ritRing.visible = false; return; }
+    if (!TR.ritRing || TR.ritRing.parent !== TR.group) { TR.ritRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 6, 40), new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true })); TR.ritRing.rotation.x = Math.PI / 2; TR.ritRing.renderOrder = 46; TR.group.add(TR.ritRing); }
+    let h = TR.ritHover; if (!h) { const t = ((window.__pond3dCfg || {}).trucks || []).find((q) => q.st === 'parked'); if (t) { const a2 = (t.hd || 0) + Math.PI / 2; h = { x: t.x + Math.cos(a2) * 5, z: t.z + Math.sin(a2) * 5, ok: true }; } }
+    if (!h) { TR.ritRing.visible = false; return; }
+    TR.ritRing.visible = true; TR.ritRing.position.set(h.x, groundY(h.x, h.z) + 0.2, h.z); TR.ritRing.material.color.setHex(h.ok ? 0x22d3ee : 0xf87171); const k = 1 + 0.08 * Math.sin(performance.now() / 220); TR.ritRing.scale.set(k, k, k);
+    if (!TR.ritDefaultSet && !TR.ritHover) TR.ritDefault = h;
   }
   function emojiSprite(ch, s) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 48, 52); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); sp.scale.set(s, s, 1); return sp; }
   function syncRitual() {   // โต๊ะเซ่นไหว้ (ภาพจาก Gemini ที่เจ้าของทำ eq-ritual-table.png ตัดพื้นเขียวแล้ว) ตั้งบนคันบ่อ + ควันธูปเคลื่อนไหว
@@ -1841,6 +1852,7 @@
   }
   const up = (e) => { if (e.type === 'pointerup') tryTap(e); ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; stopWalk(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointermove', (e) => { if (window.__p3RitualPick && S && S.cfg && R) { tapRay.setFromCamera(ptrNdc(e), R.camera); const rc = ritualCalc(); if (rc) TR.ritHover = rc; } });
   cv.addEventListener('pointermove', (e) => {
     const prev = ptrs.get(e.pointerId); if (!prev) return;
     if (mode === 'top' && moveId) { moveTo(e); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
