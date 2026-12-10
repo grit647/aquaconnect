@@ -53,10 +53,10 @@
     try {
       const rb = $('resumeBox'), saved = !!(rb && !rb.hidden), g = $('spGate');
       if (!g) return finish();
-      if (SPEC) return finish();
+      if (SPEC && !MOBILE) return finish();   /* คอม: ข้ามเลย ; มือถือ: แสดงปุ่ม "เข้าชมฟาร์ม" หนึ่งปุ่มให้กด เพื่อสั่งเต็มจอ/แนวนอนได้ (ต้องมีการกดของผู้ใช้) */
       let forceNew = false; try { forceNew = sessionStorage.getItem('simForceNew') === '1'; if (forceNew) sessionStorage.removeItem('simForceNew'); } catch (e) { /* ข้าม */ }
       if (forceNew) { const nb = saved && $('resumeNew'); if (nb) nb.click(); return finish(); }   /* กด "เริ่มเกมใหม่" ในเกม → ข้ามหน้าเล่นต่อ ไปหน้าตั้งค่าบ่อเริ่มต้นเลย */
-      if (skipOn && (SPEC || !MOBILE)) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */
+      if (skipOn && !MOBILE) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */
       st.textContent = 'พร้อมเข้าสู่ฟาร์ม'; tipBox.hidden = true;
       $('spGateT').textContent = saved ? '💾 มีเกมที่บันทึกไว้' : 'พร้อมแล้ว';
       $('spGateInfo').textContent = saved ? (($('resumeInfo') || {}).textContent || '') : '';
@@ -69,6 +69,7 @@
       r.hidden = n.hidden = !saved; s0.hidden = saved;
       r.onclick = go('resumeYes', true); n.onclick = go('resumeNew', false); s0.onclick = go(null, false);
       $('spGateN').hidden = !saved;
+      if (SPEC) { r.hidden = n.hidden = true; s0.hidden = false; s0.textContent = '👀 เข้าชมฟาร์ม'; s0.onclick = () => { try { window.__autoFs && window.__autoFs(); } catch (e) { /* ข้าม */ } finish(); }; $('spGateT').textContent = 'พร้อมเข้าชมฟาร์ม'; $('spGateInfo').textContent = ''; }
       g.hidden = false; (saved ? r : s0).focus();
     } catch (e) { finish(); }   /* พังตรงไหน ต้องไม่ค้างหน้าเปิดเกม */
   }
