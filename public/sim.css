@@ -750,3 +750,18 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .flow .node rect.nb { fill: rgba(34, 211, 238, 0.2); stroke: var(--line); stroke-width: 1.5; cursor: pointer; }
 .flow .node text.nbt { font-size: 11px; font-weight: 700; }
 #newGameBtn rect.nb { fill: rgba(251, 191, 36, 0.18); }
+
+/* ผังบ่อ: การ์ด 3 ใบขนาดเท่ากัน ตัวอักษร/ปุ่มใหญ่ขึ้น (เจ้าของสั่ง 2026-12-10) */
+.flow .node rect { fill: rgba(15, 23, 42, 0.55); stroke-width: 2.5; }
+.flow .node.on rect { fill: rgba(14, 116, 144, 0.5); stroke-width: 3; }
+.flow .node text { font-size: 20px; }
+.flow .node text.sub { font-size: 13px; fill: #b4c0e0; }
+.flow .node text.bl { font-size: 12px; fill: #cbd5f5; }
+.flow .node text.big { font-size: 40px; font-weight: 400; }
+.flow .node rect.bar-bg, .flow .node rect.bar-lv, .flow .node rect.bar-cap { transform: none; }
+.flow .node rect.nb { fill: rgba(34, 211, 238, 0.24); stroke: #22d3ee; stroke-width: 1.5; }
+.flow .node text.nbt { font-size: 13px; font-weight: 700; }
+#newGameBtn rect.nb { fill: rgba(251, 191, 36, 0.22); stroke: #fbbf24; }
+.flow .lbl { font-size: 13px; }
+.flow .fi { font-size: 10px; }
+.flow .node rect.bar-bg { fill: #3a4a80; }

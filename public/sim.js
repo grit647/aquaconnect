@@ -234,7 +234,7 @@
     };
     one('res', c.reservoir.rai * 1600, c.reservoir.level);
     one('cul', c.rai * 1600, state.water || 0);
-    const t = $('culTick'); t.setAttribute('x1', String(456 + 120 * c.level / 3)); t.setAttribute('x2', String(456 + 120 * c.level / 3)); t.setAttribute('visibility', 'visible');
+    const t = $('culTick'); t.setAttribute('x1', String(455 + 120 * c.level / 3)); t.setAttribute('x2', String(455 + 120 * c.level / 3)); t.setAttribute('visibility', 'visible');
   }
   updateBars();
 
