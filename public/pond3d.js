@@ -1782,10 +1782,11 @@
         const now = performance.now();
         if (!o.hose) {
           const hd = tr.hd || 0, rx = tr.x + Math.cos(hd) * -4.6, rz = tr.z + Math.sin(hd) * -4.6, gy = groundY(rx, rz) + 1.1;
-          const sx = tr.spot.x, sz = tr.spot.z, mx = (rx + sx) / 2, mz = (rz + sz) / 2;
-          const cur = new THREE.CatmullRomCurve3([new THREE.Vector3(rx, gy, rz), new THREE.Vector3(rx + (mx - rx) * 0.5, gy + 0.5, rz + (mz - rz) * 0.5), new THREE.Vector3(mx, Math.max(gy, groundY(mx, mz)) + 0.35, mz), new THREE.Vector3(sx, yw + 0.1, sz)]);
-          const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, 40, 0.2, 8, false), new THREE.MeshLambertMaterial({ color: 0x374151 })));
-          const dm = new THREE.MeshBasicMaterial({ color: 0xbff4ff }), dg = new THREE.SphereGeometry(0.1, 6, 5), drops = []; for (let k = 0; k < 16; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
+          const sx = tr.spot.x, sz = tr.spot.z, dl = Math.hypot(sx - rx, sz - rz) || 1, np = Math.max(8, Math.ceil(dl / 0.8)), pts3 = [new THREE.Vector3(rx, gy, rz)];   // ท่อวางราบไปตามพื้น (เจ้าของสั่ง 2026-12-10): ออกจากท้ายรถแล้วลงมาแตะพื้นเร็ว ๆ แล้วตามความสูงพื้น/ผิวน้ำ
+          for (let i = 1; i <= np; i++) { const u = i / np, x = rx + (sx - rx) * u, z = rz + (sz - rz) * u, hy = Math.max(groundY(x, z), yw) + 0.2; pts3.push(new THREE.Vector3(x, i === 1 ? Math.max(hy, gy - 0.5) : hy, z)); }
+          const cur = new THREE.CatmullRomCurve3(pts3);
+          const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, Math.max(40, np * 4), 0.01905, 8, false), new THREE.MeshLambertMaterial({ color: 0x374151 })));
+          const dm = new THREE.MeshBasicMaterial({ color: 0xbff4ff }), dg = new THREE.SphereGeometry(0.035, 6, 5), drops = []; for (let k = 0; k < 16; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
           TR.group.add(g); o.hose = { g, cur, drops, nextRip: 0 }; o.rel = true;
         }
         const h = o.hose; h.drops.forEach((d, k) => { const u = ((now / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
