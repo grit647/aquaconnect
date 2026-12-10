@@ -24,6 +24,7 @@
   let last = 0; try { last = Number(localStorage.getItem('simSplashAt')) || 0; } catch (e) { /* ข้าม */ }
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
   const SPEC = /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
+  const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // มือถือ/แท็บเล็ต: ต้องกดปุ่มหนึ่งครั้งถึงจะสั่งเต็มจอ/ล็อกแนวนอนได้ (กฎเบราว์เซอร์) จึงไม่ข้ามหน้าปุ่ม
   let skipOn = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
   // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์
   if (SPEC) total = 1;
@@ -55,7 +56,7 @@
       if (SPEC) return finish();
       let forceNew = false; try { forceNew = sessionStorage.getItem('simForceNew') === '1'; if (forceNew) sessionStorage.removeItem('simForceNew'); } catch (e) { /* ข้าม */ }
       if (forceNew) { const nb = saved && $('resumeNew'); if (nb) nb.click(); return finish(); }   /* กด "เริ่มเกมใหม่" ในเกม → ข้ามหน้าเล่นต่อ ไปหน้าตั้งค่าบ่อเริ่มต้นเลย */
-      if (skipOn) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */
+      if (skipOn && (SPEC || !MOBILE)) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */
       st.textContent = 'พร้อมเข้าสู่ฟาร์ม'; tipBox.hidden = true;
       $('spGateT').textContent = saved ? '💾 มีเกมที่บันทึกไว้' : 'พร้อมแล้ว';
       $('spGateInfo').textContent = saved ? (($('resumeInfo') || {}).textContent || '') : '';
