@@ -829,3 +829,7 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 .watch-hud[hidden] { display: none; }
 .watch-hud img, .watch-hud .wav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #27345c; display: inline-flex; align-items: center; justify-content: center; margin-left: -8px; border: 1px solid #0b1224; }
 .watch-hud img:first-child, .watch-hud .wav:first-child { margin-left: 0; }
+
+/* หน้าโหลด: รายการโมดูลทั้งหมดซ่อน (แสดงทีละข้อบนแถบ %) ; ข้อความบรรทัดแถบไม่ตัดขึ้นบรรทัดใหม่ */
+#splash #spMods, #splash .sp-mods { display: none !important; }
+#splash #spStage { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%; }

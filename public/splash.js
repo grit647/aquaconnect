@@ -86,9 +86,11 @@
   function updateMods(p) {   /* p = ความคืบหน้า 0..1 ; โมดูลที่ i เสร็จเมื่อ p ผ่านจุดของมัน (เริ่มที่ 6% ถึง 92%) */
     const n = modEls.length; for (let i = modDone; i < n; i++) { if (p >= 0.06 + 0.86 * ((i + 1) / n)) { modEls[i].classList.add('ok'); modEls[i].firstChild.textContent = '✓'; modDone = i + 1; } else { modEls[i].classList.add('now'); break; } }
   }
+  // แสดงรายการตรวจโมดูลทีละข้อบนบรรทัดแถบ % (แทนรายการยาวทั้งหมด — จอมือถือเล็กเนื้อหาล้น ชื่อใต้โลโก้สปอนเซอร์ถูกตัด) — เจ้าของสั่ง 2026-12-10
+  function modLine() { const n = modEls.length; if (!n || !st) return; const i = Math.min(modDone, n - 1), fin = modDone >= n; st.textContent = (fin ? n : modDone + 1) + '/' + n + '  ' + (fin ? '✓ ' : '') + MOD_LABEL[modIds[i]]; }
   function frame(now) {
     if (done) return; const f = Math.min(1, (now - t0) / total), r = progress(f);
-    bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text; updateMods(r.p);
+    bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text; updateMods(r.p); modLine();
     if (f >= 1 && loaded && flagKnown) { updateMods(1); bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
     if (f >= 1) st.textContent = 'กำลังโหลดไฟล์ให้ครบ…';   /* หน้าเว็บยังโหลดไฟล์จริงไม่เสร็จ รอก่อน (ไม่ปิดหน้าเปิดเกมเร็วเกินจริง) */
     requestAnimationFrame(frame);
