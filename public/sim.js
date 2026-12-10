@@ -2183,6 +2183,15 @@
       if (!window.liff) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; sc.onload = ok; sc.onerror = () => bad(new Error('โหลดตัวล็อกอิน LINE ไม่ได้ (ตรวจอินเทอร์เน็ต)')); document.head.appendChild(sc); });
       await window.liff.init({ liffId: cfg.liffId }); return window.liff;
     })());
+    // ปุ่ม "ออกจากเกม" ของผู้เล่น LINE: กลับหน้า LINE (ปิดหน้าต่างเกม LIFF) แทนการไปหน้าเลขา "/" (เจ้าของสั่ง 2026-12-10) ; แอดมิน/ผู้ใช้เลขายังไปหน้าเลขาเหมือนเดิม
+    const backBtn = $('backBtn');
+    if (backBtn) backBtn.addEventListener('click', async (e) => {
+      if (!$('pond3d').hidden || !player || window.__simAdmin || window.__simSecretaryUser) return;   /* กำลังดูภาพ 3 มิติ = ปุ่มนี้ทำหน้าที่ "กลับหน้าเดิม" ของมันเอง */
+      e.preventDefault(); try { saveGame(true); } catch (err) { /* ข้าม */ }
+      try { const liff = await loadLiff(); if (liff.isInClient && liff.isInClient()) { liff.closeWindow(); return; } } catch (err) { /* ข้าม */ }
+      try { window.close(); } catch (err) { /* ข้าม */ }
+      setTimeout(() => { location.href = '/sim/me'; }, 300);   /* ปิดหน้าต่างไม่ได้ (เปิดนอกแอป LINE) → ไปหน้าโปรไฟล์ผู้เล่นเกม */
+    });
     async function loginWithLine() {
       const liff = await loadLiff();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
