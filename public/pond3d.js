@@ -1400,7 +1400,7 @@
       S.scene.background = fog; if (!S.fogTop) S.fogTop = new THREE.FogExp2(0xffffff, 0.0011); S.fogTop.color.copy(fog); S.scene.fog = S.fogTop;
     }
   }
-  const FLOW_HIDE_POL = 1.0;   // กล้องเอียงเกิน ~57° จากแนวตั้ง = มองระดับสายตา → ซ่อนเส้นกระแสน้ำ/ลูกศร
+  const FLOW_HIDE_POL = 1.3;   // กล้องเอียงเกิน ~75° จากแนวตั้ง (เกือบแนวนอนจริงๆ เท่านั้น ; มุมเอียงปานกลางยังโชว์ — เจ้าของสั่ง 2026-12-10) = มองระดับสายตา → ซ่อนเส้นกระแสน้ำ/ลูกศร
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
   const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false, tx: 0, tz: 0, preset: 'top' };
   let btnKey = 'top';
