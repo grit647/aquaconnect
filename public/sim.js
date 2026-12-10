@@ -2021,6 +2021,10 @@
     { cat: 'shrimp', img: 'pl-cluster.png', name: 'ลูกกุ้ง (PL) เป็นกลุ่ม', d: 'ภาพสำหรับขั้นตอนปล่อยลูกกุ้ง', s: 'ยังไม่เปิดใช้ในเกม', on: false },
   ];
   let catSel = 'all';
+  function showCatDetail(it, im, d, sp, tag) {
+    $('cdTitle').textContent = it.name; const ib = $('cdImg'); ib.textContent = ''; const src = im.querySelector('img'); if (src) { const i2 = document.createElement('img'); i2.alt = it.name; i2.src = src.src; ib.appendChild(i2); }
+    $('cdDesc').textContent = d.textContent; $('cdSpec').textContent = sp.textContent; $('cdTag').textContent = tag.textContent; $('cdTag').className = tag.className; $('catDetail').hidden = false;
+  }
   function renderCatalog() {
     const tabs = $('catTabs'); tabs.textContent = '';
     Object.keys(CATS).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
@@ -2030,17 +2034,20 @@
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
       i.onerror = () => { if (window.ASSET_BASE && i.src.indexOf(window.ASSET_BASE) === 0) { i.onerror = () => { im.textContent = '🖼️ ภาพกำลังมา'; }; i.src = '/sim-assets/' + it.img; return; } im.textContent = '🖼️ ภาพกำลังมา'; }; im.appendChild(i);
-      const t = document.createElement('b'); t.textContent = it.name;
+      const t = document.createElement('b'); t.textContent = it.name; t.title = it.name;
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;
       const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
-      c.append(im, t, d, sp, tag);
+      // การ์ดสั้น: รูป + ชื่อ 1 บรรทัด + ป้ายสถานะ ; รายละเอียด (คำอธิบาย/สเปก) เปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10)
+      const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'btn small ghost ci-info'; ib.textContent = 'ℹ️ รายละเอียด'; ib.addEventListener('click', () => showCatDetail(it, im, d, sp, tag));
+      c.append(im, t, tag, ib);
       if (it.add) { const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn small ci-add'; ab.textContent = EQ_KINDS[it.add].ground ? '➕ วางในฟาร์ม' : '➕ วางลงบ่อเลี้ยง'; ab.addEventListener('click', () => addEquip(it.add, it.model)); c.appendChild(ab); }
       grid.appendChild(c);
     });
   }
   $('catBtn').addEventListener('click', () => { renderCatalog(); $('catalogBox').hidden = false; });
   $('catClose').addEventListener('click', () => { $('catalogBox').hidden = true; });
+  $('cdClose').addEventListener('click', () => { $('catDetail').hidden = true; }); $('catDetail').addEventListener('click', (e) => { if (e.target === $('catDetail')) $('catDetail').hidden = true; });
   $('catalogBox').addEventListener('click', (e) => { if (e.target === $('catalogBox')) $('catalogBox').hidden = true; });
 
   // ===== บันทึก/เหตุการณ์ (เป็นปุ่ม + หน้าต่าง ลดพื้นที่หน้าจอ) =====
@@ -2313,7 +2320,7 @@
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
       // โหมดชมฟาร์ม = ดูอย่างเดียว (เจ้าของสั่ง 2026-12-10: ปุ่มยืนยัน/ปรับค่า/ช่องกรอกทุกอย่างต้องกดไม่ได้) → ใช้ "รายการที่อนุญาต" (allowlist): ปิดกั้นทุกปุ่ม/ช่องกรอก/ตัวเลือก ยกเว้นปุ่มที่ดูข้อมูลล้วนๆ (ปิดหน้าต่าง สลับแท็บดู มุมมอง 3 มิติ เมนูสิ่งมีชีวิต ตัวกรองคลัง ฯลฯ)
-      const SAFE_SEL = '#specHud, #specLogBtn, #catTabs, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
+      const SAFE_SEL = '#specHud, #specLogBtn, #catTabs, .ci-info, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
       const CTRL_SEL = 'button, .btn, select, input, textarea, .gear-btn, [role=button], label';
       const isSafeCtl = (el) => {
         if (el.closest(SAFE_SEL)) return true;

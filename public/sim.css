@@ -854,3 +854,12 @@ body.spectating #edgeL, body.spectating aside.left { display: none !important; }
 
 /* โหมดชมฟาร์ม: ช่องกรอก/สไลเดอร์/ตัวเลือกกดไม่ได้เลย (ชั้นที่ 2 นอกเหนือตัวดักใน JS) */
 body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
+
+/* คลังอุปกรณ์: การ์ดสั้น (รูป + ชื่อ 1 บรรทัด + ป้าย + ปุ่ม) รายละเอียดเปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10) */
+.cat-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.cat-item .ci-info { width: 100%; }
+.cat-grid { grid-template-columns: repeat(auto-fill, minmax(12em, 1fr)); }
+#catDetail .cd-img { height: 11em; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #243a66, #101a33); border-radius: 10px; overflow: hidden; margin: 6px 0; }
+#catDetail .cd-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#catDetail .cd-spec { font-size: .9em; color: #cfd7f5; margin: 6px 0; max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
+#catDetail .ci-tag { display: inline-block; font-size: .78em; border-radius: 999px; padding: 0 8px; border: 1px solid var(--ok); color: var(--ok); } #catDetail .ci-tag.soon { border-color: var(--warn); color: var(--warn); }

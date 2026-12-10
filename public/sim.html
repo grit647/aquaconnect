@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=41">
+<link rel="stylesheet" href="/sim.css?v=42">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -480,6 +480,15 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="visitGoNo" type="button">ไว้ก่อน</button><button class="btn" id="visitGoYes" type="button">👀 เข้าชมฟาร์มเลย</button></div>
   </div>
 </div>
+<div id="catDetail" class="modal" hidden style="z-index:56">
+  <div class="card pick-card">
+    <div class="cat-head"><div class="card-t" id="cdTitle"></div><button class="btn small" id="cdClose" type="button">✕ ปิด</button></div>
+    <div class="cd-img" id="cdImg"></div>
+    <div id="cdDesc" class="muted"></div>
+    <div id="cdSpec" class="cd-spec"></div>
+    <span id="cdTag" class="ci-tag"></span>
+  </div>
+</div>
 <div id="visitReq" class="modal" hidden style="z-index:60">
   <div class="card pick-card">
     <div class="card-t">👀 มีผู้ขอเข้าชมฟาร์มของคุณ</div>
@@ -733,6 +742,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=21"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=47"></script>
+<script src="/sim.js?v=48"></script>
 </body>
 </html>
