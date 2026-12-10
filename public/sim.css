@@ -863,3 +863,9 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 #catDetail .cd-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
 #catDetail .cd-spec { font-size: .9em; color: #cfd7f5; margin: 6px 0; max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
 #catDetail .ci-tag { display: inline-block; font-size: .78em; border-radius: 999px; padding: 0 8px; border: 1px solid var(--ok); color: var(--ok); } #catDetail .ci-tag.soon { border-color: var(--warn); color: var(--warn); }
+
+/* แผงสิ่งมีชีวิต: แถวสั้น (ชื่อ + ปุ่ม "เพิ่มเติม" + ตัวเลข + แถบ) ข้อความอธิบายอยู่ในป๊อปอัพ (เจ้าของสั่ง 2026-12-10) */
+.br-nm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.br-more { padding: 0 8px; font-size: .72em; line-height: 1.7; }
+#tipBox .tip-val { color: var(--neon); font-weight: 800; margin: 4px 0; }
+#tipBox .tip-txt { color: #cfd7f5; font-size: .92em; white-space: pre-wrap; max-height: 50vh; overflow-y: auto; }

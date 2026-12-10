@@ -2047,6 +2047,7 @@
   }
   $('catBtn').addEventListener('click', () => { renderCatalog(); $('catalogBox').hidden = false; });
   $('catClose').addEventListener('click', () => { $('catalogBox').hidden = true; });
+  $('tipClose').addEventListener('click', () => { $('tipBox').hidden = true; }); $('tipBox').addEventListener('click', (e) => { if (e.target === $('tipBox')) $('tipBox').hidden = true; });
   $('cdClose').addEventListener('click', () => { $('catDetail').hidden = true; }); $('catDetail').addEventListener('click', (e) => { if (e.target === $('catDetail')) $('catDetail').hidden = true; });
   $('catalogBox').addEventListener('click', (e) => { if (e.target === $('catalogBox')) $('catalogBox').hidden = true; });
 
@@ -2067,11 +2068,16 @@
       { h: 'แบคทีเรียที่เป็นประโยชน์', rows: [['บาซิลลัส (ย่อยของเสีย)', 'CFU/มล.'], ['ไนตริไฟเออร์ (ย่อยแอมโมเนีย/ไนไตรท์)', 'CFU/มล.']] },
       { h: 'แบคทีเรียก่อโรค', rows: [['วิบริโอ (Vibrio)', 'CFU/มล.'], ['วิบริโอก่อโรคตายด่วน (EMS/AHPND)', 'CFU/มล.']] }] },
   };
+  // เนื้อหา "เพิ่มเติม" ของแต่ละหัวข้อในแผงสิ่งมีชีวิต (เจ้าของจะส่งเนื้อหามาเพิ่มภายหลัง): คีย์ = ชื่อแถว เช่น 'ไดอะตอม' ; ไม่แสดงข้อความอธิบายที่มาจากโมดูลอีกต่อไป (เจ้าของสั่ง 2026-12-10) ; ตัวพารามิเตอร์ tip ของ bioRow ใช้แค่เป็นตัวบอกว่าแถวนี้มีปุ่ม
+  const BIO_INFO = {};
   function bioRow(name, vText, frac, alt, tip) {
     const r = document.createElement('div'); r.className = 'bio-row' + (alt ? ' alt' : '');
-    const h = document.createElement('div'); h.className = 'br-h'; const b = document.createElement('b'); b.textContent = name; const v = document.createElement('span'); v.textContent = vText; h.append(b, v);
+    const h = document.createElement('div'); h.className = 'br-h'; const b = document.createElement('b'); b.textContent = name; const v = document.createElement('span'); v.textContent = vText;
+    const nm = document.createElement('span'); nm.className = 'br-nm'; nm.appendChild(b);
+    if (tip) { const mb = document.createElement('button'); mb.type = 'button'; mb.className = 'btn small ghost br-more'; mb.textContent = 'ℹ️ เพิ่มเติม'; mb.addEventListener('click', () => { $('tipTitle').textContent = name; $('tipVal').textContent = vText; $('tipTxt').textContent = BIO_INFO[name] || 'ข้อมูลเพิ่มเติมของหัวข้อนี้กำลังจัดทำ — จะอัปเดตเร็วๆ นี้'; $('tipBox').hidden = false; }); nm.appendChild(mb); }   /* ข้อความอธิบายใต้แถบ → ย้ายไปป๊อปอัพ "เพิ่มเติม" (เจ้าของสั่ง 2026-12-10) ; ข้อมูลยังมาจากโมดูลเดิม ไม่แก้โมดูล */
+    h.append(nm, v);
     const bar = document.createElement('div'); bar.className = 'bio-bar'; const i = document.createElement('i'); i.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + '%'; bar.appendChild(i);
-    r.append(h, bar); if (tip) { const t = document.createElement('div'); t.className = 'br-tip'; t.textContent = tip; r.appendChild(t); } return r;
+    r.append(h, bar); return r;
   }
   function openBio(key) {
     const box = $('bioRows'); box.textContent = '';
@@ -2320,7 +2326,7 @@
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
       // โหมดชมฟาร์ม = ดูอย่างเดียว (เจ้าของสั่ง 2026-12-10: ปุ่มยืนยัน/ปรับค่า/ช่องกรอกทุกอย่างต้องกดไม่ได้) → ใช้ "รายการที่อนุญาต" (allowlist): ปิดกั้นทุกปุ่ม/ช่องกรอก/ตัวเลือก ยกเว้นปุ่มที่ดูข้อมูลล้วนๆ (ปิดหน้าต่าง สลับแท็บดู มุมมอง 3 มิติ เมนูสิ่งมีชีวิต ตัวกรองคลัง ฯลฯ)
-      const SAFE_SEL = '#specHud, #specLogBtn, #catTabs, .ci-info, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
+      const SAFE_SEL = '#specHud, #specLogBtn, #catTabs, .ci-info, .br-more, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
       const CTRL_SEL = 'button, .btn, select, input, textarea, .gear-btn, [role=button], label';
       const isSafeCtl = (el) => {
         if (el.closest(SAFE_SEL)) return true;
