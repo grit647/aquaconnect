@@ -2089,7 +2089,7 @@
       else { $('bioNote').textContent = 'กุ้งที่ปล่อยไว้ ' + (c ? fmt(c.stock) : '0') + ' ตัว'; box.appendChild(bioRow('จำนวนกุ้งในบ่อ', c ? fmt(c.stock) + ' ตัว' : '0 ตัว', 0)); }
     } else {
       const g = BIO[key]; $('bioTitle').textContent = g.title;
-      $('bioNote').textContent = wet ? 'ปริมาณจริงจะมาจากแกนจำลองชีวภาพ (กำลังพัฒนา) — ตอนนี้ยังไม่มีตัวเลข' : 'บ่อยังไม่มีน้ำ — ยังไม่มีสิ่งมีชีวิตกลุ่มนี้';
+      $('bioNote').textContent = wet ? '' : 'บ่อยังไม่มีน้ำ — ยังไม่มีสิ่งมีชีวิตกลุ่มนี้';
       if (wet && c && c.bio && window.Bio) { bioKey = key; bioFill(key, box); }
       else g.secs.forEach((sec, si) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = sec.h; box.appendChild(h); sec.rows.forEach(([n, u], ri) => box.appendChild(bioRow(n, wet ? '— ' + u : '0 ' + u, 0, (si + ri) % 2 === 1))); });
     }
@@ -2102,27 +2102,27 @@
   function bioFill(key, box) {   // แสดงค่าจริงจากแกนจำลองชีวภาพ (สิ่งมีชีวิตในบ่อเลี้ยงตอนนี้) — อัปเดตสดทุก ~1.5 วินาทีขณะเปิดอยู่
     const c = state.cfg, b = c.bio, bk = wqBulk(), pH = pondPH(), Tw = wTc(c), vw = Bio.view(b, { T: Tw, pH, sal: bk.sal, depth: state.water }), sec = (t) => { const h = document.createElement('div'); h.className = 'bio-sec'; h.textContent = t; box.appendChild(h); };
     let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
-    $('bioNote').textContent = 'ค่าจากแกนจำลองชีวภาพ — เปลี่ยนตามเวลาเกม • pH ตอนนี้ ' + pH.toFixed(2) + ' • น้ำ ' + Tw.toFixed(1) + '°C • DO ' + vw.do.toFixed(1) + ' มก./ล. • TAN ' + vw.tan.toFixed(2) + ' มก./ล.';
+    $('bioNote').textContent = '';   /* ไม่แสดงบรรทัดสรุปค่าจากโมดูลแล้ว (เจ้าของสั่ง 2026-12-10) */
     if (key === 'plankton') {
-      sec('แพลงก์ตอนพืช (โตตามอาหาร N/P + แสง + pH ที่ชอบ + อุณหภูมิ)');
+      sec('แพลงก์ตอนพืช');
       const names = { dia: 'ไดอะตอม', grn: 'สาหร่ายเขียว', cya: 'สาหร่ายเขียวแกมน้ำเงิน (ไซยาโนแบคทีเรีย)', din: 'ไดโนแฟลเจลเลต' };
       Object.keys(Bio.PHY).forEach((k) => { const g = Bio.PHY[k], f = Bio.phyFpH(g, pH), ok = f > 0.7 ? 'เหมาะ' : f > 0.35 ? 'พอใช้' : 'ไม่เหมาะ';
         row(names[k], fmtCell(vw.phy[k]) + ' เซลล์/มล.', logFrac(vw.phy[k], 7), 'ชอบ pH ≈ ' + g.pHo + ' • pH ตอนนี้' + ok + ' (' + Math.round(f * 100) + '%)' + (k === 'cya' ? ' • ไม่ชอบ pH ต่ำ ตรึงไนโตรเจนเองได้ เด่นเมื่อ N น้อย P สูง' : k === 'grn' ? ' • ชอบ pH 7.5–7.8' : k === 'dia' ? ' • ชอบ pH 7.8–8.5 ต้องมีธาตุอาหารสมบูรณ์' : ' • เติบโตช้า ชอบน้ำนิ่งอุ่น'));
       });
-      sec('แพลงก์ตอนสัตว์ (กินแพลงก์ตอนพืช/แบคทีเรีย)'); alt = false;
+      sec('แพลงก์ตอนสัตว์'); alt = false;
       row('โคพีพอด', fmtCell(vw.zoo.cop) + ' ตัว/ล.', logFrac(vw.zoo.cop, 4), 'ชอบน้ำกร่อย-เค็ม (ความเค็ม 8–30 ppt) • ออกซิเจนต่ำกว่า 1.5 ตาย');
       row('โรติเฟอร์', fmtCell(vw.zoo.rot) + ' ตัว/ล.', logFrac(vw.zoo.rot, 4), 'ชอบน้ำจืด-กร่อยอ่อน (0–8 ppt) โตเร็ว กินแบคทีเรีย/ซากอินทรีย์');
       { const wc = Bio.waterColor(vw, b); row('สีน้ำ', wc.name, Math.min(1, wc.intensity + wc.clay * 0.5), 'สีมาจากแพลงก์ตอนกลุ่มเด่น: เขียวสด = สาหร่ายเขียว • น้ำตาลทอง = ไดอะตอม • เขียวเข้ม/แกมน้ำเงิน = ไซยาโนแบคทีเรีย • น้ำตาลแดง = ไดโนแฟลเจลเลต • เหลืองน้ำตาลขุ่น = ตะกอนดิน — แสดงในสีน้ำของฉาก 3 มิติด้วย'); }
       row('ความโปร่งใสของน้ำ (Secchi)', Math.round(vw.secchi) + ' ซม.' + (vw.secchiBottom ? ' (เห็นถึงก้นบ่อ)' : ''), Math.min(1, vw.secchi / 100), 'ค่าสูง = ใส ค่าต่ำ = ขุ่น (แพลงก์ตอน+ซากอินทรีย์+ตะกอนดิน) • เหมาะเลี้ยงกุ้ง 35–45 ซม. • ตอนนี้' + (vw.secchi > 45 ? 'ใสเกินไป' : vw.secchi < 35 ? 'ขุ่นเกินไป' : 'อยู่ในช่วงเหมาะสม'));
     } else if (key === 'benthos') {
-      sec('สัตว์หน้าดินในโคลนก้นบ่อ (กินซากอินทรีย์ที่จมสะสม)');
+      sec('สัตว์หน้าดินในโคลนก้นบ่อ');
       row('หนอนทะเล (โพลีคีท)', fmtCell(vw.ben.poly) + ' ตัว/ตร.ม.', logFrac(vw.ben.poly, 4), 'ต้องมีความเค็ม ≥ 5 ppt (เหมาะ 12–32) ตัวอ่อนมากับน้ำที่สูบเข้า');
       row('หอยและตัวอ่อนหอย', fmtCell(vw.ben.mol) + ' ตัว/ตร.ม.', logFrac(vw.ben.mol, 4), 'ต้องมีความเค็ม ≥ 8 ppt (เหมาะ 15–32) ตัวอ่อนมากับน้ำที่สูบเข้า');
       row('ไส้เดือนน้ำและตัวอ่อนแมลง (หนอนแดง)', fmtCell(vw.ben.chi) + ' ตัว/ตร.ม.', logFrac(vw.ben.chi, 4), 'แม่แมลงมาวางไข่เองตอนเย็น-กลางคืน: ไม่วางไข่ถ้าน้ำเค็ม (>8 ppt) pH สูง (>9.3) มีปูนช็อก/สารเคมีตกค้าง ออกซิเจนต่ำ หรือมีเครื่องตีน้ำรบกวน');
       row('ซากอินทรีย์ที่จมสะสมก้นบ่อ (อาหารของสัตว์หน้าดิน)', vw.botOrg.toFixed(1) + ' ก.C/ตร.ม.', Math.min(1, vw.botOrg / 40), 'มาจากแพลงก์ตอนตาย/ซากที่ตกตะกอน ถูกแบคทีเรียก้นบ่อและสัตว์หน้าดินย่อย');
     } else if (key === 'bacteria') {
       const bac = (c.wq.mic && c.wq.mic.bacillus) || 0;
-      sec('แบคทีเรียที่เป็นประโยชน์ (โตตาม: ที่อยู่อาศัย • อาหาร • สภาพแวดล้อม)');
+      sec('แบคทีเรียที่เป็นประโยชน์');
       row('บาซิลลัส (ย่อยของเสีย)', fmtCell(bac) + ' CFU/มล.', logFrac(bac, 8), 'มาจากถังหมักจุลินทรีย์ เร่งย่อยซากอินทรีย์ แย่งที่วิบริโอ (ลดลงเองครึ่งชีวิต ~2 วัน)');
       row('ไนตริไฟเออร์ (แอมโมเนีย→ไนไตรท์→ไนเตรต)', fmtCell((vw.aob + vw.nob) * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac((vw.aob + vw.nob) * BIO_CELL_PER_MGC, 8), 'ต้องออกซิเจน pH 6.8–9.4 และกินด่าง • โตช้า (เพิ่มเป็นเท่าตัวใน ~1 วัน) • ไนไตรท์ ' + vw.no2.toFixed(3) + ' ไนเตรต ' + vw.no3.toFixed(2) + ' มก./ล.');
       row('แบคทีเรียฟล็อกในน้ำ (ย่อยซากอินทรีย์)', fmtCell(vw.bw * BIO_CELL_PER_MGC) + ' CFU/มล.', logFrac(vw.bw * BIO_CELL_PER_MGC, 8), 'อาหาร = ซากอินทรีย์ในน้ำ ' + vw.det.toFixed(2) + ' มก.C/ล. • ที่อยู่ = พื้นผิวฟล็อก/แพลงก์ตอน • ใช้ออกซิเจนตอนย่อยสลาย');

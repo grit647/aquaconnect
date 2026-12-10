@@ -869,3 +869,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 .br-more { padding: 0 8px; font-size: .72em; line-height: 1.7; }
 #tipBox .tip-val { color: var(--neon); font-weight: 800; margin: 4px 0; }
 #tipBox .tip-txt { color: #cfd7f5; font-size: .92em; white-space: pre-wrap; max-height: 50vh; overflow-y: auto; }
+
+#bioNote:empty { display: none; }
