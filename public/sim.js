@@ -2289,13 +2289,13 @@
     if (window.matchMedia('(orientation: portrait)').matches && stageEl.classList.contains('in-setup')) {
       /* หน้าตั้งค่าฟาร์ม: ตั้งตรงตามจอแนวตั้ง (ไม่หมุน 90°) — CSS #stage.in-setup จัดให้ */
       stageEl.style.width = ''; stageEl.style.height = ''; stageEl.style.left = '';
-      document.documentElement.style.setProperty('--u', (W / 100) + 'px');
+      document.documentElement.style.setProperty('--u', (W / 100) + 'px'); document.documentElement.style.setProperty('--sh', H + 'px');
     } else if (window.matchMedia('(orientation: portrait)').matches) {
       stageEl.style.width = H + 'px'; stageEl.style.height = W + 'px'; stageEl.style.left = W + 'px';
-      document.documentElement.style.setProperty('--u', (W / 100) + 'px');
+      document.documentElement.style.setProperty('--u', (W / 100) + 'px'); document.documentElement.style.setProperty('--sh', W + 'px');   /* ความสูงเวทีจริง (หมุน 90° แล้ว = ความกว้างจอ) */
     } else {
       stageEl.style.width = ''; stageEl.style.height = ''; stageEl.style.left = '';
-      document.documentElement.style.setProperty('--u', (H / 100) + 'px');
+      document.documentElement.style.setProperty('--u', (H / 100) + 'px'); document.documentElement.style.setProperty('--sh', H + 'px');
     }
   }
   fitStage(); window.__fitStage = fitStage;

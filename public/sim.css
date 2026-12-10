@@ -807,3 +807,17 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 /* การ์ดอุปกรณ์/ถังบนมือถือแนวตั้ง (หน้าเกมถูกหมุน 90° → vh ใหญ่กว่าความสูงเวทีจริง): จำกัดความสูงด้วยความสูงเวที ไม่ให้ล้นขอบ/ถูกตัด (เจ้าของแจ้ง 2026-12-10) */
 .eqcard { max-height: min(72vh, calc(100% - var(--barh, 70px) - 12px)); }
 @media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: min(42vh, calc(100% - var(--barh, 70px) - 12px)); } }
+
+/* ===== ตรวจมือถือหลายขนาดจอ (2026-12-10) ===== */
+/* เมนูลอย (กระแสน้ำ/สิ่งมีชีวิตในน้ำ) บนจอเตี้ย/มือถือแนวตั้งที่หมุนแล้ว: จำกัดความสูงตามเวทีจริง เลื่อนดูได้ ไม่ล้นหลุดขอบจอ */
+.bio-menu { max-height: calc(var(--sh, 100vh) - var(--barh, 70px) - 56px); overflow-y: auto; }
+/* หน้าโหลด/หน้าปุ่มเริ่มเกม บนมือถือแนวนอนจอเตี้ย (สูง ≤ 430px เช่น 640×360, 568×320): เดิมเนื้อหาสูงเกินจอ ปุ่ม "เริ่มเกม" ถูกตัดขอบล่าง → ย่อโลโก้/ซ่อนรายการโมดูล/ย่อป้ายสปอนเซอร์ + เลื่อนได้ */
+@media (max-height: 430px) {
+  #splash { overflow-y: auto; gap: 6px; }
+  #splash .sp-logo { max-height: 20vh; }
+  #splash #spMods, #splash .sp-mods { display: none; }
+  #splash .sp-ad-stage { height: clamp(44px, 13vh, 64px); }
+  #splash .sp-main { gap: 6px; }
+}
+/* จอสัมผัส: ปุ่มปิด (✕) ในป๊อปอัพ/การ์ดเล็กเกินไปสำหรับนิ้ว → ขั้นต่ำ 36×34px (ผลตรวจมือถือ 2026-12-10) */
+@media (pointer: coarse) { #tkX, #ptkX, #catClose, #bioClose, #alClose, #eqX, [id$="Close"] { min-width: 36px; min-height: 34px; } }
