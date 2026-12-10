@@ -1400,6 +1400,7 @@
       S.scene.background = fog; if (!S.fogTop) S.fogTop = new THREE.FogExp2(0xffffff, 0.0011); S.fogTop.color.copy(fog); S.scene.fog = S.fogTop;
     }
   }
+  const FLOW_HIDE_POL = 1.0;   // กล้องเอียงเกิน ~57° จากแนวตั้ง = มองระดับสายตา → ซ่อนเส้นกระแสน้ำ/ลูกศร
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
   const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false, tx: 0, tz: 0, preset: 'top' };
   let btnKey = 'top';
@@ -1564,6 +1565,11 @@
       if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.renderOrder === 45 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x, sy: o.scale.y }); }); }
       S.iconSp.forEach((q) => { const k = 0.7 * Math.max(0.42, Math.min(1, c.position.distanceTo(q.o.position) / 55)); q.o.scale.set(q.sx * k, q.sy * k, 1); });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
+    // เส้นกระแสน้ำ/หยดน้ำวิ่ง/หัวลูกศร (renderOrder 18–20 + ลูกศรเครื่อง): ซ่อนตอนมองระดับสายตา (โหมดเดินรอบบ่อ หรือกล้องเอียงเกือบแนวนอน) — โชว์เฉพาะตอนมองจากด้านบน (เจ้าของสั่ง 2026-12-10)
+    { if (S.fvScene !== S.flows) { if (S.fvHid && S.fvObjs) S.fvObjs.forEach((q) => { q.o.visible = q.v; }); S.fvScene = S.flows; S.fvObjs = []; S.fvHid = false; S.scene.traverse((o) => { if ((o.isLine || o.isPoints || o.isMesh) && o.renderOrder >= 18 && o.renderOrder <= 20) S.fvObjs.push({ o, v: true }); }); (S.selObjs || []).forEach((o) => S.fvObjs.push({ o, v: true })); }
+      const low = mode === 'explore' || (mode === 'top' && orb.pol > FLOW_HIDE_POL);
+      if (low && !S.fvHid) { S.fvHid = true; S.fvObjs.forEach((q) => { q.v = q.o.visible; }); }
+      if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
