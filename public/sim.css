@@ -800,7 +800,7 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .spec-hud .sh-time { color: #fbbf24; font-weight: 800; font-variant-numeric: tabular-nums; }
 .spec-hud .sh-msg { flex-basis: 100%; text-align: center; color: #fbbf24; font-size: .85em; padding-bottom: 2px; }
 body.spectating header.top, body.spectating .soc, body.spectating #hSave { display: none !important; }
-body.spectating .credit, body.spectating .bio-wrap, body.spectating .p3-note { bottom: 56px; }   /* แถบชมฟาร์มอยู่ล่างสุด (แทนแถบเมนูที่ซ่อน) — ยกปุ่มอื่นขึ้นไม่ให้ซ้อน */
+body.spectating .credit, body.spectating .bio-wrap, body.spectating .p3-note { bottom: 6px; }   /* แถบชมฟาร์มอยู่ล่างสุด (แทนแถบเมนูที่ซ่อน) — ยกปุ่มอื่นขึ้นไม่ให้ซ้อน */
 body.spectating #setup, body.spectating #resumeBox { display: none !important; }
 body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.spectating #newGameBtn { display: none; }
 
@@ -821,3 +821,11 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 }
 /* จอสัมผัส: ปุ่มปิด (✕) ในป๊อปอัพ/การ์ดเล็กเกินไปสำหรับนิ้ว → ขั้นต่ำ 36×34px (ผลตรวจมือถือ 2026-12-10) */
 @media (pointer: coarse) { #tkX, #ptkX, #catClose, #bioClose, #alClose, #eqX, [id$="Close"] { min-width: 36px; min-height: 34px; } }
+
+/* โหมดชมฟาร์ม: ปุ่มทั้งหมดอยู่แถวล่างแถวเดียว (ป้ายโปรไฟล์ซ้าย • แถบชมฟาร์มกลาง • กระแสน้ำ/คลัง/สิ่งมีชีวิตขวา) ไม่ซ้อนกัน (เจ้าของสั่ง 2026-12-10) ; จอแคบ <1000px แถบชมฟาร์มยกขึ้นเป็นแถวเหนือแถวปุ่ม */
+@media (max-width: 1250px) { body.spectating .spec-hud { bottom: 50px; } }
+/* ฝั่งเจ้าของฟาร์ม: โปรไฟล์ผู้เข้าชมบนฉาก */
+.watch-hud { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 48; display: flex; align-items: center; gap: 6px; background: rgba(19, 26, 48, .92); border: 1px solid #fbbf24; border-radius: 999px; padding: 3px 12px 3px 4px; color: var(--text); font-size: .9em; white-space: nowrap; max-width: 92%; }
+.watch-hud[hidden] { display: none; }
+.watch-hud img, .watch-hud .wav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #27345c; display: inline-flex; align-items: center; justify-content: center; margin-left: -8px; border: 1px solid #0b1224; }
+.watch-hud img:first-child, .watch-hud .wav:first-child { margin-left: 0; }

@@ -31,7 +31,7 @@
   // ค่าสวิตช์ที่จำไว้ในเครื่องอาจเก่า (เจ้าของเพิ่งปิดสวิตช์ แต่เครื่องยังจำว่า "เปิด") → เคยทำให้หน้าปุ่ม "เล่นต่อ" โผล่มาพร้อมหน้าโหลด (มือถือ) ; จึงรอคำตอบจากเซิร์ฟเวอร์ก่อนเสมอ (flagKnown) ใช้ค่าที่จำไว้เฉพาะตอนถามเซิร์ฟเวอร์ไม่ได้ (2026-12-10)
   let staleSkip = false; try { staleSkip = localStorage.getItem('simSkipSplash') === '1'; } catch (e) { /* ข้าม */ }
   const giveUp = setTimeout(() => { if (!flagKnown) { flagKnown = true; if (staleSkip) { total = 1; skipOn = true; } } }, 3000);
-  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } clearTimeout(giveUp); skipOn = on; flagKnown = true; total = on ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000; }).catch(() => {}); } catch (e) { /* ข้าม */ }
+  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } clearTimeout(giveUp); skipOn = on || SPEC; flagKnown = true; total = (on || SPEC) ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000;   /* โหมดชมฟาร์มไม่รอตัวจับเวลา แม้สวิตช์ข้ามหน้าโหลดปิดอยู่ */ }).catch(() => {}); } catch (e) { /* ข้าม */ }
   try { localStorage.setItem('simSplashAt', String(Date.now())); } catch (e) { /* ข้าม */ }
   const t0 = performance.now(); let done = false, tipI = 0;
   const bar = $('spBar'), pct = $('spPct'), st = $('spStage'), tip = $('spTip'), skip = $('spSkip'), tipBox = $('spTipBox');
