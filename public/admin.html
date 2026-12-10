@@ -149,7 +149,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>ราคาในเกม — อาหาร / ค่าไฟ / ค่าน้ำมัน</h2>
     <div class="muted">ใช้คิดต้นทุนในเกมจำลอง (อาหารตามโปรตีน ฿/กก., ค่าไฟ ฿/หน่วย, ดีเซล ฿/ลิตร) มีผลกับเกมที่เปิดใหม่หลังบันทึก ค่าไฟ/น้ำมันคิดจากหน่วยที่ใช้สะสม × ราคาปัจจุบัน</div>
     <div class="box" id="simPrices"></div>
-    <h2>หน้าโหลดเกม</h2>
+    <h2>สวิตช์เกมจำลอง (หน้าโหลด / ซูมรถขนส่ง)</h2>
     <div class="muted">เปิด = <b>ข้ามทั้งหน้าโหลด</b> (ไม่รอตัวจับเวลา ไม่มีหน้าปุ่ม — มีเกมที่บันทึกไว้จะเล่นต่ออัตโนมัติ ไม่มีก็ไปหน้าตั้งค่าฟาร์ม ; มือถือจะไม่เต็มจอ/ล็อกแนวนอนให้เอง) — มีผลกับผู้เล่นทุกคนในการเข้าเกมครั้งถัดไป</div>
     <div class="box" id="simFlags"></div>
     <h2>โมดูลน้ำ — เปิด / ปิด</h2>
@@ -309,11 +309,13 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   }
   async function loadSimFlags() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('simFlags'); box.textContent = '';
-    const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode('ข้ามหน้าโหลดเกม')); t.appendChild(el('small', 'id: skipSplash'));
-    const sw = el('input'); sw.type = 'checkbox'; sw.checked = !!f.skipSplash; sw.style.width = '22px'; sw.style.height = '22px';
-    const st = el('span', sw.checked ? 'เปิด' : 'ปิด'); st.style.fontWeight = '700'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; st.style.minWidth = '34px';
-    sw.addEventListener('change', async () => { try { await api('PUT', '/api/admin/sim-flags', { skipSplash: sw.checked }); st.textContent = sw.checked ? 'เปิด' : 'ปิด'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; toast((sw.checked ? 'เปิด' : 'ปิด') + 'การข้ามหน้าโหลดแล้ว'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } });
-    row.append(t, sw, st); box.appendChild(row);
+    [['skipSplash', 'ข้ามหน้าโหลดเกม', 'ข้ามหน้าโหลดทั้งหน้า'], ['truckZoomFree', 'ซูมรถขนส่งได้ใกล้สุด', 'ปิด = จำกัดการซูมเข้าตอนมีรถขนส่งลูกกุ้งอยู่ในฟาร์ม (ซ่อนความหยาบของโมเดลรถ) • เปิดเมื่อโมเดลรถสมจริงเกิน 70%']].forEach((it) => {
+      const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode(it[1])); t.appendChild(el('small', 'id: ' + it[0] + (it[2] ? ' — ' + it[2] : '')));
+      const sw = el('input'); sw.type = 'checkbox'; sw.checked = !!f[it[0]]; sw.style.width = '22px'; sw.style.height = '22px';
+      const st = el('span', sw.checked ? 'เปิด' : 'ปิด'); st.style.fontWeight = '700'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; st.style.minWidth = '34px';
+      sw.addEventListener('change', async () => { try { const o = {}; o[it[0]] = sw.checked; await api('PUT', '/api/admin/sim-flags', o); st.textContent = sw.checked ? 'เปิด' : 'ปิด'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; toast((sw.checked ? 'เปิด' : 'ปิด') + ' ' + it[1] + ' แล้ว'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } });
+      row.append(t, sw, st); box.appendChild(row);
+    });
   }
   async function loadSimModules() {
     const { modules } = await api('GET', '/api/admin/sim-modules'), box = $('simModules'); box.textContent = '';

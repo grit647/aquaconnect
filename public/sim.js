@@ -1268,6 +1268,7 @@
     fetch('/api/sim/modules', NOSTORE).then((r) => r.json()).then((j) => { if (window.Bio && Bio.setEnabled) Bio.setEnabled(j && j.modules ? j.modules : null); }).catch(() => {});   // เปิด/ปิดโมดูลน้ำจากหลังบ้าน (ไม่ได้ค่า = เปิดทุกตัว)
     fetch('/api/sim/feed-sink', NOSTORE).then((r) => r.json()).then((j) => { if (j && j.sink) { Object.keys(FEED_SINK).forEach((k) => { delete FEED_SINK[k]; }); Object.keys(j.sink).forEach((k) => { FEED_SINK[k] = j.sink[k]; }); } }).catch(() => {});
   }
+  fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { window.__trZoomFree = !!(j && j.truckZoomFree); }).catch(() => {});   // สวิตช์หลังบ้าน: ซูมรถขนส่งได้ใกล้สุดไหม (ปิด = จำกัดซูมตอนมีรถ)
   syncServerCfg(); setInterval(syncServerCfg, 5 * 60 * 1000); $('startBtn').addEventListener('click', syncServerCfg);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncServerCfg(); });
   const feedIsFloat = () => { const f = state.cfg && state.cfg.feed; if (!f) return false; if (f.type === 'float') return true; const o = FEED_SINK[f.size]; return !!(o && o.float); };   // เม็ดลอย = ผู้เล่นเลือก "เม็ดลอย" หรือแอดมินตั้งเบอร์นั้นเป็นลอยน้ำ

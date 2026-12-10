@@ -434,10 +434,10 @@ router.put('/sim-modules', async (req, res) => {
   } catch (err) { console.error('admin sim-modules save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 // สวิตช์ข้ามหน้าโหลด (หน้าเปิดเกม) — เจ้าของสั่ง 2026-12-10: เปิด = หน้าโหลดไม่รอตัวจับเวลา ไปหน้าปุ่ม "เริ่มเกม/เล่นต่อ" ทันทีที่หน้าเว็บโหลดเสร็จ
-async function readSimFlags() { const r = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = (r.rows[0] && r.rows[0].value) || {}; return { skipSplash: v.skipSplash === true }; }
+async function readSimFlags() { const r = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = (r.rows[0] && r.rows[0].value) || {}; return { skipSplash: v.skipSplash === true, truckZoomFree: v.truckZoomFree === true }; }
 router.get('/sim-flags', async (req, res) => { try { res.json(await readSimFlags()); } catch (err) { console.error('admin sim-flags error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
 router.put('/sim-flags', async (req, res) => {
-  try { const b = req.body || {}; if (typeof b.skipSplash !== 'boolean') return res.status(400).json({ error: 'ค่าไม่ถูกต้อง' }); const next = Object.assign(await readSimFlags(), { skipSplash: b.skipSplash });
+  try { const b = req.body || {}, upd = {}; ['skipSplash', 'truckZoomFree'].forEach((k) => { if (k in b) { if (typeof b[k] !== 'boolean') upd.bad = true; else upd[k] = b[k]; } }); if (upd.bad || !Object.keys(upd).length) return res.status(400).json({ error: 'ค่าไม่ถูกต้อง' }); const next = Object.assign(await readSimFlags(), upd);
     await query("INSERT INTO app_settings (key, value) VALUES ('sim_flags', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]); res.json({ ok: true, flags: next }); }
   catch (err) { console.error('admin sim-flags save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });

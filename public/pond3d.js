@@ -1572,6 +1572,7 @@
       if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
+    if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); updateFloatPellets(time); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
@@ -1617,12 +1618,15 @@
   const ptrs = new Map();
   const stopWalk = () => { clearTimeout(walkT); keys.f = 0; };
   // แถบเลื่อนซูม (แนวตั้ง): บน = ซูมออก, ล่าง = ซูมเข้า — ใช้บนมือถือแทนการบีบนิ้ว (สเกลลอการิทึม)
+  // ซูมเข้าใกล้สุด: ปกติ 10 ม. ; ตอนมีรถขนส่งลูกกุ้งในฟาร์มจำกัดที่ TRUCK_ZOOM_MIN (กลบความหยาบของโมเดลรถ — เจ้าของสั่ง 2026-12-10) จนกว่าหลังบ้านเปิดสวิตช์ truckZoomFree
+  const TRUCK_ZOOM_MIN = 15;
+  const zoomMin = () => { const tl = (window.__pond3dCfg || {}).trucks; return (!window.__trZoomFree && Array.isArray(tl) && tl.some((t) => t.st !== 'gone')) ? TRUCK_ZOOM_MIN : 10; };
   const zMin = 10, zMax = () => Math.max(orb.d0 * 2.2, 650);
   const zoomBox = document.createElement('div'); zoomBox.className = 'zoomsl';
   zoomBox.innerHTML = '<span>－</span><input type="range" min="0" max="1000" step="1" value="500" aria-label="ซูม"><span>＋</span>';
   $('pond3d').appendChild(zoomBox);
   const zIn = zoomBox.querySelector('input');
-  zIn.addEventListener('input', () => { const v = Number(zIn.value) / 1000; orb.dist = zMax() * Math.pow(zMin / zMax(), v); });
+  zIn.addEventListener('input', () => { const v = Number(zIn.value) / 1000; orb.dist = Math.max(zoomMin(), zMax() * Math.pow(zMin / zMax(), v)); });
   const syncZoom = () => { if (document.activeElement === zIn) return; zIn.value = String(Math.round(1000 * Math.log(orb.dist / zMax()) / Math.log(zMin / zMax()))); zoomBox.style.display = mode === 'top' ? '' : 'none'; };
   // เลื่อนมุมมองซ้าย-ขวา-หน้า-หลัง (เลื่อนจุดที่กล้องมอง) — ปุ่ม ✋ เลื่อนภาพ / คลิกขวาลาก / ใช้สองนิ้วลาก
   let panMode = false;
@@ -1643,7 +1647,7 @@
   };
   const panBtn = $('p3Pan'); if (panBtn) panBtn.addEventListener('click', () => { panMode = !panMode; panBtn.classList.toggle('on', panMode); });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
-  const clampDist = () => { orb.dist = Math.max(10, Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
+  const clampDist = () => { orb.dist = Math.max(zoomMin(), Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
   cv.addEventListener('pointerdown', (e) => {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
     if (mode === 'explore') walkT = setTimeout(() => { keys.f = 1; }, 350);
