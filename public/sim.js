@@ -1502,7 +1502,7 @@
     const ids = ['cycleBox', 'logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'picker'].map((id) => $(id)).filter(Boolean);
     const upd = () => {
       const open = ids.some((e) => !e.hidden); document.body.classList.toggle('popup-open', open);
-      if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { const r = pb.getBoundingClientRect(), pr = par.getBoundingClientRect(); document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(r.bottom - pr.top + 6)) + 'px'); } }
+      if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { let y = 0, e = pb; while (e && e !== par) { y += e.offsetTop; e = e.offsetParent; } document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(y + pb.offsetHeight + 6)) + 'px');   /* ใช้ตำแหน่งตามโครงหน้า (offsetTop) ไม่ใช่ getBoundingClientRect — มือถือแนวตั้งหน้าเกมถูกหมุน 90° ด้วย CSS ทำให้ค่าสลับแกน (--pbh ได้ ~500px แทน ~32px ป๊อปอัพถังปูนเลยหดจนเหลือแค่หัว) */ } }
     };
     const mo = new MutationObserver(upd); ids.forEach((e) => mo.observe(e, { attributes: true, attributeFilter: ['hidden'] })); upd();
   })();

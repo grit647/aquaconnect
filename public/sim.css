@@ -803,3 +803,7 @@ body.spectating header.top, body.spectating .soc, body.spectating #hSave { displ
 body.spectating .credit, body.spectating .bio-wrap, body.spectating .p3-note { bottom: 56px; }   /* แถบชมฟาร์มอยู่ล่างสุด (แทนแถบเมนูที่ซ่อน) — ยกปุ่มอื่นขึ้นไม่ให้ซ้อน */
 body.spectating #setup, body.spectating #resumeBox { display: none !important; }
 body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.spectating #newGameBtn { display: none; }
+
+/* การ์ดอุปกรณ์/ถังบนมือถือแนวตั้ง (หน้าเกมถูกหมุน 90° → vh ใหญ่กว่าความสูงเวทีจริง): จำกัดความสูงด้วยความสูงเวที ไม่ให้ล้นขอบ/ถูกตัด (เจ้าของแจ้ง 2026-12-10) */
+.eqcard { max-height: min(72vh, calc(100% - var(--barh, 70px) - 12px)); }
+@media (max-width: 700px), (max-height: 520px) { .eqcard { max-height: min(42vh, calc(100% - var(--barh, 70px) - 12px)); } }
