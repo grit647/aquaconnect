@@ -15,7 +15,7 @@ async function isAdminReq(req) {
 }
 
 const router = express.Router();
-const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000;   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
+const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
 const zlib = require('zlib');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }
@@ -31,6 +31,7 @@ async function profileOf(pid) {
     p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: String(row.display_name || row.name || 'ผู้เล่น').slice(0, 40), pic: row.picture_url || '', profAt: Date.now() }); players.set(pid, p); return p;
   } catch (e) { return p || null; }
 }
+const watcherCount = (hostPid) => { expireVisits(); let n = 0; for (const r of requests.values()) if (r.to === hostPid && r.status === 'accepted') n++; return n; };
 const isOnline = (p) => p && Date.now() - p.seen < ONLINE_MS;
 const visitLeft = (r) => Math.max(0, Math.round((VISIT_MS - (Date.now() - (r.tAcc || r.t0))) / 1000));
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
@@ -69,12 +70,14 @@ router.get('/online', async (req, res) => {
 router.post('/visit', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const to = String((req.body && req.body.toId) || '');
   const host = players.get(to); if (!host || !isOnline(host) || to === pid) return res.status(400).json({ error: 'ผู้เล่นคนนี้ไม่ได้ออนไลน์แล้ว' });
+  if (watcherCount(to) >= MAX_WATCHERS) return res.status(400).json({ error: 'ฟาร์มนี้มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คนพร้อมกัน) ลองใหม่ภายหลัง' });
   for (const r of requests.values()) if (r.from === pid && (r.status === 'pending' || r.status === 'accepted')) return res.status(400).json({ error: 'คุณมีคำขอ/การเข้าชมค้างอยู่แล้ว (ยกเลิกหรือออกก่อน)' });
   const id = 'v' + (++reqSeq) + Date.now().toString(36); requests.set(id, { id, from: pid, to, status: 'pending', t0: Date.now() }); res.json({ ok: true, id });
 });
 router.post('/visit/respond', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || r.to !== pid || r.status !== 'pending') return res.status(400).json({ error: 'คำขอนี้หมดเวลาหรือถูกจัดการแล้ว' });
+  if (req.body && req.body.accept && watcherCount(pid) >= MAX_WATCHERS) return res.status(400).json({ error: 'มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คน)' });
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
@@ -107,5 +110,5 @@ router.get('/snapshot/:hostId', async (req, res) => {
   res.json({ t: s.t, data });
 });
 
-router._test = { players, requests, snaps, adminCache };
+router._test = { MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;

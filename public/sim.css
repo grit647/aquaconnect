@@ -844,3 +844,6 @@ body.spectating .flow .node rect.nb, body.spectating .flow .node text.nbt, body.
 body.spectating .modal { padding-bottom: 54px; }
 body.spectating .eqcard, body.spectating .tankcard { bottom: 54px; }
 .spec-hud .sh-msg { position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; background: rgba(19, 26, 48, .92); border-radius: 10px; padding: 2px 8px; flex-basis: auto; }
+/* ฝั่งเจ้าของฟาร์ม: ป้ายผู้เข้าชมย้ายขึ้นแถวบนสุด (ไม่ซ้อนกับแถบ "กำลังเล่น/น้ำ/pH" ที่อยู่ top:54px) — เจ้าของแจ้ง 2026-12-10 */
+.watch-hud { top: 6px; padding: 2px 10px 2px 4px; font-size: .82em; }
+@media (max-width: 1250px) { .watch-hud { top: 4px; font-size: .74em; gap: 4px; max-width: 46%; overflow: hidden; } .watch-hud > span:last-child { overflow: hidden; text-overflow: ellipsis; } }
