@@ -78,19 +78,25 @@ router.post('/visit/end', (req, res) => {
 
 // สแนปชอตฟาร์ม: เจ้าของส่ง (เฉพาะตอนมีผู้ชม) / ผู้ชมที่ได้รับอนุญาตเท่านั้นที่ดึงได้
 router.post('/snapshot', express.raw({ type: 'application/octet-stream', limit: '1mb' }), (req, res) => {
-  const pid = auth(req, res); if (!pid) return; let json;
+  const pid = auth(req, res); if (!pid) return; let obj;
   try {
-    if (Buffer.isBuffer(req.body) && req.body.length) json = zlib.gunzipSync(req.body, { maxOutputLength: SNAP_MAX }).toString('utf8');   // เบราว์เซอร์บีบอัด gzip มาให้ (CompressionStream)
-    else json = JSON.stringify((req.body && req.body.data) || null);
+    const raw = (Buffer.isBuffer(req.body) && req.body.length) ? zlib.gunzipSync(req.body, { maxOutputLength: SNAP_MAX }).toString('utf8') : null;   // เบราว์เซอร์บีบอัด gzip มาให้ (CompressionStream)
+    obj = raw ? JSON.parse(raw) : req.body;
   } catch (e) { return res.status(400).json({ error: 'ข้อมูลไม่ถูกต้อง' }); }
-  if (!json || json.length > SNAP_MAX) return res.status(413).json({ error: 'ข้อมูลฟาร์มใหญ่เกินไป' });
-  snaps.set(pid, { t: Date.now(), json }); res.json({ ok: true, bytes: json.length });
+  if (!obj || typeof obj !== 'object' || !obj.data || typeof obj.data !== 'object') return res.status(400).json({ error: 'ข้อมูลไม่ถูกต้อง' });
+  const prev = snaps.get(pid);
+  // ส่งแบบ "เต็ม" (full: มีพื้นบ่อ+ประชากรกุ้ง) นาทีละครั้ง นอกนั้นส่งแบบ "เบา" แล้วให้เซิร์ฟเวอร์เอาส่วนหนักจากรอบเต็มล่าสุดมาประกอบ — ลดภาระเครื่องเจ้าของฟาร์ม
+  if (obj.full) snaps.set(pid, { t: Date.now(), fullData: obj.data, light: null });
+  else { if (!prev || !prev.fullData) return res.status(409).json({ error: 'need-full' }); prev.t = Date.now(); prev.light = obj.data; }
+  res.json({ ok: true });
 });
 router.get('/snapshot/:hostId', (req, res) => {
   const pid = auth(req, res); if (!pid) return; const host = String(req.params.hostId || ''); expireVisits();
   let ok = false; for (const r of requests.values()) if (r.from === pid && r.to === host && r.status === 'accepted') ok = true;
   if (!ok) return res.status(403).json({ error: 'ยังไม่ได้รับอนุญาตให้เข้าชม' });
-  const s = snaps.get(host); if (!s) return res.json({ data: null }); res.type('application/json').send('{"t":' + s.t + ',"data":' + s.json + '}');
+  const s = snaps.get(host); if (!s || !s.fullData) return res.json({ data: null });
+  let data = s.fullData; if (s.light) { data = Object.assign({}, s.fullData, { savedAt: s.light.savedAt, form: s.light.form || s.fullData.form }); if (s.light.game) data.game = Object.assign({}, s.fullData.game, s.light.game, { floor: s.fullData.game && s.fullData.game.floor, pop: s.fullData.game && s.fullData.game.pop }); }
+  res.json({ t: s.t, data });
 });
 
 router._test = { players, requests, snaps };
