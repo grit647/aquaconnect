@@ -1659,7 +1659,13 @@
     if (portraitMq.matches) return { x: ((e.clientY - r.top) / cv.clientWidth) * 2 - 1, y: -(((r.right - e.clientX) / cv.clientHeight) * 2 - 1) };
     return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -(((e.clientY - r.top) / r.height) * 2 - 1) };
   }
-  window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; };
+  let moveGhost = null, moveRefT = 0, moveRefTm = null;
+  function moveGhostAt(x, z, yw) {
+    if (!S || !S.group) return;
+    if (!moveGhost || moveGhost.parent !== S.group) { moveGhost = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 32), new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 })); moveGhost.rotation.x = Math.PI / 2; moveGhost.renderOrder = 47; S.group.add(moveGhost); }
+    moveGhost.visible = true; moveGhost.position.set(x, yw + 0.3, z);
+  }
+  window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; if (!moveId) { clearTimeout(moveRefTm); moveRefTm = null; if (moveGhost) moveGhost.visible = false; if (window.__p3Refresh) window.__p3Refresh(); } };
 
   // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09) =====
   // สถานะรถ (เก็บใน cfg.trucks ฝั่ง sim.js — ที่นี่แค่ขยับ/วาด): drive_in → wait (รอผู้เล่นเลือกจุด) → to_spot → parked (แตะรถเปิดหน้าต่างปล่อย) → releasing → leaving → gone
@@ -1846,7 +1852,11 @@
     let x = pt.x, z = pt.z;
     if (ground) { x = Math.max(F.x0 + 6, Math.min(F.x1 - 6, x)); z = Math.max(F.z0 + 6, Math.min(F.z1 - 6, z)); }
     else { const n = nrm(x, z), lim = 0.86 * Math.min(1, waterN(yw)); if (n > lim) { x *= lim / n; z *= lim / n; } }
-    if (window.__onEquipMove) window.__onEquipMove(moveId, x, z); window.__p3Refresh();
+    if (window.__onEquipMove) window.__onEquipMove(moveId, x, z);
+    // ลากแล้วภาพไม่หน่วง (เจ้าของแจ้ง 2026-12-10): วงนำทางขยับตามนิ้วทุกเฟรมทันที ส่วนฉากน้ำที่สร้างใหม่ทั้งฉาก (หนัก) สร้างใหม่แค่ ~7 ครั้ง/วินาที และสร้างครบอีกครั้งตอนปล่อย
+    moveGhostAt(x, z, yw);
+    const now = performance.now(), wait = 140 - (now - moveRefT);
+    if (wait <= 0) { clearTimeout(moveRefTm); moveRefTm = null; moveRefT = now; window.__p3Refresh(); } else if (!moveRefTm) moveRefTm = setTimeout(() => { moveRefTm = null; moveRefT = performance.now(); if (moveId) window.__p3Refresh(); }, wait);
   }
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   function tryTap(e) {
