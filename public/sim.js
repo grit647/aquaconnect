@@ -2167,18 +2167,59 @@
       const idToken = liff.getIDToken(), accessToken = idToken ? null : liff.getAccessToken();   /* ไม่มี ID token → ใช้ Access token แทน */
       if (!idToken && !accessToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE');
       const r = await fetch('/api/game/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(idToken ? { idToken } : { accessToken }) }), j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); player = j.player; paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
+      if (!r.ok || !j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
     }
     $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => toast(e.message || 'เข้าสู่ระบบไม่สำเร็จ')); });
     $('gfxLogout').addEventListener('click', async () => { try { await fetch('/api/game/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ข้าม */ } try { if (window.liff && window.liff.isLoggedIn()) window.liff.logout(); } catch (e) { /* ข้าม */ } player = null; $('creditTxt').textContent = 'ทดลองใช้งาน'; if (!window.__simSecretaryUser) { const el = $('creditAv'); el.textContent = '👤'; } paint(); toast('ออกจากระบบเกมแล้ว'); });
     (async function boot() {
       try {
-        const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; paint(); return; }
+        const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); return; }
         paint();
         const inLine = / Line\//i.test(navigator.userAgent) || /[?&]liff\.state=|[?&]code=.*[&]?liffClientId=/i.test(location.search);   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
         if (inLine) await loginWithLine();
       } catch (e) { /* ล็อกอินไม่สำเร็จ = เล่นแบบทดลองต่อได้ ไม่รบกวนผู้เล่น */ }
     })();
+  })();
+
+  // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
+  (function social() {
+    const PING_MS = 15000; let timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
+    const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const farmSum = () => { const c = state.cfg; return { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked }; };
+    function place() { const cr = $('credit'); if (cr) document.documentElement.style.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); }
+    function reqUi(inc) {
+      if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }
+      const q = inc[0]; if (reqShown !== q.id) { reqShown = q.id; $('visitReqTxt').textContent = (q.from.name || 'ผู้เล่น') + ' ขอเข้าชมฟาร์มของคุณ (ดูอย่างเดียว ควบคุมอะไรไม่ได้) — ไม่ตอบภายใน 5 นาทีคำขอจะหมดเวลา'; $('visitReq').hidden = false; }
+    }
+    function outUi(o) {
+      const prev = lastOut; lastOut = o ? o.status + ':' + o.id : null; if (!o || lastOut === prev) return;
+      if (o.status === 'accepted') { toast('✅ ' + o.to.name + ' อนุญาตให้เข้าชมฟาร์มแล้ว'); if (window.__enterSpectate) window.__enterSpectate(o); else toast('โหมดชมฟาร์ม 3 มิติกำลังพัฒนา'); }
+      else if (o.status === 'declined') toast('❌ ' + o.to.name + ' ไม่อนุญาตให้เข้าชมครั้งนี้');
+      else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
+      else if (o.status === 'ended' && prev && /^accepted/.test(prev)) { toast('จบการเข้าชมฟาร์มแล้ว'); if (window.__leaveSpectate) window.__leaveSpectate(true); }
+    }
+    async function ping() {
+      if (!window.__simPlayer || document.hidden) return;
+      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); place(); reqUi(j.incoming || []); outUi(j.outgoing);
+        const w = (j.watchers || []).length; if (w > watchersN) toast('👀 มีคนเข้าชมฟาร์มของคุณ'); watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
+      } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
+    }
+    async function renderList() {
+      const box = $('visitList');
+      try { const j = await (await fetch('/api/game/social/online', { credentials: 'same-origin', cache: 'no-store' })).json(); const ps = j.players || [];
+        box.innerHTML = ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>';
+      } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
+    }
+    $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
+    $('socVisit').addEventListener('click', () => { listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
+    $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
+    $('visitList').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
+      try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
+    $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
+    $('visitNo').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: false }); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
+    function start() { if (timer) return; ping(); timer = setInterval(ping, PING_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
+    if (window.__simPlayer) start(); else window.addEventListener('sim-player', start, { once: true });
   })();
 
   // ขนาดเวทีตามพื้นที่เห็นจริงของเบราว์เซอร์ (100dvh บางเครื่องล้ำไปใต้แถบปุ่มระบบ ทำให้ปุ่มขวาหาย)

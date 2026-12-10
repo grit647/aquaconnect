@@ -1,0 +1,38 @@
+// ทดสอบระบบออนไลน์ + ขอเข้าเยี่ยมฟาร์ม (ไม่แตะฐานข้อมูล — ใส่ผู้เล่นในหน่วยความจำโดยตรง)
+const assert = require('assert');
+const jwt = require('jsonwebtoken');
+const app = require('./index');
+const social = require('./routes/gameSocial');
+const KEY = (process.env.JWT_SECRET || 'dev-secret-change-me') + ':game';
+const A = '11111111-1111-1111-1111-111111111111', B = '22222222-2222-2222-2222-222222222222', C = '33333333-3333-3333-3333-333333333333';
+const ck = (pid) => 'aq_game=' + jwt.sign({ pid, kind: 'game' }, KEY);
+const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', farm: null, seen: Date.now(), profAt: Date.now() });
+(async () => {
+  const srv = app.listen(0); const base = 'http://127.0.0.1:' + srv.address().port + '/api/game/social';
+  const call = async (path, pid, body, method) => { const r = await fetch(base + path, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({ 'Content-Type': 'application/json' }, pid ? { cookie: ck(pid) } : {}), body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch (e) { /* ว่าง */ } return { s: r.status, j }; };
+  try {
+    mk(A, 'เอ'); mk(B, 'บี'); mk(C, 'ซี');
+    assert.strictEqual((await call('/ping', null, {})).s, 401, 'ไม่ล็อกอิน = 401');
+    let r = await call('/ping', A, { farm: { name: 'ฟาร์มเอ', day: 12, stocked: true } }); assert.strictEqual(r.s, 200); assert.strictEqual(r.j.online, 3, 'ออนไลน์รวมตัวเอง 3 คน');
+    await call('/ping', B, {}); await call('/ping', C, {});
+    r = await call('/online', A); assert.strictEqual(r.j.players.length, 2, 'รายชื่อไม่รวมตัวเอง'); assert.ok(r.j.players.every((p) => p.id !== A));
+    assert.strictEqual((await call('/visit', A, { toId: A })).s, 400, 'ขอเข้าชมตัวเองไม่ได้');
+    r = await call('/visit', A, { toId: B }); assert.strictEqual(r.s, 200); const id = r.j.id;
+    assert.strictEqual((await call('/visit', A, { toId: C })).s, 400, 'ขอซ้อนไม่ได้');
+    r = await call('/ping', B, {}); assert.strictEqual(r.j.incoming.length, 1, 'เจ้าของฟาร์มเห็นคำขอ'); assert.strictEqual(r.j.incoming[0].id, id);
+    assert.strictEqual((await call('/snapshot/' + B, A)).s, 403, 'ยังไม่อนุญาต = ดึงสแนปชอตไม่ได้');
+    assert.strictEqual((await call('/visit/respond', C, { id, accept: true })).s, 400, 'คนอื่นตอบแทนไม่ได้');
+    assert.strictEqual((await call('/visit/respond', B, { id, accept: true })).j.status, 'accepted');
+    r = await call('/ping', A, {}); assert.strictEqual(r.j.outgoing.status, 'accepted'); r = await call('/ping', B, {}); assert.strictEqual(r.j.watchers.length, 1, 'เจ้าของเห็นผู้ชม');
+    assert.strictEqual((await call('/snapshot', B, { data: { water: 1.5 } })).s, 200);
+    r = await call('/snapshot/' + B, A); assert.strictEqual(r.s, 200); assert.strictEqual(r.j.data.water, 1.5, 'ผู้ชมที่ได้รับอนุญาตดึงสแนปชอตได้');
+    assert.strictEqual((await call('/snapshot/' + B, C)).s, 403, 'คนอื่นดึงไม่ได้');
+    assert.strictEqual((await call('/visit/end', A, { id })).s, 200); r = await call('/ping', B, {}); assert.strictEqual(r.j.watchers.length, 0, 'ออกแล้วผู้ชมหาย');
+    // ปฏิเสธ + หมดเวลา 5 นาที
+    r = await call('/visit', A, { toId: C }); await call('/visit/respond', C, { id: r.j.id, accept: false }); r = await call('/ping', A, {}); assert.strictEqual(r.j.outgoing.status, 'declined');
+    r = await call('/visit', B, { toId: C }); for (const q of social._test.requests.values()) if (q.id === r.j.id) q.t0 -= 6 * 60 * 1000; r = await call('/ping', B, {}); assert.strictEqual(r.j.outgoing.status, 'expired', 'ไม่ตอบ 5 นาที = หมดเวลา');
+    // ออฟไลน์เกิน 45 วิ ไม่นับ
+    social._test.players.get(C).seen = Date.now() - 60 * 1000; r = await call('/ping', A, {}); assert.strictEqual(r.j.online, 2, 'คนที่หายเกิน 45 วิไม่นับออนไลน์');
+    console.log('✅ ผ่านทั้งหมด');
+  } catch (e) { console.error('❌', e.message); process.exitCode = 1; } finally { srv.close(); setTimeout(() => process.exit(process.exitCode || 0), 100); }
+})();

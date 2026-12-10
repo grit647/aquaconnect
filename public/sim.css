@@ -783,3 +783,13 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .p3-more { display: flex; flex-direction: column; gap: 6px; overflow: hidden; max-height: 0; opacity: 0; margin-top: 0; transition: max-height .25s ease, opacity .2s ease, margin-top .2s ease; pointer-events: none; }
 .p3-modes.open .p3-more { max-height: 130px; opacity: 1; margin-top: 6px; pointer-events: auto; }
 .p3-bar .p3-more .btn { width: 172px; text-align: left; padding: 10px 14px; border-radius: 12px; background: rgba(19, 26, 48, .92); }
+
+/* ผู้เล่นออนไลน์ + ปุ่มเข้าเยี่ยมฟาร์ม: วงกลมเท่ารูปโปรไฟล์ ข้างป้ายโปรไฟล์ (เจ้าของสั่ง 2026-12-10) */
+.soc { position: absolute; bottom: var(--barh, 70px); left: calc(var(--lx) + var(--credit-w, 130px)); z-index: 6; display: flex; align-items: center; gap: 6px; }
+.soc[hidden] { display: none; }
+.soc-c { width: 2.2em; height: 2.2em; border-radius: 50%; border: 1px solid var(--line); background: rgba(19, 26, 48, .88); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; font-size: 1em; }
+.soc-c:hover { border-color: var(--neon); }
+.soc-n { font-weight: 800; color: #4ade80; min-width: 1em; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+#visitList .vrow { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 6px 8px; }
+#visitList .vrow img, #visitList .vrow .vav { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #27345c; display: flex; align-items: center; justify-content: center; flex: none; }
+#visitList .vrow .vt { flex: 1; min-width: 0; } #visitList .vrow .vt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
