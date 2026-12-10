@@ -851,3 +851,6 @@ body.spectating .eqcard, body.spectating .tankcard { bottom: 54px; }
 /* โหมดชมฟาร์ม: ซ่อนเมนูจัดการด้านซ้าย (ป๊อปอัพข้างในพากลับฟาร์มตัวเอง) → ใช้ปุ่ม "บันทึกเหตุการณ์" ของฟาร์มที่เข้าชมแทน (เจ้าของสั่ง 2026-12-10) */
 body.spectating #edgeL, body.spectating aside.left { display: none !important; }
 #specLogBtn { display: none; } body.spectating #specLogBtn { display: inline-flex !important; }
+
+/* โหมดชมฟาร์ม: ช่องกรอก/สไลเดอร์/ตัวเลือกกดไม่ได้เลย (ชั้นที่ 2 นอกเหนือตัวดักใน JS) */
+body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
