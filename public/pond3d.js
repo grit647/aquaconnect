@@ -1790,18 +1790,13 @@
     const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(), dOut = (n - nw) * ref; const ok = dOut > 1.2 && dOut < 18; if (window.__onRitualSpot) window.__onRitualSpot(ok ? pt.x : null, ok ? pt.z : null);
   }
   function emojiSprite(ch, s) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 48, 52); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); sp.scale.set(s, s, 1); return sp; }
-  function syncRitual() {   // โต๊ะเซ่นไหว้ + เทียน + ธูป (ของจริงเป็นรูปจาก Gemini ภายหลัง — ตอนนี้ใช้ทรงง่ายๆ แทนที่ก่อน)
+  function syncRitual() {   // โต๊ะเซ่นไหว้ (ภาพจาก Gemini ที่เจ้าของทำ eq-ritual-table.png ตัดพื้นเขียวแล้ว) ตั้งบนคันบ่อ + ควันธูปเคลื่อนไหว
     const r = (window.__pond3dCfg || {}).ritual; if (TR.rit && (!r || TR.rit.r !== r || TR.rit.scene !== S.scene)) { if (TR.rit.g.parent) TR.rit.g.parent.remove(TR.rit.g); TR.rit = null; }
-    if (!r || TR.rit) { if (TR.rit) { const age = (Date.now() - r.t0) / 1000; TR.rit.smoke.forEach((m, i) => { const u = ((performance.now() / 2500) + i / TR.rit.smoke.length) % 1; m.position.set(0.18 + Math.sin(u * 6 + i) * 0.12, 1.25 + u * 1.6, Math.sin(u * 4 + i * 2) * 0.1); m.material.opacity = 0.5 * (1 - u); }); TR.rit.tips.forEach((m) => { m.material.color.setHex(performance.now() % 600 < 300 ? 0xff5030 : 0xff9040); }); TR.rit.flame.scale.set(0.35 + 0.05 * Math.sin(performance.now() / 90), 0.5, 1); TR.rit.burn = age; } return; }
+    if (!r || TR.rit) { if (TR.rit) { TR.rit.smoke.forEach((m, i) => { const u = ((performance.now() / 2500) + i / TR.rit.smoke.length) % 1; m.position.set(-0.55 + Math.sin(u * 6 + i) * 0.12, 1.5 + u * 1.5, Math.sin(u * 4 + i * 2) * 0.1); m.material.opacity = 0.5 * (1 - u); }); } return; }
     const g = new THREE.Group(), gy = groundY(r.x, r.z); g.position.set(r.x, gy, r.z);
-    const wood = new THREE.MeshLambertMaterial({ color: 0x7c4a1e }); const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 1.1), wood); top.position.y = 0.7; g.add(top);
-    [[-0.7, -0.45], [0.7, -0.45], [-0.7, 0.45], [0.7, 0.45]].forEach((q) => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), wood); l.position.set(q[0], 0.35, q[1]); g.add(l); });
-    const off = emojiSprite(r.kind, 0.9); off.position.set(-0.35, 1.2, 0); g.add(off);
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), new THREE.MeshLambertMaterial({ color: 0xfff1c9 })); can.position.set(0.45, 0.91, 0.25); g.add(can);
-    const flame = emojiSprite('🔥', 0.4); flame.position.set(0.45, 1.2, 0.25); g.add(flame);
-    const tips = [], smoke = []; for (let k = 0; k < 3; k++) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 5), new THREE.MeshLambertMaterial({ color: 0xb45309 })); st.position.set(0.1 + k * 0.1, 0.99, -0.2); g.add(st); const tp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff5030 })); tp.position.set(0.1 + k * 0.1, 1.3, -0.2); g.add(tp); tips.push(tp); }
-    for (let k = 0; k < 8; k++) { const sm = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.4, depthWrite: false })); sm.scale.set(0.35, 0.35, 1); g.add(sm); smoke.push(sm); }
-    S.scene.add(g); TR.rit = { g, r, scene: S.scene, flame, tips, smoke };
+    const W = 2.8, H = W * 468 / 640, tex = loadAsset('eq-ritual-table.png'), tb = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.3 })); tb.center.set(0.5, 0); tb.scale.set(W, H, 1); g.add(tb);
+    const smoke = []; for (let k = 0; k < 8; k++) { const sm = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.4, depthWrite: false })); sm.scale.set(0.35, 0.35, 1); g.add(sm); smoke.push(sm); }
+    S.scene.add(g); TR.rit = { g, r, scene: S.scene, smoke };
   }
   window.__p3TruckPick = null;   // sim.js ตั้ง id รถที่กำลังให้เลือกจุดปล่อย (แล้วแตะผิวน้ำ)
   function trSpotFromTap(e) {
