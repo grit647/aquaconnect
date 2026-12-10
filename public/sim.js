@@ -1540,15 +1540,17 @@
     const dir = e && EQ_KINDS[e.type].dir; $('eqDial').hidden = !dir; $('eqBannerTxt').textContent = dir ? '✋ ลากย้ายในฉาก • หมุนลูกบอลเพื่อเปลี่ยนทิศ' : '✋ ลากในฉากเพื่อย้ายอุปกรณ์'; if (dir) eqDialUpdate();
   }
   (() => {
-    const dl = $('eqDial'); let down = false;
+    const dl = $('eqDial'); let down = false, dialT = 0, dialTimer = null;
+    // หมุนทิศเครื่องตีน้ำ: ทุกการลากเดิมสั่งสร้างฉากน้ำใหม่ทั้งหมดทุกเฟรม (หนัก ทำให้ลูกบอลสะดุด ทั้งคอม/มือถือ) → ลดเหลือ ~11 ครั้ง/วินาที + สั่งครั้งสุดท้ายตอนปล่อย (2026-12-10)
+    const refreshThrottled = (force) => { const now = performance.now(), wait = 90 - (now - dialT); if (force || wait <= 0) { clearTimeout(dialTimer); dialTimer = null; dialT = now; if (window.__p3Refresh) window.__p3Refresh(); } else if (!dialTimer) dialTimer = setTimeout(() => { dialTimer = null; dialT = performance.now(); if (window.__p3Refresh) window.__p3Refresh(); }, wait); };
     const turn = (ev) => {
       const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const r = dl.getBoundingClientRect(); let kx = ev.clientX - (r.left + r.width / 2), ky = -(ev.clientY - (r.top + r.height / 2)); const l = Math.hypot(kx, ky); if (l < 4) return; kx /= l; ky /= l;
       const az = window.__p3Az ? window.__p3Az() : 0, hx = kx * Math.cos(az) + ky * -Math.sin(az), hz = kx * -Math.sin(az) + ky * -Math.cos(az);
-      e.rot = Math.atan2(-hz, hx); eqDialUpdate(); if (window.__p3Refresh) window.__p3Refresh();
+      e.rot = Math.atan2(-hz, hx); eqDialUpdate(); refreshThrottled();
     };
     dl.addEventListener('pointerdown', (ev) => { down = true; dl.setPointerCapture(ev.pointerId); turn(ev); ev.preventDefault(); });
     dl.addEventListener('pointermove', (ev) => { if (down) turn(ev); });
-    dl.addEventListener('pointerup', () => { down = false; }); dl.addEventListener('pointercancel', () => { down = false; });
+    dl.addEventListener('pointerup', () => { down = false; refreshThrottled(true); }); dl.addEventListener('pointercancel', () => { down = false; refreshThrottled(true); });
   })();
   $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
   $('eqSuck').addEventListener('click', () => { if (!eqSel) return; const id = '__slp:' + eqSel; closeSidePanels(); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; $('eqDial').hidden = true; $('eqBannerTxt').textContent = '📍 ลากวงจุดดูดเลน (รัศมี 50 ซม.) ไปวางตรงที่อยากดูด'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id); });
