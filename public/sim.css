@@ -246,7 +246,7 @@ body {
 .side-title { margin: 0 0 6px; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: normal; }
 
 /* ปุ่ม/สถานะบนฉากหลัก ลอยทับฉาก 3 มิติด้วย (ไม่ถูกบัง) */
-.edge, .edge-group, .tchips, .stage-badge, .credit, .bio-wrap, .left, .right { z-index: 47; }
+.edge, .edge-group, .tchips, .stage-badge, .credit, .soc, .bio-wrap, .left, .right { z-index: 47; }
 .p3-bar { top: 122px; left: 8px; right: auto; flex-direction: column; align-items: flex-start; }
 .p3-bar .btn { padding: 6px 12px; }
 .p3-note { bottom: 112px; left: 8px; max-width: 60%; z-index: 4; }
@@ -575,7 +575,7 @@ body.side-open .p3auto, body.popup-open .p3auto { display: none !important; }
   #playBanner .pb-pill.temp, #playBanner .pb-pill.ph { margin-left: 4px; }
   body:not(.in-setup) .modal { align-items: flex-end; bottom: calc(var(--barh, 70px) + 6px); }
   body:not(.in-setup).popup-open .modal { padding-top: 56px; padding-bottom: 4px; }
-  body.popup-open #playBanner .pb-card, body.popup-open .credit, body.popup-open .p3-bar, body.popup-open .p3alert { display: none !important; }
+  body.popup-open #playBanner .pb-card, body.popup-open .credit, body.popup-open .soc, body.popup-open .p3-bar, body.popup-open .p3alert { display: none !important; }
   body:not(.in-setup) .modal .card { max-height: 100%; }
 }
 
@@ -785,7 +785,7 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .p3-bar .p3-more .btn { width: 172px; text-align: left; padding: 10px 14px; border-radius: 12px; background: rgba(19, 26, 48, .92); }
 
 /* ผู้เล่นออนไลน์ + ปุ่มเข้าเยี่ยมฟาร์ม: วงกลมเท่ารูปโปรไฟล์ ข้างป้ายโปรไฟล์ (เจ้าของสั่ง 2026-12-10) */
-.soc { position: absolute; bottom: var(--barh, 70px); left: calc(var(--lx) + var(--credit-w, 130px)); z-index: 6; display: flex; align-items: center; gap: 6px; }
+.soc { position: absolute; bottom: var(--barh, 70px); left: calc(var(--lx) + var(--credit-w, 130px)); z-index: 47; display: flex; align-items: center; gap: 6px; }
 .soc[hidden] { display: none; }
 .soc-c { width: 2.2em; height: 2.2em; border-radius: 50%; border: 1px solid var(--line); background: rgba(19, 26, 48, .88); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; font-size: 1em; }
 .soc-c:hover { border-color: var(--neon); }
