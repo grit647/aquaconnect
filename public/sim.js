@@ -2044,6 +2044,7 @@
   $('catalogBox').addEventListener('click', (e) => { if (e.target === $('catalogBox')) $('catalogBox').hidden = true; });
 
   // ===== บันทึก/เหตุการณ์ (เป็นปุ่ม + หน้าต่าง ลดพื้นที่หน้าจอ) =====
+  $('specLogBtn').addEventListener('click', () => { $('logBox').hidden = false; });
   $('logBtn').addEventListener('click', () => { $('logBox').hidden = false; $('logBtn').classList.remove('new'); });
   $('logClose').addEventListener('click', () => { $('logBox').hidden = true; });
   $('logBox').addEventListener('click', (e) => { if (e.target === $('logBox')) $('logBox').hidden = true; });
@@ -2252,7 +2253,7 @@
       if (!(window.__socWatchers > 0) || !state.started || window.__spectate || document.hidden || snapBusy) return;
       snapBusy = true;
       try { const full = Date.now() - lastFull > 60000;   // ส่งเต็ม (พื้นบ่อ+ประชากรกุ้ง ซึ่งหนัก) นาทีละครั้ง ที่เหลือส่งแบบเบา (ลดการกระตุกของเครื่องเจ้าของฟาร์ม)
-        const json = JSON.stringify({ full, data: buildSaveData(!full) }); let body, type = 'application/octet-stream';
+        const sd = buildSaveData(!full); sd.log = Array.from($('logBody').children).slice(0, 80).map((x) => (x.textContent || '').slice(0, 300)); const json = JSON.stringify({ full, data: sd });   /* แนบบันทึกเหตุการณ์ล่าสุด 80 รายการให้ผู้ชมดู */ let body, type = 'application/octet-stream';
         if (window.CompressionStream) body = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); else { body = json; type = 'application/json'; }
         const r = await fetch('/api/game/social/snapshot', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type }, body });
         if (r.status === 409) lastFull = 0; else if (r.ok && full) lastFull = Date.now();
@@ -2269,7 +2270,7 @@
     }
     window.__enterSpectate = (o) => {
       if (window.__spectate) return; try { saveGame(true); } catch (e) { /* ข้าม */ }
-      own = { started: !!state.started, data: state.started ? buildSaveData(false) : null, setup: !$('setup').hidden, acc: {} };
+      own = { logHtml: $('logBody').innerHTML, started: !!state.started, data: state.started ? buildSaveData(false) : null, setup: !$('setup').hidden, acc: {} };
       qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
       window.__spectate = { hostId: o.to.id, hostName: o.to.name, reqId: o.id, left: o.left }; document.body.classList.add('spectating');
       SPEC_KEYS.forEach((k) => { own.acc[k] = window[k]; Object.defineProperty(window, k, { get: () => () => {}, set: () => {}, configurable: true }); });
@@ -2279,7 +2280,7 @@
       const sp = window.__spectate; if (!sp) return; lastOut = 'ended:' + sp.reqId;
       $('specHud').hidden = true; $('specMsg').hidden = true; document.body.classList.remove('spectating'); delete window.__spectate;
       qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
-      SPEC_KEYS.forEach((k) => { delete window[k]; window[k] = own && own.acc[k]; });
+      SPEC_KEYS.forEach((k) => { delete window[k]; window[k] = own && own.acc[k]; }); if (own && own.logHtml != null) $('logBody').innerHTML = own.logHtml;
       if (own && own.started && own.data) { applyGameData(own.data, true); setSpeed(0); toast('กลับมาที่ฟาร์มของคุณแล้ว (เกมหยุดอยู่ กดเล่นเมื่อพร้อม)'); }
       else { try { sessionStorage.setItem('simQuick', '1'); } catch (e) { /* ข้าม */ } location.reload(); }   /* ยังไม่เคยเริ่มเกม: โหลดหน้าตั้งค่าใหม่ (ข้ามหน้าโหลด) */
       own = null;
@@ -2298,12 +2299,13 @@
           if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; return; } $('specMsg').hidden = true;
           const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
+          if (Array.isArray(d.log)) { const lb = $('logBody'); lb.textContent = ''; d.log.forEach((m) => { const dv = document.createElement('div'); dv.textContent = m; lb.appendChild(dv); }); if (!d.log.length) lb.innerHTML = '<div class="muted">ฟาร์มนี้ยังไม่มีเหตุการณ์</div>'; }
           applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.pop = null; } first = false;
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
       const blocker = (e) => {   // ดูอย่างเดียว: ปิดกั้นปุ่ม/ช่องที่ "จัดการ" (การเปลี่ยนในเครื่องผู้ชมไม่กระทบฟาร์มเจ้าของ และถูกเขียนทับตามสแนปชอตรอบถัดไป)
         const el = e.target.closest && e.target.closest('button, .btn, select, input, textarea, .gear-btn'); if (!el) return;
-        if (el.closest('#specHud, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes')) return;
+        if (el.closest('#specHud, #specLogBtn, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes')) return;
         if (el.closest('.left') && (el.matches('.pond') || (el.matches('[data-act]') && el.dataset.act !== 'harvest'))) return;   /* เมนูจัดการ: เปิดดูข้อมูลได้ทุกหน้า (ปุ่มลงมือทำข้างในถูกปิดกั้นเอง) ยกเว้นจับกุ้ง */
         const txt = (el.textContent || '').trim();
         const isClose = /^(ปิด|✕|×|รับทราบ|ปิดกระแส|← กลับหน้าเดิม)/.test(txt) || /(Close|Cancel|Back)$/i.test(el.id || '');

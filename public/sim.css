@@ -847,3 +847,7 @@ body.spectating .eqcard, body.spectating .tankcard { bottom: 54px; }
 /* ฝั่งเจ้าของฟาร์ม: ป้ายผู้เข้าชมย้ายขึ้นแถวบนสุด (ไม่ซ้อนกับแถบ "กำลังเล่น/น้ำ/pH" ที่อยู่ top:54px) — เจ้าของแจ้ง 2026-12-10 */
 .watch-hud { top: 6px; padding: 2px 10px 2px 4px; font-size: .82em; }
 @media (max-width: 1250px) { .watch-hud { top: 4px; font-size: .74em; gap: 4px; max-width: 46%; overflow: hidden; } .watch-hud > span:last-child { overflow: hidden; text-overflow: ellipsis; } }
+
+/* โหมดชมฟาร์ม: ซ่อนเมนูจัดการด้านซ้าย (ป๊อปอัพข้างในพากลับฟาร์มตัวเอง) → ใช้ปุ่ม "บันทึกเหตุการณ์" ของฟาร์มที่เข้าชมแทน (เจ้าของสั่ง 2026-12-10) */
+body.spectating #edgeL, body.spectating aside.left { display: none !important; }
+#specLogBtn { display: none; } body.spectating #specLogBtn { display: inline-flex !important; }

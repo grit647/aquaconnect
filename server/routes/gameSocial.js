@@ -106,7 +106,7 @@ router.get('/snapshot/:hostId', async (req, res) => {
   let ok = false; for (const r of requests.values()) if (r.from === pid && r.to === host && r.status === 'accepted') ok = true;
   if (!ok) return res.status(403).json({ error: 'ยังไม่ได้รับอนุญาตให้เข้าชม' });
   const s = snaps.get(host); if (!s || !s.fullData) return res.json({ data: null });
-  let data = s.fullData; if (s.light) { data = Object.assign({}, s.fullData, { savedAt: s.light.savedAt, form: s.light.form || s.fullData.form }); if (s.light.game) data.game = Object.assign({}, s.fullData.game, s.light.game, { floor: s.fullData.game && s.fullData.game.floor, pop: s.fullData.game && s.fullData.game.pop }); }
+  let data = s.fullData; if (s.light) { data = Object.assign({}, s.fullData, { savedAt: s.light.savedAt, form: s.light.form || s.fullData.form, log: s.light.log || s.fullData.log }); if (s.light.game) data.game = Object.assign({}, s.fullData.game, s.light.game, { floor: s.fullData.game && s.fullData.game.floor, pop: s.fullData.game && s.fullData.game.pop }); }
   res.json({ t: s.t, data });
 });
 
