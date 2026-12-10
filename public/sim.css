@@ -745,3 +745,8 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 #truckBox .card { background: #131a30; border: 1px solid #3a4a75; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); text-shadow: none; }
 #truckBox .muted { color: #b9c6e4; }
 #stage #truckBox.modal { align-items: center; bottom: 0; padding-top: 8px; }
+
+/* ปุ่มในการ์ดบ่อเลี้ยง: เริ่มเล่นเกม (เหมือนแตะการ์ด) / เริ่มเกมใหม่ (2026-12-10) */
+.flow .node rect.nb { fill: rgba(34, 211, 238, 0.2); stroke: var(--line); stroke-width: 1.5; cursor: pointer; }
+.flow .node text.nbt { font-size: 11px; font-weight: 700; }
+#newGameBtn rect.nb { fill: rgba(251, 191, 36, 0.18); }

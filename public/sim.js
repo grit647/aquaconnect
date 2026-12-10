@@ -111,6 +111,11 @@
   (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => { st.classList.toggle('in-setup', !su.hidden); if (window.__updateHint) window.__updateHint(); if (window.__fitStage) window.__fitStage(); }; sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
   // "ออกจากเกม" (เดิมเขียนว่า กลับ แต่พาไปหน้าเลขา) — เปิดจากในแอป LINE (LIFF) = ปิดหน้าต่างเกม ; เปิดจากเบราว์เซอร์ปกติ = ไปหน้าแรกตามลิงก์เดิม
   qsa('.exit-game').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); $('exitBox').hidden = false; }));   /* ถามยืนยันก่อนออกเสมอ (กดพลาดไม่หลุดเกม) */
+  { const ng = document.getElementById('newGameBtn'); if (ng) ng.addEventListener('click', (ev) => { ev.stopPropagation();   // เริ่มเกมใหม่: บันทึกเกมปัจจุบันก่อน แล้วรีโหลดกลับไปหน้าตั้งค่าบ่อเริ่มต้น (ข้ามหน้า "เล่นต่อ")
+    if (!window.confirm('เริ่มเกมใหม่? เกมปัจจุบันจะถูกบันทึกไว้ก่อน แล้วกลับไปหน้าตั้งค่าบ่อเริ่มต้น')) return;
+    try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }
+    try { sessionStorage.setItem('simForceNew', '1'); } catch (err) { /* ข้าม */ }
+    location.reload(); }); }
   $('exitNo').addEventListener('click', () => { $('exitBox').hidden = true; });
   $('exitYes').addEventListener('click', () => {
     try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }

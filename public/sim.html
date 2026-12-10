@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=16">
+<link rel="stylesheet" href="/sim.css?v=17">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -107,11 +107,11 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <!-- กลาง: ฉาก (3 มิติในอนาคต) + บันทึกเหตุการณ์ -->
     <section class="center">
       <div class="scene" id="scene">
-        <svg viewBox="0 0 600 240" class="flow" aria-label="ผังระบบบ่อ">
+        <svg viewBox="0 0 600 246" class="flow" aria-label="ผังระบบบ่อ">
           <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22d3ee"/></marker></defs>
           <g class="node" data-pond="canal"><rect x="14" y="70" width="140" height="100" rx="14"/><text x="84" y="115" text-anchor="middle">① คลอง</text><text x="84" y="140" text-anchor="middle" class="sub">แหล่งน้ำธรรมชาติ</text></g>
           <g class="node" data-pond="reservoir"><rect x="230" y="50" width="140" height="144" rx="14"/><text x="300" y="86" text-anchor="middle">② บ่อพัก</text><text x="300" y="108" text-anchor="middle" class="sub" id="nodeResSub">เตรียมน้ำ</text><text x="300" y="138" text-anchor="middle" class="bl" id="resLvTxt">–</text><rect x="240" y="142" width="120" height="8" rx="4" class="bar-bg"/><rect x="240" y="142" width="0" height="8" rx="4" class="bar-lv" id="resLvBar"/><text x="300" y="168" text-anchor="middle" class="bl" id="resCapTxt">–</text><rect x="240" y="172" width="120" height="8" rx="4" class="bar-bg"/><rect x="240" y="172" width="0" height="8" rx="4" class="bar-cap" id="resCapBar"/></g>
-          <g class="node on" data-pond="culture"><rect x="446" y="24" width="140" height="176" rx="14"/><text x="516" y="62" text-anchor="middle">③ บ่อเลี้ยง</text><text x="516" y="84" text-anchor="middle" class="sub" id="nodeCulSub">🦐 กุ้ง</text><text x="516" y="128" text-anchor="middle" class="bl" id="culLvTxt">–</text><rect x="456" y="132" width="120" height="8" rx="4" class="bar-bg"/><rect x="456" y="132" width="0" height="8" rx="4" class="bar-lv" id="culLvBar"/><text x="516" y="158" text-anchor="middle" class="bl" id="culCapTxt">–</text><rect x="456" y="162" width="120" height="8" rx="4" class="bar-bg"/><rect x="456" y="162" width="0" height="8" rx="4" class="bar-cap" id="culCapBar"/><line x1="456" y1="129" x2="456" y2="144" class="bar-tick" id="culTick" visibility="hidden"/></g>
+          <g class="node on" data-pond="culture"><rect x="446" y="24" width="140" height="214" rx="14"/><text x="516" y="62" text-anchor="middle">③ บ่อเลี้ยง</text><text x="516" y="84" text-anchor="middle" class="sub" id="nodeCulSub">🦐 กุ้ง</text><text x="516" y="128" text-anchor="middle" class="bl" id="culLvTxt">–</text><rect x="456" y="132" width="120" height="8" rx="4" class="bar-bg"/><rect x="456" y="132" width="0" height="8" rx="4" class="bar-lv" id="culLvBar"/><text x="516" y="158" text-anchor="middle" class="bl" id="culCapTxt">–</text><rect x="456" y="162" width="120" height="8" rx="4" class="bar-bg"/><rect x="456" y="162" width="0" height="8" rx="4" class="bar-cap" id="culCapBar"/><line x1="456" y1="129" x2="456" y2="144" class="bar-tick" id="culTick" visibility="hidden"/><rect class="nb" x="456" y="182" width="58" height="42" rx="8"/><text class="nbt" x="485" y="199" text-anchor="middle">▶ เริ่ม</text><text class="nbt" x="485" y="213" text-anchor="middle">เล่นเกม</text><g id="newGameBtn"><rect class="nb" x="518" y="182" width="58" height="42" rx="8"/><text class="nbt" x="547" y="199" text-anchor="middle">🔄 เริ่ม</text><text class="nbt" x="547" y="213" text-anchor="middle">เกมใหม่</text></g></g>
           <path d="M156 120H226"/><text x="191" y="92" text-anchor="middle" class="lbl">สูบ</text>
           <path d="M372 120H442"/><text x="407" y="92" text-anchor="middle" class="lbl">เติม/ถ่าย</text>
           <g id="flow_res" class="flow-run"><path class="flow-anim" d="M156 120H226"/><text x="191" y="141" text-anchor="middle" class="fi" id="flow_res_a"></text><text x="191" y="153" text-anchor="middle" class="fi" id="flow_res_b"></text></g><g id="flow_cul" class="flow-run"><path class="flow-anim" d="M372 120H442"/><text x="407" y="141" text-anchor="middle" class="fi" id="flow_cul_a"></text><text x="407" y="153" text-anchor="middle" class="fi" id="flow_cul_b"></text></g><g class="gear-btn" data-pump="reservoir" id="gear_reservoir" transform="translate(191 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g><g class="gear-btn" data-pump="culture" id="gear_culture" transform="translate(407 120)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g>
@@ -693,9 +693,9 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/shrimp.js"></script>
 <script src="/pond3d.js?v=42"></script>
 <script src="/music.js"></script>
-<script src="/splash.js?v=13"></script>
+<script src="/splash.js?v=14"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=23"></script>
+<script src="/sim.js?v=24"></script>
 </body>
 </html>
