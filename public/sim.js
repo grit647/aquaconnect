@@ -2204,6 +2204,7 @@
     }
     function outUi(o) {
       const prev = lastOut; lastOut = o ? o.status + ':' + o.id : null; if (!o || lastOut === prev) return;
+      if (window.__spectate) return;   /* อยู่ในหน้าโหมดชมอยู่แล้ว ห้ามเปิดซ้ำ (เคยวนลูปโหลดไปมา) */
       if (o.status === 'accepted') { toast('✅ ' + o.to.name + ' อนุญาตให้เข้าชมฟาร์มแล้ว'); if (window.__enterSpectate) window.__enterSpectate(o); else toast('โหมดชมฟาร์ม 3 มิติกำลังพัฒนา'); }
       else if (o.status === 'declined') toast('❌ ' + o.to.name + ' ไม่อนุญาตให้เข้าชมครั้งนี้');
       else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
