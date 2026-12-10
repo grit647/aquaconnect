@@ -8,7 +8,8 @@ const { query } = require('../db');
 const game = require('./game');
 
 const router = express.Router();
-const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, SNAP_MAX = 400 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000;
+const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000;   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
+const zlib = require('zlib');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }
 const snaps = new Map();     // hostPid → { t, json }
@@ -23,6 +24,8 @@ async function profileOf(pid) {
   } catch (e) { return p || null; }
 }
 const isOnline = (p) => p && Date.now() - p.seen < ONLINE_MS;
+const visitLeft = (r) => Math.max(0, Math.round((VISIT_MS - (Date.now() - (r.tAcc || r.t0))) / 1000));
+function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
 const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
@@ -37,14 +40,14 @@ const cleanFarm = (f) => (f && typeof f === 'object') ? { name: String(f.name ||
 router.post('/ping', async (req, res) => {
   try {
     const pid = auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
-    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep();
+    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep(); expireVisits();
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
       if (r.to === pid && r.status === 'accepted') { const f = players.get(r.from); watchers.push({ id: r.id, name: f ? f.name : 'ผู้เล่น' }); }
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
     }
-    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted' && !isOnline(h)) { outgoing.status = 'ended'; out.status = 'ended'; } }
+    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted' && !isOnline(h)) { outgoing.status = 'ended'; out.status = 'ended'; } }
     res.json({ online: onlineList().length, me: { id: pid }, incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
@@ -64,7 +67,7 @@ router.post('/visit', (req, res) => {
 router.post('/visit/respond', (req, res) => {
   const pid = auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || r.to !== pid || r.status !== 'pending') return res.status(400).json({ error: 'คำขอนี้หมดเวลาหรือถูกจัดการแล้ว' });
-  r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); res.json({ ok: true, status: r.status });
+  r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
 router.post('/visit/end', (req, res) => {
@@ -74,13 +77,17 @@ router.post('/visit/end', (req, res) => {
 });
 
 // สแนปชอตฟาร์ม: เจ้าของส่ง (เฉพาะตอนมีผู้ชม) / ผู้ชมที่ได้รับอนุญาตเท่านั้นที่ดึงได้
-router.post('/snapshot', express.json({ limit: '450kb' }), (req, res) => {
-  const pid = auth(req, res); if (!pid) return; let json; try { json = JSON.stringify((req.body && req.body.data) || null); } catch (e) { return res.status(400).json({ error: 'ข้อมูลไม่ถูกต้อง' }); }
+router.post('/snapshot', express.raw({ type: 'application/octet-stream', limit: '1mb' }), (req, res) => {
+  const pid = auth(req, res); if (!pid) return; let json;
+  try {
+    if (Buffer.isBuffer(req.body) && req.body.length) json = zlib.gunzipSync(req.body, { maxOutputLength: SNAP_MAX }).toString('utf8');   // เบราว์เซอร์บีบอัด gzip มาให้ (CompressionStream)
+    else json = JSON.stringify((req.body && req.body.data) || null);
+  } catch (e) { return res.status(400).json({ error: 'ข้อมูลไม่ถูกต้อง' }); }
   if (!json || json.length > SNAP_MAX) return res.status(413).json({ error: 'ข้อมูลฟาร์มใหญ่เกินไป' });
-  snaps.set(pid, { t: Date.now(), json }); res.json({ ok: true });
+  snaps.set(pid, { t: Date.now(), json }); res.json({ ok: true, bytes: json.length });
 });
 router.get('/snapshot/:hostId', (req, res) => {
-  const pid = auth(req, res); if (!pid) return; const host = String(req.params.hostId || '');
+  const pid = auth(req, res); if (!pid) return; const host = String(req.params.hostId || ''); expireVisits();
   let ok = false; for (const r of requests.values()) if (r.from === pid && r.to === host && r.status === 'accepted') ok = true;
   if (!ok) return res.status(403).json({ error: 'ยังไม่ได้รับอนุญาตให้เข้าชม' });
   const s = snaps.get(host); if (!s) return res.json({ data: null }); res.type('application/json').send('{"t":' + s.t + ',"data":' + s.json + '}');

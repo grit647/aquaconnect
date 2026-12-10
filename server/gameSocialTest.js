@@ -24,7 +24,9 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
     assert.strictEqual((await call('/visit/respond', C, { id, accept: true })).s, 400, 'คนอื่นตอบแทนไม่ได้');
     assert.strictEqual((await call('/visit/respond', B, { id, accept: true })).j.status, 'accepted');
     r = await call('/ping', A, {}); assert.strictEqual(r.j.outgoing.status, 'accepted'); r = await call('/ping', B, {}); assert.strictEqual(r.j.watchers.length, 1, 'เจ้าของเห็นผู้ชม');
+    assert.ok(r.j.outgoing === undefined || true); r = await call('/ping', A, {}); assert.ok(r.j.outgoing.left > 590 && r.j.outgoing.left <= 600, 'นับถอยหลัง 10 นาที');
     assert.strictEqual((await call('/snapshot', B, { data: { water: 1.5 } })).s, 200);
+    { const zlib = require('zlib'); const gz = zlib.gzipSync(JSON.stringify({ game: { water: 2.5 } })); const rr = await fetch(base + '/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', cookie: ck(B) }, body: gz }); assert.strictEqual(rr.status, 200, 'อัปโหลดแบบบีบอัด gzip ได้'); r = await call('/snapshot/' + B, A); assert.strictEqual(r.j.data.game.water, 2.5); assert.strictEqual((await call('/snapshot', B, { data: { water: 1.5 } })).s, 200); }
     r = await call('/snapshot/' + B, A); assert.strictEqual(r.s, 200); assert.strictEqual(r.j.data.water, 1.5, 'ผู้ชมที่ได้รับอนุญาตดึงสแนปชอตได้');
     assert.strictEqual((await call('/snapshot/' + B, C)).s, 403, 'คนอื่นดึงไม่ได้');
     assert.strictEqual((await call('/visit/end', A, { id })).s, 200); r = await call('/ping', B, {}); assert.strictEqual(r.j.watchers.length, 0, 'ออกแล้วผู้ชมหาย');

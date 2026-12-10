@@ -23,8 +23,10 @@
   const $ = (id) => document.getElementById(id);
   let last = 0; try { last = Number(localStorage.getItem('simSplashAt')) || 0; } catch (e) { /* ข้าม */ }
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
-  let skipOn = false, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
+  const SPEC = /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
+  let skipOn = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
   // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์
+  if (SPEC) total = 1;
   try { if (localStorage.getItem('simSkipSplash') === '1') { total = 1; skipOn = true; } } catch (e) { /* ข้าม */ }
   try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } skipOn = on; total = on ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000; }).catch(() => {}); } catch (e) { /* ข้าม */ }
   try { localStorage.setItem('simSplashAt', String(Date.now())); } catch (e) { /* ข้าม */ }
@@ -50,6 +52,7 @@
     try {
       const rb = $('resumeBox'), saved = !!(rb && !rb.hidden), g = $('spGate');
       if (!g) return finish();
+      if (SPEC) return finish();
       let forceNew = false; try { forceNew = sessionStorage.getItem('simForceNew') === '1'; if (forceNew) sessionStorage.removeItem('simForceNew'); } catch (e) { /* ข้าม */ }
       if (forceNew) { const nb = saved && $('resumeNew'); if (nb) nb.click(); return finish(); }   /* กด "เริ่มเกมใหม่" ในเกม → ข้ามหน้าเล่นต่อ ไปหน้าตั้งค่าบ่อเริ่มต้นเลย */
       if (skipOn) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */

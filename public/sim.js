@@ -32,6 +32,8 @@
   };
 
   const state = { pond: 'culture', started: false, speed: 0, water: 0, cfg: null, stocked: false };
+  // โหมดเข้าชมฟาร์มคนอื่น (ดูอย่างเดียว): เปิดหน้าด้วย /sim?spectate=1 + sessionStorage.simSpectate — ห้ามเขียนทับเกมที่บันทึกของผู้เข้าชม (2026-12-10)
+  try { if (/[?&]spectate=1/.test(location.search)) { const sp = JSON.parse(sessionStorage.getItem('simSpectate') || 'null'); if (sp && sp.hostId) { window.__spectate = sp; document.body.classList.add('spectating'); } } } catch (e) { /* ข้าม */ }
 
   // ----- สร้างการ์ดค่าน้ำ -----
   function renderParams() {
@@ -1879,8 +1881,10 @@
     FORM_IDS.forEach((id) => { if (o[id] != null) { $(id).value = o[id]; $(id).dispatchEvent(new Event('change')); } });
     $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); stockInfo();
   }
+  function buildSaveData() { return { v: 1, savedAt: Date.now(), form: readForm(), game: state.started ? { cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: window.__p3Export ? window.__p3Export() : null, pop: state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null) } : null }; }
   function saveGame(silent) {
-    const data = { v: 1, savedAt: Date.now(), form: readForm(), game: state.started ? { cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: window.__p3Export ? window.__p3Export() : null, pop: state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null) } : null };
+    if (window.__spectate) return;   // โหมดเข้าชม: ไม่เขียนทับเกมของผู้เข้าชม
+    const data = buildSaveData();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (silent === true) { $('hSave').title = 'บันทึกล่าสุด ' + new Date().toLocaleTimeString('th-TH'); return; } toast(state.started ? '💾 บันทึกเกมแล้ว (' + clockText().hhmm + ' ระดับน้ำบ่อเลี้ยง ' + state.water.toFixed(2) + ' ม.)' : '💾 บันทึกค่าที่ตั้งไว้แล้ว'); }
     catch (e) { toast('บันทึกไม่ได้ — เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล'); }
   }
@@ -1898,7 +1902,13 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.started) saveGame(true); });
   window.addEventListener('pagehide', () => { if (state.started) saveGame(true); });
   ['delBtn', 'hDel'].forEach((id) => $(id).addEventListener('click', askDelete));
+  function applyGameData(d, full) {
+    const g = d.game; if (full) applyForm(d.form || {});
+    Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: 0 });
+    if (full) { if (window.__p3Import) window.__p3Import(g.floor || null); state.pop = null; state.popSaved = g.pop || null; trNormalize(); ritualWatch(); paintGame(); } else { trSync(); refreshSim(); }
+  }
   function loadSaved() {
+    if (window.__spectate) return;
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
     if (!d || d.v !== 1) return;
     if (!(d.game && d.game.cfg)) { applyForm(d.form || {}); toast('โหลดค่าที่บันทึกไว้แล้ว'); return; }
@@ -2186,7 +2196,7 @@
     const PING_MS = 15000; let timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
     const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const farmSum = () => { const c = state.cfg; return { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked }; };
+    const farmSum = () => { if (window.__spectate) return null; const c = state.cfg; return { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked }; };
     function place() { const cr = $('credit'); if (cr) document.documentElement.style.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); }
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }
@@ -2202,7 +2212,7 @@
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
       try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); place(); reqUi(j.incoming || []); outUi(j.outgoing);
-        const w = (j.watchers || []).length; if (w > watchersN) toast('👀 มีคนเข้าชมฟาร์มของคุณ'); watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
+        const w = (j.watchers || []).length; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
     async function renderList() {
@@ -2218,6 +2228,44 @@
       try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
     $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
     $('visitNo').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: false }); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
+    // ---- เจ้าของฟาร์ม: ส่งสแนปชอตฟาร์มขึ้นเซิร์ฟเวอร์ทุก 8 วิ ตอนมีผู้เข้าชม (บีบอัด gzip) ----
+    async function pushSnap() {
+      if (!(window.__socWatchers > 0) || !state.started || window.__spectate || document.hidden) return;
+      try { const json = JSON.stringify(buildSaveData()); let body, type = 'application/octet-stream';
+        if (window.CompressionStream) body = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); else { body = JSON.stringify({ data: JSON.parse(json) }); type = 'application/json'; }
+        await fetch('/api/game/social/snapshot', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type }, body });
+      } catch (e) { /* ข้าม */ }
+    }
+    setInterval(pushSnap, 8000);
+    // ---- ผู้เยี่ยม: เปิดหน้าโหมดเข้าชม (หน้าใหม่ ไม่ปนกับเกมของตัวเอง) ----
+    window.__enterSpectate = (o) => { try { saveGame(true); } catch (e) { /* ข้าม */ } try { sessionStorage.setItem('simSpectate', JSON.stringify({ hostId: o.to.id, hostName: o.to.name, reqId: o.id, left: o.left })); } catch (e) { /* ข้าม */ } location.href = '/sim?spectate=1'; };
+    function startSpectate() {
+      const sp = window.__spectate; if (!sp) return; const hud = $('specHud'); hud.hidden = false; $('specName').textContent = sp.hostName || 'เจ้าของฟาร์ม';
+      let left = Number(sp.left) || 600, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      const draw = () => { $('specTime').textContent = 'เหลือ ' + mmss(Math.max(0, left)); };
+      const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } try { sessionStorage.removeItem('simSpectate'); } catch (e) { /* ข้าม */ } setTimeout(() => { location.href = '/sim'; }, msg ? 1500 : 0); };
+      $('specExit').addEventListener('click', () => exit());
+      draw(); setInterval(() => { if (ended) return; left -= 1; draw(); if (left <= 0) exit('⌛ หมดเวลาเข้าชมฟาร์ม'); }, 1000);
+      async function pull() {
+        if (ended) return;
+        try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); } } catch (e) { /* ข้าม */ }
+        try { const r = await fetch('/api/game/social/snapshot/' + sp.hostId, { credentials: 'same-origin', cache: 'no-store' }); if (r.status === 403) return exit('จบการเข้าชมฟาร์มแล้ว'); const j = await r.json();
+          if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; return; } $('specMsg').hidden = true;
+          const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
+          const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
+          applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.pop = null; } first = false;
+        } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
+      }
+      document.addEventListener('click', (e) => {   // ดูอย่างเดียว: ปิดกั้นปุ่ม/ช่องที่ "จัดการ" (การเปลี่ยนในเครื่องผู้ชมไม่กระทบฟาร์มเจ้าของ และถูกเขียนทับตามสแนปชอตรอบถัดไป)
+        const el = e.target.closest && e.target.closest('button, .btn, select, input, textarea, .gear-btn'); if (!el) return;
+        if (el.closest('#specHud, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes')) return; const txt = (el.textContent || '').trim();
+        const isClose = /^(ปิด|✕|×|รับทราบ|ปิดกระแส|← กลับหน้าเดิม)/.test(txt) || /(Close|Cancel|Back)$/i.test(el.id || '');
+        const isAct = el.matches('.gear-btn, select, input[type=range], input[type=number], input[type=text], input[type=checkbox], textarea') || /(เริ่ม|หยุด|ปล่อย|ยืนยัน|บันทึก|ลบ|เติม|เปิดเครื่อง|ปิดเครื่อง|สั่ง|เรียก|ซื้อ|เพิ่ม|ย้าย|สูบ|ถ่าย|ไหว้|ปรับ|ล้าง|จ่าย|ฟรี|ใส่|ตัด|อนุญาต|ปฏิเสธ|ตั้งเวลา)/.test(txt);
+        if (isAct && !isClose) { e.preventDefault(); e.stopPropagation(); toast('👀 โหมดชมฟาร์ม: ดูได้อย่างเดียว'); }
+      }, true);
+      pull(); setInterval(pull, 8000);
+    }
+    if (window.__spectate) startSpectate();
     function start() { if (timer) return; ping(); timer = setInterval(ping, PING_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
     if (window.__simPlayer) start(); else window.addEventListener('sim-player', start, { once: true });
   })();
