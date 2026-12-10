@@ -1745,10 +1745,18 @@
     o.lbl.tex.dispose(); o.lbl.tex.needsUpdate = true; if (o.sp) o.sp.scale.set(W * 0.0125, H * 0.0125, 1);
   }
   function trSet(tr, st) { if (tr.st === st) return; tr.st = st; if (window.__onTruckState) window.__onTruckState(tr, st); }
+  // รถขนส่งไม่วิ่งชน/ไม่ขวางกัน (เจ้าของสั่ง 2026-12-10): รถที่กำลังจะวิ่งไปทางที่มีรถอีกคันอยู่ข้างหน้าใกล้กว่า TR_GAP ม. ให้รอ — รถจอด/รอ/ปล่อย/จ่ายค่าขนส่งเป็นสิ่งกีดขวาง ; รถที่วิ่งด้วยกัน คันลำดับน้อยกว่า (q) ไปก่อน ; รอเกิน 12 วินาทีให้ไปต่อ กันค้างถาวร
+  const TR_GAP = 6.5;
+  function trBlocked(tr, ux, uz, dt) {
+    const list = (window.__pond3dCfg || {}).trucks || []; let hit = false;
+    for (let i = 0; i < list.length; i++) { const o = list[i]; if (o === tr || o.st === 'gone' || o.x == null || o.delay > 0) continue; const rx = o.x - tr.x, rz = o.z - tr.z, d = Math.hypot(rx, rz); if (d >= TR_GAP || rx * ux + rz * uz <= 0) continue;
+      const moving = o.st === 'drive_in' || o.st === 'to_spot' || o.st === 'leaving'; if (moving && (o.q || 0) > (tr.q || 0)) continue; hit = true; break; }
+    if (hit) { tr.blockT = (tr.blockT || 0) + dt; if (tr.blockT > 12) return false; return true; } tr.blockT = 0; return false;
+  }
   function trMove(tr, path, dt) {   // เดินตามเส้นทาง; คืน true เมื่อถึงปลายทาง
     let p = TR.paths.get(tr); if (!p || p.src !== path) { p = { src: path, i: 0 }; TR.paths.set(tr, p); if (tr.x == null) { tr.x = path[0].x; tr.z = path[0].z; } }
     let left = (window.__trSpeed || 11) * dt;   // ความเร็ว 11 ม./วิ (เวลาจริง ไม่ผูกกับเวลาเกม)
-    while (left > 0 && p.i < path.length) { const t = path[p.i], dx = t.x - tr.x, dz = t.z - tr.z, d = Math.hypot(dx, dz), f = t.rev ? 0.4 : 1; if (d < 1e-6) { p.i++; continue; } if (!t.rev) tr.hd = Math.atan2(dz, dx); const av = left * f; if (d <= av) { tr.x = t.x; tr.z = t.z; left -= d / f; p.i++; } else { tr.x += dx / d * av; tr.z += dz / d * av; left = 0; } }
+    while (left > 0 && p.i < path.length) { const t = path[p.i], dx = t.x - tr.x, dz = t.z - tr.z, d = Math.hypot(dx, dz), f = t.rev ? 0.4 : 1; if (d < 1e-6) { p.i++; continue; } if (trBlocked(tr, dx / d, dz / d, dt)) return false; if (!t.rev) tr.hd = Math.atan2(dz, dx); const av = left * f; if (d <= av) { tr.x = t.x; tr.z = t.z; left -= d / f; p.i++; } else { tr.x += dx / d * av; tr.z += dz / d * av; left = 0; } }
     return p.i >= path.length;
   }
   function trStep(tr, dt) {
@@ -1827,6 +1835,7 @@
     const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(); let x = pt.x, z = pt.z, ok = true, why = '';
     if (n >= nw) { const dOut = (n - nw) * ref; if (dOut > 10) { ok = false; why = 'far'; } else { const k = (nw - 2.5 / ref) / n; x = pt.x * k; z = pt.z * k; } }
     else { const dIn = (nw - n) * ref; if (dIn > 15) { ok = false; why = 'deep'; } }
+    if (ok) { const me = window.__p3TruckPick; (((window.__pond3dCfg || {}).trucks) || []).forEach((o) => { if (o.id !== me && o.st !== 'gone' && o.spot && Math.hypot(x - o.spot.x, z - o.spot.z) < 8) { ok = false; why = 'near'; } }); }
     if (window.__onTruckSpot) window.__onTruckSpot(window.__p3TruckPick, ok ? x : null, ok ? z : null, why, Math.atan2(z, x));
   }
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };

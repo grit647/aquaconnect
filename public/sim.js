@@ -850,7 +850,7 @@
   };
   window.__onTruckSpot = (id, x, z, why, th) => {
     const tr = trFind(id); if (!tr) { window.__p3TruckPick = null; return; }
-    if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — รถปล่อยจากคันบ่อได้ไม่เกินประมาณ 15 ม. จากขอบน้ำ' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะให้ใกล้ขอบน้ำ (ไม่เกินประมาณ 10 ม.)'); return; }
+    if (x == null) { toast(why === 'near' ? 'จุดนี้ใกล้รถคันอื่นเกินไป — เลือกจุดห่างกันอย่างน้อยประมาณ 8 ม. ไม่ให้รถขวางกัน' : why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — รถปล่อยจากคันบ่อได้ไม่เกินประมาณ 15 ม. จากขอบน้ำ' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะให้ใกล้ขอบน้ำ (ไม่เกินประมาณ 10 ม.)'); return; }
     if (tr.st === 'parked') tr.prevTh = tr.th; tr.spot = { x, z }; tr.th = th; if (tr.st === 'wait' || tr.st === 'parked') { tr.st = 'to_spot'; } toast('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ' กำลังไปจุดปล่อย'); const nx = trNextWait(); window.__p3TruckPick = nx ? nx.id : null; if (nx) toast('เลือกจุดปล่อยของรถคันที่ ' + ((nx.q || 0) + 1) + ' ต่อ');
   };
   window.__onTruckTap = (id) => {
