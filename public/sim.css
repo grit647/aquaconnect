@@ -768,3 +768,9 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 
 /* หน้าต่างป๊อปอัพทั้งหมด: สีเดิม (กรมท่าเข้ม) แต่พื้นหลังทึบ ไม่โปร่ง อ่านง่ายเวลาซ้อนทับฉาก — เจ้าของสั่ง 2026-12-10 (ลองสีส้มแล้วตัดกันเกิน) */
 .modal .card, #resumeBox .card, #confirmBox .card, #chemCfBox .card { background: #131a30; }
+
+/* ป๊อปอัพเลขควันธูป = ลายเซ็นของเกม: พื้นส้มทึบตามสีโลโก้ (เจ้าของสั่ง 2026-12-10) — ป๊อปอัพอื่นยังเป็นกรมท่าทึบ */
+#ritualRes .card { background: linear-gradient(160deg, #f7941d, #e55b0f); border: 1px solid rgba(255, 255, 255, 0.4); color: #fff; text-shadow: 0 1px 2px rgba(90, 30, 0, 0.55); }
+#ritualRes .card .card-t { color: #fff; }
+#ritualRes .card .muted { color: #fff4e6; }
+#ritualRes .card .btn.ghost { background: rgba(60, 20, 0, 0.35); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
