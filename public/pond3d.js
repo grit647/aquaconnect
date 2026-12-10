@@ -1689,29 +1689,39 @@
     const pts = TRK.prof.split(' ').map((p) => { const q = p.split(','); return new THREE.Vector2((cx - Number(q[0])) * s, (gr - Number(q[1])) * s); });
     // เส้นขอบล่างของตัวถังจริง (ท้องรถ/กันชน/ซุ้มล้อ ตามภาพ) — ส่วนที่ล้อยื่นต่ำกว่าท้องรถตัดที่ระดับท้องรถ (ล้อเป็น 3 มิติแยกอยู่แล้ว) ไม่มีแผ่นสีดำยื่นใต้กันชน/ท้ายรถ
     { const bp = TRK.bot.split(' ').map((p) => { const q = p.split(','); return [Number(q[0]), Math.min(Number(q[1]), 348)]; }).reverse(); bp.forEach((q) => pts.push(new THREE.Vector2((cx - q[0]) * s, (gr - q[1]) * s))); }
-    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: W, bevelEnabled: false, steps: 1 });   // ไม่ลบมุม: รอยลบมุมไปอ่านพื้นขาวของภาพทำให้เกิดขอบขาว
-    geo.translate(0, 0, -W / 2); geo = geo.toNonIndexed();
+    // มุมเฉียง 4 มุม (เจ้าของสั่ง 2026-12-10): แบ่งตัวถังเป็น 3 ท่อนตามความยาว ท่อนหน้า/ท้ายยาว CH ม. ค่อยๆ แคบลงเข้าหาปลาย (ผิวข้างเป็นระนาบเอียง 45° ยังเป็นระนาบเรียบ) แล้วปะภาพรถมุมเฉียง 45° ลงผิวเอียง
+    const CH = 0.5, xs = pts.map((q) => q.x), xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+    const clipX = (poly, x0, keepGE) => { const out = []; for (let i = 0; i < poly.length; i++) { const A0 = poly[i], B0 = poly[(i + 1) % poly.length], ia = keepGE ? A0.x >= x0 : A0.x <= x0, ib = keepGE ? B0.x >= x0 : B0.x <= x0; if (ia) out.push(A0); if (ia !== ib) { const t = (x0 - A0.x) / (B0.x - A0.x); out.push(new THREE.Vector2(x0, A0.y + (B0.y - A0.y) * t)); } } return out; };
+    const slice = (xa, xb) => clipX(clipX(pts, xa, true), xb, false);
+    const posArr = [], hw = W / 2;
+    [[xmin, xmin + CH, 'rear'], [xmin + CH, xmax - CH, 'mid'], [xmax - CH, xmax, 'front']].forEach((sl) => {
+      const poly = slice(sl[0], sl[1]); if (poly.length < 3) return;
+      let g = new THREE.ExtrudeGeometry(new THREE.Shape(poly), { depth: W, bevelEnabled: false, steps: 1 }); g.translate(0, 0, -hw); g = g.toNonIndexed(); const ps = g.attributes.position;
+      for (let i = 0; i < ps.count; i++) { let x = ps.getX(i), z = ps.getZ(i); if (sl[2] === 'front') z = Math.sign(z) * (hw - Math.max(0, x - (xmax - CH))); else if (sl[2] === 'rear') z = Math.sign(z) * (hw - Math.max(0, (xmin + CH) - x)); posArr.push(x, ps.getY(i), z); }
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
     const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2), AW = TRK.AW, AH = TRK.AH, s2 = 0.01035, s3 = 0.00783, s4 = 0.00789;
-    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), isSide = [];
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), kind = [];
+    const CORN = { 'f+': [210, 70, 400, 150], 'f-': [940, 1085, 400, 150], 'r+': [400, 525, 770, 120], 'r-': [750, 625, 770, 120] };   // [u ที่รอยต่อด้านข้าง, u ที่ปลายรถ, v พื้น, px ต่อเมตรความสูง] ในภาพ eq-truck-corners.png (ประมาณจากภาพ ปรับตามผลจริง)
     for (let i = 0; i < pos.count; i += 3) {
       A.fromBufferAttribute(pos, i); B.fromBufferAttribute(pos, i + 1); C.fromBufferAttribute(pos, i + 2); N.subVectors(C, B).cross(new THREE.Vector3().subVectors(A, B)).normalize();
-      // ฉายภาพลงแต่ละหน้าตามทิศของหน้านั้น: ข้าง / บน / หน้า / ท้าย ; ใต้ท้องใช้สีตัวถังเทา
-      const mode = Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > Math.abs(N.x)) ? 'top' : (N.x >= 0.5) ? 'front' : (N.x <= -0.5) ? 'rear' : 'plain';
-      isSide.push(mode === 'side');
+      const mode = (Math.abs(N.x) > 0.3 && Math.abs(N.z) > 0.3) ? 'corner' : Math.abs(N.z) >= 0.6 ? 'side' : (N.y >= 0.5 && N.y > Math.abs(N.x)) ? 'top' : (N.x >= 0.5) ? 'front' : (N.x <= -0.5) ? 'rear' : 'plain';
+      kind.push(mode);
       [A, B, C].forEach((P, k) => {
         let xi, yi;
         if (mode === 'side') { xi = cx - P.x / s; yi = gr - P.y / s; }
         else if (mode === 'top') { xi = 859 - P.x / s2; yi = 274 - P.z / s2; }
         else if (mode === 'front') { xi = 286.5 - P.z / s3; yi = 801 - P.y / s3; }
         else if (mode === 'rear') { xi = 863.5 + P.z / s4; yi = 801 - P.y / s4; }
+        else if (mode === 'corner') { const fr = N.x > 0, cc = CORN[(fr ? 'f' : 'r') + (N.z > 0 ? '+' : '-')], f = fr ? (P.x - (xmax - CH)) / CH : ((xmin + CH) - P.x) / CH; xi = cc[0] + (cc[1] - cc[0]) * Math.max(0, Math.min(1, f)); yi = cc[2] - cc[3] * P.y; }
         else { xi = 250; yi = 330; }
         uv[(i + k) * 2] = xi / AW; uv[(i + k) * 2 + 1] = 1 - yi / AH;
       });
     }
-    // แยกเป็น 2 ชิ้น: ผิวด้านข้างตัดขอบโปร่งใสตามรูปรถ (alphaTest) ; ผิวบน/หน้า/ท้าย/ใต้ท้อง ไม่ตัด (สีตัวรถไหลต่อออกไปในส่วนโปร่งใสของภาพแล้ว) → ไม่มีช่องมองทะลุเป็นเส้นสีพื้นดินตามขอบ + รอยต่อเนียนขึ้น
-    const mkPart = (flag) => { const P = [], U = []; for (let t = 0; t < isSide.length; t++) { if (isSide[t] !== flag) continue; for (let k = 0; k < 3; k++) { const j = t * 3 + k; P.push(pos.getX(j), pos.getY(j), pos.getZ(j)); U.push(uv[j * 2], uv[j * 2 + 1]); } } if (!P.length) return null; const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g2.computeVertexNormals(); return g2; };
-    const lit = (extra) => new THREE.MeshLambertMaterial(Object.assign({ map: tex, color: 0x808080, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.7 }, extra || {}));   // แสงตามทิศหน้าเบาลง สีจากภาพเด่น → รอยต่อระหว่างหน้าข้าง/บนไม่ต่างกันมาก
-    const gS = mkPart(true), gO = mkPart(false); if (gS) T.add(new THREE.Mesh(gS, lit({ alphaTest: 0.5 }))); if (gO) T.add(new THREE.Mesh(gO, lit()));
+    const mkPart = (want) => { const P = [], U = []; for (let t = 0; t < kind.length; t++) { if (want.indexOf(kind[t]) < 0) continue; for (let k = 0; k < 3; k++) { const j = t * 3 + k; P.push(pos.getX(j), pos.getY(j), pos.getZ(j)); U.push(uv[j * 2], uv[j * 2 + 1]); } } if (!P.length) return null; const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g2.computeVertexNormals(); return g2; };
+    const lit = (extra, map) => { const m = map || tex; return new THREE.MeshLambertMaterial(Object.assign({ map: m, color: 0x808080, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0.7 }, extra || {})); };
+    const gS = mkPart(['side']), gO = mkPart(['top', 'front', 'rear', 'plain']), gC = mkPart(['corner']);
+    if (gS) T.add(new THREE.Mesh(gS, lit({ alphaTest: 0.5 }))); if (gO) T.add(new THREE.Mesh(gO, lit())); if (gC) T.add(new THREE.Mesh(gC, lit({ alphaTest: 0.5 }, loadAsset('eq-truck-corners.png'))));
     // ล้อจริง: หน้าล้อพร้อมแม็ก (ภาพเจ้าของ) + ดอกยาง ; ยางเส้นผ่านศูนย์กลาง 0.76 ม. กว้าง 0.26 ม.
     const wf = loadAsset('eq-wheel-face.png'), wt = loadAsset('eq-wheel-tread.jpg'); wt.wrapS = THREE.RepeatWrapping; wt.repeat.set(3, 1);
     const sideM = new THREE.MeshLambertMaterial({ map: wt, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.25 }), faceM = new THREE.MeshLambertMaterial({ map: wf, emissive: 0xffffff, emissiveMap: wf, emissiveIntensity: 0.35 });
