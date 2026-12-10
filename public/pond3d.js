@@ -1813,9 +1813,9 @@
   function emojiSprite(ch, s) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 48, 52); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); sp.scale.set(s, s, 1); return sp; }
   function syncRitual() {   // โต๊ะเซ่นไหว้ (ภาพจาก Gemini ที่เจ้าของทำ eq-ritual-table.png ตัดพื้นเขียวแล้ว) ตั้งบนคันบ่อ + ควันธูปเคลื่อนไหว
     const r = (window.__pond3dCfg || {}).ritual; if (TR.rit && (!r || TR.rit.r !== r || TR.rit.scene !== S.scene)) { if (TR.rit.g.parent) TR.rit.g.parent.remove(TR.rit.g); TR.rit = null; }
-    if (!r || TR.rit) { if (TR.rit) { TR.rit.smoke.forEach((m, i) => { const u = ((performance.now() / 2500) + i / TR.rit.smoke.length) % 1; m.position.set(-0.55 + Math.sin(u * 6 + i) * 0.12, 1.5 + u * 1.5, Math.sin(u * 4 + i * 2) * 0.1); m.material.opacity = 0.5 * (1 - u); }); } return; }
+    if (!r || TR.rit) { if (TR.rit) { TR.rit.smoke.forEach((m, i) => { const u = ((performance.now() / 2500) + i / TR.rit.smoke.length) % 1; m.position.set(-0.44 + Math.sin(u * 6 + i) * 0.1, 1.2 + u * 1.2, Math.sin(u * 4 + i * 2) * 0.08); m.material.opacity = 0.5 * (1 - u); }); } return; }
     const g = new THREE.Group(), gy = groundY(r.x, r.z); g.position.set(r.x, gy, r.z);
-    const W = 2.8, H = W * 468 / 640, tex = loadAsset('eq-ritual-table.png'), tb = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.3 })); tb.center.set(0.5, 0); tb.scale.set(W, H, 1); g.add(tb);
+    const W = 2.24, H = W * 468 / 640, tex = loadAsset('eq-ritual-table.png'), tb = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.3 })); tb.center.set(0.5, 0); tb.scale.set(W, H, 1); g.add(tb);
     const smoke = []; for (let k = 0; k < 8; k++) { const sm = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.4, depthWrite: false })); sm.scale.set(0.35, 0.35, 1); g.add(sm); smoke.push(sm); }
     S.scene.add(g); TR.rit = { g, r, scene: S.scene, smoke };
   }
