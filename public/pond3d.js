@@ -1609,7 +1609,7 @@
   // ----- ปุ่ม/การควบคุม -----
   Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => { if (!S) return; if (b.dataset.p3 === btnKey) orb.preset = null; setMode(b.dataset.p3); }));
   $('p3Back').addEventListener('click', closePond);
-  window.__openPond3d = openPond;
+  window.__openPond3d = openPond; window.__closePond3d = closePond;
 
   // ควบคุมด้วยนิ้ว/เมาส์ (ถือแนวตั้ง เวทีถูกหมุน 90° → สลับแกนให้ตรงกับภาพ)
   //  • โหมดมองรอบบ่อ: ลาก 1 นิ้ว = หมุนรอบ/เอียงมุม • บีบ 2 นิ้ว/ล้อเมาส์ = ซูม

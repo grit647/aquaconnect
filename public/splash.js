@@ -23,7 +23,8 @@
   const $ = (id) => document.getElementById(id);
   let last = 0; try { last = Number(localStorage.getItem('simSplashAt')) || 0; } catch (e) { /* ข้าม */ }
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
-  const SPEC = /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
+  let QUICK = false; try { QUICK = sessionStorage.getItem('simQuick') === '1'; if (QUICK) sessionStorage.removeItem('simQuick'); } catch (e) { /* ข้าม */ }   // ออกจากโหมดชมแล้วต้องโหลดหน้าใหม่ (เจ้าของยังไม่เคยเริ่มเกม): ข้ามหน้าโหลด
+  const SPEC = QUICK || /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
   const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // มือถือ/แท็บเล็ต: ต้องกดปุ่มหนึ่งครั้งถึงจะสั่งเต็มจอ/ล็อกแนวนอนได้ (กฎเบราว์เซอร์) จึงไม่ข้ามหน้าปุ่ม
   let skipOn = SPEC, flagKnown = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
   // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์

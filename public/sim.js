@@ -2221,7 +2221,8 @@
     function outUi(o) {
       const prev = lastOut; lastOut = o ? o.status + ':' + o.id : null; if (!o || lastOut === prev) return;
       if (window.__spectate) return;   /* อยู่ในหน้าโหมดชมอยู่แล้ว ห้ามเปิดซ้ำ (เคยวนลูปโหลดไปมา) */
-      if (o.status === 'accepted') { toast('✅ ' + o.to.name + ' อนุญาตให้เข้าชมฟาร์มแล้ว'); if (window.__enterSpectate) window.__enterSpectate(o); else toast('โหมดชมฟาร์ม 3 มิติกำลังพัฒนา'); }
+      if (o.status !== 'accepted') $('visitGo').hidden = true;
+      if (o.status === 'accepted') showVisitGo(o);   /* เด้งหน้าต่างในหน้าที่เล่นอยู่เลย ไม่โหลดหน้าใหม่ (เจ้าของสั่ง 2026-12-10) */
       else if (o.status === 'declined') toast('❌ ' + o.to.name + ' ไม่อนุญาตให้เข้าชมครั้งนี้');
       else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
       else if (o.status === 'ended' && prev && /^accepted/.test(prev)) { toast('จบการเข้าชมฟาร์มแล้ว'); if (window.__leaveSpectate) window.__leaveSpectate(true); }
@@ -2259,14 +2260,37 @@
     }
     setInterval(pushSnap, 10000);
     // ---- ผู้เยี่ยม: เปิดหน้าโหมดเข้าชม (หน้าใหม่ ไม่ปนกับเกมของตัวเอง) ----
-    window.__enterSpectate = (o) => { try { saveGame(true); } catch (e) { /* ข้าม */ } try { sessionStorage.setItem('simSpectate', JSON.stringify({ hostId: o.to.id, hostName: o.to.name, reqId: o.id, left: o.left })); } catch (e) { /* ข้าม */ } location.href = '/sim?spectate=1'; };
+    // เข้าชมในหน้าเดิม (ไม่โหลดหน้าใหม่ / ไม่ผ่านหน้าโหลด): เก็บเกมของผู้เยี่ยมไว้ในหน่วยความจำ → ใส่ข้อมูลฟาร์มเจ้าของลงฉาก → ออกแล้วคืนเกมเดิม (เจ้าของสั่ง 2026-12-10)
+    const SPEC_KEYS = ['__onEquipTap', '__onTruckTap', '__onTruckSpot', '__onRitualSpot']; let own = null, leaveHook = null;
+    function showVisitGo(o) {
+      $('visitGoTxt').textContent = (o.to.name || 'เจ้าของฟาร์ม') + ' อนุญาตให้เข้าชมฟาร์มแล้ว (ดูอย่างเดียว เวลาเข้าชม 10 นาที) — เกมของคุณจะถูกพักไว้ แล้วกลับมาเล่นต่อได้เมื่อออกจากโหมดชม';
+      $('visitGo').hidden = false; $('visitGoYes').onclick = () => { $('visitGo').hidden = true; window.__enterSpectate(o); };
+      $('visitGoNo').onclick = async () => { $('visitGo').hidden = true; try { await post('/visit/end', { id: o.id }); } catch (e) { /* ข้าม */ } };
+    }
+    window.__enterSpectate = (o) => {
+      if (window.__spectate) return; try { saveGame(true); } catch (e) { /* ข้าม */ }
+      own = { started: !!state.started, data: state.started ? buildSaveData(false) : null, setup: !$('setup').hidden, acc: {} };
+      qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
+      window.__spectate = { hostId: o.to.id, hostName: o.to.name, reqId: o.id, left: o.left }; document.body.classList.add('spectating');
+      SPEC_KEYS.forEach((k) => { own.acc[k] = window[k]; Object.defineProperty(window, k, { get: () => () => {}, set: () => {}, configurable: true }); });
+      startSpectate();
+    };
+    function leaveSpectate() {
+      const sp = window.__spectate; if (!sp) return; lastOut = 'ended:' + sp.reqId;
+      $('specHud').hidden = true; $('specMsg').hidden = true; document.body.classList.remove('spectating'); delete window.__spectate;
+      qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
+      SPEC_KEYS.forEach((k) => { delete window[k]; window[k] = own && own.acc[k]; });
+      if (own && own.started && own.data) { applyGameData(own.data, true); setSpeed(0); toast('กลับมาที่ฟาร์มของคุณแล้ว (เกมหยุดอยู่ กดเล่นเมื่อพร้อม)'); }
+      else { try { sessionStorage.setItem('simQuick', '1'); } catch (e) { /* ข้าม */ } location.reload(); }   /* ยังไม่เคยเริ่มเกม: โหลดหน้าตั้งค่าใหม่ (ข้ามหน้าโหลด) */
+      own = null;
+    }
     function startSpectate() {
       const sp = window.__spectate; if (!sp) return; const hud = $('specHud'); hud.hidden = false; $('specName').textContent = sp.hostName || 'เจ้าของฟาร์ม';
       let left = Number(sp.left) || 600, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
       const draw = () => { $('specTime').textContent = 'เหลือ ' + mmss(Math.max(0, left)); };
-      const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } try { sessionStorage.removeItem('simSpectate'); } catch (e) { /* ข้าม */ } setTimeout(() => { location.href = '/sim'; }, msg ? 1500 : 0); };
-      $('specExit').addEventListener('click', () => exit());
-      draw(); setInterval(() => { if (ended) return; left -= 1; draw(); if (left <= 0) exit('⌛ หมดเวลาเข้าชมฟาร์ม'); }, 1000);
+      const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } clearInterval(tClock); clearInterval(tPull); document.removeEventListener('click', blocker, true); leaveSpectate(); };
+      let tClock = null, tPull = null; $('specExit').onclick = () => exit();
+      draw(); tClock = setInterval(() => { if (ended) return; left -= 1; draw(); if (left <= 0) exit('⌛ หมดเวลาเข้าชมฟาร์ม'); }, 1000);
       async function pull() {
         if (ended) return;
         try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); } } catch (e) { /* ข้าม */ }
@@ -2277,7 +2301,7 @@
           applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.pop = null; } first = false;
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
-      document.addEventListener('click', (e) => {   // ดูอย่างเดียว: ปิดกั้นปุ่ม/ช่องที่ "จัดการ" (การเปลี่ยนในเครื่องผู้ชมไม่กระทบฟาร์มเจ้าของ และถูกเขียนทับตามสแนปชอตรอบถัดไป)
+      const blocker = (e) => {   // ดูอย่างเดียว: ปิดกั้นปุ่ม/ช่องที่ "จัดการ" (การเปลี่ยนในเครื่องผู้ชมไม่กระทบฟาร์มเจ้าของ และถูกเขียนทับตามสแนปชอตรอบถัดไป)
         const el = e.target.closest && e.target.closest('button, .btn, select, input, textarea, .gear-btn'); if (!el) return;
         if (el.closest('#specHud, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes')) return;
         if (el.closest('.left') && (el.matches('.pond') || (el.matches('[data-act]') && el.dataset.act !== 'harvest'))) return;   /* เมนูจัดการ: เปิดดูข้อมูลได้ทุกหน้า (ปุ่มลงมือทำข้างในถูกปิดกั้นเอง) ยกเว้นจับกุ้ง */
@@ -2285,8 +2309,9 @@
         const isClose = /^(ปิด|✕|×|รับทราบ|ปิดกระแส|← กลับหน้าเดิม)/.test(txt) || /(Close|Cancel|Back)$/i.test(el.id || '');
         const isAct = el.matches('.gear-btn, select, input[type=range], input[type=number], input[type=text], input[type=checkbox], textarea') || /(เริ่ม|หยุด|ปล่อย|ยืนยัน|บันทึก|ลบ|เติม|เปิดเครื่อง|ปิดเครื่อง|สั่ง|เรียก|ซื้อ|เพิ่ม|ย้าย|สูบ|ถ่าย|ไหว้|ปรับ|ล้าง|จ่าย|ฟรี|ใส่|ตัด|อนุญาต|ปฏิเสธ|ตั้งเวลา)/.test(txt);
         if (isAct && !isClose) { e.preventDefault(); e.stopPropagation(); toast('👀 โหมดชมฟาร์ม: ดูได้อย่างเดียว'); }
-      }, true);
-      pull(); setInterval(pull, 8000);
+      };
+      document.addEventListener('click', blocker, true);
+      pull(); tPull = setInterval(pull, 8000);
     }
     if (window.__spectate) startSpectate();
     function start() { if (timer) return; ping(); timer = setInterval(ping, PING_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
