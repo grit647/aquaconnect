@@ -25,11 +25,13 @@
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
   const SPEC = /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
   const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // มือถือ/แท็บเล็ต: ต้องกดปุ่มหนึ่งครั้งถึงจะสั่งเต็มจอ/ล็อกแนวนอนได้ (กฎเบราว์เซอร์) จึงไม่ข้ามหน้าปุ่ม
-  let skipOn = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
+  let skipOn = SPEC, flagKnown = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
   // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์
   if (SPEC) total = 1;
-  try { if (localStorage.getItem('simSkipSplash') === '1') { total = 1; skipOn = true; } } catch (e) { /* ข้าม */ }
-  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } skipOn = on; total = on ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000; }).catch(() => {}); } catch (e) { /* ข้าม */ }
+  // ค่าสวิตช์ที่จำไว้ในเครื่องอาจเก่า (เจ้าของเพิ่งปิดสวิตช์ แต่เครื่องยังจำว่า "เปิด") → เคยทำให้หน้าปุ่ม "เล่นต่อ" โผล่มาพร้อมหน้าโหลด (มือถือ) ; จึงรอคำตอบจากเซิร์ฟเวอร์ก่อนเสมอ (flagKnown) ใช้ค่าที่จำไว้เฉพาะตอนถามเซิร์ฟเวอร์ไม่ได้ (2026-12-10)
+  let staleSkip = false; try { staleSkip = localStorage.getItem('simSkipSplash') === '1'; } catch (e) { /* ข้าม */ }
+  const giveUp = setTimeout(() => { if (!flagKnown) { flagKnown = true; if (staleSkip) { total = 1; skipOn = true; } } }, 3000);
+  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } clearTimeout(giveUp); skipOn = on; flagKnown = true; total = on ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000; }).catch(() => {}); } catch (e) { /* ข้าม */ }
   try { localStorage.setItem('simSplashAt', String(Date.now())); } catch (e) { /* ข้าม */ }
   const t0 = performance.now(); let done = false, tipI = 0;
   const bar = $('spBar'), pct = $('spPct'), st = $('spStage'), tip = $('spTip'), skip = $('spSkip'), tipBox = $('spTipBox');
@@ -87,7 +89,7 @@
   function frame(now) {
     if (done) return; const f = Math.min(1, (now - t0) / total), r = progress(f);
     bar.style.width = (r.p * 100).toFixed(1) + '%'; pct.textContent = Math.floor(r.p * 100) + '%'; st.textContent = r.text; updateMods(r.p);
-    if (f >= 1 && loaded) { updateMods(1); bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
+    if (f >= 1 && loaded && flagKnown) { updateMods(1); bar.style.width = '100%'; pct.textContent = '100%'; return setTimeout(showGate, 350); }
     if (f >= 1) st.textContent = 'กำลังโหลดไฟล์ให้ครบ…';   /* หน้าเว็บยังโหลดไฟล์จริงไม่เสร็จ รอก่อน (ไม่ปิดหน้าเปิดเกมเร็วเกินจริง) */
     requestAnimationFrame(frame);
   }
