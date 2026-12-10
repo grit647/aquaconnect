@@ -1562,7 +1562,7 @@
       shrU.value = ptime;
       (S.gears || []).forEach((m) => { m.rotation = -ptime * 3; });
       // ไฟสถานะเปิด/ปิด + ฟันเฟืองเหนือเครื่อง: ซูมเข้าใกล้ → ย่อลง (ไม่ให้ใหญ่กลบเครื่อง) ; ไกลเท่าเดิม (2026-12-10)
-      if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.renderOrder === 45 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x, sy: o.scale.y }); }); }
+      if (S.iconScene !== S.scene) { S.iconScene = S.scene; S.iconSp = []; S.scene.traverse((o) => { if (o.isSprite && (o.renderOrder === 30 || o.renderOrder === 41 || o.renderOrder === 45 || o.userData.icon) && o.scale.x <= 2.5) S.iconSp.push({ o, sx: o.scale.x * ((S.gears || []).indexOf(o.material) >= 0 ? 0.8 : 1), sy: o.scale.y * ((S.gears || []).indexOf(o.material) >= 0 ? 0.8 : 1) }); }); }
       S.iconSp.forEach((q) => { const k = 0.7 * Math.max(0.42, Math.min(1, c.position.distanceTo(q.o.position) / 55)); q.o.scale.set(q.sx * k, q.sy * k, 1); });
       (S.flows || []).forEach((f) => { const L = f.pts.length - 1; if (L < 1) return; for (let k = 0; k < f.n; k++) { const u = ((ptime * 4 + k * (L / f.n)) % L), i = Math.floor(u), t = u - i, a = f.pts[i], b = f.pts[Math.min(i + 1, L)]; f.dp[k * 3] = a.x + (b.x - a.x) * t; f.dp[k * 3 + 1] = f.yw; f.dp[k * 3 + 2] = a.z + (b.z - a.z) * t; } f.dots.geometry.attributes.position.needsUpdate = true; }); }
     // เส้นกระแสน้ำ/หยดน้ำวิ่ง/หัวลูกศร (renderOrder 18–20 + ลูกศรเครื่อง): ซ่อนตอนมองระดับสายตา (โหมดเดินรอบบ่อ หรือกล้องเอียงเกือบแนวนอน) — โชว์เฉพาะตอนมองจากด้านบน (เจ้าของสั่ง 2026-12-10)
@@ -1771,7 +1771,7 @@
       if (!o) { o = trBuild(tr); TR.objs[tr.id] = o; TR.group.add(o.g); if (tr.x == null) { const e = F.roadPts[F.roadPts.length - 1]; tr.x = e.x; tr.z = e.z; tr.hd = Math.PI; } }
       if (['drive_in', 'to_spot', 'leaving'].indexOf(tr.st) >= 0) trStep(tr, dt);
       else if (tr.st === 'wait' || tr.st === 'parked' || tr.st === 'releasing') { /* จอดอยู่กับที่ */ }
-      if (tr.accOn && !tr.accDone && tr.st !== 'leaving') { if (!o.gear) { o.gear = new THREE.Sprite(gearMat()); o.gear.scale.set(1.8, 1.8, 1); o.gear.position.set(0, 4.6, 0); o.g.add(o.gear); } o.gear.visible = true; } else if (o.gear) o.gear.visible = false;
+      if (tr.accOn && !tr.accDone && tr.st !== 'leaving') { if (!o.gear) { o.gear = new THREE.Sprite(gearMat()); o.gear.scale.set(1.44, 1.44, 1); o.gear.position.set(0, 4.6, 0); o.g.add(o.gear); } o.gear.visible = true; } else if (o.gear) o.gear.visible = false;
       if (tr.delay > 0 && tr.st === 'drive_in') { o.g.visible = false; } else o.g.visible = true;
       o.g.position.set(tr.x, groundY(tr.x, tr.z), tr.z); o.g.rotation.y = -(tr.hd || 0);
       const lab = { drive_in: 'กำลังเข้าฟาร์ม', wait: 'มาถึงแล้ว — แตะที่ผิวน้ำ|ใกล้คันบ่อเพื่อเลือกจุดปล่อย', to_spot: 'กำลังไปจุดปล่อย', parked: 'ถึงจุดปล่อยแล้ว|แตะที่รถ', releasing: 'กำลังปล่อยลูกกุ้ง...', leaving: 'ปล่อยแล้ว — กำลังออก' }[tr.st] || '';
