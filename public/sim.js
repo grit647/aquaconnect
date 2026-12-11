@@ -758,6 +758,10 @@
   }
   function shrimpPanel(box) {
     const c = state.cfg, pop = state.pop; let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
+    // ปุ่มสุ่มชั่ง/สุ่มตรวจไว้บนสุดของแผง (เจ้าของสั่ง 2026-12-11) ผลสุ่มชั่งขึ้นต่อท้ายปุ่ม
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '2px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); const bar = document.createElement('div'); bar.className = 'bio-top-btns'; bar.append(b);
+    const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = '🎯 สุ่มตรวจตามจุด (วงกลม 1.5 ม.)'; b2.style.margin = '2px 0 8px'; b2.addEventListener('click', startSample); bar.append(b2); box.appendChild(bar);
+    if (state.weigh) weighDraw(box, state.weigh);
     $('bioTitle').textContent = '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
     $('bioNote').textContent = 'กุ้งแต่ละตัวมีชีวิตของตัวเอง (' + fmt(pop.n) + ' ตัว) — ' + Shrimp.STRAINS[pop.strain].name + ' • เลี้ยงมา ' + days.toFixed(1) + ' วัน • กินอาหารจริงจากพื้นบ่อ (ไม่แสดงตารางมาตรฐาน — ผู้เลี้ยงต้องรู้เอง)';
     row('กุ้งที่ยังมีชีวิต', fmt(sm.alive) + ' / ' + fmt(st.stocked) + ' ตัว', sm.survival, 'อัตรารอด ' + (sm.survival * 100).toFixed(1) + '% • ตาย ' + fmt(st.dead) + ' ตัว');
@@ -782,9 +786,6 @@
     row('สาเหตุที่ตาย', st.dead ? fmt(st.dead) + ' ตัว' : '0 ตัว', Math.min(1, st.dead / Math.max(1, st.stocked)), why.length ? why.join(' • ') : 'ยังไม่มีกุ้งตาย');
     if (pop.mass) { const q = pop.mass; row('เหตุการณ์ตายหมู่ล่าสุด', fmt(Math.round(q.dead)) + ' ตัว/ชม.', Math.min(1, q.dead / Math.max(1, q.alive + q.dead)), 'เวลา ' + q.at + ' • น้ำ ' + q.T.toFixed(1) + ' °C • pH ' + q.pH.toFixed(2) + ' • NH₃ ' + q.nh3.toFixed(2) + ' • TAN ' + q.tan.toFixed(2) + ' • NO₂ ' + q.no2.toFixed(3) + ' • DO ' + q.doBulk.toFixed(1) + ' • ความเป็นพิษสารเคมี ' + q.tox.toFixed(2) + ' (ค่าตอนชั่วโมงที่ตายพรวด ใช้ไล่หาสาเหตุ)'); }
     { const fs = feedSz(), dk = 0.03 * Math.pow(fs.d, 3); if (sm.mean < dk) row('⚠️ เม็ดอาหารใหญ่เกินปากกุ้ง', 'เบอร์ ' + fs.k + ' (' + fs.d + ' มม.)', 1, 'กุ้งขนาดนี้กินเม็ดนี้ได้น้อยมาก — เปลี่ยนเป็นเบอร์ที่เล็กลงในเมนู 🍤 อาหารกุ้ง'); }
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '8px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); box.appendChild(b);
-    const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = '🎯 สุ่มตรวจตามจุด (วงกลม 1.5 ม.)'; b2.style.margin = '8px 0'; b2.addEventListener('click', startSample); box.appendChild(b2);
-    if (state.weigh) weighDraw(box, state.weigh);
   }
   // ===== สุ่มตรวจตามจุด: แตะผิวน้ำ → วงกลมกว้าง 1.5 ม. → ตรวจสภาพกุ้งในวง (อาหารในลำไส้ หนวด ตับ เหงือก เครียด ตัวนิ่ม ฯลฯ) =====
   let spCancel = null;
@@ -1751,7 +1752,7 @@
     feedMenuSubUpd();
     if (!state.cfg) return;
     ensureEquip();
-    const c = clockText(); $('chipTime').textContent = c.hhmm; { const pop = state.pop; if (pop) { const age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), prep = Math.floor((6 * 3600 + (pop.t0 || 0)) / 86400); $('chipDay').textContent = 'อายุกุ้ง ' + age + ' วัน (เตรียมน้ำ ' + prep + ' วัน)'; } else if (state.stocked) $('chipDay').textContent = 'เลี้ยงกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; else $('chipDay').textContent = 'ก่อนปล่อยกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; }   // หลังปล่อยกุ้ง: บอกอายุกุ้งเป็นหลัก วันเตรียมน้ำไว้ในวงเล็บด้านหลัง
+    const c = clockText(); $('chipTime').textContent = c.hhmm; { const pop = state.pop; if (pop) { const age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), prep = Math.floor((6 * 3600 + (pop.t0 || 0)) / 86400); $('chipDay').textContent = 'อายุกุ้ง ' + age + ' วัน';   /* ปล่อยกุ้งแล้ว: ซ่อนวันเตรียมน้ำ (ดูได้ในสมุดบันทึก) */ } else if (state.stocked) $('chipDay').textContent = 'เลี้ยงกุ้ง'; else $('chipDay').textContent = 'ก่อนปล่อยกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; }   // หลังปล่อยกุ้ง: บอกอายุกุ้งเป็นหลัก วันเตรียมน้ำไว้ในวงเล็บด้านหลัง
     updateBars(); updateParams();
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
@@ -1800,7 +1801,7 @@
     const rows = [], row = (txt, cls) => { rows.push([txt, cls || '']); }; let title = '', big = '';
     if (key === 'day') {
       title = '📅 วันที่เลี้ยง'; big = ($('chipDay') || {}).textContent || '–'; const k = clockText(), day = Math.floor((6 * 3600 + state.simSec) / 86400) + 1;
-      row('วันที่ในเกม: วันที่ ' + day + ' • เวลา ' + k.hhmm); if (state.pop) row('ปล่อยกุ้ง ' + fmt(c.stock || state.pop.alive || 0) + ' ตัว • ยังมีชีวิต ' + fmt(state.pop.alive || 0) + ' ตัว'); else row('ยังไม่ได้ปล่อยกุ้ง — เตรียมบ่อ → เตรียมน้ำ → ปล่อยกุ้ง', 'ip-warn');
+      row('วันที่ในเกม: วันที่ ' + day + ' • เวลา ' + k.hhmm); if (state.pop) { row('ปล่อยกุ้ง ' + fmt(c.stock || state.pop.alive || 0) + ' ตัว • ยังมีชีวิต ' + fmt(state.pop.alive || 0) + ' ตัว'); row('เตรียมน้ำก่อนปล่อยกุ้ง ' + Math.floor((6 * 3600 + (state.pop.t0 || 0)) / 86400) + ' วัน (รายละเอียดดูในสมุดบันทึก)'); } else row('ยังไม่ได้ปล่อยกุ้ง — เตรียมบ่อ → เตรียมน้ำ → ปล่อยกุ้ง', 'ip-warn');
     } else if (key === 'temp') {
       const T = window.Bio && c.airT != null ? wTc(c) : null; title = '🌡️ อุณหภูมิน้ำ'; if (T == null) { big = '–'; row('ยังไม่มีข้อมูลอากาศ'); } else {
         big = T.toFixed(1) + ' °C'; const f = window.Shrimp ? Shrimp.fTemp(T) : 1, pct = Math.round(f * 100); row('อากาศ ' + c.airT.toFixed(1) + ' °C (' + (c.tempMode === 'fixed' ? 'โหมดทดสอบ 28–34 °C' : c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ')');

@@ -875,3 +875,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 /* ลูกบอลหมุนทิศเครื่อง: ใหญ่ขึ้นพอใส่ตัวเลของศา (เจ้าของสั่ง 2026-12-11) */
 .dial { cursor: pointer; width: 70px; height: 70px; }
 .dial i { width: 32px; height: 32px; margin: -16px 0 0 -16px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 800; color: #1a1205; }
+
+.bio-top-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
