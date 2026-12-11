@@ -510,12 +510,18 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   </div>
 </div>
 <div class="chat-box" id="chatBox" hidden>
-  <div class="chat-h"><b>💬 แชทเยี่ยมฟาร์ม</b><button id="chatClose" type="button" title="ปิดแชท">✕</button></div>
-  <div class="chat-note">ไม่บันทึกประวัติ — ข้อความหายเมื่อจบการเยี่ยม</div>
+  <div class="chat-h"><b>💬 แชทเยี่ยมฟาร์ม</b><span><button id="chatHistBtn" type="button" title="ประวัติการคุย">🕘 ประวัติ</button> <button id="chatClose" type="button" title="ปิดแชท">✕</button></span></div>
+  <div class="chat-note">เก็บประวัติ 30 วัน — ดูย้อนหลังได้เฉพาะคนที่เคยคุยกัน (ปุ่ม 🕘 ประวัติ)</div>
   <div class="chat-list" id="chatList"></div>
   <div class="chat-in"><input id="chatInput" maxlength="200" placeholder="พิมพ์ข้อความ…" autocomplete="off"><button id="chatSend" type="button">ส่ง</button></div>
 </div>
 <div class="chat-kb" id="chatKb" hidden></div>
+<div id="chatHist" class="modal" hidden style="z-index:63">
+  <div class="card cat-card" style="max-width:560px">
+    <div class="cat-head"><div class="card-t">🕘 ประวัติแชทเยี่ยมฟาร์ม <small class="muted">(เก็บ 30 วัน)</small></div><button class="btn small" id="chatHistClose" type="button">✕ ปิด</button></div>
+    <div id="chatHistBody" class="adm-body"><div class="muted">กำลังโหลด…</div></div>
+  </div>
+</div>
 <div id="admStats" class="modal" hidden style="z-index:62">
   <div class="card cat-card" style="max-width:640px">
     <div class="cat-head"><div class="card-t">📊 สถิติผู้เล่นเกม <small class="muted">(แอดมิน)</small></div><button class="btn small" id="admStatsClose" type="button">✕ ปิด</button></div>
@@ -777,6 +783,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=21"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=89"></script>
+<script src="/sim.js?v=90"></script>
 </body>
 </html>

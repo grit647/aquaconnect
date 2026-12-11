@@ -2421,6 +2421,28 @@
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
     setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 2 === 0) chatPoll(); }, 2500);   // เปิดแชทอยู่ = ทุก 2.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
+    // ประวัติแชทย้อนหลัง 30 วัน: รายการห้องที่เคยคุย → กดดูข้อความ (เซิร์ฟเวอร์ให้ดูได้เฉพาะสมาชิกห้อง)
+    const histTh = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    async function openChatHist() {
+      const body = $('chatHistBody'); body.textContent = 'กำลังโหลด…'; $('chatHist').hidden = false;
+      try {
+        const r = await fetch('/api/game/social/chat-history', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw new Error('x'); const j = await r.json(); body.textContent = '';
+        if (!j.rooms.length) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ยังไม่มีประวัติการคุย'; body.appendChild(d); return; }
+        j.rooms.forEach((rm) => {
+          const row = document.createElement('div'); row.className = 'adm-card'; row.style.cssText = 'margin-bottom:6px;cursor:pointer';
+          const t = document.createElement('b'); t.style.fontSize = '1em'; t.textContent = rm.host + (rm.others ? ' · คุยกับ ' + rm.others : ''); const s = document.createElement('small'); s.textContent = histTh(rm.last) + ' · ' + rm.n + ' ข้อความ (กดเพื่อดู)';
+          const msgs = document.createElement('div'); msgs.hidden = true; row.append(t, document.createElement('br'), s, msgs);
+          row.addEventListener('click', async () => {
+            if (!msgs.hidden) { msgs.hidden = true; return; } msgs.hidden = false; if (msgs.dataset.ok) return; msgs.textContent = '…';
+            try { const mr = await fetch('/api/game/social/chat-history/' + encodeURIComponent(rm.sid), { credentials: 'same-origin', cache: 'no-store' }); const mj = await mr.json(); msgs.textContent = ''; msgs.dataset.ok = '1';
+              (mj.msgs || []).forEach((m) => { const l = document.createElement('div'); l.style.cssText = 'margin-top:3px;text-align:' + (m.me ? 'right' : 'left'); l.textContent = (m.me ? '' : m.name + ': ') + m.text + '  ' + histTh(m.t); msgs.appendChild(l); });
+            } catch (e) { msgs.textContent = 'โหลดไม่สำเร็จ'; }
+          });
+          body.appendChild(row);
+        });
+      } catch (e) { body.textContent = 'โหลดประวัติไม่สำเร็จ ลองใหม่ภายหลัง'; }
+    }
+    $('chatHistBtn').addEventListener('click', openChatHist); $('chatHistClose').addEventListener('click', () => { $('chatHist').hidden = true; }); $('chatHist').addEventListener('click', (e) => { if (e.target === $('chatHist')) $('chatHist').hidden = true; });
     function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox');   /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
     $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
     async function chatSend() {
