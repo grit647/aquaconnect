@@ -220,7 +220,7 @@
   // ป๊อปอัปแจ้ง (ไม่บังคับ): เริ่มเกมใหม่แล้วยังไม่มีเครื่องตีน้ำในบ่อ — แนะนำให้ลง แต่จะลงหรือไม่ก็ได้ ผู้เล่นตัดสินใจเอง
   function showAerTip() {
     ensureEquip(); const c = state.cfg; if (!c || (c.equip || []).some((q) => q.type === 'aerator')) return;
-    $('aerTipBox').hidden = false;
+    /* ซ่อนป๊อปอัป "ยังไม่มีเครื่องตีน้ำในบ่อ" (เจ้าของสั่ง 2026-12-11) — คำแนะนำไปอยู่ในโหมดกรอบกระพริบแล้ว */
   }
   $('aerTipOpen').addEventListener('click', () => { $('aerTipBox').hidden = true; renderCatalog(); $('catalogBox').hidden = false; });
   $('aerTipClose').addEventListener('click', () => { $('aerTipBox').hidden = true; });
