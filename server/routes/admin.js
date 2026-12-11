@@ -439,7 +439,8 @@ async function readSimFlags() { const r = await query("SELECT value FROM app_set
 router.get('/game-cap', async (req, res) => {
   try {
     const c = await gameRouter.readCap(), n = await query('SELECT count(*)::int AS n FROM game_players');
-    res.json({ cap: c.cap, msg: c.msg, total: (n.rows[0] && n.rows[0].n) || 0 });
+    const used = c.cap ? await gameRouter.countNew(c.since) : 0;
+    res.json({ cap: c.cap, msg: c.msg, total: (n.rows[0] && n.rows[0].n) || 0, used, remaining: c.cap ? Math.max(0, c.cap - used) : null, since: c.since });
   } catch (err) {
     console.error('admin game-cap error:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' });
@@ -453,8 +454,10 @@ router.put('/game-cap', async (req, res) => {
       cap = Math.floor(Number(b.cap));
       if (!Number.isFinite(cap) || cap < 1 || cap > 100000) return res.status(400).json({ error: 'จำนวนต้องเป็นเลข 1 ขึ้นไป (เว้นว่าง = ไม่จำกัด)' });
     }
-    const msg = String(b.msg || '').trim().slice(0, 300);
-    await query("INSERT INTO app_settings (key, value) VALUES ('game_player_cap', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ cap, msg })]);
+    const msg = String(b.msg || '').trim().slice(0, 300), prev = await gameRouter.readCap();
+    // จำนวนที่ตั้ง = "ผู้เล่นใหม่" ที่รับได้ (ไม่นับผู้เล่นที่มีอยู่แล้ว): เริ่มนับจากเวลาที่เปิดจำกัดครั้งแรก ; แก้ตัวเลข/ข้อความระหว่างทางไม่รีเซ็ตการนับ ; ลบตัวเลข (ไม่จำกัด) แล้วตั้งใหม่ = เริ่มนับใหม่
+    const since = cap ? (prev.cap && prev.since ? prev.since : new Date().toISOString()) : null;
+    await query("INSERT INTO app_settings (key, value) VALUES ('game_player_cap', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ cap, since, msg })]);
     res.json({ ok: true });
   } catch (err) {
     console.error('admin game-cap save error:', err);
