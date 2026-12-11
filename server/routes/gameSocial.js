@@ -103,9 +103,21 @@ router.post('/ping', async (req, res) => {
       if (r.to === pid && r.status === 'accepted') { const f = players.get(r.from); watchers.push({ id: r.id, name: f ? f.name : 'ผู้เล่น', pic: f ? f.pic : '' }); }
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
     }
-    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
+    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name, pic: h.pic } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
     res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+
+// ตัวกลางรูปโปรไฟล์ LINE (เฉพาะโฮสต์ profile.line-scdn.net) ให้เกมวาดลงเท็กซ์เจอร์ 3D ได้โดยไม่ติด CORS
+const avatarCache = new Map();
+router.get('/avatar', async (req, res) => {
+  try {
+    const pid = await auth(req, res); if (!pid) return; const u = String(req.query.u || '');
+    if (!/^https:\/\/profile\.line-scdn\.net\/[A-Za-z0-9_\-\/.]{1,200}$/.test(u)) return res.status(400).end();
+    let c = avatarCache.get(u);
+    if (!c) { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) return res.status(404).end(); const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 500 * 1024) return res.status(413).end(); c = { buf, type: /^image\//.test(r.headers.get('content-type') || '') ? r.headers.get('content-type') : 'image/jpeg' }; if (avatarCache.size > 200) avatarCache.clear(); avatarCache.set(u, c); }
+    res.set({ 'Content-Type': c.type, 'Cache-Control': 'private, max-age=3600' }).send(c.buf);
+  } catch (err) { res.status(502).end(); }
 });
 
 // รายชื่อผู้เล่นที่ออนไลน์ (ไม่รวมตัวเอง) ให้เลือกขอเข้าเยี่ยม

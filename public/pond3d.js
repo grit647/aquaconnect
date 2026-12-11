@@ -1332,11 +1332,11 @@
       R.boatTex = R.boatTex || loadAsset('eq-boat.png');
       const bg = new THREE.Group(), bm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 4.4), new THREE.MeshBasicMaterial({ map: R.boatTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); bm.rotation.x = -Math.PI / 2; bm.renderOrder = 22; bg.add(bm); bg.visible = false; wg.add(bg);
       const hc = document.createElement('canvas'); hc.width = hc.height = 64; { const g2 = hc.getContext('2d'); g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.fillStyle = '#1b2a4e'; g2.fill(); g2.save(); g2.beginPath(); g2.arc(32, 32, 27, 0, 7); g2.clip(); g2.fillStyle = '#e8eefc'; g2.beginPath(); g2.arc(32, 25, 10, 0, 7); g2.fill(); g2.beginPath(); g2.ellipse(32, 55, 20, 17, 0, 0, 7); g2.fill(); g2.restore(); g2.lineWidth = 4; g2.strokeStyle = '#22d3ee'; g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.stroke(); }   // ไอคอนโปรไฟล์ (หัว+ไหล่ในวงกลม) แทนคนหว่าน
-      const hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), depthTest: false, transparent: true })); hs.scale.set(3.2, 3.2, 1); hs.renderOrder = 30; hs.visible = false; wg.add(hs);
+      const hTex = new THREE.CanvasTexture(hc), hDef = hc.getContext('2d').getImageData(0, 0, 64, 64), hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, depthTest: false, transparent: true })); hs.scale.set(3.2, 3.2, 1); hs.renderOrder = 30; hs.visible = false; wg.add(hs);
       const N = 110, pos = new Float32Array(N * 3), sx = new Float32Array(N * 2), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf0cf86, size: 0.5, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false; pts.renderOrder = 24; wg.add(pts);
       for (let i = 0; i < N; i++) { age[i] = -Math.random() * 0.9; pos[i * 3 + 1] = -50; }
-      S.boatObj = { bg, hs, pts, pos, sx, tl, age, N, yw };
+      S.boatObj = { bg, hs, hc, hTex, hDef, picUrl: '', pts, pos, sx, tl, age, N, yw };
     }
     S.flowW = null;
     if (has) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.u.fill(0); FS.v.fill(0); }
@@ -1549,6 +1549,14 @@
       if (S.boatObj) {   // เรือ/คนหว่านอาหาร: ตำแหน่งจากสถานะเกม + เม็ดอาหารสาดเป็นโค้งลงน้ำ
         const bo = S.boatObj, bt = (window.__pond3dCfg || {}).boat, on = !!(bt && bt.active && S.hasWater), cast = on && bt.casting;
         bo.bg.visible = on && bt.mode !== 'hand'; bo.hs.visible = on && bt.mode === 'hand';
+        if (bo.hs.visible) {   // คนหว่านด้วยมือ = รูปโปรไฟล์ของเจ้าของฟาร์มคนนั้น (ผู้เล่นเอง / ตอนชมฟาร์ม = เจ้าของฟาร์ม) ; ไม่มีรูป/โหลดไม่ได้ = ไอคอนหัว+ไหล่เดิม (เจ้าของสั่ง 2026-12-11)
+          let url = ''; try { url = (window.__walkerPicUrl && window.__walkerPicUrl()) || ''; } catch (e) { url = ''; }
+          if (url !== bo.picUrl) {
+            bo.picUrl = url; const g3 = bo.hc.getContext('2d');
+            if (!url) { g3.putImageData(bo.hDef, 0, 0); bo.hTex.needsUpdate = true; }
+            else { const im = new Image(); im.onload = () => { if (bo.picUrl !== url) return; g3.clearRect(0, 0, 64, 64); g3.save(); g3.beginPath(); g3.arc(32, 32, 28, 0, 7); g3.clip(); g3.drawImage(im, 4, 4, 56, 56); g3.restore(); g3.lineWidth = 4; g3.strokeStyle = '#22d3ee'; g3.beginPath(); g3.arc(32, 32, 29, 0, 7); g3.stroke(); bo.hTex.needsUpdate = true; }; im.onerror = () => { /* ใช้ไอคอนเดิม */ }; im.src = url; }
+          }
+        }
         if (on) { bo.bg.position.set(bt.x, bo.yw + 0.12, bt.z); bo.bg.rotation.y = -bt.hd - Math.PI / 2; bo.hs.position.set(bt.x, bo.yw + 1.6, bt.z); }
         for (let i = 0; i < bo.N; i++) {
           if (!cast) { bo.pos[i * 3 + 1] = -50; bo.age[i] = -Math.random() * 0.5; continue; }

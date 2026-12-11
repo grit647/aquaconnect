@@ -69,6 +69,11 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
       r = await call('/ping', Z, {}); assert.strictEqual(r.j.outgoing.status, 'busy', 'คำขอค้างถูกปิดเป็น busy ตอน P ไปเยี่ยมคนอื่น');
       let ZZ = '55555555-0000-4000-8000-000000000004'; mk(ZZ, 'บิส4'); await call('/ping', ZZ, {}); r = await call('/visit', ZZ, { toId: P }); assert.strictEqual(r.s, 400, 'ขอเยี่ยมคนที่กำลังเยี่ยมคนอื่นไม่ได้'); assert.ok(/กำลังเข้าชมฟาร์มคนอื่น/.test(r.j.error));
       for (const p of [P, Q, Z, ZZ]) social._test.players.delete(p); }
+    // รูปโปรไฟล์เจ้าของฟาร์มสำหรับคนหว่านในฉาก 3D: ตัวกลางรูปรับเฉพาะ profile.line-scdn.net
+    { const R1 = '44444444-0000-4000-8000-000000000001'; mk(R1, 'ตัวกลาง'); await call('/ping', R1, {});
+      r = await call('/avatar?u=' + encodeURIComponent('https://evil.example.com/a.jpg'), R1); assert.strictEqual(r.s, 400, 'ตัวกลางรูปไม่รับโฮสต์อื่น');
+      r = await call('/avatar?u=' + encodeURIComponent('http://profile.line-scdn.net/abc'), R1); assert.strictEqual(r.s, 400, 'ตัวกลางรูปไม่รับ http');
+      social._test.players.delete(R1); }
     // ข้อมูลฟาร์มในรายชื่อออนไลน์ (ไร่ / ลงกี่ตัว / สายพันธุ์ / ความเค็ม / ความหนาแน่น)
     { const F1 = '88888888-0000-4000-8000-000000000001', F2 = '88888888-0000-4000-8000-000000000002'; mk(F1, 'ฟาร์มเอ'); mk(F2, 'ดู'); await call('/ping', F2, {});
       await call('/ping', F1, { farm: { name: 'บ่อใหญ่', day: 5, stocked: true, rai: 1.5, stock: 150000, strain: 'CPF', sal: 10, dens: 52.1 } });

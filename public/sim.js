@@ -2485,11 +2485,13 @@
       $('visitGo').hidden = false; $('visitGoYes').onclick = () => { $('visitGo').hidden = true; window.__enterSpectate(o); };
       $('visitGoNo').onclick = async () => { $('visitGo').hidden = true; try { await post('/visit/end', { id: o.id }); } catch (e) { /* ข้าม */ } };
     }
+    // รูปโปรไฟล์ของ "คนหว่านด้วยมือ" ในฉาก 3D: ตอนชมฟาร์ม = รูปเจ้าของฟาร์ม ; ตอนเล่นเอง = รูปผู้เล่น (ผ่านตัวกลางของเซิร์ฟเวอร์ เพื่อให้ใช้เป็นเท็กซ์เจอร์ได้)
+    window.__walkerPicUrl = () => { const sp = window.__spectate, p = sp ? sp.hostPic : (window.__simPlayer && window.__simPlayer.picture); return (p && /^https:\/\/profile\.line-scdn\.net\//.test(p)) ? '/api/game/social/avatar?u=' + encodeURIComponent(p) : ''; };
     window.__enterSpectate = (o) => {
       if (window.__spectate) return; try { saveGame(true); } catch (e) { /* ข้าม */ }
       own = { logHtml: $('logBody').innerHTML, started: !!state.started, data: state.started ? buildSaveData(false) : null, setup: !$('setup').hidden, acc: {} };
       qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
-      window.__spectate = { hostId: o.to.id, hostName: o.to.name, reqId: o.id, left: o.left }; document.body.classList.add('spectating');
+      window.__spectate = { hostId: o.to.id, hostName: o.to.name, hostPic: o.to.pic || '', reqId: o.id, left: o.left }; document.body.classList.add('spectating');
       SPEC_KEYS.forEach((k) => { own.acc[k] = window[k]; Object.defineProperty(window, k, { get: () => () => {}, set: () => {}, configurable: true }); });
       startSpectate();
     };
