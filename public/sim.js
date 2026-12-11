@@ -2241,14 +2241,14 @@
     const ageD = () => (state.pop ? Math.max(0, (state.simSec - (state.pop.t0 || 0)) / 86400) : 0);
     const fed = () => ((state.cost && state.cost.feedBaht) || 0) > 0 || !!(state.pop && state.pop.stats && state.pop.stats.fed > 0);
     const catCard = (word) => () => qsa('#catGrid .cat-item').filter((c) => ((c.querySelector('b') || {}).textContent || '').indexOf(word) === 0);
-    const needFeed = () => stocked() && !fed(),   /* ปล่อยกุ้งเสร็จแล้วยังไม่เคยให้อาหาร → จัดการ/อาหารกุ้ง/4 ปุ่มวิธีหว่านกระพริบทันที (เจ้าของสั่ง 2026-12-11 เดิมรอกุ้งอายุ ≥1 วัน) */ prep = () => hasWater() && !stocked();
+    const waterFull = () => !!state.cfg && state.water >= (Number(state.cfg.level) || 0) - 0.02 && state.water > 0.01, canStock = () => hasWater() && !stocked() && state.water >= 0.8, needFeed = () => stocked() && !fed(),   /* ปล่อยกุ้งเสร็จแล้วยังไม่เคยให้อาหาร → จัดการ/อาหารกุ้ง/4 ปุ่มวิธีหว่านกระพริบทันที (เจ้าของสั่ง 2026-12-11 เดิมรอกุ้งอายุ ≥1 วัน) */ prep = () => hasWater() && !stocked();
     const STEPS = [
       // หน้าหลัก 3 ปุ่มเริ่มต้น
-      { id: 'edgeL0', sel: '#edgeL', when: () => true }, { id: 'edgeR0', sel: '#edgeR', when: () => true }, { id: 'cat0', sel: '#catBtn', when: () => true },
+      { id: 'edgeL0', sel: '#edgeL', when: () => true }, { id: 'edgeR0', sel: '#edgeR', when: () => true }, { id: 'cat0', sel: '#catBtn', when: waterFull }, { id: 'cardAer', els: catCard('เครื่องตีน้ำ'), when: waterFull },
       // ยังไม่มีน้ำเข้าบ่อ: ฟันเฟืองสูบน้ำ/เติมน้ำ (หน้าการ์ด) + โรงสูบน้ำในฉาก 3 มิติ
       { id: 'gearRes', sel: '.gear-btn[data-pump="reservoir"]', when: () => !hasWater() }, { id: 'gearCul', sel: '.gear-btn[data-pump="culture"]', when: () => !hasWater() }, { id: 'pump3d', g: 'pump', when: () => !hasWater() },
       // มีน้ำแล้ว ยังไม่ปล่อยกุ้ง (ช่วงเตรียมน้ำ): สิ่งมีชีวิตในน้ำ → กุ้ง + ถังผสมในฉาก (ปรับค่าน้ำ)
-      { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tankBig', g: 'tank', when: prep }, { id: 'tankSmall', g: 'tankP', when: prep },
+      { id: 'bio1', sel: '#bioBtn', when: canStock }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: canStock }, { id: 'tankBig', g: 'tank', when: prep }, { id: 'tankSmall', g: 'tankP', when: prep },
       // หน้าต่างรถขนส่งลูกกุ้ง (ก่อนปล่อย): ปรับอุณหภูมิ + ไหว้บ่อ กระพริบ (เจ้าของสั่ง 2026-12-11)
       { id: 'truckAcc', sel: '#truckAcc', when: () => !$('truckBox').hidden }, { id: 'truckRitual', sel: '#truckRitual', when: () => !$('truckBox').hidden },
       // ปล่อยกุ้งแล้ว: เวลา → เพิ่มรายการ/บันทึก
@@ -2258,6 +2258,7 @@
       { id: 'feedSetBtn', sel: '#feedSetBtn', when: needFeed }, { id: 'boatMode', sel: '#boatMode', when: needFeed }, { id: 'boatSides', sel: '#boatSides', when: needFeed }, { id: 'boatGo', sel: '#boatGo', when: needFeed },
       // กุ้งอายุครบ 7 วัน: คลัง → เครื่องหว่านอาหาร ; ปล่อยกุ้งแล้ว: คลัง → ถาดเช็คอาหาร (ยอ)
       { id: 'cat7', sel: '#catBtn', when: () => stocked() && ageD() >= 7 }, { id: 'cardFeeder', els: catCard('เครื่องหว่านอาหาร'), when: () => stocked() && ageD() >= 7 },
+      { id: 'cat14', sel: '#catBtn', when: () => stocked() && ageD() >= 14 }, { id: 'cardSludge', els: catCard('ปั๊มดูดเลน'), when: () => stocked() && ageD() >= 14 },
       { id: 'catTray', sel: '#catBtn', when: stocked }, { id: 'cardTray', els: catCard('ถาดเช็คอาหาร'), when: stocked }
     ];
     const elsOf = (s) => (s.els ? s.els() : s.sel ? qsa(s.sel) : []);
