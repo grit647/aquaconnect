@@ -309,7 +309,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   }
   async function loadSimFlags() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('simFlags'); box.textContent = '';
-    [['skipSplash', 'ข้ามหน้าโหลดเกม', 'ข้ามหน้าโหลดทั้งหน้า'], ['truckZoomFree', 'ซูมรถขนส่งได้ใกล้สุด', 'ปิด = จำกัดการซูมเข้าตอนมีรถขนส่งลูกกุ้งอยู่ในฟาร์ม (ซ่อนความหยาบของโมเดลรถ) • เปิดเมื่อโมเดลรถสมจริงเกิน 70%']].forEach((it) => {
+    [['skipSplash', 'ข้ามหน้าโหลดเกม', 'ข้ามหน้าโหลดทั้งหน้า'], ['truckZoomFree', 'ซูมรถขนส่งได้ใกล้สุด', 'ปิด = จำกัดการซูมเข้าตอนมีรถขนส่งลูกกุ้งอยู่ในฟาร์ม (ซ่อนความหยาบของโมเดลรถ) • เปิดเมื่อโมเดลรถสมจริงเกิน 70%'], ['guideBlink', 'โหมดแนะนำการเล่น (กรอบปุ่มกระพริบ)', 'เปิด = กรอบปุ่มที่ผู้เล่นใหม่ควรกดกระพริบตามขั้นตอน (เตรียมน้ำ → ปล่อยกุ้ง → ให้อาหาร → คลัง) หายเมื่อกดเข้าไปดู หรือเมื่อผู้เล่นใช้งานครบ 7 วัน']].forEach((it) => {
       const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode(it[1])); t.appendChild(el('small', 'id: ' + it[0] + (it[2] ? ' — ' + it[2] : '')));
       const sw = el('input'); sw.type = 'checkbox'; sw.checked = !!f[it[0]]; sw.style.width = '22px'; sw.style.height = '22px';
       const st = el('span', sw.checked ? 'เปิด' : 'ปิด'); st.style.fontWeight = '700'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; st.style.minWidth = '34px';

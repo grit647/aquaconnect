@@ -2224,6 +2224,59 @@
     })();
   })();
 
+  // ===== โหมดแนะนำการเล่น: กรอบปุ่มกระพริบนำผู้เล่นใหม่ (เจ้าของสั่ง 2026-12-11, ต่อ 196) =====
+  // ปุ่มที่ควรกดตามขั้นตอนกระพริบ (กรอบเหลือง) → กดเข้าไปดูแล้วหยุดกระพริบ (จำต่อผู้เล่นในเครื่องนี้) ; ผู้เล่นใช้งานครบ 7 วัน (นับจากวันแรกที่เปิดเกม) โหมดนี้หายไปเอง ; แอดมินเปิด/ปิดทั้งระบบที่หลังบ้าน (สวิตช์ guideBlink)
+  // เพิ่มขั้นตอนใหม่: เติมแถวใน STEPS = { id (ไม่ซ้ำ), sel: 'ตัวเลือก CSS' หรือ els: () => [องค์ประกอบ] หรือ g: 'pump'|'tank' (วงกระพริบในฉาก 3 มิติ), when: () => เงื่อนไข }
+  (function guide() {
+    const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
+    try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { flagOn = !(j && j.guideBlink === false); }).catch(() => {}); } catch (e) { /* ข้าม */ }
+    const pid = () => (window.__simPlayer && (window.__simPlayer.id || window.__simPlayer.name)) || (window.__simAdmin ? 'admin' : 'guest');
+    function persist() { try { localStorage.setItem(rec.key, JSON.stringify({ first: rec.first, seen: rec.seen })); } catch (e) { /* ข้าม */ } }
+    function load() {
+      const key = 'simGuide:' + pid(); if (rec && rec.key === key) return rec; let o = null; try { o = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { o = null; }
+      if (!o || !o.first) o = { first: Date.now(), seen: {} }; o.seen = o.seen || {}; o.key = key; rec = o; persist(); return rec;
+    }
+    const hasWater = () => !!state.cfg && state.water > 0.01, stocked = () => !!(state.pop || state.stocked);
+    const ageD = () => (state.pop ? Math.max(0, (state.simSec - (state.pop.t0 || 0)) / 86400) : 0);
+    const fed = () => ((state.cost && state.cost.feedBaht) || 0) > 0 || !!(state.pop && state.pop.stats && state.pop.stats.fed > 0);
+    const catCard = (word) => () => qsa('#catGrid .cat-item').filter((c) => ((c.querySelector('b') || {}).textContent || '').indexOf(word) === 0);
+    const needFeed = () => stocked() && ageD() >= 1 && !fed(), prep = () => hasWater() && !stocked();
+    const STEPS = [
+      // หน้าหลัก 3 ปุ่มเริ่มต้น
+      { id: 'edgeL0', sel: '#edgeL', when: () => true }, { id: 'edgeR0', sel: '#edgeR', when: () => true }, { id: 'cat0', sel: '#catBtn', when: () => true },
+      // ยังไม่มีน้ำเข้าบ่อ: ฟันเฟืองสูบน้ำ/เติมน้ำ (หน้าการ์ด) + โรงสูบน้ำในฉาก 3 มิติ
+      { id: 'gearRes', sel: '.gear-btn[data-pump="reservoir"]', when: () => !hasWater() }, { id: 'gearCul', sel: '.gear-btn[data-pump="culture"]', when: () => !hasWater() }, { id: 'pump3d', g: 'pump', when: () => !hasWater() },
+      // มีน้ำแล้ว ยังไม่ปล่อยกุ้ง (ช่วงเตรียมน้ำ): สิ่งมีชีวิตในน้ำ → กุ้ง + ถังผสมในฉาก (ปรับค่าน้ำ)
+      { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tank3d', g: 'tank', when: prep },
+      // ปล่อยกุ้งแล้ว: เวลา → เพิ่มรายการ/บันทึก
+      { id: 'time1', sel: '#chipTimeBtn', when: stocked }, { id: 'alAdd', sel: '#alAdd', when: stocked }, { id: 'alSave', sel: '#alSave', when: stocked },
+      // อายุกุ้งครบ 1 วันแล้วยังไม่ให้อาหาร: จัดการ → อาหารกุ้ง → 4 ปุ่มวิธีหว่าน
+      { id: 'edgeLfeed', sel: '#edgeL', when: needFeed }, { id: 'actFeed', sel: '[data-act="feed"]', when: needFeed },
+      { id: 'feedSetBtn', sel: '#feedSetBtn', when: needFeed }, { id: 'boatMode', sel: '#boatMode', when: needFeed }, { id: 'boatSides', sel: '#boatSides', when: needFeed }, { id: 'boatGo', sel: '#boatGo', when: needFeed },
+      // กุ้งอายุครบ 7 วัน: คลัง → เครื่องหว่านอาหาร ; ปล่อยกุ้งแล้ว: คลัง → ถาดเช็คอาหาร (ยอ)
+      { id: 'cat7', sel: '#catBtn', when: () => stocked() && ageD() >= 7 }, { id: 'cardFeeder', els: catCard('เครื่องหว่านอาหาร'), when: () => stocked() && ageD() >= 7 },
+      { id: 'catTray', sel: '#catBtn', when: stocked }, { id: 'cardTray', els: catCard('ถาดเช็คอาหาร'), when: stocked }
+    ];
+    const elsOf = (s) => (s.els ? s.els() : s.sel ? qsa(s.sel) : []);
+    function activeSteps() {
+      if (!flagOn || window.__spectate || !state.started || !state.cfg) return [];
+      const r = load(); if (Date.now() - r.first > TTL_DAYS * DAY) return [];
+      return STEPS.filter((s) => !r.seen[s.id] && s.when());
+    }
+    function tick() {
+      const act = activeSteps(), on = new Set(), g = { pump: false, tank: false };
+      act.forEach((s) => { if (s.g) g[s.g] = true; else elsOf(s).forEach((e) => on.add(e)); });
+      qsa('.guide-blink').forEach((e) => { if (!on.has(e)) e.classList.remove('guide-blink'); }); on.forEach((e) => e.classList.add('guide-blink'));
+      const sig = g.pump + '|' + g.tank; if (sig !== last) { last = sig; window.__p3Guide = g; } else if (!window.__p3Guide) window.__p3Guide = g;
+    }
+    function mark(ids) { if (!rec) return; let ch = false; ids.forEach((i) => { if (!rec.seen[i]) { rec.seen[i] = 1; ch = true; } }); if (ch) { persist(); tick(); } }
+    // กดเข้าไปที่เป้าหมายที่กำลังกระพริบ = รับรู้แล้ว
+    document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; const hit = activeSteps().filter((s) => !s.g && elsOf(s).some((e) => e === tg || e.contains(tg))).map((s) => s.id); if (hit.length) mark(hit); }, true);
+    // เปิดหน้าต่างสูบน้ำ / การ์ดถังผสม = รับรู้ขั้นตอนในฉาก 3 มิติ
+    [['pumpBox', ['pump3d', 'gearRes', 'gearCul']], ['tankCard', ['tank3d']], ['ptankCard', ['tank3d']]].forEach(([id, ids]) => { const el = $(id); if (!el) return; new MutationObserver(() => { if (!el.hidden) mark(ids); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+    setInterval(tick, 700);
+  })();
+
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
   (function social() {
     const PING_MS = 15000; let timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;

@@ -881,3 +881,9 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 .actions button[data-act="aerator"], .actions button[data-act="pump"], .actions button[data-act="lime"], .actions button[data-act="probiotic"] { display: none; }
 .actions button { min-height: 40px; display: flex; align-items: center; gap: 6px; font-weight: 700; line-height: 1.2; }
 .actions .msub { float: none; margin: 0 0 0 auto; }
+
+/* โหมดแนะนำการเล่น: กรอบปุ่มกระพริบ (เจ้าของสั่ง 2026-12-11) */
+@keyframes guideBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); outline-color: rgba(250, 204, 21, .25); } 50% { box-shadow: 0 0 0 3px rgba(250, 204, 21, .95), 0 0 16px 4px rgba(250, 204, 21, .6); outline-color: rgba(250, 204, 21, 1); } }
+.guide-blink { outline: 2px solid rgba(250, 204, 21, .25); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
+@keyframes guideBlinkSvg { 0%, 100% { filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0)); } 50% { filter: drop-shadow(0 0 5px #facc15) drop-shadow(0 0 10px #facc15); } }
+.flow .gear-btn.guide-blink { outline: none; animation: guideBlinkSvg 1s ease-in-out infinite; }

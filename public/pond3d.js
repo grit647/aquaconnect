@@ -1145,7 +1145,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = [];
+    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [] };
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -1240,11 +1240,11 @@
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
       const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: -B() * 0.78 + 5, gear: 'pumpGearR' }];
       spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 8.4, hh = sz * 1.022;
-        wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022));
+        wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022)); S.guideA.pump.push({ x: q.x, y: gy + hh * 0.55, z: q.z });
         const pk = new THREE.Mesh(new THREE.SphereGeometry(4.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
         const gg = new THREE.Sprite(gearMat()); gg.scale.set(2.4, 2.4, 1); gg.position.set(q.x, gy + hh + 1.4, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
-      const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1);
+      const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1); S.guideA.tank.push({ x: tx0, y: 3.0, z: 0 }, { x: tx0, y: 2.2, z: 7 });
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
       const gp = new THREE.Sprite(gearMat()); gp.scale.set(2.0, 2.0, 1); gp.position.set(tx0, 8.4, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
       const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 178; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 4.12, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
@@ -1523,6 +1523,7 @@
       drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'วัสดุยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
     }
+    syncGuide();
     { const pc = window.__pond3dCfg || {}; if (S.pumpGearC) S.pumpGearC.visible = !!pc.pumpingRes; if (S.pumpGearR) S.pumpGearR.visible = !!pc.pumping; }   // ฟันเฟืองโรงสูบน้ำหมุนตอนสูบ (หมุนโดยรายการ S.gears)
     (S.feedBars || []).forEach((b) => {
       const lv = Math.max(0, Number(b.e.tank) || 0), key = Math.round(lv * 5); if (key === b.last) return; b.last = key; const g2 = b.c.getContext('2d'), W = b.c.width / 2, H = b.c.height / 2, fr = Math.min(1, lv / 75); g2.setTransform(2, 0, 0, 2, 0, 0);
@@ -1772,6 +1773,19 @@
     else if (tr.st === 'leaving') { if (trMove(tr, TR.cache('out' + tr.id, () => tr.th == null ? trArc(trWaitTh(tr.q), TR.TH0).concat(trRoadOut().slice(1)) : trLeavePath(tr.th)), dt)) trSet(tr, 'gone'); }
   }
   TR.cacheMap = {}; TR.cache = (k, fn) => { if (!TR.cacheMap[k]) TR.cacheMap[k] = fn(); return TR.cacheMap[k]; };
+  // วงกระพริบนำสายตาในฉาก 3 มิติ (โหมดแนะนำการเล่น ต่อ 196): sim.js ตั้ง window.__p3Guide = { pump: bool, tank: bool } → วงสีเหลืองเต้นที่โรงสูบน้ำ / ถังผสม
+  function syncGuide() {
+    if (!S || !S.group || !S.guideA) return; const G = window.__p3Guide || {}; S.guideSp = S.guideSp || {};
+    ['pump', 'tank'].forEach((key) => {
+      const list = S.guideA[key] || [];
+      list.forEach((p, i) => {
+        const id = key + i; let sp = S.guideSp[id];
+        if (!G[key]) { if (sp) sp.visible = false; return; }
+        if (!sp || sp.parent !== S.group) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.lineWidth = 12; g.strokeStyle = '#facc15'; g.shadowColor = '#facc15'; g.shadowBlur = 14; g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2); g.stroke(); sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); sp.renderOrder = 60; S.group.add(sp); S.guideSp[id] = sp; }
+        const k = 1 + 0.25 * Math.sin(performance.now() / 180), base = key === 'pump' ? 11 : 8; sp.visible = true; sp.scale.set(base * k, base * k, 1); sp.position.set(p.x, p.y, p.z); sp.material.opacity = 0.55 + 0.45 * Math.abs(Math.sin(performance.now() / 300));
+      });
+    });
+  }
   function syncTrucks(dt) {
     if (!S || !S.scene) return;
     const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
