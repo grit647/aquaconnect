@@ -41,6 +41,25 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
     { const HOST = '66666666-6666-6666-6666-666666666666'; mk(HOST, 'โฮสต์'); await call('/ping', HOST, {}); const MAXW = social._test.MAX_WATCHERS;
       for (let i = 0; i < MAXW; i++) { const V = '7000000' + String(i).padStart(1, '0') + '-0000-0000-0000-000000000000'; mk(V, 'ผู้ชม' + i); await call('/ping', V, {}); const rq = await call('/visit', V, { toId: HOST }); assert.strictEqual(rq.s, 200); assert.strictEqual((await call('/visit/respond', HOST, { id: rq.j.id, accept: true })).s, 200); }
       const X = '88888888-8888-8888-8888-888888888888'; mk(X, 'เกิน'); await call('/ping', X, {}); r = await call('/visit', X, { toId: HOST }); assert.strictEqual(r.s, 400, 'ผู้ชมเต็ม ' + MAXW + ' คน ขอเพิ่มไม่ได้'); assert.ok(/เต็ม/.test(r.j.error)); for (const [k, p] of [...social._test.players]) if (/^(ผู้ชม|โฮสต์|เกิน)/.test(p.name)) social._test.players.delete(k); }
+    // แชทระหว่างเยี่ยมฟาร์ม (ไม่บันทึกประวัติ — ห้องล้างเมื่อไม่มีผู้ชม)
+    { const H2 = '99999999-0000-4000-8000-000000000001', V1 = '99999999-0000-4000-8000-000000000002', V2 = '99999999-0000-4000-8000-000000000003', X = '99999999-0000-4000-8000-000000000004';
+      mk(H2, 'เจ้าของ'); mk(V1, 'วี1'); mk(V2, 'วี2'); mk(X, 'คนนอก'); for (const p of [H2, V1, V2, X]) await call('/ping', p, {});
+      const fast = (p) => social._test.chatRate.delete(p);
+      r = await call('/chat/send', V1, { hostId: H2, text: 'สวัสดี' }); assert.strictEqual(r.s, 403, 'ยังไม่ได้เยี่ยม = ส่งแชทไม่ได้');
+      let q = await call('/visit', V1, { toId: H2 }); await call('/visit/respond', H2, { id: q.j.id, accept: true });
+      r = await call('/chat/send', V1, { hostId: H2, text: '  สวัสดี\n\tครับ  ' }); assert.strictEqual(r.s, 200, 'ผู้ชมที่ได้รับอนุญาตส่งแชทได้');
+      r = await call('/chat/' + H2 + '?after=0', H2); assert.strictEqual(r.s, 200); assert.strictEqual(r.j.msgs.length, 1, 'เจ้าของฟาร์มเห็นข้อความ'); assert.strictEqual(r.j.msgs[0].text, 'สวัสดี ครับ', 'ช่องว่าง/ขึ้นบรรทัดถูกจัดให้เป็นบรรทัดเดียว'); assert.strictEqual(r.j.msgs[0].name, 'วี1'); const lastN = r.j.last;
+      fast(H2); r = await call('/chat/send', H2, { hostId: H2, text: 'ยินดีต้อนรับ' }); assert.strictEqual(r.s, 200, 'เจ้าของฟาร์มตอบได้');
+      r = await call('/chat/' + H2 + '?after=' + lastN, V1); assert.strictEqual(r.j.msgs.length, 1, 'ดึงเฉพาะข้อความใหม่ (after)'); assert.strictEqual(r.j.msgs[0].text, 'ยินดีต้อนรับ');
+      assert.strictEqual((await call('/chat/' + H2, X)).s, 403, 'คนนอกอ่านแชทไม่ได้'); fast(X); assert.strictEqual((await call('/chat/send', X, { hostId: H2, text: 'แอบ' })).s, 403, 'คนนอกส่งไม่ได้');
+      assert.strictEqual((await call('/chat/' + H2, V2)).s, 403, 'ผู้ชมที่ยังไม่ได้รับอนุญาตอ่านไม่ได้');
+      fast(V1); assert.strictEqual((await call('/chat/send', V1, { hostId: H2, text: '   ' })).s, 400, 'ข้อความว่าง = 400');
+      fast(V1); r = await call('/chat/send', V1, { hostId: H2, text: 'ก'.repeat(500) }); assert.strictEqual(r.s, 200); r = await call('/chat/' + H2 + '?after=' + (lastN + 1), H2); assert.strictEqual(r.j.msgs[r.j.msgs.length - 1].text.length, social._test.CHAT_MAX_LEN, 'ตัดข้อความยาวที่ 200 ตัวอักษร');
+      fast(V1); await call('/chat/send', V1, { hostId: H2, text: 'หนึ่ง' }); assert.strictEqual((await call('/chat/send', V1, { hostId: H2, text: 'สอง' })).s, 429, 'ส่งติดกันเร็วเกิน = 429');
+      social._test.chatRate.set(V1, Array.from({ length: social._test.CHAT_PER_MIN }, (_, i) => Date.now() - 1000 - i * 10)); assert.strictEqual((await call('/chat/send', V1, { hostId: H2, text: 'เกินโควต้า' })).s, 429, 'เกิน 20 ข้อความ/นาที = 429');
+      await call('/visit/end', V1, { id: q.j.id }); assert.strictEqual((await call('/chat/' + H2, V1)).s, 403, 'จบการเยี่ยมแล้วอ่านแชทไม่ได้');
+      q = await call('/visit', V2, { toId: H2 }); await call('/visit/respond', H2, { id: q.j.id, accept: true }); r = await call('/chat/' + H2 + '?after=0', V2); assert.strictEqual(r.j.msgs.length, 0, 'เยี่ยมรอบใหม่ → แชทเริ่มใหม่ ไม่มีข้อความเก่า');
+      for (const p of [H2, V1, V2, X]) { social._test.players.delete(p); social._test.chatRate.delete(p); } social._test.chats.delete(H2); }
     // ออฟไลน์เกิน 45 วิ ไม่นับ
     social._test.players.get(C).seen = Date.now() - 60 * 1000; r = await call('/ping', A, {}); assert.strictEqual(r.j.online, 2, 'คนที่หายเกิน 45 วิไม่นับออนไลน์');
     console.log('✅ ผ่านทั้งหมด');

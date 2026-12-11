@@ -2324,7 +2324,7 @@
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
       try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); outUi(j.outgoing);
-        watchUi(j.watchers || []); const w = (j.watchers || []).length; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
+        window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
     async function renderList() {
@@ -2353,6 +2353,56 @@
       } catch (e) { /* ข้าม */ } finally { snapBusy = false; }
     }
     setInterval(pushSnap, 10000);
+    // ---- แชทระหว่างเยี่ยมฟาร์ม (เจ้าของสั่ง 2026-12-11): ห้องของเจ้าของฟาร์ม 1 ห้อง = เจ้าของ + ผู้ชมที่ได้รับอนุญาต · เก็บในหน่วยความจำเซิร์ฟเวอร์ ไม่บันทึกประวัติ · จบการเยี่ยม = ล้าง ----
+    let chatHost = null, chatSeq = 0, chatTick = 0, chatUnread = 0;
+    const chatCtx = () => (window.__spectate ? window.__spectate.hostId : (watchersN > 0 ? window.__socMe : null)) || null;
+    const chatDots = () => { $('chatDot').hidden = $('specChatDot').hidden = !(chatUnread > 0); };
+    function chatReset() { chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
+    function chatPaint(msgs) {
+      const box = $('chatList'), me = window.__socMe;
+      msgs.forEach((m) => { const d = document.createElement('div'); d.className = 'chat-m' + (m.from === me ? ' me' : ''); const b = document.createElement('b'); b.textContent = m.name; const s = document.createElement('span'); s.textContent = m.text; d.append(b, s); box.appendChild(d); });
+      while (box.children.length > 80) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+    async function chatPoll() {
+      const h = chatCtx(); if (!h) { if (chatHost) chatReset(); return; }
+      if (h !== chatHost) { chatReset(); chatHost = h; }
+      try {
+        const r = await fetch('/api/game/social/chat/' + encodeURIComponent(h) + '?after=' + chatSeq, { credentials: 'same-origin', cache: 'no-store' });
+        if (r.status === 403) { if (chatHost) chatReset(); return; }
+        const j = await r.json(); if (!j.msgs || !j.msgs.length) return;
+        chatPaint(j.msgs); chatSeq = j.last;
+        if ($('chatBox').hidden) { const others = j.msgs.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
+      } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
+    }
+    setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 2 === 0) chatPoll(); }, 2500);   // เปิดแชทอยู่ = ทุก 2.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
+    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox');   /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
+    $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
+    async function chatSend() {
+      const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h) return;
+      try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { toast(j.error || 'ส่งข้อความไม่สำเร็จ'); return; } inp.value = ''; chatPoll(); } catch (e) { toast('ส่งข้อความไม่สำเร็จ'); }
+    }
+    $('chatSend').addEventListener('click', chatSend); $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); chatSend(); } });
+    // ---- แป้นพิมพ์ในเกม: ใช้เฉพาะตอนถือมือถือแนวตั้ง (ฉากถูกหมุน) ; คอม/มือถือแนวนอนใช้แป้นพิมพ์ปกติ ----
+    const KB_TH = [['ๆ', 'ไ', 'ำ', 'พ', 'ะ', 'ั', 'ี', 'ร', 'น', 'ย', 'บ', 'ล', 'ฃ'], ['ฟ', 'ห', 'ก', 'ด', 'เ', '้', '่', 'า', 'ส', 'ว', 'ง'], ['ผ', 'ป', 'แ', 'อ', 'ิ', 'ื', 'ท', 'ม', 'ใ', 'ฝ']];
+    const KB_THS = [['๐', '"', 'ฎ', 'ฑ', 'ธ', 'ํ', '๊', 'ณ', 'ฯ', 'ญ', 'ฐ', ',', 'ฅ'], ['ฤ', 'ฆ', 'ฏ', 'โ', 'ฌ', '็', '๋', 'ษ', 'ศ', 'ซ', '.'], ['(', ')', 'ฉ', 'ฮ', 'ฺ', '์', '?', 'ฒ', 'ฬ', 'ฦ']];
+    const KB_EN = [['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], ['z', 'x', 'c', 'v', 'b', 'n', 'm']];
+    const kbSt = { lang: 'th', shift: false };
+    const kbWanted = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches) && !$('stage').classList.contains('in-setup');
+    function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
+    function kbRender() {
+      const kb = $('chatKb'); kb.textContent = '';
+      const row = (keys, cls) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
+      const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('click', fn); return b; };
+      row('1234567890'.split('').map((d) => key(d, () => kbType(d))));
+      const rows = kbSt.lang === 'th' ? (kbSt.shift ? KB_THS : KB_TH) : KB_EN.map((r) => r.map((c) => (kbSt.shift ? c.toUpperCase() : c)));
+      rows.forEach((r) => row(r.map((c) => key(c, () => kbType(c)))));
+      row([key('⇧', () => { kbSt.shift = !kbSt.shift; kbRender(); }, 'kb-w' + (kbSt.shift ? ' kb-on' : '')), key(kbSt.lang === 'th' ? 'ไทย' : 'EN', () => { kbSt.lang = kbSt.lang === 'th' ? 'en' : 'th'; kbSt.shift = false; kbRender(); }, 'kb-w'),
+        key('เว้นวรรค', () => kbType(' '), 'kb-sp'), key('.', () => kbType('.')), key('?', () => kbType('?')), key('!', () => kbType('!')),
+        key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); }, 'kb-w'), key('ส่ง', () => chatSend(), 'kb-w kb-go')]);
+    }
+    function kbShow() { const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); }
+    function kbHide() { const inp = $('chatInput'); inp.readOnly = false; inp.removeAttribute('inputmode'); $('chatKb').hidden = true; $('chatBox').classList.remove('kb-open'); }
     // ---- ผู้เยี่ยม: เปิดหน้าโหมดเข้าชม (หน้าใหม่ ไม่ปนกับเกมของตัวเอง) ----
     // เข้าชมในหน้าเดิม (ไม่โหลดหน้าใหม่ / ไม่ผ่านหน้าโหลด): เก็บเกมของผู้เยี่ยมไว้ในหน่วยความจำ → ใส่ข้อมูลฟาร์มเจ้าของลงฉาก → ออกแล้วคืนเกมเดิม (เจ้าของสั่ง 2026-12-10)
     const SPEC_KEYS = ['__onEquipTap', '__onTruckTap', '__onTruckSpot', '__onRitualSpot']; let own = null, leaveHook = null, specGuardOff = () => {};
@@ -2397,7 +2447,7 @@
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
       // โหมดชมฟาร์ม = ดูอย่างเดียว (เจ้าของสั่ง 2026-12-10: ปุ่มยืนยัน/ปรับค่า/ช่องกรอกทุกอย่างต้องกดไม่ได้) → ใช้ "รายการที่อนุญาต" (allowlist): ปิดกั้นทุกปุ่ม/ช่องกรอก/ตัวเลือก ยกเว้นปุ่มที่ดูข้อมูลล้วนๆ (ปิดหน้าต่าง สลับแท็บดู มุมมอง 3 มิติ เมนูสิ่งมีชีวิต ตัวกรองคลัง ฯลฯ)
-      const SAFE_SEL = '#specHud, #specLogBtn, #catTabs, .ci-info, .br-more, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
+      const SAFE_SEL = '#specHud, #specChat, #chatBox, #chatKb, #specLogBtn, #catTabs, .ci-info, .br-more, [data-p3], .zoomsl, #flowMenu, #p3Flow, .p3-modes, #p3Pan, #p3More, #p3Cyc, #p3Alert, #p3Back, #edgeR, .bio-wrap, [data-tab], [data-bio], [data-cy], [data-fm], .tab, #musicBox, [data-gfx]';
       const CTRL_SEL = 'button, .btn, select, input, textarea, .gear-btn, [role=button], label';
       const isSafeCtl = (el) => {
         if (el.closest(SAFE_SEL)) return true;

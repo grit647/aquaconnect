@@ -853,7 +853,7 @@ body.spectating #edgeL, body.spectating aside.left { display: none !important; }
 #specLogBtn { display: none; } body.spectating #specLogBtn { display: inline-flex !important; }
 
 /* โหมดชมฟาร์ม: ช่องกรอก/สไลเดอร์/ตัวเลือกกดไม่ได้เลย (ชั้นที่ 2 นอกเหนือตัวดักใน JS) */
-body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
+body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
 
 /* คลังอุปกรณ์: การ์ดสั้น (รูป + ชื่อ 1 บรรทัด + ป้าย + ปุ่ม) รายละเอียดเปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10) */
 .cat-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
@@ -901,3 +901,25 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 #selPick .sel-row.on::before { content: '✓ '; }
 /* ปุ่มเยี่ยมฟาร์มกระพริบเมื่อมีผู้เล่นอื่นออนไลน์ (คลาสแยกจาก .guide-blink เพราะระบบแนะนำล้างคลาสนั้นทุก 0.7 วิ) */
 .soc-blink { border-radius: 50%; outline: 2px solid rgba(250, 204, 21, .25); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
+
+/* แชทระหว่างเยี่ยมฟาร์ม (เจ้าของฟาร์ม + ผู้ชม) — ไม่บันทึกประวัติ */
+.chat-box { position: absolute; left: 10px; bottom: 54px; width: min(300px, 48%); max-height: 62%; z-index: 52; display: flex; flex-direction: column; gap: 4px; background: rgba(19, 26, 48, .96); border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.chat-box[hidden] { display: none; }
+.chat-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .chat-h b { color: var(--neon); }
+.chat-h button { background: #27345c; color: #fff; border: 0; border-radius: 8px; width: 28px; height: 28px; cursor: pointer; }
+.chat-note { font-size: .72em; color: var(--muted); }
+.chat-list { flex: 1 1 auto; min-height: 80px; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+.chat-m { background: #1c2745; border-radius: 10px; padding: 4px 8px; font-size: .88em; word-break: break-word; } .chat-m b { color: #7dd3fc; margin-right: 6px; } .chat-m.me { background: #164e63; align-self: flex-end; } .chat-m.me b { color: #fbbf24; }
+.chat-in { display: flex; gap: 6px; } .chat-in input { flex: 1; min-width: 0; font-size: 16px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0e1730; color: var(--text); }
+.chat-in button { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; border: 0; border-radius: 10px; padding: 0 14px; font-weight: 800; cursor: pointer; }
+.chat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; margin-left: 3px; vertical-align: top; } .chat-dot[hidden] { display: none; }
+#soc #socChat[hidden] { display: none; }
+
+/* แป้นพิมพ์ในเกม (ไทย/อังกฤษ) สำหรับแชทตอนถือมือถือแนวตั้ง: ฉากเกมถูกหมุน 90° แต่แป้นพิมพ์ของระบบหมุนไม่ได้ จึงวาดแป้นพิมพ์เองในฉาก (หมุนตามเกม = ปุ่มอยู่แนวนอน) */
+.chat-kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 70; background: #0b1124; border-top: 1px solid var(--line); padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 4px; }
+.chat-kb[hidden] { display: none; }
+.chat-kb .kb-r { display: flex; gap: 4px; justify-content: center; }
+.chat-kb .kb-k { flex: 1 1 0; min-width: 0; max-width: 54px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #1c2745; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.chat-kb .kb-k:active { background: #27345c; border-color: var(--neon); }
+.chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-go { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; } .chat-kb .kb-on { border-color: var(--neon); color: var(--neon); }
+.chat-box.kb-open { bottom: 184px; max-height: calc(var(--sh, 360px) - 198px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }

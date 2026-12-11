@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=54">
+<link rel="stylesheet" href="/sim.css?v=56">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -118,8 +118,8 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
         </svg>
         <div class="stage-badge" id="stageBadge" hidden><b id="stageMain"></b><small id="stageSub"></small><div class="stage-bar"><i id="stageFill"></i><u id="stageTick"></u><span id="stageBarTxt"></span></div></div>
         <div class="watch-hud" id="watchHud" hidden></div>
-        <div class="spec-hud" id="specHud" hidden><span class="sh-ic">👀</span><span class="sh-t"><span class="sh-lbl">ชมฟาร์ม </span><b id="specName"></b></span><span class="sh-time" id="specTime">เหลือ --:--</span><button class="btn small" id="specExit" type="button">⏏ <span class="sh-long">ออกจากโหมดนี้</span><span class="sh-short">ออก</span></button><div class="sh-msg" id="specMsg" hidden></div></div>
-        <div class="soc" id="soc" hidden><button class="soc-c" id="socOnline" type="button" title="ผู้เล่นออนไลน์ตอนนี้ (รวมคุณ)">🟢</button><span class="soc-n" id="socN">0</span><button class="soc-c" id="socVisit" type="button" title="เข้าเยี่ยมฟาร์มของผู้เล่นที่ออนไลน์">🏡</button></div>
+        <div class="spec-hud" id="specHud" hidden><span class="sh-ic">👀</span><span class="sh-t"><span class="sh-lbl">ชมฟาร์ม </span><b id="specName"></b></span><span class="sh-time" id="specTime">เหลือ --:--</span><button class="btn small" id="specChat" type="button" title="แชทกับเจ้าของฟาร์ม">💬 <i class="chat-dot" id="specChatDot" hidden></i></button><button class="btn small" id="specExit" type="button">⏏ <span class="sh-long">ออกจากโหมดนี้</span><span class="sh-short">ออก</span></button><div class="sh-msg" id="specMsg" hidden></div></div>
+        <div class="soc" id="soc" hidden><button class="soc-c" id="socOnline" type="button" title="ผู้เล่นออนไลน์ตอนนี้ (รวมคุณ)">🟢</button><span class="soc-n" id="socN">0</span><button class="soc-c" id="socChat" type="button" title="แชทกับผู้ชมฟาร์ม" hidden>💬<i class="chat-dot" id="chatDot" hidden></i></button><button class="soc-c" id="socVisit" type="button" title="เข้าเยี่ยมฟาร์มของผู้เล่นที่ออนไลน์">🏡</button></div>
         <div class="credit" id="credit"><span class="av-sm" id="creditAv">👤</span><span id="creditTxt">ทดลองใช้งาน</span><span class="gfx-tag" id="gfxTag" title="ความละเอียดภาพ 3 มิติที่เลือกไว้ — แตะเพื่อเปลี่ยน">Graphics: Full</span></div>
         <div class="bio-wrap">
           <div class="bio-menu" id="bioMenu" hidden>
@@ -509,6 +509,13 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="row" style="flex-wrap:wrap"><button class="btn" id="closedLogin" type="button">🟢 เข้าสู่ระบบด้วย LINE (ผู้เล่นเดิม)</button></div>
   </div>
 </div>
+<div class="chat-box" id="chatBox" hidden>
+  <div class="chat-h"><b>💬 แชทเยี่ยมฟาร์ม</b><button id="chatClose" type="button" title="ปิดแชท">✕</button></div>
+  <div class="chat-note">ไม่บันทึกประวัติ — ข้อความหายเมื่อจบการเยี่ยม</div>
+  <div class="chat-list" id="chatList"></div>
+  <div class="chat-in"><input id="chatInput" maxlength="200" placeholder="พิมพ์ข้อความ…" autocomplete="off"><button id="chatSend" type="button">ส่ง</button></div>
+</div>
+<div class="chat-kb" id="chatKb" hidden></div>
 <div id="visitReq" class="modal" hidden style="z-index:60">
   <div class="card pick-card">
     <div class="card-t">👀 มีผู้ขอเข้าชมฟาร์มของคุณ</div>
@@ -764,6 +771,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=21"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=74"></script>
+<script src="/sim.js?v=77"></script>
 </body>
 </html>

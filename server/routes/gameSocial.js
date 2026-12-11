@@ -19,7 +19,10 @@ const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 10
 const zlib = require('zlib');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }
-const snaps = new Map();     // hostPid → { t, json }
+const snaps = new Map();
+const chats = new Map();     // hostPid → { seq, msgs: [{ n, from, name, t, text }] } — แชทระหว่างเยี่ยมฟาร์ม เก็บในหน่วยความจำเท่านั้น ไม่บันทึกประวัติ (เจ้าของสั่ง 2026-12-11) : ไม่มีผู้ชมที่ได้รับอนุญาตเหลือ = ล้างห้อง ข้อความเริ่มใหม่
+const chatRate = new Map(); // pid → [เวลาที่ส่งล่าสุด]
+const CHAT_MAX_LEN = 200, CHAT_KEEP = 60, CHAT_PER_MIN = 20, CHAT_GAP_MS = 700;     // hostPid → { t, json }
 let reqSeq = 0;
 
 async function auth(req, res) { const t = game.readPlayer(req); if (t) return t.pid; if (await isAdminReq(req)) return ADMIN_PID; res.status(401).json({ error: 'ต้องล็อกอินด้วย LINE ก่อน' }); return null; }
@@ -32,6 +35,8 @@ async function profileOf(pid) {
   } catch (e) { return p || null; }
 }
 const watcherCount = (hostPid) => { expireVisits(); let n = 0; for (const r of requests.values()) if (r.to === hostPid && r.status === 'accepted') n++; return n; };
+const hasWatchers = (hostPid) => { for (const r of requests.values()) if (r.to === hostPid && r.status === 'accepted') return true; return false; };
+const isParticipant = (pid, hostPid) => { expireVisits(); if (pid === hostPid) return hasWatchers(hostPid); for (const r of requests.values()) if (r.from === pid && r.to === hostPid && r.status === 'accepted') return true; return false; };
 const isOnline = (p) => p && Date.now() - p.seen < ONLINE_MS;
 const visitLeft = (r) => Math.max(0, Math.round((VISIT_MS - (Date.now() - (r.tAcc || r.t0))) / 1000));
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
@@ -39,7 +44,8 @@ const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
   for (const [id, r] of requests) { if (r.status === 'pending' && now - r.t0 > REQ_TTL_MS) r.status = 'expired'; if (now - r.t0 > 2 * 60 * 60 * 1000) requests.delete(id); }
-  for (const [pid, p] of players) if (now - p.seen > 10 * 60 * 1000) { players.delete(pid); snaps.delete(pid); }
+  for (const [pid, p] of players) if (now - p.seen > 10 * 60 * 1000) { players.delete(pid); snaps.delete(pid); chatRate.delete(pid); }
+  expireVisits(); for (const hostPid of [...chats.keys()]) if (!hasWatchers(hostPid)) chats.delete(hostPid);   // ไม่มีผู้ชมแล้ว → ล้างข้อความ
 }
 setInterval(sweep, 60 * 1000).unref();
 const pub = (p) => ({ id: p.pid, name: p.name, pic: p.pic, farm: p.farm || null });
@@ -78,6 +84,7 @@ router.post('/visit/respond', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || r.to !== pid || r.status !== 'pending') return res.status(400).json({ error: 'คำขอนี้หมดเวลาหรือถูกจัดการแล้ว' });
   if (req.body && req.body.accept && watcherCount(pid) >= MAX_WATCHERS) return res.status(400).json({ error: 'มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คน)' });
+  if (req.body && req.body.accept && !hasWatchers(pid)) chats.delete(pid);   // ผู้ชมคนแรกของรอบนี้ → แชทเริ่มใหม่เสมอ
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
@@ -110,5 +117,29 @@ router.get('/snapshot/:hostId', async (req, res) => {
   res.json({ t: s.t, data });
 });
 
-router._test = { MAX_WATCHERS, players, requests, snaps, adminCache };
+// ---- แชทระหว่างเยี่ยมฟาร์ม: เจ้าของฟาร์ม + ผู้ชมที่ได้รับอนุญาต พิมพ์คุยกันได้ (ข้อความล้วน ไม่มีภาพ/ลิงก์พิเศษ) ----
+router.post('/chat/send', async (req, res) => {
+  try {
+    const pid = await auth(req, res); if (!pid) return; const b = req.body || {}, hostId = String(b.hostId || ''), text = String(b.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LEN);
+    if (!text) return res.status(400).json({ error: 'พิมพ์ข้อความก่อนครับ' });
+    if (!isParticipant(pid, hostId)) return res.status(403).json({ error: 'แชทใช้ได้เฉพาะช่วงเข้าเยี่ยมฟาร์ม' });
+    const now = Date.now(), arr = (chatRate.get(pid) || []).filter((x) => now - x < 60000);
+    if (arr.length && now - arr[arr.length - 1] < CHAT_GAP_MS) return res.status(429).json({ error: 'ส่งเร็วเกินไป รอสักครู่ครับ' });
+    if (arr.length >= CHAT_PER_MIN) return res.status(429).json({ error: 'ส่งข้อความถี่เกินไป รอสักครู่ครับ' });
+    arr.push(now); chatRate.set(pid, arr);
+    const me = await profileOf(pid); let room = chats.get(hostId); if (!room) { room = { seq: 0, msgs: [] }; chats.set(hostId, room); }
+    const m = { n: ++room.seq, from: pid, name: (me && me.name) || 'ผู้เล่น', t: now, text }; room.msgs.push(m); if (room.msgs.length > CHAT_KEEP) room.msgs.splice(0, room.msgs.length - CHAT_KEEP);
+    res.json({ ok: true, n: m.n });
+  } catch (err) { console.error('POST /api/game/social/chat/send error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+router.get('/chat/:hostId', async (req, res) => {
+  try {
+    const pid = await auth(req, res); if (!pid) return; const hostId = String(req.params.hostId || '');
+    if (!isParticipant(pid, hostId)) return res.status(403).json({ error: 'แชทใช้ได้เฉพาะช่วงเข้าเยี่ยมฟาร์ม' });
+    const after = Math.max(0, Number(req.query.after) || 0), room = chats.get(hostId);
+    res.json({ msgs: room ? room.msgs.filter((m) => m.n > after) : [], last: room ? room.seq : 0 });
+  } catch (err) { console.error('GET /api/game/social/chat error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+
+router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;
