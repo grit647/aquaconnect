@@ -758,12 +758,13 @@
   }
   function shrimpPanel(box) {
     const c = state.cfg, pop = state.pop; let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
+    { const sh = document.createElement('div'); sh.className = 'bio-sec'; sh.textContent = 'สายพันธุ์'; box.appendChild(sh); const sn = document.createElement('div'); sn.className = 'strain-name'; sn.textContent = '🦐 ' + (Shrimp.STRAINS[pop.strain] ? Shrimp.STRAINS[pop.strain].name : String(pop.strain)); box.appendChild(sn); }   /* หัวข้อ + ชื่อสายพันธุ์ที่ปล่อยไว้ (เจ้าของสั่ง 2026-12-11) */
     // ปุ่มสุ่มชั่ง/สุ่มตรวจไว้บนสุดของแผง (เจ้าของสั่ง 2026-12-11) ผลสุ่มชั่งขึ้นต่อท้ายปุ่ม
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '2px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); const bar = document.createElement('div'); bar.className = 'bio-top-btns'; bar.append(b);
     const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = '🎯 สุ่มตรวจตามจุด (วงกลม 1.5 ม.)'; b2.style.margin = '2px 0 8px'; b2.addEventListener('click', startSample); bar.append(b2); box.appendChild(bar);
     if (state.weigh) weighDraw(box, state.weigh);
     $('bioTitle').textContent = '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
-    $('bioNote').textContent = 'กุ้งแต่ละตัวมีชีวิตของตัวเอง (' + fmt(pop.n) + ' ตัว) — ' + Shrimp.STRAINS[pop.strain].name + ' • เลี้ยงมา ' + days.toFixed(1) + ' วัน • กินอาหารจริงจากพื้นบ่อ (ไม่แสดงตารางมาตรฐาน — ผู้เลี้ยงต้องรู้เอง)';
+    $('bioNote').textContent = '';   /* ซ่อนข้อความอธิบายใต้หัวแผงกุ้ง (เจ้าของสั่ง 2026-12-11) */
     row('กุ้งที่ยังมีชีวิต', fmt(sm.alive) + ' / ' + fmt(st.stocked) + ' ตัว', sm.survival, 'อัตรารอด ' + (sm.survival * 100).toFixed(1) + '% • ตาย ' + fmt(st.dead) + ' ตัว');
     { const lr = box.lastChild; if (lr) { lr.style.cursor = 'pointer'; lr.title = 'แตะดูกราฟจำนวนกุ้งที่ยังมีชีวิต ย้อนหลัง 24 ชม. (ดูว่าตายตอนไหน)'; lr.addEventListener('click', () => { if (window.openParamChart) window.openParamChart('alive'); }); } }
     row('น้ำหนักเฉลี่ย', sm.mean.toFixed(sm.mean < 1 ? 3 : 2) + ' กรัม', Math.min(1, sm.mean / 40), 'ไซส์ ' + (sm.mean > 0 ? Math.round(1000 / sm.mean).toLocaleString('th-TH') : '–') + ' ตัว/กก. • กระจายตัว (ซีวี) ' + (sm.cv * 100).toFixed(0) + '% (ไซส์แตกยิ่งสูง ยิ่งต่างกันมาก)');

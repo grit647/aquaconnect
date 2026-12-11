@@ -889,3 +889,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 .flow .gear-btn.guide-blink { outline: none; animation: guideBlinkSvg 1s ease-in-out infinite; }
 /* การ์ดเครื่องตีน้ำ: ซ่อนข้อความอธิบาย เหลือหัวข้อ + ปุ่ม (เจ้าของสั่ง 2026-12-11) */
 #eqAer .eq-note, #eqAer #eqAerSum, #eqCard:has(#eqAer:not([hidden])) #eqNote { display: none; }
+
+.strain-name { font-weight: 800; font-size: 1.15em; color: var(--neon); margin: 0 0 8px; }
