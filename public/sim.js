@@ -242,6 +242,9 @@
   updateBars();
 
   // ===== เวลาเกม + สูบน้ำ (เรียลไทม์: ระดับน้ำขึ้นตามอัตราสูบจริงของอุปกรณ์) =====
+  // ราคาวัสดุ ปูน/สารเคมี/ปุ๋ย/กากน้ำตาล (฿/กก.) จากหลังบ้าน (หน้าแอดมิน "ราคาปูน / สารเคมี / ปุ๋ย") → คิดเป็นต้นทุนตอนผู้เล่นใส่วัสดุ (เจ้าของเลือกแบบ A 2026-12-11) ; รายการที่ไม่มีราคา = ไม่คิดเงิน
+  let SUPPLY = {}; try { fetch('/api/sim/supplies', { cache: 'no-store' }).then((r) => r.json()).then((j) => { SUPPLY = (j && j.prices) || {}; }).catch(() => {}); } catch (e) { /* ข้าม */ }
+  function matCost(key, kg, bucket) { const p = Number(SUPPLY[key]); if (!(p > 0) || !(kg > 0) || !state.cost) return 0; const b = Math.round(p * kg * 100) / 100; state.cost[bucket] = (state.cost[bucket] || 0) + b; return b; }
   const PRICE = { diesel: 40, kwh: 4.0 };   // ฿/ลิตร ดีเซล • ฿/หน่วย ไฟฟ้า (ค่าประมาณ ปรับได้)
   const PUMPS = {                            // q = ลบ.ม./ชม. (ค่าประมาณที่ระยะส่งต่ำของฟาร์ม) • lph = ลิตรดีเซล/ชม. • kw = กำลังไฟที่ใช้จริง
     engine: [
@@ -1100,7 +1103,7 @@
   }
   $('tkAmt').addEventListener('input', () => { $('tkAmtV').textContent = $('tkAmt').value; });
   $('tkRate').addEventListener('input', () => { state.cfg.tank.rate = Number($('tkRate').value); $('tkRateV').textContent = $('tkRate').value; });
-  $('tkAdd').addEventListener('click', () => { const t = state.cfg.tank, id = $('tkMat').value, kg = Number($('tkAmt').value); t.solids[id] = (t.solids[id] || 0) + kg; log('ใส่ ' + CHEM_BY[id].name + ' ' + kg + ' กก. ลงถังผสม'); fillTankUI(); });
+  $('tkAdd').addEventListener('click', () => { const t = state.cfg.tank, id = $('tkMat').value, kg = Number($('tkAmt').value); t.solids[id] = (t.solids[id] || 0) + kg; log('ใส่ ' + CHEM_BY[id].name + ' ' + kg + ' กก. ลงถังผสม'); { const cb = matCost(id, kg, 'matBaht'); if (cb) { log('💰 ค่าวัสดุ ' + CHEM_BY[id].name + ' ' + kg + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท'); refreshSim(); } } fillTankUI(); });
   $('tkPump').addEventListener('click', () => { const t = state.cfg.tank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; log((t.pump ? 'เปิด' : 'ปิด') + 'ปั๊ม 2 นิ้วของถังผสม'); fillTankUI(); });
   $('tkValve').addEventListener('click', () => { const t = state.cfg.tank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจากถังผสมลงบ่อ'); fillTankUI(); });
   $('tkClear').addEventListener('click', () => { const t = state.cfg.tank; t.solids = {}; t.dis = {}; t.bio = {}; t.amt = { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }; t.vol = 0; t.pump = false; t.valve = false; log('เคลียร์ถังผสม (ทิ้งตะกอนและน้ำที่เหลือ)'); toast('เคลียร์ถังแล้ว'); fillTankUI(); });
@@ -1247,6 +1250,7 @@
   $('pkChemAmt').addEventListener('input', () => { fillChemUI(); });
   function doChemAdd(id, g) {
     const t = state.cfg.ptank, X = Bio.CHEMX[id]; t.chem[id] = (t.chem[id] || 0) + g * X.act * 1000;   // มก.สารออกฤทธิ์
+    { const cb = matCost('chem_' + id, g / 1000, 'matBaht'); if (cb) { log('💰 ค่าสารเคมี ' + X.name.split(' ')[0] + ' ' + (g / 1000).toFixed(2) + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท'); refreshSim(); } }
     log('ใส่ ' + X.name + ' ' + g.toLocaleString('th-TH') + ' กรัม ลงถังหมัก (สารออกฤทธิ์ ' + Math.round(g * X.act) + ' ก.)'); if (t.prod && t.ncfu > 0) toast('⚠️ ในถังมีหัวเชื้อ — สารเคมีจะฆ่าเชื้อที่เลี้ยงไว้'); fillChemUI(); fillPTankUI();
   }
   // ป๊อปอัปกลางจอยืนยันก่อนใส่สารเคมี (เจ้าของสั่ง 2026-12-02 กันกดพลาด) — แสดงข้อเท็จจริงกลางๆ ไม่ห้าม ผู้เลี้ยงตัดสินใจเอง
@@ -1268,7 +1272,7 @@
     if (t.prod && t.prod !== id && t.ncfu > 0) { toast('ในถังมีเชื้อ ' + PROBIO_BY[t.prod].name.split(' ')[0] + ' อยู่ — เคลียร์ถังก่อนจึงเปลี่ยนชนิด'); return; }
     t.prod = id; t.ncfu += g * PROBIO_BY[id].cfu; t.addedG = (t.addedG || 0) + g; toast('✓ ใส่หัวเชื้อแล้ว ' + g + ' กรัม'); log('ใส่หัวเชื้อ ' + PROBIO_BY[id].name + ' ' + g + ' กรัม ลงถังหมักจุลินทรีย์'); fillPTankUI();
   });
-  $('pkSugAdd').addEventListener('click', () => { const t = state.cfg.ptank, kg = Number($('pkSug').value); t.sugar += kg * 1000 * 0.5; t.addedSug = (t.addedSug || 0) + kg; toast('✓ ใส่กากน้ำตาลแล้ว ' + kg + ' กก.'); log('ใส่กากน้ำตาล ' + kg + ' กก. ลงถังหมักจุลินทรีย์'); fillPTankUI(); });   // กากน้ำตาลมีน้ำตาล ~50%
+  $('pkSugAdd').addEventListener('click', () => { const t = state.cfg.ptank, kg = Number($('pkSug').value); t.sugar += kg * 1000 * 0.5; t.addedSug = (t.addedSug || 0) + kg; { const cb = matCost('molasses', kg, 'micBaht'); if (cb) { log('💰 ค่ากากน้ำตาล ' + kg + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท (ถังจุลินทรีย์)'); refreshSim(); } } toast('✓ ใส่กากน้ำตาลแล้ว ' + kg + ' กก.'); log('ใส่กากน้ำตาล ' + kg + ' กก. ลงถังหมักจุลินทรีย์'); fillPTankUI(); });   // กากน้ำตาลมีน้ำตาล ~50%
   $('pkPump').addEventListener('click', () => { const t = state.cfg.ptank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; fillPTankUI(); });
   $('pkAer').addEventListener('click', () => { const t = state.cfg.ptank; t.aer = !t.aer; log((t.aer ? 'เปิด' : 'ปิด') + 'ปั๊มลมถังหมักจุลินทรีย์'); fillPTankUI(); });
   $('pkValve').addEventListener('click', () => { const t = state.cfg.ptank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจุลินทรีย์ลงบ่อ'); fillPTankUI(); });
@@ -1769,7 +1773,7 @@
     if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { trucks: (state.cfg && state.cfg.trucks) || [], windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh, fdB = state.cost.feedBaht || 0;
     $('costFeed').textContent = baht(fdB) + ' (' + (state.cost.feedKg || 0).toFixed(1) + ' กก.)';
-    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costOther').textContent = baht(state.cost.otherBaht || 0); $('costPl').textContent = baht(state.cost.plBaht || 0); $('costTotal').textContent = baht(fuel + el + fdB + (state.cost.otherBaht || 0) + (state.cost.plBaht || 0));
+    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costOther').textContent = baht(state.cost.otherBaht || 0); $('costPl').textContent = baht(state.cost.plBaht || 0); $('costMat').textContent = baht(state.cost.matBaht || 0); $('costMic').textContent = baht(state.cost.micBaht || 0); $('costTotal').textContent = baht(fuel + el + fdB + (state.cost.otherBaht || 0) + (state.cost.plBaht || 0) + (state.cost.matBaht || 0) + (state.cost.micBaht || 0));
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
     updatePlayBanner(); $('scene').classList.toggle('paused', !state.speed); $('scene').dataset.speed = String(state.speed);
     [['res', 'reservoir', 1], ['cul', 'culture', 2]].forEach(([id, k]) => {
@@ -1924,7 +1928,7 @@
     if (!(d.game && d.game.cfg)) { applyForm(d.form || {}); toast('โหลดค่าที่บันทึกไว้แล้ว'); return; }
     // มีเกมที่เล่นค้างไว้ → ให้ผู้เล่นเลือก เล่นต่อ หรือ เริ่มใหม่
     const g = d.game, t = 6 * 3600 + (g.simSec || 0), hh = String(Math.floor((t % 86400) / 3600)).padStart(2, '0') + ':' + String(Math.floor((t % 3600) / 60)).padStart(2, '0');
-    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh + (g.cost.feedBaht || 0) + (g.cost.otherBaht || 0) + (g.cost.plBaht || 0) : 0));
+    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh + (g.cost.feedBaht || 0) + (g.cost.otherBaht || 0) + (g.cost.plBaht || 0) + (g.cost.matBaht || 0) + (g.cost.micBaht || 0) : 0));
     $('resumeInfo').textContent = 'ฟาร์ม "' + g.cfg.name + '" • บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ' • เวลาเกม ' + hh + (t >= 86400 ? ' (+' + Math.floor(t / 86400) + ' วัน)' : '') + ' • บ่อเลี้ยงน้ำ ' + (g.water || 0).toFixed(2) + ' ม. • บ่อพักน้ำ ' + g.cfg.reservoir.level.toFixed(2) + ' ม. • ต้นทุนสะสม ' + baht(money);
     $('resumeBox').hidden = false;
     $('resumeYes').onclick = () => {
