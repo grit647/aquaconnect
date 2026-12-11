@@ -39,13 +39,24 @@ const hasWatchers = (hostPid) => { for (const r of requests.values()) if (r.to =
 const isParticipant = (pid, hostPid) => { expireVisits(); if (pid === hostPid) return hasWatchers(hostPid); for (const r of requests.values()) if (r.from === pid && r.to === hostPid && r.status === 'accepted') return true; return false; };
 const isOnline = (p) => p && Date.now() - p.seen < ONLINE_MS;
 const visitLeft = (r) => Math.max(0, Math.round((VISIT_MS - (Date.now() - (r.tAcc || r.t0))) / 1000));
+// คำขอค้าง: ผู้ขอออกจากเกม (ไม่มีสัญญาณเกิน GONE_MS) → ยกเลิกคำขอ ; เจ้าของฟาร์มออกจากเกม/ไม่ตอบ 5 นาที → หมดเวลา ; การเข้าชมที่ฝ่ายใดฝ่ายหนึ่งออกจากเกม → จบ (เจ้าของสั่ง 2026-12-11)
+const GONE_MS = 2 * 60 * 1000;
+function cancelStale() {
+  const now = Date.now();
+  for (const r of requests.values()) {
+    if (r.status !== 'pending' && r.status !== 'accepted') continue;
+    const from = players.get(r.from), to = players.get(r.to), fromGone = !from || now - from.seen > GONE_MS, toGone = !to || now - to.seen > GONE_MS;
+    if (r.status === 'pending') { if (fromGone) r.status = 'cancelled'; else if (toGone || now - r.t0 > REQ_TTL_MS) r.status = 'expired'; }
+    else if (fromGone || toGone) r.status = 'ended';
+  }
+}
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
 const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
   for (const [id, r] of requests) { if (r.status === 'pending' && now - r.t0 > REQ_TTL_MS) r.status = 'expired'; if (now - r.t0 > 2 * 60 * 60 * 1000) requests.delete(id); }
   for (const [pid, p] of players) if (now - p.seen > 10 * 60 * 1000) { players.delete(pid); snaps.delete(pid); chatRate.delete(pid); }
-  expireVisits(); for (const hostPid of [...chats.keys()]) if (!hasWatchers(hostPid)) chats.delete(hostPid);   // ไม่มีผู้ชมแล้ว → ล้างข้อความ
+  cancelStale(); expireVisits(); for (const hostPid of [...chats.keys()]) if (!hasWatchers(hostPid)) chats.delete(hostPid);   // ไม่มีผู้ชมแล้ว → ล้างข้อความ
 }
 setInterval(sweep, 60 * 1000).unref();
 const pub = (p) => ({ id: p.pid, name: p.name, pic: p.pic, farm: p.farm || null });
@@ -60,7 +71,7 @@ const cleanFarm = (f) => (f && typeof f === 'object') ? {
 router.post('/ping', async (req, res) => {
   try {
     const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
-    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep(); expireVisits();
+    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep(); cancelStale(); expireVisits();
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
@@ -81,6 +92,7 @@ router.get('/online', async (req, res) => {
 router.post('/visit', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const to = String((req.body && req.body.toId) || '');
   const host = players.get(to); if (!host || !isOnline(host) || to === pid) return res.status(400).json({ error: 'ผู้เล่นคนนี้ไม่ได้ออนไลน์แล้ว' });
+  cancelStale();
   if (watcherCount(to) >= MAX_WATCHERS) return res.status(400).json({ error: 'ฟาร์มนี้มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คนพร้อมกัน) ลองใหม่ภายหลัง' });
   for (const r of requests.values()) if (r.from === pid && (r.status === 'pending' || r.status === 'accepted')) return res.status(400).json({ error: 'คุณมีคำขอ/การเข้าชมค้างอยู่แล้ว (ยกเลิกหรือออกก่อน)' });
   const id = 'v' + (++reqSeq) + Date.now().toString(36); requests.set(id, { id, from: pid, to, status: 'pending', t0: Date.now() }); res.json({ ok: true, id });

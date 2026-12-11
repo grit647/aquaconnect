@@ -41,6 +41,20 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
     { const HOST = '66666666-6666-6666-6666-666666666666'; mk(HOST, 'โฮสต์'); await call('/ping', HOST, {}); const MAXW = social._test.MAX_WATCHERS;
       for (let i = 0; i < MAXW; i++) { const V = '7000000' + String(i).padStart(1, '0') + '-0000-0000-0000-000000000000'; mk(V, 'ผู้ชม' + i); await call('/ping', V, {}); const rq = await call('/visit', V, { toId: HOST }); assert.strictEqual(rq.s, 200); assert.strictEqual((await call('/visit/respond', HOST, { id: rq.j.id, accept: true })).s, 200); }
       const X = '88888888-8888-8888-8888-888888888888'; mk(X, 'เกิน'); await call('/ping', X, {}); r = await call('/visit', X, { toId: HOST }); assert.strictEqual(r.s, 400, 'ผู้ชมเต็ม ' + MAXW + ' คน ขอเพิ่มไม่ได้'); assert.ok(/เต็ม/.test(r.j.error)); for (const [k, p] of [...social._test.players]) if (/^(ผู้ชม|โฮสต์|เกิน)/.test(p.name)) social._test.players.delete(k); }
+    // คำขอค้าง: ผู้ขอออกจากเกม → ยกเลิกอัตโนมัติ ; เจ้าของฟาร์มออกจากเกม → หมดเวลา ; ขอซ้ำได้หลังเคลียร์ ; ยกเลิกเองได้
+    { const SH = '77777777-0000-4000-8000-000000000001', SV = '77777777-0000-4000-8000-000000000002', SZ = '77777777-0000-4000-8000-000000000003'; for (const p of [SH, SV, SZ]) { mk(p, 'S' + p.slice(-1)); await call('/ping', p, {}); }
+      let q = await call('/visit', SV, { toId: SH }); assert.strictEqual(q.s, 200);
+      assert.strictEqual((await call('/visit', SV, { toId: SZ })).s, 400, 'ยังมีคำขอค้างอยู่ → ขอซ้อนไม่ได้');
+      r = await call('/ping', SH, {}); assert.strictEqual(r.j.incoming.length, 1, 'เจ้าของฟาร์มเห็นคำขอ');
+      social._test.players.get(SV).seen = Date.now() - 5 * 60 * 1000;   /* ผู้ขอออกจากเกมไปแล้ว */
+      r = await call('/ping', SH, {}); assert.strictEqual(r.j.incoming.length, 0, 'ผู้ขอออกจากเกม → คำขอถูกยกเลิก ไม่ค้างให้เจ้าของฟาร์ม');
+      assert.strictEqual([...social._test.requests.values()].find((x) => x.id === q.j.id).status, 'cancelled', 'สถานะ = cancelled');
+      await call('/ping', SV, {}); q = await call('/visit', SV, { toId: SH }); assert.strictEqual(q.s, 200, 'กลับมาเล่นแล้วขอใหม่ได้');
+      social._test.players.get(SH).seen = Date.now() - 5 * 60 * 1000; await call('/ping', SV, {}); r = await call('/ping', SV, {}); assert.strictEqual(r.j.outgoing.status, 'expired', 'เจ้าของฟาร์มออกจากเกม → คำขอหมดเวลา (ไม่ค้าง)');
+      await call('/ping', SH, {}); q = await call('/visit', SV, { toId: SH }); assert.strictEqual(q.s, 200, 'ขอใหม่ได้');
+      r = await call('/visit/end', SV, { id: q.j.id }); assert.strictEqual(r.s, 200, 'ผู้ขอยกเลิกคำขอเองได้'); r = await call('/ping', SH, {}); assert.strictEqual(r.j.incoming.length, 0, 'ยกเลิกแล้วเจ้าของไม่เห็นคำขอ');
+      q = await call('/visit', SV, { toId: SH }); await call('/visit/respond', SH, { id: q.j.id, accept: true }); social._test.players.get(SV).seen = Date.now() - 5 * 60 * 1000; r = await call('/ping', SH, {}); assert.strictEqual(r.j.watchers.length, 0, 'ผู้ชมออกจากเกม → การเข้าชมจบเอง ผู้ชมหายจากฝั่งเจ้าของ');
+      for (const p of [SH, SV, SZ]) social._test.players.delete(p); }
     // ข้อมูลฟาร์มในรายชื่อออนไลน์ (ไร่ / ลงกี่ตัว / สายพันธุ์ / ความเค็ม / ความหนาแน่น)
     { const F1 = '88888888-0000-4000-8000-000000000001', F2 = '88888888-0000-4000-8000-000000000002'; mk(F1, 'ฟาร์มเอ'); mk(F2, 'ดู'); await call('/ping', F2, {});
       await call('/ping', F1, { farm: { name: 'บ่อใหญ่', day: 5, stocked: true, rai: 1.5, stock: 150000, strain: 'CPF', sal: 10, dens: 52.1 } });

@@ -2298,7 +2298,7 @@
 
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
   (function social() {
-    const PING_MS = 15000; let visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
+    const PING_MS = 15000; let curOut = null, visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
     const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const farmSum = () => {
@@ -2333,7 +2333,7 @@
     }
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
-      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); outUi(j.outgoing);
+      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
         window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
@@ -2350,13 +2350,15 @@
     async function renderList() {
       const box = $('visitList');
       try { const j = await (await fetch('/api/game/social/online', { credentials: 'same-origin', cache: 'no-store' })).json(); const ps = j.players || [];
-        box.innerHTML = ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>';
+        const pend = curOut && curOut.status === 'pending' ? '<div class="vrow"><span class="vt"><b>📨 รอ ' + esc(curOut.to && curOut.to.name) + ' ตอบรับ…</b><small class="muted">คุณส่งคำขอเข้าชมไว้แล้ว (ส่งคำขอใหม่ไม่ได้จนกว่าจะตอบ/ยกเลิก)</small></span><button class="btn small ghost" data-cancel="' + esc(curOut.id) + '" type="button">ยกเลิกคำขอ</button></div>' : '';
+        box.innerHTML = pend + (ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>');
       } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
     $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
-    $('visitList').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
+    $('visitList').addEventListener('click', async (ev) => { const cb = ev.target.closest('[data-cancel]'); if (cb) { cb.disabled = true; try { await post('/visit/end', { id: cb.dataset.cancel }); curOut = null; toast('ยกเลิกคำขอแล้ว'); renderList(); ping(); } catch (e) { cb.disabled = false; toast('ยกเลิกไม่สำเร็จ'); } return; }
+      const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
       try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
     $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
     $('visitNo').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: false }); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
