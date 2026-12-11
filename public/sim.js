@@ -2381,7 +2381,7 @@
     // ---- แชทระหว่างเยี่ยมฟาร์ม (เจ้าของสั่ง 2026-12-11): ห้องของเจ้าของฟาร์ม 1 ห้อง = เจ้าของ + ผู้ชมที่ได้รับอนุญาต · เก็บในหน่วยความจำเซิร์ฟเวอร์ ไม่บันทึกประวัติ · จบการเยี่ยม = ล้าง ----
     let chatHost = null, chatSeq = 0, chatTick = 0, chatUnread = 0;
     const chatCtx = () => (window.__spectate ? window.__spectate.hostId : (watchersN > 0 ? window.__socMe : null)) || null;
-    const chatDots = () => { $('chatDot').hidden = $('specChatDot').hidden = !(chatUnread > 0); };
+    const chatDots = () => { const on = chatUnread > 0; $('chatDot').hidden = $('specChatDot').hidden = !on; $('socChat').classList.toggle('chat-blink', on); $('specChat').classList.toggle('chat-blink', on); };   // มีข้อความใหม่ที่ยังไม่อ่าน: จุดแดง + ปุ่ม 💬 กระพริบ ทั้งฝั่งเจ้าของฟาร์มและผู้ชม (เจ้าของสั่ง 2026-12-11) ; เปิดแชทอ่านแล้วหยุด
     function chatReset() { chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
     function chatPaint(msgs) {
       const box = $('chatList'), me = window.__socMe;
