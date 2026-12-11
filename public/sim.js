@@ -2240,7 +2240,7 @@
     const ageD = () => (state.pop ? Math.max(0, (state.simSec - (state.pop.t0 || 0)) / 86400) : 0);
     const fed = () => ((state.cost && state.cost.feedBaht) || 0) > 0 || !!(state.pop && state.pop.stats && state.pop.stats.fed > 0);
     const catCard = (word) => () => qsa('#catGrid .cat-item').filter((c) => ((c.querySelector('b') || {}).textContent || '').indexOf(word) === 0);
-    const needFeed = () => stocked() && ageD() >= 1 && !fed(), prep = () => hasWater() && !stocked();
+    const needFeed = () => stocked() && !fed(),   /* ปล่อยกุ้งเสร็จแล้วยังไม่เคยให้อาหาร → จัดการ/อาหารกุ้ง/4 ปุ่มวิธีหว่านกระพริบทันที (เจ้าของสั่ง 2026-12-11 เดิมรอกุ้งอายุ ≥1 วัน) */ prep = () => hasWater() && !stocked();
     const STEPS = [
       // หน้าหลัก 3 ปุ่มเริ่มต้น
       { id: 'edgeL0', sel: '#edgeL', when: () => true }, { id: 'edgeR0', sel: '#edgeR', when: () => true }, { id: 'cat0', sel: '#catBtn', when: () => true },
@@ -2250,7 +2250,7 @@
       { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tankBig', g: 'tank', when: prep }, { id: 'tankSmall', g: 'tankP', when: prep },
       // ปล่อยกุ้งแล้ว: เวลา → เพิ่มรายการ/บันทึก
       { id: 'time1', sel: '#chipTimeBtn', when: stocked }, { id: 'alAdd', sel: '#alAdd', when: stocked }, { id: 'alSave', sel: '#alSave', when: stocked },
-      // อายุกุ้งครบ 1 วันแล้วยังไม่ให้อาหาร: จัดการ → อาหารกุ้ง → 4 ปุ่มวิธีหว่าน
+      // ปล่อยกุ้งเสร็จแล้วยังไม่ให้อาหาร: จัดการ → อาหารกุ้ง → 4 ปุ่มวิธีหว่าน
       { id: 'edgeLfeed', sel: '#edgeL', when: needFeed }, { id: 'actFeed', sel: '[data-act="feed"]', when: needFeed },
       { id: 'feedSetBtn', sel: '#feedSetBtn', when: needFeed }, { id: 'boatMode', sel: '#boatMode', when: needFeed }, { id: 'boatSides', sel: '#boatSides', when: needFeed }, { id: 'boatGo', sel: '#boatGo', when: needFeed },
       // กุ้งอายุครบ 7 วัน: คลัง → เครื่องหว่านอาหาร ; ปล่อยกุ้งแล้ว: คลัง → ถาดเช็คอาหาร (ยอ)
