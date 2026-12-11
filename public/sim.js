@@ -2409,22 +2409,28 @@
     }
     $('chatSend').addEventListener('click', chatSend); $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); chatSend(); } });
     // ---- แป้นพิมพ์ในเกม: ใช้เฉพาะตอนถือมือถือแนวตั้ง (ฉากถูกหมุน) ; คอม/มือถือแนวนอนใช้แป้นพิมพ์ปกติ ----
-    const KB_TH = [['ๆ', 'ไ', 'ำ', 'พ', 'ะ', 'ั', 'ี', 'ร', 'น', 'ย', 'บ', 'ล', 'ฃ'], ['ฟ', 'ห', 'ก', 'ด', 'เ', '้', '่', 'า', 'ส', 'ว', 'ง'], ['ผ', 'ป', 'แ', 'อ', 'ิ', 'ื', 'ท', 'ม', 'ใ', 'ฝ']];
-    const KB_THS = [['๐', '"', 'ฎ', 'ฑ', 'ธ', 'ํ', '๊', 'ณ', 'ฯ', 'ญ', 'ฐ', ',', 'ฅ'], ['ฤ', 'ฆ', 'ฏ', 'โ', 'ฌ', '็', '๋', 'ษ', 'ศ', 'ซ', '.'], ['(', ')', 'ฉ', 'ฮ', 'ฺ', '์', '?', 'ฒ', 'ฬ', 'ฦ']];
-    const KB_EN = [['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], ['z', 'x', 'c', 'v', 'b', 'n', 'm']];
-    const kbSt = { lang: 'th', shift: false };
+    // แป้นไทย Kedmanee ครบ 4 แถว (เดิมขาดแถวบน ๅ / - ภ ถ ุ ึ ค ต จ ข ช) + ชั้นตัวเลข/สัญลักษณ์แยกด้วยปุ่ม 123 (เจ้าของสั่ง 2026-12-11)
+    const KB_TH = [['ๅ', '/', '-', 'ภ', 'ถ', 'ุ', 'ึ', 'ค', 'ต', 'จ', 'ข', 'ช'], ['ๆ', 'ไ', 'ำ', 'พ', 'ะ', 'ั', 'ี', 'ร', 'น', 'ย', 'บ', 'ล'], ['ฟ', 'ห', 'ก', 'ด', 'เ', '้', '่', 'า', 'ส', 'ว', 'ง'], ['ผ', 'ป', 'แ', 'อ', 'ิ', 'ื', 'ท', 'ม', 'ใ', 'ฝ']];
+    const KB_THS = [['+', '๑', '๒', '๓', '๔', 'ู', '฿', '๕', '๖', '๗', '๘', '๙'], ['๐', '"', 'ฎ', 'ฑ', 'ธ', 'ํ', '๊', 'ณ', 'ฯ', 'ญ', 'ฐ', ','], ['ฤ', 'ฆ', 'ฏ', 'โ', 'ฌ', '็', '๋', 'ษ', 'ศ', 'ซ', '.'], ['(', ')', 'ฉ', 'ฮ', 'ฺ', '์', '?', 'ฒ', 'ฬ', 'ฦ']];
+    const KB_EN = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => d), ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'], ['z', 'x', 'c', 'v', 'b', 'n', 'm']];
+    const KB_NUM = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙', '๐'], ['-', '/', ':', ';', '(', ')', '฿', '&', '@', '"'], ['.', ',', '?', '!', "'", '%', '+', '=', '#', '*']];
+    const kbSt = { lang: 'th', shift: false, num: false };
     const kbWanted = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches) && !$('stage').classList.contains('in-setup');
     function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
     function kbRender() {
       const kb = $('chatKb'); kb.textContent = '';
-      const row = (keys, cls) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
+      const row = (keys) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
       const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('click', fn); return b; };
-      row('1234567890'.split('').map((d) => key(d, () => kbType(d))));
+      const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
+      if (kbSt.num) {   // ชั้นตัวเลข/สัญลักษณ์ (เลขอารบิก + เลขไทย + เครื่องหมาย)
+        KB_NUM.forEach((r) => row(r.map((c) => key(c, () => kbType(c)))));
+        row([key(kbSt.lang === 'th' ? 'กขค' : 'ABC', () => { kbSt.num = false; kbRender(); }, 'kb-w'), space, key('.', () => kbType('.')), back, go]);
+        return;
+      }
       const rows = kbSt.lang === 'th' ? (kbSt.shift ? KB_THS : KB_TH) : KB_EN.map((r) => r.map((c) => (kbSt.shift ? c.toUpperCase() : c)));
       rows.forEach((r) => row(r.map((c) => key(c, () => kbType(c)))));
-      row([key('⇧', () => { kbSt.shift = !kbSt.shift; kbRender(); }, 'kb-w' + (kbSt.shift ? ' kb-on' : '')), key(kbSt.lang === 'th' ? 'ไทย' : 'EN', () => { kbSt.lang = kbSt.lang === 'th' ? 'en' : 'th'; kbSt.shift = false; kbRender(); }, 'kb-w'),
-        key('เว้นวรรค', () => kbType(' '), 'kb-sp'), key('.', () => kbType('.')), key('?', () => kbType('?')), key('!', () => kbType('!')),
-        key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); }, 'kb-w'), key('ส่ง', () => chatSend(), 'kb-w kb-go')]);
+      row([key('⇧', () => { kbSt.shift = !kbSt.shift; kbRender(); }, 'kb-w' + (kbSt.shift ? ' kb-on' : '')), key('123', () => { kbSt.num = true; kbSt.shift = false; kbRender(); }, 'kb-w'), key(kbSt.lang === 'th' ? 'ไทย' : 'EN', () => { kbSt.lang = kbSt.lang === 'th' ? 'en' : 'th'; kbSt.shift = false; kbRender(); }, 'kb-w'),
+        space, key('.', () => kbType('.')), back, go]);
     }
     function kbShow() { const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); }
     function kbHide() { const inp = $('chatInput'); inp.readOnly = false; inp.removeAttribute('inputmode'); $('chatKb').hidden = true; $('chatBox').classList.remove('kb-open'); }
