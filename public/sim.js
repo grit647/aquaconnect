@@ -2301,7 +2301,17 @@
     const PING_MS = 15000; let visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
     const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const farmSum = () => { if (window.__spectate) return null; const c = state.cfg; return { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked }; };
+    const farmSum = () => {
+      if (window.__spectate) return null; const c = state.cfg, o = { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked };
+      if (c) {
+        o.rai = c.rai; o.sal = c.salinity;
+        if (state.stocked || state.pop) {   // ปล่อยกุ้งแล้ว: ส่งจำนวนที่ลง สายพันธุ์ และความหนาแน่น
+          const p = state.pop || state.popSaved || {}, st = (p.stats && p.stats.stocked) || p.n || c.stock || 0, S = window.Shrimp && Shrimp.STRAINS && Shrimp.STRAINS[p.strain];
+          o.stock = st; o.strain = S ? S.name : ''; o.dens = c.rai && st ? Math.round(st / (c.rai * 1600 * Math.max(0.3, state.water || 0)) * 10) / 10 : 0;
+        }
+      }
+      return o;
+    };
     function watchUi(ws) {   /* ฝั่งเจ้าของฟาร์ม: แสดงโปรไฟล์ผู้เข้าชมไว้บนฉาก (คนเดียว = รูป+ชื่อ ; มากกว่า 1 = จำนวนคนที่ชม) */
       const el = $('watchHud'); if (!el) return; if (!ws.length || window.__spectate) { el.hidden = true; return; }
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
@@ -2327,10 +2337,20 @@
         window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
+    // รายละเอียดฟาร์มในรายการขอเข้าชม: ปล่อยกุ้งแล้ว = บ่อกี่ไร่ • ลงกี่ตัว • สายพันธุ์ • ความเค็ม • ความหนาแน่น (ดูความเข้มข้นการเลี้ยงของแต่ละคน)
+    function farmDetail(f) {
+      if (!f || !f.name) return ''; const bits = [];
+      if (f.rai) bits.push('บ่อ ' + f.rai + ' ไร่');
+      if (f.stocked && f.stock) bits.push('ลง ' + Number(f.stock).toLocaleString('en-US') + ' ตัว');
+      if (f.stocked && f.strain) bits.push('สายพันธุ์ ' + esc(f.strain));
+      if (f.sal != null) bits.push('ความเค็ม ' + f.sal + ' ppt');
+      if (f.stocked && f.dens) bits.push('หนาแน่น ' + f.dens + ' ตัว/ลบ.ม.');
+      return bits.length ? '<br>' + bits.join(' • ') : '';
+    }
     async function renderList() {
       const box = $('visitList');
       try { const j = await (await fetch('/api/game/social/online', { credentials: 'same-origin', cache: 'no-store' })).json(); const ps = j.players || [];
-        box.innerHTML = ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>';
+        box.innerHTML = ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>';
       } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });

@@ -41,6 +41,13 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
     { const HOST = '66666666-6666-6666-6666-666666666666'; mk(HOST, 'โฮสต์'); await call('/ping', HOST, {}); const MAXW = social._test.MAX_WATCHERS;
       for (let i = 0; i < MAXW; i++) { const V = '7000000' + String(i).padStart(1, '0') + '-0000-0000-0000-000000000000'; mk(V, 'ผู้ชม' + i); await call('/ping', V, {}); const rq = await call('/visit', V, { toId: HOST }); assert.strictEqual(rq.s, 200); assert.strictEqual((await call('/visit/respond', HOST, { id: rq.j.id, accept: true })).s, 200); }
       const X = '88888888-8888-8888-8888-888888888888'; mk(X, 'เกิน'); await call('/ping', X, {}); r = await call('/visit', X, { toId: HOST }); assert.strictEqual(r.s, 400, 'ผู้ชมเต็ม ' + MAXW + ' คน ขอเพิ่มไม่ได้'); assert.ok(/เต็ม/.test(r.j.error)); for (const [k, p] of [...social._test.players]) if (/^(ผู้ชม|โฮสต์|เกิน)/.test(p.name)) social._test.players.delete(k); }
+    // ข้อมูลฟาร์มในรายชื่อออนไลน์ (ไร่ / ลงกี่ตัว / สายพันธุ์ / ความเค็ม / ความหนาแน่น)
+    { const F1 = '88888888-0000-4000-8000-000000000001', F2 = '88888888-0000-4000-8000-000000000002'; mk(F1, 'ฟาร์มเอ'); mk(F2, 'ดู'); await call('/ping', F2, {});
+      await call('/ping', F1, { farm: { name: 'บ่อใหญ่', day: 5, stocked: true, rai: 1.5, stock: 150000, strain: 'CPF', sal: 10, dens: 52.1 } });
+      r = await call('/online', F2); const pf = r.j.players.find((p) => p.id === F1).farm; assert.ok(pf && pf.rai === 1.5 && pf.stock === 150000 && pf.strain === 'CPF' && pf.sal === 10 && pf.dens === 52.1, 'รายชื่อออนไลน์มีข้อมูลฟาร์ม (ไร่/ตัว/สายพันธุ์/ความเค็ม/ความหนาแน่น)');
+      await call('/ping', F1, { farm: { name: 'ผิดปกติ', day: 1, stocked: true, rai: -5, stock: 'abc', strain: 'x'.repeat(100), sal: 999, dens: 1e12 } });
+      r = await call('/online', F2); const bad = r.j.players.find((p) => p.id === F1).farm; assert.ok(bad.rai === null && bad.stock === null && bad.strain.length === 30 && bad.sal === 60 && bad.dens === 100000, 'ค่าผิดปกติถูกกรอง/จำกัดช่วง');
+      for (const p of [F1, F2]) social._test.players.delete(p); }
     // แชทระหว่างเยี่ยมฟาร์ม (ไม่บันทึกประวัติ — ห้องล้างเมื่อไม่มีผู้ชม)
     { const H2 = '99999999-0000-4000-8000-000000000001', V1 = '99999999-0000-4000-8000-000000000002', V2 = '99999999-0000-4000-8000-000000000003', X = '99999999-0000-4000-8000-000000000004';
       mk(H2, 'เจ้าของ'); mk(V1, 'วี1'); mk(V2, 'วี2'); mk(X, 'คนนอก'); for (const p of [H2, V1, V2, X]) await call('/ping', p, {});

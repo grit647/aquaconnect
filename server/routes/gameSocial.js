@@ -49,7 +49,12 @@ function sweep() {
 }
 setInterval(sweep, 60 * 1000).unref();
 const pub = (p) => ({ id: p.pid, name: p.name, pic: p.pic, farm: p.farm || null });
-const cleanFarm = (f) => (f && typeof f === 'object') ? { name: String(f.name || '').slice(0, 40), day: Math.max(0, Math.min(999, Number(f.day) || 0)), stocked: !!f.stocked } : null;
+const num = (v, max, dec) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(Math.min(max, n) * Math.pow(10, dec || 0)) / Math.pow(10, dec || 0) : null; };
+const cleanFarm = (f) => (f && typeof f === 'object') ? {
+  name: String(f.name || '').slice(0, 40), day: Math.max(0, Math.min(999, Number(f.day) || 0)), stocked: !!f.stocked,
+  // ข้อมูลให้ผู้เล่นอื่นดูตอนเลือกขอเข้าเยี่ยม (ดูความเข้มข้นการเลี้ยง): บ่อกี่ไร่ / ลงกุ้งกี่ตัว / สายพันธุ์ / ความเค็ม ppt / ความหนาแน่น ตัว/ลบ.ม. (เจ้าของสั่ง 2026-12-11)
+  rai: num(f.rai, 1000, 1), stock: num(f.stock, 100000000), strain: String(f.strain || '').slice(0, 30), sal: num(f.sal, 60, 1), dens: num(f.dens, 100000, 1)
+} : null;
 
 // สัญญาณชีพ: ตอบจำนวนออนไลน์ + คำขอเข้าชมที่รออยู่ + สถานะคำขอของเราเอง + ผู้ชมที่กำลังดูฟาร์มเรา
 router.post('/ping', async (req, res) => {
