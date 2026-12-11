@@ -456,7 +456,12 @@ router.put('/game-cap', async (req, res) => {
     }
     const msg = String(b.msg || '').trim().slice(0, 300), prev = await gameRouter.readCap();
     // จำนวนที่ตั้ง = "ผู้เล่นใหม่" ที่รับได้ (ไม่นับผู้เล่นที่มีอยู่แล้ว): เริ่มนับจากเวลาที่เปิดจำกัดครั้งแรก ; แก้ตัวเลข/ข้อความระหว่างทางไม่รีเซ็ตการนับ ; ลบตัวเลข (ไม่จำกัด) แล้วตั้งใหม่ = เริ่มนับใหม่
-    const since = cap ? (prev.cap && prev.since ? prev.since : new Date().toISOString()) : null;
+    let sinceIn = null;
+    if (b.since) {
+      sinceIn = new Date(b.since);
+      if (Number.isNaN(sinceIn.getTime()) || sinceIn.getTime() > Date.now() + 60000) return res.status(400).json({ error: 'เวลาเริ่มนับต้องเป็นเวลาที่ผ่านมาแล้ว (ไม่ใช่อนาคต)' });
+    }
+    const since = cap ? (sinceIn ? sinceIn.toISOString() : (prev.cap && prev.since ? prev.since : new Date().toISOString())) : null;
     await query("INSERT INTO app_settings (key, value) VALUES ('game_player_cap', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ cap, since, msg })]);
     res.json({ ok: true });
   } catch (err) {

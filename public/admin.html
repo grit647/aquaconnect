@@ -317,9 +317,11 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const info = el('div', 'ผู้เล่นทั้งหมดตอนนี้ ' + c.total + ' คน' + (c.cap ? ' • ผู้เล่นใหม่ในช่วงทดสอบ ' + c.used + ' จาก ' + c.cap + ' คน' + (c.remaining <= 0 ? ' (เต็มแล้ว)' : ' (เหลือที่ว่าง ' + c.remaining + ')') : ' • ไม่จำกัด')); info.style.marginBottom = '8px'; info.style.fontWeight = '700';
     const cap = el('input'); cap.type = 'number'; cap.min = 1; cap.step = 1; cap.placeholder = 'ว่าง = ไม่จำกัด'; cap.value = c.cap || ''; cap.style.width = '160px';
     const msg = el('textarea'); msg.rows = 2; msg.value = c.msg; msg.style.cssText = 'width:100%;margin-top:8px;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0e1730;color:var(--text)';
+    const pad = (n) => String(n).padStart(2, '0'), toLocal = (iso) => { const d = new Date(iso); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };   // แปลงเวลา ISO → ช่อง datetime-local (เวลาเครื่องผู้ดูแล)
+    const since = el('input'); since.type = 'datetime-local'; since.value = c.since ? toLocal(c.since) : ''; since.style.width = '230px';
     const sv = el('button', 'บันทึก', 'act'); sv.style.marginTop = '8px';
-    sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/game-cap', { cap: cap.value === '' ? null : cap.value, msg: msg.value }); toast('บันทึกแล้ว'); loadGameCap().catch((e) => toast(e.message)); } catch (e) { toast(e.message); } });
-    const lab = el('div', 'จำนวนผู้เล่นใหม่ที่รับได้ (ไม่นับผู้เล่นที่มีอยู่แล้ว):'); lab.className = 'muted'; box.append(info, lab, cap, el('div', 'ข้อความที่ผู้เล่นใหม่เห็นเมื่อเต็ม:'), msg, sv);
+    sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/game-cap', { cap: cap.value === '' ? null : cap.value, msg: msg.value, since: since.value ? new Date(since.value).toISOString() : undefined }); toast('บันทึกแล้ว'); loadGameCap().catch((e) => toast(e.message)); } catch (e) { toast(e.message); } });
+    const lab = el('div', 'จำนวนผู้เล่นใหม่ที่รับได้ (ไม่นับผู้เล่นที่มีอยู่แล้ว):'); lab.className = 'muted'; const labS = el('div', 'นับผู้เล่นใหม่ตั้งแต่เวลา (ผู้เล่นที่สมัครหลังเวลานี้นับเป็นโควต้าทดสอบ — เว้นว่าง = นับจากตอนกดบันทึกครั้งแรก, ย้อนเวลาได้ เช่น ให้รวมคนที่เข้ามาแล้ววันนี้):'); labS.className = 'muted'; labS.style.marginTop = '8px'; box.append(info, lab, cap, labS, since, el('div', 'ข้อความที่ผู้เล่นใหม่เห็นเมื่อเต็ม:'), msg, sv);
   }
   async function loadSimFlags() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('simFlags'); box.textContent = '';
