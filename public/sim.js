@@ -2413,6 +2413,26 @@
   let typing = false;   // กำลังพิมพ์ = แป้นพิมพ์บนมือถือย่อพื้นที่เห็น → ห้ามย่อเวทีตาม (ไม่งั้นฟอร์มบีบเละ)
   document.addEventListener('focusin', (e) => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') typing = true; });
   document.addEventListener('focusout', () => { typing = false; setTimeout(fitStage, 350); });
+  // ===== รายการเลือก (select) แบบในเกม เมื่อถือมือถือแนวตั้ง (เจ้าของแจ้ง 2026-12-11) =====
+  // ฉากเกมถูกหมุน 90° ด้วย CSS แต่หน้าต่างเลือกของระบบ (native <select>) หมุนไม่ได้ จึงโผล่แนวตั้งทับฉากที่หมุนอยู่ → ดักการแตะ select แล้วเปิดรายการเลือกที่วาดอยู่ในฉากเอง (หมุนตามฉาก) ; หน้าตั้งค่าฟาร์ม (ตั้งตรง) / จอแนวนอน / คอม ใช้ตัวเลือกของระบบตามเดิม
+  (() => {
+    const sp = $('selPick'); if (!sp) return; let openedAt = 0, curSel = null;
+    const rotated = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches) && !$('stage').classList.contains('in-setup');
+    const hit = (e) => { const s = e.target && e.target.closest && e.target.closest('select'); return (s && !s.disabled && !window.__spectate && rotated()) ? s : null; };
+    const labelOf = (s) => { const l = s.closest('label'); let tx = ''; if (l) { const c = l.cloneNode(true); c.querySelectorAll('select, option').forEach((x) => x.remove()); tx = (c.textContent || '').trim(); } return s.getAttribute('aria-label') || s.title || tx || 'เลือก'; };
+    function openPick(s) {
+      curSel = s; $('selPickT').textContent = labelOf(s).slice(0, 80); const box = $('selPickList'); box.textContent = '';
+      Array.from(s.options).forEach((o) => { if (o.disabled || o.hidden) return; const r = document.createElement('button'); r.type = 'button'; r.className = 'sel-row' + (o.value === s.value ? ' on' : ''); r.textContent = o.textContent; r.dataset.v = o.value; box.appendChild(r); });
+      openedAt = performance.now(); sp.hidden = false; const on = box.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+    }
+    document.addEventListener('mousedown', (e) => { if (hit(e)) e.preventDefault(); }, true);   /* กันหน้าต่างเลือกของระบบเด้ง */
+    document.addEventListener('click', (e) => { const s = hit(e); if (!s) return; e.preventDefault(); e.stopPropagation(); openPick(s); }, true);
+    $('selPickList').addEventListener('click', (e) => {
+      const r = e.target.closest('.sel-row'); if (!r || !curSel || performance.now() - openedAt < 250) return;
+      curSel.value = r.dataset.v; curSel.dispatchEvent(new Event('input', { bubbles: true })); curSel.dispatchEvent(new Event('change', { bubbles: true })); sp.hidden = true; curSel = null;
+    });
+    $('selPickClose').addEventListener('click', () => { sp.hidden = true; curSel = null; }); sp.addEventListener('click', (e) => { if (e.target === sp) { sp.hidden = true; curSel = null; } });
+  })();
   function fitStage() {
     if (typing) return;
     const vv = window.visualViewport;
