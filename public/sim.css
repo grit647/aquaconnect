@@ -945,3 +945,10 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 .adm-tb { width: 100%; border-collapse: collapse; font-size: .88em; } .adm-tb th { text-align: left; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); } .adm-tb td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
 .adm-tb img { width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
 .soc-t.adm { border-color: #fbbf24; }
+
+/* แอดมินเท่านั้น: กล่องแชทเยี่ยมฟาร์มอยู่กลางจอ ตัวหนังสือใหญ่ (เจ้าของสายตาไม่ชัด สั่ง 2026-12-11) — ผู้เล่นทั่วไปไม่เปลี่ยน */
+.chat-box.adm:not(.kb-open) { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(680px, 94%); max-height: 86%; padding: 12px; gap: 8px; font-size: 22px; }
+.chat-box.adm .chat-list { max-height: 52vh; min-height: 140px; gap: 8px; } .chat-box.adm .chat-note { font-size: .75em; }
+.chat-box.adm .chat-h button { width: 44px; height: 44px; font-size: 20px; border-radius: 10px; } .chat-box.adm .chat-h #chatHistBtn { width: auto; padding: 0 12px; font-size: 18px; }
+.chat-box.adm .chat-in input { font-size: 22px; padding: 12px 14px; } .chat-box.adm .chat-in button { font-size: 20px; padding: 0 22px; }
+.chat-box.adm.kb-open { font-size: 18px; } .chat-box.adm.kb-open .chat-in input { font-size: 18px; }

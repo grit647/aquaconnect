@@ -2444,7 +2444,7 @@
       } catch (e) { body.textContent = 'โหลดประวัติไม่สำเร็จ ลองใหม่ภายหลัง'; }
     }
     $('chatHistBtn').addEventListener('click', openChatHist); $('chatHistClose').addEventListener('click', () => { $('chatHist').hidden = true; }); $('chatHist').addEventListener('click', (e) => { if (e.target === $('chatHist')) $('chatHist').hidden = true; });
-    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox');   /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
+    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin);   /* แอดมินเห็นกล่องใหญ่กลางจอ */ /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
     $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
     async function chatSend() {
       const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h || chatSending) return; chatSending = true; inp.value = '';   /* ล้างช่องทันที กันกดซ้ำ ถ้าส่งไม่สำเร็จคืนข้อความให้ */
