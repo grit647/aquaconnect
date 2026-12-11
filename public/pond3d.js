@@ -328,6 +328,16 @@
     const mean = sum / Math.max(1, cnt) || 1; for (let n = 0; n < F.N; n++) F.w[n] /= mean;
     if (!F.mudInit) { const sl = (getCfg().sludge); if (sl != null) { for (let n = 0; n < F.N; n++) F.mud[n] = F.mask[n] ? F.w[n] * sl : 0; F.mudInit = true; } }   // เลนก้นบ่อ: เริ่มจากรูปแบบการสะสมตามกระแสน้ำ × ปริมาณเลนรวม (%)
   }
+  // กุ้งคุ้ยพื้น: ในเซลล์ที่มีกุ้งคุ้ย เลนถูกเขี่ย ~70% ไหลไปเซลล์ปลายน้ำตามกระแส (พื้นตรงนั้นสะอาดขึ้น) อีก ~30% ฟุ้งลอยไปเฉยๆ แล้วตกกลับ (นับเป็นความขุ่นฝั่ง sim.js) — arr[n] = Σ√น้ำหนักกุ้งที่คุ้ยในเซลล์ (เจ้าของสั่ง 2026-12-11)
+  window.__p3Dig = (arr, dtSec) => {
+    const F = FS; if (!F || !F.mudInit || !arr) return; const dh = (dtSec || 0) / 3600;
+    for (let n = 0; n < F.N; n++) {
+      const a = arr[n]; if (!(a > 0) || !F.mask[n]) continue; const f = Math.min(0.08, a * 0.0006 * dh), mv = F.mud[n] * f; if (!(mv > 0)) continue;
+      const i = n % F.nx, j = (n / F.nx) | 0, u = F.u[n], v = F.v[n], di = Math.abs(u) >= Math.abs(v) ? (u >= 0 ? 1 : -1) : 0, dj = di ? 0 : (v >= 0 ? 1 : -1), ni = i + di, nj = j + dj;
+      F.mud[n] -= mv; const m2 = (ni >= 0 && nj >= 0 && ni < F.nx && nj < F.nz) ? nj * F.nx + ni : -1;
+      F.mud[(m2 >= 0 && F.mask[m2]) ? m2 : n] += 0.7 * mv;
+    }
+  };
   window.__p3MudMean = () => { const F = FS; if (!F || !F.mudInit) return null; let s = 0, c = 0; for (let n = 0; n < F.N; n++) if (F.mask[n]) { s += F.mud[n]; c++; } return c ? s / c : 0; };
   // ปั๊มดูดเลนดูดเฉพาะรอบ "จุดดูด" (x,z) รัศมี R ม. (เจ้าของสั่ง 50 ซม.) — ไม่ดูดทั้งบ่อ: เลนในเซลล์ตรงจุดดูดถูกดึงด้วยอัตราจำกัด (หัวดูดเอื้อมถึงรัศมี ~1.5R เพราะเลนอ่อนไหลเข้า; เลนรอบๆ ค่อยไหลมาเติมหลุมในอัตรา ~1/20 นาที — ค่าประมาณของ Claude)
   // เลนที่ถูกดูดแล้วสะสมกลับเองทีหลังตามกระแสน้ำ (fsAdvance: เลนไหลรวมเข้าที่กระแสอ่อน + ตกใหม่) • คืนมวลเลน (กก.) + สีเฉลี่ย

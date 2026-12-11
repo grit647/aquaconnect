@@ -18,8 +18,8 @@
   const PCT_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { PCT_DEFAULT[k] = STRAINS[k].pct; });
   // ค่าตั้งต่อสายพันธุ์ (หลังบ้านแอดมิน → จำลองเลี้ยงกุ้ง → เลือกสายพันธุ์): feed = ความต้องการกิน % เทียบตาราง std • growth = ศักยภาพการโต % • sens = ความไวต่อสภาพแวดล้อม (พลังชีวิตลดเร็วแค่ไหน) % • molt = ความถี่ลอกคราบ % — 100 = เท่ามาตรฐาน
   // ค่าเริ่มต้นของ 3 ตัวหลังคำนวณจาก feed เดิม (growth = feed, sens = feed^0.7, molt = feed^0.3) แล้วแอดมินแยกปรับได้อิสระ
-  const CFG_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { const f = STRAINS[k].pct, S0 = STRAINS[k]; S0.gro = f; S0.sen = Math.round(1000 * Math.pow(f / 100, 0.7)) / 10; S0.mol = Math.round(1000 * Math.pow(f / 100, 0.3)) / 10; S0.hab = 100; S0.eat = k === 'cpf' ? 30 : 40; S0.nat = 100; CFG_DEFAULT[k] = { feed: f, growth: S0.gro, sens: S0.sen, molt: S0.mol, hab: 100, eat: S0.eat, nat: 100 }; });   // eat = ความหิวขั้นต่ำ (%) ที่กุ้งสายพันธุ์นี้เริ่มกิน (หิว = 100 − อาหารในลำไส้ %): ค่าเดิมของทุกสายพันธุ์ 40 (กินเมื่อลำไส้ < 60%) • CP ตั้ง 30 (กินง่าย แม้หิวแค่ 30% — ลำไส้ < 70%)   // hab = พื้นที่อาศัยในน้ำ: ความสูงสูงสุดที่กุ้งสายพันธุ์นี้ขึ้นไปอยู่ได้ (% ของความลึก จากพื้นขึ้นมา; 100 = ทั้งคอลัมน์น้ำ เช่น CP)
-  function setCfg(o) { if (!o) return; const ck = (v, lo, hi, cur) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : cur; }; Object.keys(STRAINS).forEach((k) => { const c = o[k]; if (!c) return; const S0 = STRAINS[k]; S0.pct = ck(c.feed, 10, 300, S0.pct); S0.gro = ck(c.growth, 10, 300, S0.gro); S0.sen = ck(c.sens, 20, 300, S0.sen); S0.mol = ck(c.molt, 30, 300, S0.mol); S0.hab = ck(c.hab, 10, 100, S0.hab); S0.eat = ck(c.eat, 5, 90, S0.eat); S0.nat = ck(c.nat, 0, 150, S0.nat); }); }
+  const CFG_DEFAULT = {}; Object.keys(STRAINS).forEach((k) => { const f = STRAINS[k].pct, S0 = STRAINS[k]; S0.gro = f; S0.sen = Math.round(1000 * Math.pow(f / 100, 0.7)) / 10; S0.mol = Math.round(1000 * Math.pow(f / 100, 0.3)) / 10; S0.hab = 100; S0.dig = 50; S0.eat = k === 'cpf' ? 30 : 40; S0.nat = 100; CFG_DEFAULT[k] = { feed: f, growth: S0.gro, sens: S0.sen, molt: S0.mol, hab: 100, dig: 50, eat: S0.eat, nat: 100 }; });   // eat = ความหิวขั้นต่ำ (%) ที่กุ้งสายพันธุ์นี้เริ่มกิน (หิว = 100 − อาหารในลำไส้ %): ค่าเดิมของทุกสายพันธุ์ 40 (กินเมื่อลำไส้ < 60%) • CP ตั้ง 30 (กินง่าย แม้หิวแค่ 30% — ลำไส้ < 70%)   // hab = พื้นที่อาศัยในน้ำ: ความสูงสูงสุดที่กุ้งสายพันธุ์นี้ขึ้นไปอยู่ได้ (% ของความลึก จากพื้นขึ้นมา; 100 = ทั้งคอลัมน์น้ำ เช่น CP)
+  function setCfg(o) { if (!o) return; const ck = (v, lo, hi, cur) => { const n = Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : cur; }; Object.keys(STRAINS).forEach((k) => { const c = o[k]; if (!c) return; const S0 = STRAINS[k]; S0.pct = ck(c.feed, 10, 300, S0.pct); S0.gro = ck(c.growth, 10, 300, S0.gro); S0.sen = ck(c.sens, 20, 300, S0.sen); S0.mol = ck(c.molt, 30, 300, S0.mol); S0.hab = ck(c.hab, 10, 100, S0.hab); S0.dig = ck(c.dig, 0, 100, S0.dig); S0.eat = ck(c.eat, 5, 90, S0.eat); S0.nat = ck(c.nat, 0, 150, S0.nat); }); }
   function setPct(o) { if (!o) return; Object.keys(STRAINS).forEach((k) => { const n = Number(o[k]); if (Number.isFinite(n) && n >= 10 && n <= 300) STRAINS[k].pct = n; }); }
   // เส้นการโตอ้างอิง (วันที่ 1–120 หลังปล่อย PL → น้ำหนักเฉลี่ย กรัม) — ตาราง Feed App กรมประมง ในชีต
   const REF = [0.01, 0.04, 0.07, 0.12, 0.17, 0.24, 0.31, 0.39, 0.47, 0.57, 0.67, 0.77, 0.89, 1.01, 1.13, 1.27, 1.4, 1.55, 1.7, 1.86, 2.02, 2.18, 2.36, 2.54, 2.72, 2.91, 3.1, 3.3, 3.51, 3.71, 3.93, 4.15, 4.37, 4.6, 4.84, 5.08, 5.32, 5.57, 5.82, 6.08, 6.34, 6.61, 6.88, 7.16, 7.44, 7.72, 8.01, 8.31, 8.6, 8.91, 9.21, 9.53, 9.84, 10.16, 10.49, 10.82, 11.15, 11.48, 11.83, 12.17, 12.52, 12.87, 13.23, 13.59, 13.96, 14.33, 14.7, 15.08, 15.46, 15.85, 16.24, 16.63, 17.03, 17.43, 17.83, 18.24, 18.66, 19.07, 19.49, 19.92, 20.35, 20.78, 21.21, 21.65, 22.1, 22.54, 22.99, 23.45, 23.94, 24.37, 24.83, 25.3, 25.78, 26.25, 26.73, 27.22, 27.7, 28.19, 28.69, 29.19, 29.69, 30.19, 30.7, 31.21, 31.73, 32.25, 32.77, 33.3, 33.83, 34.36, 34.9, 35.44, 35.98, 36.53, 37.08, 37.63, 38.19, 38.75, 39.31, 39.88];
@@ -103,7 +103,7 @@
     let bioG = 0, nMask = 0; for (let c = 0; c < N; c++) { bioG += cellW[c]; if (g.mask[c]) nMask++; }
     const crowd = env.crowd != null ? env.crowd : clamp(bioG / 1000 / Math.max(0.05, nMask * area / 1600) / 300, 0.2, 1.6);
     const foundSlow = 1 - 0.8 * Math.sqrt(Math.min(1, crowd)), crowdCmp = Math.min(1.6, crowd), rivalK = 0.7 * (0.6 + 0.4 * crowdCmp);
-    let digN = 0, roamN = 0;
+    let digN = 0, roamN = 0, digW = 0;   // digW = Σ √น้ำหนักกุ้งที่กำลังคุ้ยพื้น (ขยายเป็นทั้งประชากร) — กุ้งยิ่งแน่น/ยิ่งตัวใหญ่ ยิ่งคุ้ยแรง
     // พฤติกรรมหาอาหาร (เจ้าของสั่ง 2026-12-02): (1) ความเคยชินรายตัว p.fam/p.famS — กินที่ไหนซ้ำๆ จำที่นั่น ไปหาตอนหิว มารอกิน ลืมช้าๆ (τ ~6 วัน) และเร็วขึ้นเมื่อไปแล้วไม่มีอาหาร (2) กลิ่นอาหารลอยไกลขึ้น: scent = อาหารบนพื้นที่กระจายออก (blur 12 รอบ ≈ รัศมี 8–10 ม.) กุ้งหิวไล่กลิ่น (3) ความกระวนกระวาย p.rest — หิวนานและไม่เจออาหาร ยิ่งว่ายเร็ว/ไกล/ล่องหา ได้กินแล้วลดลง
     // อาหาร "พอให้รู้ว่ามี" ต่อช่อง (กรัม) — เศษอาหารที่ย่อยสลายเหลือน้อยกว่านี้ไม่นับว่าเจออาหาร (เดิมนับทุกค่า > 0 ทั้งที่อาหารสลายแบบเอ็กซ์โพเนนเชียลไม่เคยถึงศูนย์ → กุ้งรอที่เศษอาหารเรื่อยๆ)
     const FOOD_MIN = 0.02, famDec = Math.exp(-dtd / 6), restDec = Math.exp(-dth * 1.5);
@@ -151,7 +151,7 @@
           if (sb !== null && rnd(p) < (0.3 + 0.7 * rest) * (sv / (sv + 0.1)) * learnF * Math.min(1, crowd)) { hd = sb + (rnd(p) - 0.5) * 0.5; move = Math.min(move, g.cs * (1.5 + rest)); pulled = true; }
           else if (fam >= 0 && famS > 0.12 && cdF > 1 && rnd(p) < Math.min(1, 0.35 + famS + 0.4 * rest)) { hd = Math.atan2(g.z0 + ((fam / nx) | 0) * g.cs - z, g.x0 + (fam % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.3; move = Math.min(move, g.cs * (2 + rest)); pulled = true; }
           if (pulled) { /* ถูกดึงไปหาอาหาร/ที่หากินเดิม */ }
-          else if (rnd(p) < (0.15 + 0.5 * scar) * (1 - 0.5 * rest)) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
+          else if (rnd(p) < Math.min(0.95, (0.15 + 0.5 * scar) * (1 - 0.5 * rest) * (S0.dig == null ? 1 : S0.dig / 50))) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
           else { roam = true; move *= 1.3; hd += (rnd(p) - 0.5) * 0.5; if (w < 3 && rnd(p) < 0.5 * (1 - w / 3)) hd = edgePull(c, hd); }   // ล่องว่าย: เดินเป็นแนวตรงขึ้น ไกลขึ้น
           if (scar > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scar * 0.9) * (pulled ? 0.5 : 1); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
         }
@@ -197,7 +197,7 @@
         if (nat > 0) { out.natG += nat; out.tan += nat * 1000 * NAT_N * 0.45; out.det += nat * 0.15; out.o2 += nat * 0.25 * 1000; }   // ของเสียจากอาหารธรรมชาติ แบบเดียวกับอาหารเม็ด (แอมโมเนียขับ 45% ของ N • ขี้ 15% • O₂ 0.25 ก./ก.) — N ของเหยื่อ = C ÷ C:N 5.7
         // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
         const avail = p.res[i] + (digst + nat) * FCE, use = Math.min(pot, avail); p.res[i] = Math.min(avail - use, 3 * adgRef(w) * GROWTH_CAL * spG);   // อาหารที่ย่อยแล้วเกินศักยภาพต่อก้าวเก็บไว้โตต่อ (เพดาน ~3 วันของศักยภาพ) — โตสม่ำเสมอตามที่กินจริง ไม่เป็นช่วงๆ ตามมื้อ
-        gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) digN += nSlices; if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
+        gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) { digN += nSlices; const dwt = nSlices * Math.sqrt(Math.max(0.05, w)); digW += dwt; if (env.digCell) env.digCell[c] += dwt; } if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && avail < 0.05 * pot && !(env.nat >= 0.02)) starving = true;   // อดอาหารจริง = ไม่มีอาหารเม็ด + ไม่มีพลังงานสำรอง (res) + ไม่มีอาหารธรรมชาติในบ่อ (เดิมเช็คแค่ nat===0 → กุ้งที่มีพลังงานสำรองจากมื้อก่อนถูกนับว่าอดอาหารและตายใน ~3 วัน)
       }
       if (ate > 0) rest = Math.max(0, rest - 0.4); else if (st !== 2 && gut < gTh) rest = Math.min(1, rest + dth * 0.17 * (0.5 + 0.5 * scar)); else rest *= restDec;
@@ -220,7 +220,7 @@
       else p.hp[i] = hp;
     }
     if (nSlices > 1) { out.o2 *= nSlices; out.tan *= nSlices; out.det *= nSlices; out.molts *= nSlices; }   // ขยายเป็นทั้งประชากร (fed/dead นับจริงแล้ว)
-    out.alive = p.alive; out.dig = digN; out.roam = roamN; return out;
+    out.alive = p.alive; out.dig = digN; out.digW = digW; out.roam = roamN; return out;
   }
 
   // ---------- สุ่มตรวจตามจุด: กุ้งในวงกลมรัศมี r รอบ (x,z) → สถิติความสมบูรณ์ทางกายภาพ ----------
