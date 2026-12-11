@@ -922,14 +922,19 @@
   function showNextFee() {
     if (feeId) return; const c = state.cfg, tr = c && (c.trucks || []).find((q) => q.st === 'fee'); if (!tr) return;
     feeId = tr.id; $('truckBox').hidden = true; $('feeTitle').textContent = '🚚 ค่าขนส่ง — รถคันที่ ' + ((tr.q || 0) + 1) + ' จาก ' + c.trucks.length;
-    $('feeInfo').textContent = 'ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวเสร็จแล้ว กรอกค่าขนส่งของรถคันนี้ (บาท) หรือเลือก "ฟรีค่าขนส่ง" แล้วรถจะกลับ'; $('feeAmt').value = ''; $('feeBox').hidden = false;
+    $('feeInfo').textContent = 'ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวเสร็จแล้ว กรอกค่าขนส่งของรถคันนี้ (บาท) หรือเลือก "ฟรีค่าขนส่ง" แล้วรถจะกลับ'; $('feeAmt').value = ''; $('feePl').value = c.plPrice != null ? String(c.plPrice) : ''; plSum(tr); $('feeBox').hidden = false;
   }
+  // ค่าลูกพันธุ์ (ตัวละกี่บาท × จำนวนตัวของรถคันนี้) บังคับกรอกพร้อมค่าขนส่ง (เจ้าของสั่ง 2026-12-11) → หมวด "ค่าลูกพันธุ์" ในหน้าต้นทุน ; ราคาที่กรอกจำไว้เป็นค่าเริ่มต้นของรถคันถัดไป
+  const plVal = () => { const s = String($('feePl').value || '').trim(); if (s === '') return null; const v = Number(s); return Number.isFinite(v) && v >= 0 ? v : null; };
+  function plSum(tr) { const v = plVal(); $('feePlSum').textContent = v == null ? 'กรอกราคาลูกพันธุ์ต่อตัวก่อน (กรอก 0 ได้ถ้าได้ลูกพันธุ์ฟรี)' : 'ลูกพันธุ์ ' + fmt(tr.n) + ' ตัว × ' + v + ' บาท = ' + Math.round(v * tr.n).toLocaleString('en-US') + ' บาท'; }
+  $('feePl').addEventListener('input', () => { const tr = trFind(feeId); if (tr) plSum(tr); });
   function finishTruck(tr, baht) {
-    const c = state.cfg; if (!c || !tr) return; feeId = null; $('feeBox').hidden = true;
+    const c = state.cfg; if (!c || !tr) return; const pl = plVal(); if (pl == null) { toast('กรอกราคาลูกพันธุ์ ตัวละกี่บาท ก่อนครับ (บังคับกรอก)'); $('feePl').focus(); return; } feeId = null; $('feeBox').hidden = true;
+    { const plB = Math.round(pl * (tr.n || 0)); c.plPrice = pl; state.cost.plBaht = (state.cost.plBaht || 0) + plB; log('🦐 ค่าลูกพันธุ์รถคันที่ ' + ((tr.q || 0) + 1) + ': ' + fmt(tr.n) + ' ตัว × ' + pl + ' บาท = ' + plB.toLocaleString('en-US') + ' บาท'); }
     if (baht > 0) { state.cost.otherBaht = (state.cost.otherBaht || 0) + baht; log('🚚 ค่าขนส่งลูกกุ้งรถคันที่ ' + ((tr.q || 0) + 1) + ': ' + baht.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); } else log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ': ฟรีค่าขนส่ง');
     tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((q) => !q.rel).length;
     if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((q) => ({ x: q.spot.x, z: q.spot.z, n: q.n }))); } else if (left) toast('เหลืออีก ' + left + ' คัน');
-    trSync(); showNextFee();
+    trSync(); showNextFee(); try { refreshSim(); } catch (e) { /* ข้าม */ }   /* อัปเดตตัวเลขหน้าต้นทุนทันที */
   }
   $('feeOk').addEventListener('click', () => { const tr = trFind(feeId); if (!tr) return; const v = Math.round(Number($('feeAmt').value)); if (!(v > 0)) { toast('กรอกค่าขนส่งเป็นตัวเลข หรือกด "ฟรีค่าขนส่ง"'); return; } finishTruck(tr, v); });
   $('feeFree').addEventListener('click', () => { const tr = trFind(feeId); if (tr) finishTruck(tr, 0); });
@@ -1764,7 +1769,7 @@
     if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { trucks: (state.cfg && state.cfg.trucks) || [], windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const fuel = state.cost.fuelL * PRICE.diesel, el = state.cost.kwh * PRICE.kwh, fdB = state.cost.feedBaht || 0;
     $('costFeed').textContent = baht(fdB) + ' (' + (state.cost.feedKg || 0).toFixed(1) + ' กก.)';
-    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costOther').textContent = baht(state.cost.otherBaht || 0); $('costTotal').textContent = baht(fuel + el + fdB + (state.cost.otherBaht || 0));
+    $('costFuel').textContent = baht(fuel) + ' (' + state.cost.fuelL.toFixed(1) + ' ล.)'; $('costElec').textContent = baht(el) + ' (' + state.cost.kwh.toFixed(1) + ' หน่วย)'; $('costOther').textContent = baht(state.cost.otherBaht || 0); $('costPl').textContent = baht(state.cost.plBaht || 0); $('costTotal').textContent = baht(fuel + el + fdB + (state.cost.otherBaht || 0) + (state.cost.plBaht || 0));
     // ภาพเคลื่อนไหวบนผัง: ลูกศรไหล + ใบพัดหมุน + ขอบบ่อปลายทางเรืองแสง ขณะกำลังสูบ (หยุดนิ่งเมื่อเวลาหยุด)
     updatePlayBanner(); $('scene').classList.toggle('paused', !state.speed); $('scene').dataset.speed = String(state.speed);
     [['res', 'reservoir', 1], ['cul', 'culture', 2]].forEach(([id, k]) => {
@@ -1919,7 +1924,7 @@
     if (!(d.game && d.game.cfg)) { applyForm(d.form || {}); toast('โหลดค่าที่บันทึกไว้แล้ว'); return; }
     // มีเกมที่เล่นค้างไว้ → ให้ผู้เล่นเลือก เล่นต่อ หรือ เริ่มใหม่
     const g = d.game, t = 6 * 3600 + (g.simSec || 0), hh = String(Math.floor((t % 86400) / 3600)).padStart(2, '0') + ':' + String(Math.floor((t % 3600) / 60)).padStart(2, '0');
-    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh + (g.cost.feedBaht || 0) : 0));
+    const money = Math.round((g.cost ? g.cost.fuelL * PRICE.diesel + g.cost.kwh * PRICE.kwh + (g.cost.feedBaht || 0) + (g.cost.otherBaht || 0) + (g.cost.plBaht || 0) : 0));
     $('resumeInfo').textContent = 'ฟาร์ม "' + g.cfg.name + '" • บันทึกเมื่อ ' + new Date(d.savedAt).toLocaleString('th-TH') + ' • เวลาเกม ' + hh + (t >= 86400 ? ' (+' + Math.floor(t / 86400) + ' วัน)' : '') + ' • บ่อเลี้ยงน้ำ ' + (g.water || 0).toFixed(2) + ' ม. • บ่อพักน้ำ ' + g.cfg.reservoir.level.toFixed(2) + ' ม. • ต้นทุนสะสม ' + baht(money);
     $('resumeBox').hidden = false;
     $('resumeYes').onclick = () => {

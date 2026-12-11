@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=53">
+<link rel="stylesheet" href="/sim.css?v=54">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -186,6 +186,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
         <div class="kv"><span>⛽ น้ำมัน</span><b id="costFuel">–</b></div>
         <div class="kv"><span>🧂 ปูน/สารเคมี</span><b>–</b></div>
         <div class="kv"><span>🧫 จุลินทรีย์</span><b>–</b></div>
+        <div class="kv"><span>🦐 ค่าลูกพันธุ์</span><b id="costPl">–</b></div>
         <div class="kv"><span>🧪 ค่าตรวจ/แรงงาน/อื่นๆ</span><b id="costOther">–</b></div>
         <div class="kv total"><span>รวมต้นทุน</span><b id="costTotal">–</b></div>
         <div class="sec-t">เทียบกับราคาขาย</div>
@@ -513,6 +514,8 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <div class="card pick-card">
     <div class="card-t" id="feeTitle">🚚 ค่าขนส่ง</div>
     <div class="muted" id="feeInfo"></div>
+    <label class="blab">ราคาลูกพันธุ์ ตัวละ (บาท) <b style="color:#f87171">* บังคับกรอก</b><input type="number" id="feePl" min="0" step="0.01" inputmode="decimal" placeholder="เช่น 0.12" style="width:100%;box-sizing:border-box;margin-top:6px;padding:14px 16px;font-size:22px;font-weight:700;border-radius:12px;border:1px solid var(--line);background:#0e1730;color:var(--text)"></label>
+    <div class="muted tiny" id="feePlSum" style="margin:4px 0 8px"></div>
     <label class="blab">ค่าขนส่งรถคันนี้ (บาท)<input type="number" id="feeAmt" min="0" step="1" inputmode="numeric" placeholder="เช่น 3500" style="width:100%;box-sizing:border-box;margin-top:6px;padding:14px 16px;font-size:22px;font-weight:700;border-radius:12px;border:1px solid var(--line);background:#0b1224;color:var(--text);text-align:right"></label>
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="feeFree" type="button">🆓 ฟรีค่าขนส่ง</button><button class="btn" id="feeOk" type="button">✅ ยืนยันค่าขนส่ง</button></div>
   </div>
@@ -755,6 +758,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=21"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=66"></script>
+<script src="/sim.js?v=69"></script>
 </body>
 </html>
