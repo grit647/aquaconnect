@@ -2247,7 +2247,7 @@
       // ยังไม่มีน้ำเข้าบ่อ: ฟันเฟืองสูบน้ำ/เติมน้ำ (หน้าการ์ด) + โรงสูบน้ำในฉาก 3 มิติ
       { id: 'gearRes', sel: '.gear-btn[data-pump="reservoir"]', when: () => !hasWater() }, { id: 'gearCul', sel: '.gear-btn[data-pump="culture"]', when: () => !hasWater() }, { id: 'pump3d', g: 'pump', when: () => !hasWater() },
       // มีน้ำแล้ว ยังไม่ปล่อยกุ้ง (ช่วงเตรียมน้ำ): สิ่งมีชีวิตในน้ำ → กุ้ง + ถังผสมในฉาก (ปรับค่าน้ำ)
-      { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tank3d', g: 'tank', when: prep },
+      { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tankBig', g: 'tank', when: prep }, { id: 'tankSmall', g: 'tankP', when: prep },
       // ปล่อยกุ้งแล้ว: เวลา → เพิ่มรายการ/บันทึก
       { id: 'time1', sel: '#chipTimeBtn', when: stocked }, { id: 'alAdd', sel: '#alAdd', when: stocked }, { id: 'alSave', sel: '#alSave', when: stocked },
       // อายุกุ้งครบ 1 วันแล้วยังไม่ให้อาหาร: จัดการ → อาหารกุ้ง → 4 ปุ่มวิธีหว่าน
@@ -2264,16 +2264,16 @@
       return STEPS.filter((s) => !r.seen[s.id] && s.when());
     }
     function tick() {
-      const act = activeSteps(), on = new Set(), g = { pump: false, tank: false };
+      const act = activeSteps(), on = new Set(), g = { pump: false, tank: false, tankP: false };
       act.forEach((s) => { if (s.g) g[s.g] = true; else elsOf(s).forEach((e) => on.add(e)); });
       qsa('.guide-blink').forEach((e) => { if (!on.has(e)) e.classList.remove('guide-blink'); }); on.forEach((e) => e.classList.add('guide-blink'));
-      const sig = g.pump + '|' + g.tank; if (sig !== last) { last = sig; window.__p3Guide = g; } else if (!window.__p3Guide) window.__p3Guide = g;
+      const sig = g.pump + '|' + g.tank + '|' + g.tankP; if (sig !== last) { last = sig; window.__p3Guide = g; } else if (!window.__p3Guide) window.__p3Guide = g;
     }
     function mark(ids) { if (!rec) return; let ch = false; ids.forEach((i) => { if (!rec.seen[i]) { rec.seen[i] = 1; ch = true; } }); if (ch) { persist(); tick(); } }
     // กดเข้าไปที่เป้าหมายที่กำลังกระพริบ = รับรู้แล้ว
     document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; const hit = activeSteps().filter((s) => !s.g && elsOf(s).some((e) => e === tg || e.contains(tg))).map((s) => s.id); if (hit.length) mark(hit); }, true);
     // เปิดหน้าต่างสูบน้ำ / การ์ดถังผสม = รับรู้ขั้นตอนในฉาก 3 มิติ
-    [['pumpBox', ['pump3d', 'gearRes', 'gearCul']], ['tankCard', ['tank3d']], ['ptankCard', ['tank3d']]].forEach(([id, ids]) => { const el = $(id); if (!el) return; new MutationObserver(() => { if (!el.hidden) mark(ids); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+    [['pumpBox', ['pump3d', 'gearRes', 'gearCul']], ['tankCard', ['tankBig']], ['ptankCard', ['tankSmall']]].forEach(([id, ids]) => { const el = $(id); if (!el) return; new MutationObserver(() => { if (!el.hidden) mark(ids); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
     setInterval(tick, 700);
   })();
 
