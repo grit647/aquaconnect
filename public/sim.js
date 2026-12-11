@@ -2469,10 +2469,11 @@
       let tClock = null, tPull = null; $('specExit').onclick = () => exit();
       draw(); tClock = setInterval(() => { if (ended) return; left -= 1; draw(); if (left <= 0) exit('⌛ หมดเวลาเข้าชมฟาร์ม'); }, 1000);
       async function pull() {
+        let away = false;   // เจ้าของฟาร์มพักหน้าจอ (ยังไม่ถึงเวลาตัดการเข้าชม)
         if (ended) return;
-        try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); } } catch (e) { /* ข้าม */ }
+        try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); away = !!pj.j.outgoing.away; } } catch (e) { /* ข้าม */ }
         try { const r = await fetch('/api/game/social/snapshot/' + sp.hostId, { credentials: 'same-origin', cache: 'no-store' }); if (r.status === 403) return exit('จบการเข้าชมฟาร์มแล้ว'); const j = await r.json();
-          if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; return; } $('specMsg').hidden = true;
+          if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; return; } $('specMsg').hidden = !away; if (away) $('specMsg').textContent = '⏳ เจ้าของฟาร์มพักหน้าจออยู่… รอสักครู่ (ระบบยังไม่ตัดการเข้าชม)';
           const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
           if (Array.isArray(d.log)) { const lb = $('logBody'); lb.textContent = ''; d.log.forEach((m) => { const dv = document.createElement('div'); dv.textContent = m; lb.appendChild(dv); }); if (!d.log.length) lb.innerHTML = '<div class="muted">ฟาร์มนี้ยังไม่มีเหตุการณ์</div>'; }

@@ -48,14 +48,14 @@ const isParticipant = (pid, hostPid) => { expireVisits(); if (pid === hostPid) r
 const isOnline = (p) => p && Date.now() - p.seen < ONLINE_MS;
 const visitLeft = (r) => Math.max(0, Math.round((VISIT_MS - (Date.now() - (r.tAcc || r.t0))) / 1000));
 // คำขอค้าง: ผู้ขอออกจากเกม (ไม่มีสัญญาณเกิน GONE_MS) → ยกเลิกคำขอ ; เจ้าของฟาร์มออกจากเกม/ไม่ตอบ 5 นาที → หมดเวลา ; การเข้าชมที่ฝ่ายใดฝ่ายหนึ่งออกจากเกม → จบ (เจ้าของสั่ง 2026-12-11)
-const GONE_MS = 2 * 60 * 1000;
+const GONE_MS = 2 * 60 * 1000, HOST_AWAY_MS = 3 * 60 * 1000;   // HOST_AWAY_MS: เจ้าของฟาร์มที่กำลังมีผู้ชม ไม่มีสัญญาณนานกว่านี้ถึงจะตัดการเข้าชม (สลับแอป/ล็อกหน้าจอชั่วคราวไม่หลุด) ; เกิน 45 วิ = ผู้ชมเห็นข้อความ เจ้าของพักหน้าจอ (เจ้าของสั่ง 2026-12-11)
 function cancelStale() {
   const now = Date.now();
   for (const r of requests.values()) {
     if (r.status !== 'pending' && r.status !== 'accepted') continue;
     const from = players.get(r.from), to = players.get(r.to), fromGone = !from || now - from.seen > GONE_MS, toGone = !to || now - to.seen > GONE_MS;
     if (r.status === 'pending') { if (fromGone) r.status = 'cancelled'; else if (toGone || now - r.t0 > REQ_TTL_MS) r.status = 'expired'; }
-    else if (fromGone || toGone) r.status = 'ended';
+    else if (fromGone || !to || now - to.seen > HOST_AWAY_MS) r.status = 'ended';
   }
 }
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
@@ -86,7 +86,7 @@ router.post('/ping', async (req, res) => {
       if (r.to === pid && r.status === 'accepted') { const f = players.get(r.from); watchers.push({ id: r.id, name: f ? f.name : 'ผู้เล่น', pic: f ? f.pic : '' }); }
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
     }
-    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted' && !isOnline(h)) { outgoing.status = 'ended'; out.status = 'ended'; } }
+    let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
     res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
