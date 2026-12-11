@@ -152,6 +152,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>สวิตช์เกมจำลอง (หน้าโหลด / ซูมรถขนส่ง)</h2>
     <div class="muted">เปิด = <b>ข้ามทั้งหน้าโหลด</b> (ไม่รอตัวจับเวลา ไม่มีหน้าปุ่ม — มีเกมที่บันทึกไว้จะเล่นต่ออัตโนมัติ ไม่มีก็ไปหน้าตั้งค่าฟาร์ม ; มือถือจะไม่เต็มจอ/ล็อกแนวนอนให้เอง) — มีผลกับผู้เล่นทุกคนในการเข้าเกมครั้งถัดไป</div>
     <div class="box" id="simFlags"></div>
+    <h2>จำกัดจำนวนผู้เล่น (ช่วงทดสอบ)</h2>
+    <div class="muted">ตั้งจำนวนสูงสุดของบัญชีผู้เล่นเกม — <b>ครบแล้วผู้เล่นใหม่เข้าไม่ได้</b> (เห็นข้อความด้านล่าง) ส่วนผู้เล่นเดิมและแอดมินเข้าได้ปกติ • <b>เว้นว่าง = ไม่จำกัด</b> (ตอนเปิดจริงให้ลบตัวเลขออก) • ถ้าตั้งไว้ ผู้ที่ยังไม่ล็อกอินและเปิดเกมจากลิงก์ตรงจะเล่นแบบทดลองไม่ได้ ต้องล็อกอิน LINE ก่อน</div>
+    <div class="box" id="gameCap"></div>
     <h2>โมดูลน้ำ — เปิด / ปิด</h2>
     <div class="muted">แบบจำลองน้ำแบ่งเป็นโมดูล ตั้งค่าเริ่มต้น <b>เปิดทุกตัว</b> • ปิดตัวไหน = ตัวนั้นไม่ทำงานในเกม (ถังของมันนิ่ง ไม่ส่งผลต่อออกซิเจน/แอมโมเนียฯ) ใช้ทดสอบว่าตัวไหนทำให้ค่าน้ำเพี้ยน • <b>core ปิดไม่ได้</b> (เป็นตัวเชื่อมทุกโมดูล) • มีผลกับเกมภายใน ~5 นาทีหลังบันทึก หรือทันทีที่ผู้เล่นเปิดหน้าเกม/กดเริ่ม/สลับกลับมาที่แท็บ</div>
     <div class="box" id="simModules"></div>
@@ -307,6 +310,15 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const lk = lockable([inp], [btn, rs]); row.append(t, inp, lk.ed, btn, rs, lk.cn); box.appendChild(row);
     });
   }
+  async function loadGameCap() {
+    const c = await api('GET', '/api/admin/game-cap'), box = $('gameCap'); box.textContent = '';
+    const info = el('div', 'ผู้เล่นทั้งหมดตอนนี้ ' + c.total + ' คน' + (c.cap ? ' • จำกัด ' + c.cap + ' คน' + (c.total >= c.cap ? ' (เต็มแล้ว)' : ' (เหลือ ' + (c.cap - c.total) + ')') : ' • ไม่จำกัด')); info.style.marginBottom = '8px'; info.style.fontWeight = '700';
+    const cap = el('input'); cap.type = 'number'; cap.min = 1; cap.step = 1; cap.placeholder = 'ว่าง = ไม่จำกัด'; cap.value = c.cap || ''; cap.style.width = '160px';
+    const msg = el('textarea'); msg.rows = 2; msg.value = c.msg; msg.style.cssText = 'width:100%;margin-top:8px;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0e1730;color:var(--text)';
+    const sv = el('button', 'บันทึก', 'act'); sv.style.marginTop = '8px';
+    sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/game-cap', { cap: cap.value === '' ? null : cap.value, msg: msg.value }); toast('บันทึกแล้ว'); loadGameCap().catch((e) => toast(e.message)); } catch (e) { toast(e.message); } });
+    const lab = el('div', 'จำนวนผู้เล่นสูงสุด:'); lab.className = 'muted'; box.append(info, lab, cap, el('div', 'ข้อความที่ผู้เล่นใหม่เห็นเมื่อเต็ม:'), msg, sv);
+  }
   async function loadSimFlags() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('simFlags'); box.textContent = '';
     [['skipSplash', 'ข้ามหน้าโหลดเกม', 'ข้ามหน้าโหลดทั้งหน้า'], ['truckZoomFree', 'ซูมรถขนส่งได้ใกล้สุด', 'ปิด = จำกัดการซูมเข้าตอนมีรถขนส่งลูกกุ้งอยู่ในฟาร์ม (ซ่อนความหยาบของโมเดลรถ) • เปิดเมื่อโมเดลรถสมจริงเกิน 70%'], ['guideBlink', 'โหมดแนะนำการเล่น (กรอบปุ่มกระพริบ)', 'เปิด = กรอบปุ่มที่ผู้เล่นใหม่ควรกดกระพริบตามขั้นตอน (เตรียมน้ำ → ปล่อยกุ้ง → ให้อาหาร → คลัง) หายเมื่อกดเข้าไปดู หรือเมื่อผู้เล่นใช้งานครบ 7 วัน']].forEach((it) => {
@@ -424,7 +436,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {

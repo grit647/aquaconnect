@@ -154,6 +154,12 @@ function setCookie(req, res, pid) {
 // ค่าสาธารณะให้หน้าเกม (LIFF ID ไม่ใช่ความลับ)
 router.get('/config', (req, res) => { res.json({ liffId: cfg().liffId, loginReady: !!cfg().loginId }); });
 
+// ช่วงทดสอบจำกัดจำนวนผู้เล่น (เจ้าของสั่ง 2026-12-11 เปิดจริง 28 ธ.ค.): ตั้งที่หลังบ้าน app_settings.game_player_cap = { cap: จำนวน|null, msg } — ครบแล้วผู้เล่นใหม่เข้าไม่ได้ (ผู้เล่นเดิมเข้าได้ปกติ) ; ว่าง/ไม่ตั้ง = ไม่จำกัด
+const CAP_MSG = 'ตอนนี้เปิดให้ทดสอบครบจำนวนแล้ว ขอบคุณที่สนใจนะครับ — ติดตามประกาศเปิดให้เล่นจริงได้ที่ OA';
+async function readCap() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'game_player_cap'"), v = (r.rows[0] && r.rows[0].value) || {}, n = Math.floor(Number(v.cap));
+  return { cap: Number.isFinite(n) && n > 0 ? n : null, msg: String(v.msg || '').trim().slice(0, 300) || CAP_MSG };
+}
 router.post('/login', async (req, res) => {
   try {
     const { idToken, accessToken } = req.body || {};
@@ -162,6 +168,7 @@ router.post('/login', async (req, res) => {
     if (limited(req.ip)) return res.status(429).json({ error: 'ลองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
     let info; try { info = useId ? await line.verifyIdToken(idToken, cfg().loginId) : await line.verifyAccessToken(accessToken, cfg().loginId); } catch (e) { return res.status(401).json({ error: 'ยืนยันตัวตนกับ LINE ไม่สำเร็จ ลองเปิดจากเมนูไลน์อีกครั้ง' }); }
     await ensureTable();
+    { const { cap, msg } = await readCap(); if (cap) { const ex = await query('SELECT 1 FROM game_players WHERE line_user_id = $1', [info.lineUserId]); if (!ex.rows.length) { const c = await query('SELECT count(*)::int AS n FROM game_players'); if (((c.rows[0] && c.rows[0].n) || 0) >= cap) return res.status(403).json({ error: msg, full: true }); } } }   // ผู้เล่นใหม่เกินจำนวนที่กำหนด → ปฏิเสธ (ผู้เล่นเดิมผ่าน)
     const name = String(info.name || '').slice(0, 60), pic = line.safePictureUrl(info.picture);
     const r = await query(`INSERT INTO game_players (line_user_id, name, picture_url) VALUES ($1, $2, $3)
       ON CONFLICT (line_user_id) DO UPDATE SET name = EXCLUDED.name, picture_url = COALESCE(EXCLUDED.picture_url, game_players.picture_url), last_login_at = now()
@@ -175,7 +182,7 @@ router.post('/login', async (req, res) => {
 
 router.get('/me', async (req, res) => {
   try {
-    const t = readPlayer(req); if (!t) return res.json({ player: null });
+    const t = readPlayer(req); if (!t) { let closed = false, msg = ''; try { const c = await readCap(); if (c.cap) { let sec = null; try { sec = require('../auth').getUserFromReq(req); } catch (e) { sec = null; } if (!sec) { closed = true; msg = c.msg; } } } catch (e) { /* ข้าม */ } return res.json({ player: null, closed, msg }); }   // closed = ช่วงทดสอบจำกัดผู้เล่น: ผู้ที่ยังไม่ล็อกอิน (และไม่ใช่ผู้ใช้เลขา/แอดมิน) ต้องล็อกอินด้วย LINE ก่อน
     await ensureTable();
     const r = await query('SELECT id, name, picture_url, status FROM game_players WHERE id = $1', [t.pid]);
     const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.json({ player: null }); }
@@ -210,4 +217,5 @@ router.post('/webhook', (req, res) => {
 
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
+router.readCap = readCap;
 module.exports = router;

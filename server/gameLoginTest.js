@@ -5,17 +5,21 @@ process.env.LINE_CHANNEL_SECRET = 'test-secretary-secret';
 const path = require('path'), crypto = require('crypto'), express = require('express'), cookieParser = require('cookie-parser');
 const stub = (rel, exp) => { const f = require.resolve(path.join(__dirname, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports: exp }; };
 const players = new Map();   // จำลองตาราง game_players
+let capVal = null;   /* จำลอง app_settings.game_player_cap */
 let bootSql = 0; const dayRows = [];   /* จำลองตาราง game_login_days */
 stub('db.js', { query: async (sql, params) => {
   if (/CREATE TABLE IF NOT EXISTS game_players|CREATE TABLE IF NOT EXISTS game_login_days|ENABLE ROW LEVEL SECURITY/i.test(sql)) { bootSql++; return { rows: [] }; }
   if (/INSERT INTO game_login_days/i.test(sql)) { dayRows.push(params[0]); return { rows: [] }; }
+  if (/FROM app_settings WHERE key = 'game_player_cap'/i.test(sql)) return { rows: capVal ? [{ value: { cap: capVal } }] : [] };
+  if (/SELECT 1 FROM game_players WHERE line_user_id/i.test(sql)) return { rows: players.has(params[0]) ? [{ '?column?': 1 }] : [] };
+  if (/SELECT count\(\*\)::int AS n FROM game_players/i.test(sql)) return { rows: [{ n: players.size }] };
   if (/INSERT INTO game_players/i.test(sql)) { const [lid, name, pic] = params; let p = players.get(lid); if (!p) { p = { id: crypto.randomUUID(), line_user_id: lid, name, picture_url: pic, status: 'active' }; players.set(lid, p); } else { p.name = name; if (pic) p.picture_url = pic; } return { rows: [p] }; }
   if (/SELECT id, name, picture_url, status FROM game_players/i.test(sql)) { const p = [...players.values()].find((x) => x.id === params[0]); return { rows: p ? [p] : [] }; }
   return { rows: [] };
 }, getPool: () => null });
 const line = require('./line'), auth = require('./auth');
 const sent = []; line.setSenderForTests(async (p, body, token) => { sent.push({ p, body, token }); });
-const verifyCalls = []; line.setVerifyIdTokenForTests(async (idToken, clientId) => { verifyCalls.push({ idToken, clientId }); if (idToken === 'bad') throw new Error('x'); return { lineUserId: idToken === 'tokB' ? 'U_game_B' : 'U_game_A', name: idToken === 'tokB' ? 'ผู้เล่น B' : 'ผู้เล่น A', picture: 'https://profile.line-scdn.net/abc123' }; });
+const verifyCalls = []; line.setVerifyIdTokenForTests(async (idToken, clientId) => { verifyCalls.push({ idToken, clientId }); if (idToken === 'bad') throw new Error('x'); return { lineUserId: idToken === 'tokB' ? 'U_game_B' : idToken === 'tokNEW' ? 'U_game_NEW' : 'U_game_A', name: idToken === 'tokB' ? 'ผู้เล่น B' : idToken === 'tokNEW' ? 'ผู้เล่น ใหม่' : 'ผู้เล่น A', picture: 'https://profile.line-scdn.net/abc123' }; });
 let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('❌', m); } else console.log('✅', m); };
 const app = express(); app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } })); app.use(cookieParser()); app.set('trust proxy', 1);
 app.use('/api/game', require('./routes/game'));
@@ -40,6 +44,13 @@ const sign = (raw, secret) => crypto.createHmac('sha256', secret).update(raw).di
   { const jwt = require('jsonwebtoken'); const tok = ck.split('=')[1]; let sameKey = true; try { jwt.verify(tok, 'test-jwt'); } catch (e) { sameKey = false; } ok(!sameKey, 'โทเคนเกมเซ็นด้วยกุญแจคนละดอกกับของเลขา (ตรวจด้วยกุญแจเลขาไม่ผ่าน)');
     const secTok = jwt.sign({ id: crypto.randomUUID(), phone: '0999', name: 'x', isAdmin: false }, 'test-jwt'); /* โทเคนเลขาจริงเซ็นด้วย JWT_SECRET */ const rr = await call('GET', '/api/game/me', null, 'aq_game=' + secTok); ok(rr.j.player === null, 'โทเคนของเลขา ใช้เป็นผู้เล่นเกมไม่ได้'); }
   r = await call('GET', '/api/game/me', null, 'aq_game=garbage'); ok(r.j.player === null, 'คุกกี้เสีย → ถือว่าไม่ได้ล็อกอิน');
+  // ช่วงทดสอบจำกัดจำนวนผู้เล่น
+  { const n0 = players.size; capVal = n0;   /* เต็มพอดี */
+    r = await call('POST', '/api/game/login', { idToken: 'tokNEW' }); ok(r.s === 403 && r.j.full === true && /ทดสอบ/.test(r.j.error) && players.size === n0, 'ครบจำนวน → ผู้เล่นใหม่ล็อกอินไม่ได้ (403 full) ไม่สร้างบัญชี');
+    r = await call('POST', '/api/game/login', { idToken: 'tokB' }); ok(r.s === 200 && r.j.ok, 'ครบจำนวน → ผู้เล่นเดิมยังล็อกอินได้');
+    r = await call('GET', '/api/game/me'); ok(r.j.player === null && r.j.closed === true && !!r.j.msg, 'ครบจำนวน/ตั้งจำกัด: ผู้ที่ยังไม่ล็อกอิน → closed = true พร้อมข้อความ');
+    capVal = n0 + 1; r = await call('POST', '/api/game/login', { idToken: 'tokNEW' }); ok(r.s === 200 && players.size === n0 + 1, 'ยังไม่เต็ม → ผู้เล่นใหม่เข้าได้'); capVal = null;
+    r = await call('GET', '/api/game/me'); ok(r.j.closed === false, 'ไม่ตั้งจำกัด → closed = false'); }
   // ระงับบัญชี
   players.get('U_game_A').status = 'banned'; r = await call('POST', '/api/game/login', { idToken: 'tokA' }); ok(r.s === 403, 'บัญชีถูกระงับ → ล็อกอินไม่ได้ (403)'); r = await call('GET', '/api/game/me', null, ck); ok(r.j.player === null, 'บัญชีถูกระงับ → /me เป็น null'); players.get('U_game_A').status = 'active';
   r = await call('POST', '/api/game/logout', {}, ck); ok(r.j.ok, 'ออกจากระบบ (ล้างคุกกี้)');

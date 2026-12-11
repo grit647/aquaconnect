@@ -2216,22 +2216,25 @@
       try { window.close(); } catch (err) { /* ข้าม */ }
       setTimeout(() => { location.href = '/sim/me'; }, 300);   /* ปิดหน้าต่างไม่ได้ (เปิดนอกแอป LINE) → ไปหน้าโปรไฟล์ผู้เล่นเกม */
     });
+    // ช่วงทดสอบจำกัดผู้เล่น (ต่อ 214): ครบจำนวน/ยังไม่ล็อกอิน → หน้าต่างบังคับ (ปิดไม่ได้) มีปุ่มล็อกอินสำหรับผู้เล่นเดิม
+    const showClosed = (msg) => { $('closedMsg').textContent = msg || 'ตอนนี้เปิดให้ทดสอบครบจำนวนแล้ว'; $('closedBox').hidden = false; };
+    $('closedLogin').addEventListener('click', () => { loginWithLine().then(() => { $('closedBox').hidden = true; }).catch((e) => { if (e && e.full) showClosed(e.message); else toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ'); }); });
     async function loginWithLine() {
       const liff = await loadLiff();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
       const idToken = liff.getIDToken(), accessToken = idToken ? null : liff.getAccessToken();   /* ไม่มี ID token → ใช้ Access token แทน */
       if (!idToken && !accessToken) throw new Error('ไม่ได้รับข้อมูลยืนยันตัวตนจาก LINE');
       const r = await fetch('/api/game/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(idToken ? { idToken } : { accessToken }) }), j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
+      if (!r.ok || !j.ok) { const er = new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); er.full = !!j.full; throw er; } player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
     }
-    $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => toast(e.message || 'เข้าสู่ระบบไม่สำเร็จ')); });
+    $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => { if (e && e.full) showClosed(e.message); else toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ'); }); });
     $('gfxLogout').addEventListener('click', async () => { try { await fetch('/api/game/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ข้าม */ } try { if (window.liff && window.liff.isLoggedIn()) window.liff.logout(); } catch (e) { /* ข้าม */ } player = null; $('creditTxt').textContent = 'ทดลองใช้งาน'; if (!window.__simSecretaryUser) { const el = $('creditAv'); el.textContent = '👤'; } paint(); toast('ออกจากระบบเกมแล้ว'); });
     (async function boot() {
       try {
         const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); return; }
         paint();
         const inLine = / Line\//i.test(navigator.userAgent) || /[?&]liff\.state=|[?&]code=.*[&]?liffClientId=/i.test(location.search);   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
-        if (inLine) await loginWithLine();
+        if (inLine) { try { await loginWithLine(); } catch (e) { if (e && e.full) showClosed(e.message); } } else if (j && j.closed) showClosed(j.msg);
       } catch (e) { /* ล็อกอินไม่สำเร็จ = เล่นแบบทดลองต่อได้ ไม่รบกวนผู้เล่น */ }
     })();
   })();

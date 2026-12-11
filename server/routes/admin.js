@@ -435,6 +435,32 @@ router.put('/sim-modules', async (req, res) => {
 });
 // สวิตช์ข้ามหน้าโหลด (หน้าเปิดเกม) — เจ้าของสั่ง 2026-12-10: เปิด = หน้าโหลดไม่รอตัวจับเวลา ไปหน้าปุ่ม "เริ่มเกม/เล่นต่อ" ทันทีที่หน้าเว็บโหลดเสร็จ
 async function readSimFlags() { const r = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = (r.rows[0] && r.rows[0].value) || {}; return { skipSplash: v.skipSplash === true, truckZoomFree: v.truckZoomFree === true, guideBlink: v.guideBlink !== false }; }   // guideBlink = โหมดแนะนำการเล่น (กรอบปุ่มกระพริบ) เริ่มต้น เปิด
+// จำกัดจำนวนผู้เล่นเกมช่วงทดสอบ (ต่อ 214): cap = จำนวนสูงสุดของบัญชีผู้เล่น (ว่าง = ไม่จำกัด) , msg = ข้อความที่ผู้เล่นใหม่เห็นเมื่อเต็ม
+router.get('/game-cap', async (req, res) => {
+  try {
+    const c = await gameRouter.readCap(), n = await query('SELECT count(*)::int AS n FROM game_players');
+    res.json({ cap: c.cap, msg: c.msg, total: (n.rows[0] && n.rows[0].n) || 0 });
+  } catch (err) {
+    console.error('admin game-cap error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' });
+  }
+});
+router.put('/game-cap', async (req, res) => {
+  try {
+    const b = req.body || {};
+    let cap = null;
+    if (b.cap !== null && b.cap !== undefined && b.cap !== '') {
+      cap = Math.floor(Number(b.cap));
+      if (!Number.isFinite(cap) || cap < 1 || cap > 100000) return res.status(400).json({ error: 'จำนวนต้องเป็นเลข 1 ขึ้นไป (เว้นว่าง = ไม่จำกัด)' });
+    }
+    const msg = String(b.msg || '').trim().slice(0, 300);
+    await query("INSERT INTO app_settings (key, value) VALUES ('game_player_cap', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ cap, msg })]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('admin game-cap save error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' });
+  }
+});
 router.get('/sim-flags', async (req, res) => { try { res.json(await readSimFlags()); } catch (err) { console.error('admin sim-flags error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
 router.put('/sim-flags', async (req, res) => {
   try { const b = req.body || {}, upd = {}; ['skipSplash', 'truckZoomFree', 'guideBlink'].forEach((k) => { if (k in b) { if (typeof b[k] !== 'boolean') upd.bad = true; else upd[k] = b[k]; } }); if (upd.bad || !Object.keys(upd).length) return res.status(400).json({ error: 'ค่าไม่ถูกต้อง' }); const next = Object.assign(await readSimFlags(), upd);
