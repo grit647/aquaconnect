@@ -2248,6 +2248,8 @@
       { id: 'gearRes', sel: '.gear-btn[data-pump="reservoir"]', when: () => !hasWater() }, { id: 'gearCul', sel: '.gear-btn[data-pump="culture"]', when: () => !hasWater() }, { id: 'pump3d', g: 'pump', when: () => !hasWater() },
       // มีน้ำแล้ว ยังไม่ปล่อยกุ้ง (ช่วงเตรียมน้ำ): สิ่งมีชีวิตในน้ำ → กุ้ง + ถังผสมในฉาก (ปรับค่าน้ำ)
       { id: 'bio1', sel: '#bioBtn', when: prep }, { id: 'bioShrimp', sel: '[data-bio="shrimp"]', when: prep }, { id: 'tankBig', g: 'tank', when: prep }, { id: 'tankSmall', g: 'tankP', when: prep },
+      // หน้าต่างรถขนส่งลูกกุ้ง (ก่อนปล่อย): ปรับอุณหภูมิ + ไหว้บ่อ กระพริบ (เจ้าของสั่ง 2026-12-11)
+      { id: 'truckAcc', sel: '#truckAcc', when: () => !$('truckBox').hidden }, { id: 'truckRitual', sel: '#truckRitual', when: () => !$('truckBox').hidden },
       // ปล่อยกุ้งแล้ว: เวลา → เพิ่มรายการ/บันทึก
       { id: 'time1', sel: '#chipTimeBtn', when: stocked }, { id: 'alAdd', sel: '#alAdd', when: stocked }, { id: 'alSave', sel: '#alSave', when: stocked },
       // ปล่อยกุ้งเสร็จแล้วยังไม่ให้อาหาร: จัดการ → อาหารกุ้ง → 4 ปุ่มวิธีหว่าน
