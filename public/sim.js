@@ -2285,7 +2285,7 @@
 
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
   (function social() {
-    const PING_MS = 15000; let timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
+    const PING_MS = 15000; let visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
     const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const farmSum = () => { if (window.__spectate) return null; const c = state.cfg; return { name: c ? c.name : '', day: state.started ? Math.floor(state.simSec / 86400) : 0, stocked: !!state.stocked }; };
@@ -2310,7 +2310,7 @@
     }
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
-      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); place(); reqUi(j.incoming || []); outUi(j.outgoing);
+      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); outUi(j.outgoing);
         watchUi(j.watchers || []); const w = (j.watchers || []).length; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
@@ -2321,7 +2321,7 @@
       } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
-    $('socVisit').addEventListener('click', () => { listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
+    $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
     $('visitList').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
       try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });

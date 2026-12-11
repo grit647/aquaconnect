@@ -899,3 +899,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 #selPick .sel-row { text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; }
 #selPick .sel-row.on { border-color: var(--neon); color: var(--neon); font-weight: 800; }
 #selPick .sel-row.on::before { content: '✓ '; }
+/* ปุ่มเยี่ยมฟาร์มกระพริบเมื่อมีผู้เล่นอื่นออนไลน์ (คลาสแยกจาก .guide-blink เพราะระบบแนะนำล้างคลาสนั้นทุก 0.7 วิ) */
+.soc-blink { border-radius: 50%; outline: 2px solid rgba(250, 204, 21, .25); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
