@@ -20,7 +20,8 @@ function definition(liffId) {
       { bounds: { x: 0, y: 0, width: 1250, height: 843 }, action: { type: 'uri', label: 'เข้าเล่นเกม', uri: `https://liff.line.me/${liffId}` } },
       { bounds: { x: 1250, y: 0, width: 1250, height: 843 }, action: { type: 'uri', label: 'อัปโหลดโปรไฟล์', uri: `https://liff.line.me/${liffId}/me?tab=profile` } },
       { bounds: { x: 0, y: 843, width: 1250, height: 843 }, action: { type: 'uri', label: 'ติชม/เสนอแนะ', uri: `https://liff.line.me/${liffId}/me?tab=feedback` } },
-      { bounds: { x: 1250, y: 843, width: 1250, height: 843 }, action: { type: 'message', label: 'ลงโฆษณาในเกม', text: 'ลงโฆษณา' } },
+      { bounds: { x: 1250, y: 843, width: 1250, height: 843 }, action: { type: 'postback', label: 'ลงโฆษณาในเกม', data: 'ads=off' } },   // ปิดใช้งานชั่วคราว (เจ้าของสั่ง 2026-12-11): ใช้ postback ไม่ใส่ displayText = กดแล้วไม่มีข้อความขึ้นในแชต และเซิร์ฟเวอร์ไม่ตอบอะไร ; เปิดกลับ: เปลี่ยนเป็น { type: 'message', label: 'ลงโฆษณาในเกม', text: 'ลงโฆษณา' } แล้วตั้ง ADS_ENABLED = true ใน routes/game.js
+
     ],
   };
 }

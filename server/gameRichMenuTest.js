@@ -19,7 +19,7 @@ global.fetch = async (url, init) => {
 const reset = (m, d) => { menus = m; defaultId = d; calls = []; failOn = null; };
 (async () => {
   let r = await RM.syncGameRichMenu({ token: '' }); ok(r.action === 'skipped', 'ไม่มีโทเคน → ข้าม (ไม่ล้ม)');
-  const def = RM.definition('LIFFX'); ok(def.areas.length === 4 && def.size.height === 1686 && def.areas[1].action.uri === 'https://liff.line.me/LIFFX/me?tab=profile' && def.areas[2].action.uri === 'https://liff.line.me/LIFFX/me?tab=feedback' && def.areas[3].action.text === 'ลงโฆษณา', 'นิยามเมนู 2x2: โปรไฟล์/ติชมเปิด LIFF /me, โฆษณาส่งข้อความ');
+  const def = RM.definition('LIFFX'); ok(def.areas.length === 4 && def.size.height === 1686 && def.areas[1].action.uri === 'https://liff.line.me/LIFFX/me?tab=profile' && def.areas[2].action.uri === 'https://liff.line.me/LIFFX/me?tab=feedback' && def.areas[3].action.type === 'postback' && !def.areas[3].action.displayText && !def.areas[3].action.text, 'นิยามเมนู 2x2: โปรไฟล์/ติชมเปิด LIFF /me, โฆษณาปิดไว้ (postback ไม่มีข้อความขึ้นแชต)');
   ok(RM.fingerprint(def, Buffer.from('a')) !== RM.fingerprint(def, Buffer.from('b')) && RM.fingerprint(def, Buffer.from('a')) !== RM.fingerprint(RM.definition('OTHER'), Buffer.from('a')), 'ลายนิ้วมือเปลี่ยนเมื่อภาพหรือปุ่มเปลี่ยน');
 
   reset([{ richMenuId: 'old1', name: 'AquaFarmSim เมนูหลัก 2026-12-08' }, { richMenuId: 'other', name: 'เมนูอื่นที่ไม่เกี่ยว' }], 'old1');

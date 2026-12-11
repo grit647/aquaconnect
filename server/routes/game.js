@@ -200,6 +200,7 @@ router.post('/logout', (req, res) => { res.clearCookie(COOKIE); res.json({ ok: t
 const seen = new Map();
 function alreadySeen(id) { if (!id) return false; const now = Date.now(); for (const [k, t] of seen) if (now - t > 30 * 60 * 1000) seen.delete(k); if (seen.has(id)) return true; seen.set(id, now); return false; }
 const WELCOME = 'ยินดีต้อนรับสู่ Aqua Farm Simulator 🌊\nเกมจำลองฟาร์มสัตว์น้ำ ฝึกเลี้ยงได้โดยไม่เสียหายจริง\n\nกดเมนูด้านล่าง "เข้าเล่นเกม" ได้เลยครับ\nและอย่าลืมกด "อัปโหลดโปรไฟล์" บอกเราว่าคุณคือใคร จะได้ปรับเกมให้เหมาะกับคุณครับ';
+const ADS_ENABLED = false;   // เมนู "ลงโฆษณาในเกม" ปิดไว้ก่อน (เจ้าของสั่ง 2026-12-11) — กด/พิมพ์แล้วไม่ตอบ ; ตั้ง true + แก้ปุ่มใน gameRichMenu.js กลับเป็น message เมื่อพร้อมเปิด
 const AD_INFO = 'สนใจลงโฆษณาในเกม Aqua Farm Simulator 📣\nโฆษณาจะแสดงให้ผู้เล่นเห็นตามช่วงอายุกุ้งและเวลาในเกม (ตรงกลุ่ม เช่น อาหารกุ้ง โปรไบโอติก แร่ธาตุ)\n\nส่งชื่อธุรกิจ สินค้า และช่วงอายุกุ้งที่ต้องการให้แสดง ทิ้งไว้ในแชทนี้ ทีมงานจะติดต่อกลับครับ';
 const FALLBACK = 'กดเมนูด้านล่างเพื่อ "เข้าเล่นเกม" "อัปโหลดโปรไฟล์" "ติชม/เสนอแนะ" หรือ "ลงโฆษณาในเกม" ได้เลยครับ';
 async function handleEvent(ev) {
@@ -208,7 +209,7 @@ async function handleEvent(ev) {
   if (ev.type === 'follow') return line.replyText(ev.replyToken, WELCOME, token);
   if (ev.type === 'message' && ev.message && ev.message.type === 'text') {
     const text = String(ev.message.text || '').trim();
-    if (/โฆษณา|ads?\b|advert/i.test(text)) return line.replyText(ev.replyToken, AD_INFO, token);
+    if (/โฆษณา|ads?\b|advert/i.test(text)) return ADS_ENABLED ? line.replyText(ev.replyToken, AD_INFO, token) : undefined;   // ปิดฟีเจอร์ลงโฆษณาชั่วคราว: ไม่ตอบอะไร
     return line.replyText(ev.replyToken, FALLBACK, token);
   }
 }
