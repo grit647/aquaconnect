@@ -936,3 +936,12 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 /* ปุ่ม 💬 กระพริบเมื่อมีข้อความใหม่ (ใช้คลาสแยกจาก .guide-blink เพราะระบบแนะนำล้างคลาสนั้นทุก 0.7 วิ) */
 .chat-blink { outline: 2px solid rgba(250, 204, 21, .3); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
 #socChat.chat-blink { border-radius: 50%; }
+
+/* แอดมินกดไอคอน 👥 ในเกมเพื่อดูสถิติผู้เล่น (ไม่ต้องกลับไปหลังบ้าน) */
+.adm-body { max-height: calc(var(--sh, 100vh) - 130px); overflow-y: auto; }
+.adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr)); gap: 6px; margin-bottom: 8px; }
+.adm-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; } .adm-card b { display: block; font-size: 1.35em; color: #7dd3fc; } .adm-card small { color: var(--muted); }
+.adm-cap { margin: 4px 0 8px; font-weight: 700; color: #fbbf24; }
+.adm-tb { width: 100%; border-collapse: collapse; font-size: .88em; } .adm-tb th { text-align: left; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); } .adm-tb td { padding: 4px 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.adm-tb img { width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+.soc-t.adm { border-color: #fbbf24; }

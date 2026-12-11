@@ -2357,7 +2357,25 @@
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
     $('socWatch').addEventListener('click', () => { toast('👀 กำลังชมฟาร์มของคุณ: ' + (window.__watchNames || []).join(', ')); });
-    $('socTotal').addEventListener('click', () => { toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
+    // แอดมิน (ผู้ใช้เลขาที่ล็อกอินอยู่) กด 👥 = เปิดสถิติผู้เล่นเกม (ข้อมูลชุดเดียวกับหน้าหลังบ้าน "ผู้เล่นเกม") ; ผู้เล่นทั่วไปได้ข้อความสั้น ๆ
+    const fmtTh = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    async function openAdmStats() {
+      const body = $('admStatsBody'); body.textContent = ''; const loading = document.createElement('div'); loading.className = 'muted'; loading.textContent = 'กำลังโหลด…'; body.appendChild(loading); $('admStats').hidden = false;
+      try {
+        const opt = { credentials: 'same-origin', cache: 'no-store' };
+        const [rg, rc] = await Promise.all([fetch('/api/admin/game-players', opt), fetch('/api/admin/game-cap', opt)]);
+        if (!rg.ok) throw new Error('forbidden'); const g = await rg.json(), c = rc.ok ? await rc.json() : null; body.textContent = '';
+        const cards = document.createElement('div'); cards.className = 'adm-cards';
+        [['ผู้เล่นทั้งหมด', g.total], ['ใหม่วันนี้', g.newToday], ['ใหม่ 7 วัน', g.new7d], ['ใหม่ 30 วัน', g.new30d], ['เข้าเกมวันนี้', g.activeToday], ['เข้าเกม 7 วัน', g.active7d], ['เข้าเกม 30 วัน', g.active30d], ['ถูกระงับ', g.suspended]].forEach(([k, v]) => { const d = document.createElement('div'); d.className = 'adm-card'; const b = document.createElement('b'); b.textContent = String(v == null ? 0 : v); const s = document.createElement('small'); s.textContent = k; d.append(b, s); cards.appendChild(d); });
+        body.appendChild(cards);
+        if (c) { const cp = document.createElement('div'); cp.className = 'adm-cap'; cp.textContent = c.cap ? '🔒 ช่วงทดสอบ: รับผู้เล่นใหม่ ' + c.cap + ' คน • เข้ามาแล้ว ' + c.used + ' • เหลือที่ว่าง ' + c.remaining : '🔓 ไม่จำกัดจำนวนผู้เล่น'; body.appendChild(cp); }
+        const tb = document.createElement('table'); tb.className = 'adm-tb'; const hr = document.createElement('tr'); ['ผู้เล่น', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => { const th = document.createElement('th'); th.textContent = x; hr.appendChild(th); }); tb.appendChild(hr);
+        (g.recent || []).forEach((p) => { const r = document.createElement('tr'), nm = document.createElement('td'); if (p.picture) { const im = document.createElement('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = p.picture; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); const a = document.createElement('td'); a.textContent = fmtTh(p.createdAt); const b = document.createElement('td'); b.textContent = fmtTh(p.lastLoginAt); r.append(nm, a, b); tb.appendChild(r); });
+        body.appendChild(tb);
+      } catch (e) { $('admStats').hidden = true; toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); }
+    }
+    $('socTotal').addEventListener('click', () => { if (window.__simSecretaryUser || window.__simAdmin) openAdmStats(); else toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
+    $('admStatsClose').addEventListener('click', () => { $('admStats').hidden = true; }); $('admStats').addEventListener('click', (e) => { if (e.target === $('admStats')) $('admStats').hidden = true; });
     $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
     $('visitList').addEventListener('click', async (ev) => { const cb = ev.target.closest('[data-cancel]'); if (cb) { cb.disabled = true; try { await post('/visit/end', { id: cb.dataset.cancel }); curOut = null; toast('ยกเลิกคำขอแล้ว'); renderList(); ping(); } catch (e) { cb.disabled = false; toast('ยกเลิกไม่สำเร็จ'); } return; }
