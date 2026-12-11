@@ -2476,7 +2476,9 @@
           const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
           if (Array.isArray(d.log)) { const lb = $('logBody'); lb.textContent = ''; d.log.forEach((m) => { const dv = document.createElement('div'); dv.textContent = m; lb.appendChild(dv); }); if (!d.log.length) lb.innerHTML = '<div class="muted">ฟาร์มนี้ยังไม่มีเหตุการณ์</div>'; }
-          applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.pop = null; } first = false;
+          const wasFirst = first; applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.popSaved = d.game.pop; state.pop = null; } first = false;   /* รอบเต็มใหม่ (ทุก ~1 นาที) ต้องเอาประชากรกุ้งของเจ้าของมาใช้จริง — เดิมตั้ง pop=null แต่ไม่ได้ใส่ popSaved ใหม่ ทำให้ข้อมูลกุ้งค้างเก่า */
+          if (wasFirst && window.__openPond3d && $('pond3d').hidden) window.__openPond3d();   /* เข้าชมแล้วเปิดภาพ 3 มิติของฟาร์มเจ้าของเลย: ตารางพื้นบ่อพร้อม → แผงกุ้ง/สิ่งมีชีวิตแสดงข้อมูลของฟาร์มที่ชมได้ครบ (เจ้าของสั่ง 2026-12-11) */
+          if (!state.pop && state.popSaved) { try { ensurePop(); } catch (e) { /* ตารางพื้นบ่อยังไม่พร้อม ลองใหม่รอบหน้า */ } }
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
       }
       // โหมดชมฟาร์ม = ดูอย่างเดียว (เจ้าของสั่ง 2026-12-10: ปุ่มยืนยัน/ปรับค่า/ช่องกรอกทุกอย่างต้องกดไม่ได้) → ใช้ "รายการที่อนุญาต" (allowlist): ปิดกั้นทุกปุ่ม/ช่องกรอก/ตัวเลือก ยกเว้นปุ่มที่ดูข้อมูลล้วนๆ (ปิดหน้าต่าง สลับแท็บดู มุมมอง 3 มิติ เมนูสิ่งมีชีวิต ตัวกรองคลัง ฯลฯ)
