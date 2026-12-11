@@ -1299,6 +1299,8 @@
   const feedPPG = (t) => 1 / (Math.PI / 4 * t[1] * t[1] * (1.2 * t[1]) * (t[2] ? 1 : 0.6) * 1e-3 * FEED_RHO);
   function feedSetBtnUpd() { const b = $('feedSetBtn'), c = state.cfg; if (!b) return; const f = c && c.feed ? c.feed : { protein: 38, size: '01' }; b.textContent = '🍤 เลือกอาหาร (' + f.protein + '% • เบอร์ ' + f.size + ') ' + ($('feedSet').hidden ? '▾' : '▴'); }
   $('feedSetBtn').addEventListener('click', () => { $('feedSet').hidden = !$('feedSet').hidden; feedSetBtnUpd(); });
+  // เปิดหน้าอาหารกุ้งทุกครั้ง (ไม่ว่าเปิดจากเมนู/แจ้งเตือน/ปุ่มไปทำ) ให้ส่วนเลือกอาหาร (โปรตีน/เบอร์/จม-ลอย) ย่ออยู่เสมอ ลดความยาวการ์ด (เจ้าของสั่ง 2026-12-11)
+  { const fb = $('feedBox'); new MutationObserver(() => { if (!fb.hidden && !$('feedSet').hidden) { $('feedSet').hidden = true; feedSetBtnUpd(); } }).observe(fb, { attributes: true, attributeFilter: ['hidden'] }); }
   const feedSz = () => { const f = (state.cfg && state.cfg.feed) || { size: '01' }, t = FEED_T.find((x) => x[0] === f.size) || FEED_T[0]; return { k: t[0], d: t[1], pellet: !!t[2], ppg: feedPPG(t) }; };
   // อัตราไหลของอาหารผ่านรูล่างถัง (Beverloo): W = 0.58·ρ_bulk·√g·(D0 − 1.4·d)^2.5 ; รูเล็กกว่า ~6 เท่าของเม็ด = อาหารสะพานติด ไม่ไหล
   // เครื่องหว่านอาหารแบบลอยน้ำ (เจ้าของสั่งเพิ่ม 2026-12-09): ใช้ระบบเดิมทั้งหมด ต่างที่รูปร่าง + ถังจุ 100 กก. (ตัวเลข 100 กก. เจ้าของกำหนดเอง ไม่ใช่สเปกจริงของสินค้า)
