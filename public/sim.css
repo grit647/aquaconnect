@@ -877,3 +877,7 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 .dial i { width: 32px; height: 32px; margin: -16px 0 0 -16px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 800; color: #1a1205; }
 
 .bio-top-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+/* เมนูจัดการด้านซ้าย: ซ่อน 4 รายการ (เครื่องตีน้ำ / สูบ-เติม-ถ่ายน้ำ / ปูน-แร่ธาตุ / จุลินทรีย์-สารปรับน้ำ — ยังเปิดจากทางอื่นในฉาก/คลังได้) และขยายปุ่มที่เหลือให้สูงเท่าปุ่มเลือกบ่อ (เจ้าของสั่ง 2026-12-11) */
+.actions button[data-act="aerator"], .actions button[data-act="pump"], .actions button[data-act="lime"], .actions button[data-act="probiotic"] { display: none; }
+.actions button { min-height: 40px; display: flex; align-items: center; gap: 6px; font-weight: 700; line-height: 1.2; }
+.actions .msub { float: none; margin: 0 0 0 auto; }
