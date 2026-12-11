@@ -15,6 +15,14 @@ async function isAdminReq(req) {
 }
 
 const router = express.Router();
+// จำนวนผู้เล่นที่ลงทะเบียนทั้งหมด (ตาราง game_players) ใช้แสดงไอคอน 👥 ข้างปุ่มออนไลน์ — แคช 60 วิ (ping มาก ๆ ไม่ให้ยิงฐานข้อมูลทุกครั้ง) ; อ่านไม่ได้ = null (เกมซ่อนไอคอน)
+let totalCache = { n: null, t: 0 };
+async function totalPlayers() {
+  if (Date.now() - totalCache.t < 60 * 1000) return totalCache.n;
+  totalCache.t = Date.now();
+  try { await game.ensureTable(); const r = await query('SELECT count(*)::int AS n FROM game_players'); totalCache.n = (r.rows[0] && r.rows[0].n) || 0; } catch (e) { totalCache.n = null; }
+  return totalCache.n;
+}
 const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
 const zlib = require('zlib');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
@@ -79,7 +87,7 @@ router.post('/ping', async (req, res) => {
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
     }
     let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted' && !isOnline(h)) { outgoing.status = 'ended'; out.status = 'ended'; } }
-    res.json({ online: onlineList().length, me: { id: pid }, incoming, watchers, outgoing: out });
+    res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 

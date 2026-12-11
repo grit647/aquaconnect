@@ -923,3 +923,9 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 .chat-kb .kb-k:active { background: #27345c; border-color: var(--neon); }
 .chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-go { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; } .chat-kb .kb-on { border-color: var(--neon); color: var(--neon); }
 .chat-box.kb-open { bottom: 184px; max-height: calc(var(--sh, 360px) - 198px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }
+
+/* ผู้เล่นทั้งหมด 👥 + Online (เจ้าของสั่ง 2026-12-11: ใส่คำว่า Online ให้คนเห็นแล้วเข้าใจ) */
+.soc-t, .soc-o { height: 2.2em; border-radius: 999px; border: 1px solid var(--line); background: rgba(19, 26, 48, .88); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; font: inherit; font-size: .9em; white-space: nowrap; }
+.soc-t[hidden] { display: none; } .soc-t b { color: #7dd3fc; } .soc-o b.soc-n { color: #4ade80; }
+.soc-t:hover, .soc-o:hover { border-color: var(--neon); }
+.soc-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; display: inline-block; }
