@@ -891,3 +891,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 #eqAer .eq-note, #eqAer #eqAerSum, #eqCard:has(#eqAer:not([hidden])) #eqNote { display: none; }
 
 .strain-name { font-weight: 800; font-size: 1.15em; color: var(--neon); margin: 0 0 8px; }
+.strain-name { display: flex; align-items: center; gap: 10px; }
+.strain-img { height: 44px; width: auto; max-width: 90px; object-fit: contain; background: radial-gradient(ellipse at 50% 40%, #243a66, #101a33); border-radius: 8px; padding: 3px 6px; }
