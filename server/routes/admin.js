@@ -491,6 +491,7 @@ router.get('/game-players', async (req, res) => {
       (SELECT count(*) FROM game_players p WHERE (p.created_at AT TIME ZONE 'Asia/Bangkok')::date = d::date)::int AS new
       FROM generate_series(${TD} - 13, ${TD}, interval '1 day') AS d ORDER BY d`)).rows;
     const recent = (await query('SELECT name, picture_url, created_at, last_login_at, status FROM game_players ORDER BY last_login_at DESC LIMIT 20')).rows;
+    const capCfg = await gameRouter.readCap();   // ผู้เล่นที่สมัครหลังเริ่มจำกัด (since) = อยู่ในโควต้าทดสอบ → ติดป้าย test ให้หน้าแอดมินแสดงไอคอน
     // สถานะ/ประสบการณ์/จังหวัดจากโปรไฟล์ที่ผู้เล่นกรอกเอง (ปุ่ม "อัปโหลดโปรไฟล์" ในริชเมนู)
     const grp = async (col, limit) => (await query('SELECT ' + col + ' AS k, count(*)::int AS n FROM game_players WHERE ' + col + ' IS NOT NULL GROUP BY ' + col + ' ORDER BY n DESC LIMIT ' + limit)).rows.map((r) => ({ key: r.k, count: r.n }));
     const profiled = ((await query('SELECT count(*)::int AS n FROM game_players WHERE profile_status IS NOT NULL')).rows[0] || {}).n || 0;
@@ -499,7 +500,7 @@ router.get('/game-players', async (req, res) => {
       total: t.total || 0, newToday: t.new_today || 0, new7d: t.new_7d || 0, new30d: t.new_30d || 0, suspended: t.suspended || 0,
       activeToday: a.a1 || 0, active7d: a.a7 || 0, active30d: a.a30 || 0, daily,
       profiled, byStatus: byStatus.map((x) => ({ label: gameRouter.PROFILE_STATUS[x.key] || x.key, count: x.count })), byExp: byExp.map((x) => ({ label: gameRouter.PROFILE_EXP[x.key] || x.key, count: x.count })), byProvince: byProvince.map((x) => ({ label: x.key, count: x.count })),
-      recent: recent.map((r) => ({ name: r.name || 'ผู้เล่น', picture: require('../line').safePictureUrl(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active' })),
+      recent: recent.map((r) => ({ name: r.name || 'ผู้เล่น', picture: require('../line').safePictureUrl(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)) })),
     });
   } catch (err) { console.error('admin game-players error:', err); res.status(500).json({ error: 'อ่านข้อมูลผู้เล่นเกมไม่สำเร็จ' }); }
 });

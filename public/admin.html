@@ -133,6 +133,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="box" id="gpByExp"></div>
     <div class="box" id="gpByProvince"></div>
     <h2>ผู้เล่นล่าสุด 20 คน</h2>
+    <div class="muted" id="gpRecentNote" style="margin-bottom:6px"></div>
     <div class="box tablewrap"><table id="gpRecent"></table></div>
   </main>
   <main id="simMain" hidden>
@@ -362,7 +363,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['ผู้เล่น', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     if (!g.recent.length) { const r = el('tr'), td = el('td', 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 3; r.appendChild(td); tb.appendChild(r); }
     const fmt = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
-    g.recent.forEach((p) => { const r = el('tr'), nm = el('td'); if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode(p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); r.append(nm, el('td', fmt(p.createdAt)), el('td', fmt(p.lastLoginAt))); tb.appendChild(r); });
+    { const n = g.recent.filter((p) => p.test).length; $('gpRecentNote').textContent = '🧪 = ผู้เล่นในโควต้าทดสอบ (สมัครหลังเริ่มจำกัดจำนวน) • ในรายการนี้ ' + n + ' คน' + (n === 0 ? ' — ถ้ายังไม่เห็นเครื่องหมาย แปลว่ายังไม่ได้ตั้ง "จำกัดจำนวนผู้เล่น" ที่เมนูเกมจำลอง หรือยังไม่มีผู้เล่นใหม่เข้ามาหลังตั้ง' : ''); }
+    g.recent.forEach((p) => { const r = el('tr'), nm = el('td'); if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); r.append(nm, el('td', fmt(p.createdAt)), el('td', fmt(p.lastLoginAt))); tb.appendChild(r); });
   }
   // ---- ติชม/เสนอแนะ ----
   let fbOnlyNew = false;
