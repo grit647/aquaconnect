@@ -65,7 +65,7 @@ const sign = (raw, secret) => crypto.createHmac('sha256', secret).update(raw).di
   r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'wrong') }); ok(r.s === 401 && sent.length === 0, 'ลายเซ็นผิด → ทิ้ง (401) ไม่ส่งอะไร');
   r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-secretary-secret') }); ok(r.s === 401, 'ลายเซ็นของ OA เลขา ใช้กับ webhook เกมไม่ได้');
   r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100));
-  ok(r.s === 200 && sent.length === 1 && /ยินดีต้อนรับสู่ Aqua Farm Simulator/.test(sent[0].body.messages[0].text) && sent[0].token === 'test-game-token', 'เพิ่มเพื่อน → ตอบต้อนรับ ด้วยโทเคนของ OA เกม');
+  ok(r.s === 200 && sent.length === 1 && /ขอบคุณที่มาร่วมเป็นส่วนหนึ่ง/.test(sent[0].body.messages[0].text) && sent[0].token === 'test-game-token', 'เพิ่มเพื่อน → ตอบต้อนรับ ด้วยโทเคนของ OA เกม');
   r = await call('POST', '/api/game/webhook', evFollow, null, { 'x-line-signature': sign(evFollow, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 1, 'เหตุการณ์ซ้ำ (webhookEventId เดิม) → ไม่ตอบซ้ำ');
   const evAd = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt2', webhookEventId: 'e2', message: { type: 'text', text: 'ลงโฆษณา' }, source: { userId: 'U1' } }] });
   await call('POST', '/api/game/webhook', evAd, null, { 'x-line-signature': sign(evAd, 'test-game-secret') }); await new Promise((x) => setTimeout(x, 100)); ok(sent.length === 1, 'พิมพ์ "ลงโฆษณา" → ปิดใช้งานชั่วคราว ไม่ตอบอะไร');
