@@ -2389,23 +2389,25 @@
       while (box.children.length > 80) box.removeChild(box.firstChild);
       box.scrollTop = box.scrollHeight;
     }
-    async function chatPoll() {
+    let chatBusy = false, chatSending = false;   // กันโพลซ้อน/กดส่งซ้ำ: เดิมกดส่งแล้วโพลทันที ชนกับโพลตามเวลา ได้ข้อความเดียวกัน 2 รอบ → ขึ้นข้อความซ้ำ (เจ้าของแจ้ง 2026-12-11)
+    async function chatPoll() { if (chatBusy) return; chatBusy = true; try { await chatPollOnce(); } finally { chatBusy = false; } }
+    async function chatPollOnce() {
       const h = chatCtx(); if (!h) { if (chatHost) chatReset(); return; }
       if (h !== chatHost) { chatReset(); chatHost = h; }
       try {
         const r = await fetch('/api/game/social/chat/' + encodeURIComponent(h) + '?after=' + chatSeq, { credentials: 'same-origin', cache: 'no-store' });
         if (r.status === 403) { if (chatHost) chatReset(); return; }
-        const j = await r.json(); if (!j.msgs || !j.msgs.length) return;
-        chatPaint(j.msgs); chatSeq = j.last;
-        if ($('chatBox').hidden) { const others = j.msgs.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
+        const j = await r.json(); if (h !== chatHost || !j.msgs) return; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return;
+        chatPaint(fresh); chatSeq = Math.max(chatSeq, j.last);
+        if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
     setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 2 === 0) chatPoll(); }, 2500);   // เปิดแชทอยู่ = ทุก 2.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
     function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox');   /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
     $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
     async function chatSend() {
-      const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h) return;
-      try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { toast(j.error || 'ส่งข้อความไม่สำเร็จ'); return; } inp.value = ''; chatPoll(); } catch (e) { toast('ส่งข้อความไม่สำเร็จ'); }
+      const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h || chatSending) return; chatSending = true; inp.value = '';   /* ล้างช่องทันที กันกดซ้ำ ถ้าส่งไม่สำเร็จคืนข้อความให้ */
+      try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { toast(j.error || 'ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; return; } chatPoll(); } catch (e) { toast('ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; } finally { chatSending = false; }
     }
     $('chatSend').addEventListener('click', chatSend); $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); chatSend(); } });
     // ---- แป้นพิมพ์ในเกม: ใช้เฉพาะตอนถือมือถือแนวตั้ง (ฉากถูกหมุน) ; คอม/มือถือแนวนอนใช้แป้นพิมพ์ปกติ ----
