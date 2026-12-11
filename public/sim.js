@@ -1533,24 +1533,22 @@
     const mo = new MutationObserver(upd); mo.observe(card, { attributes: true, attributeFilter: ['hidden'] }); mo.observe(bn, { attributes: true, attributeFilter: ['hidden'] }); upd(); })();
   function eqDialUpdate() {
     const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const az = window.__p3Az ? window.__p3Az() : 0, rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
-    const kx = hx * Math.cos(az) + hz * -Math.sin(az), ky = hx * -Math.sin(az) + hz * -Math.cos(az), ball = $('eqDialBall'); ball.style.left = (50 + kx * 36) + '%'; ball.style.top = (50 - ky * 36) + '%';
+    const kx = hx * Math.cos(az) + hz * -Math.sin(az), ky = hx * -Math.sin(az) + hz * -Math.cos(az), ball = $('eqDialBall'); ball.style.left = (50 + kx * 34) + '%'; ball.style.top = (50 - ky * 34) + '%'; { const dg = ((Math.round(-rot * 180 / Math.PI) % 360) + 360) % 360; ball.textContent = dg + '°'; }   /* องศาตามเข็มนาฬิกา: 0° = ชี้ขวาจอ (ทิศ +x ของฉาก) */
   }
   function startMove(id) {
     const e = state.cfg.equip.find((q) => q.id === id); eqMove = id; selPush(); closeSidePanels(); $('eqCard').hidden = true; $('eqBanner').hidden = false; if (window.__p3Move) window.__p3Move(id);
-    const dir = e && EQ_KINDS[e.type].dir; $('eqDial').hidden = !dir; $('eqBannerTxt').textContent = dir ? '✋ ลากย้ายในฉาก • หมุนลูกบอลเพื่อเปลี่ยนทิศ' : '✋ ลากในฉากเพื่อย้ายอุปกรณ์'; if (dir) eqDialUpdate();
+    const dir = e && EQ_KINDS[e.type].dir; $('eqDial').hidden = !dir; $('eqBannerTxt').textContent = dir ? '✋ ลากย้ายในฉาก • แตะลูกบอลหมุนทีละ 15° (กดค้าง = ย้อนกลับ)' : '✋ ลากในฉากเพื่อย้ายอุปกรณ์'; if (dir) eqDialUpdate();
   }
   (() => {
     const dl = $('eqDial'); let down = false, dialT = 0, dialTimer = null;
     // หมุนทิศเครื่องตีน้ำ: ทุกการลากเดิมสั่งสร้างฉากน้ำใหม่ทั้งหมดทุกเฟรม (หนัก ทำให้ลูกบอลสะดุด ทั้งคอม/มือถือ) → ลดเหลือ ~11 ครั้ง/วินาที + สั่งครั้งสุดท้ายตอนปล่อย (2026-12-10)
     const refreshThrottled = (force) => { const now = performance.now(), wait = 90 - (now - dialT); if (force || wait <= 0) { clearTimeout(dialTimer); dialTimer = null; dialT = now; if (window.__p3Refresh) window.__p3Refresh(); } else if (!dialTimer) dialTimer = setTimeout(() => { dialTimer = null; dialT = performance.now(); if (window.__p3Refresh) window.__p3Refresh(); }, wait); };
-    const turn = (ev) => {
-      const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; const r = dl.getBoundingClientRect(); let kx = ev.clientX - (r.left + r.width / 2), ky = -(ev.clientY - (r.top + r.height / 2)); const l = Math.hypot(kx, ky); if (l < 4) return; kx /= l; ky /= l;
-      const az = window.__p3Az ? window.__p3Az() : 0, hx = kx * Math.cos(az) + ky * -Math.sin(az), hz = kx * -Math.sin(az) + ky * -Math.cos(az);
-      e.rot = Math.atan2(-hz, hx); eqDialUpdate(); refreshThrottled();
-    };
-    dl.addEventListener('pointerdown', (ev) => { down = true; dl.setPointerCapture(ev.pointerId); turn(ev); ev.preventDefault(); });
-    dl.addEventListener('pointermove', (ev) => { if (down) turn(ev); });
-    dl.addEventListener('pointerup', () => { down = false; refreshThrottled(true); }); dl.addEventListener('pointercancel', () => { down = false; refreshThrottled(true); });
+    // หมุนทิศเครื่องตีน้ำ: แตะลูกบอล/วงหมุน = หมุนตามเข็มนาฬิกาทีละ 15° ; กดค้าง (≥0.5 วิ) = หมุนทวนเข็ม ; บนลูกบอลแสดงองศาปัจจุบัน (เจ้าของสั่ง 2026-12-11 แทนการลากหมุนที่สะดุด)
+    const STEP = Math.PI / 12; let tDown = 0, held = false, holdTm = null;
+    const stepRot = (dir) => { const e = state.cfg.equip.find((q) => q.id === eqMove); if (!e) return; e.rot = Number(e.rot || 0) + dir * STEP; eqDialUpdate(); refreshThrottled(true); };
+    dl.addEventListener('pointerdown', (ev) => { down = true; held = false; clearTimeout(holdTm); holdTm = setTimeout(() => { if (down) { held = true; stepRot(+1); } }, 500); ev.preventDefault(); });   /* rot เพิ่ม = ทวนเข็ม (มองจากด้านบน) */
+    dl.addEventListener('pointerup', () => { if (!down) return; down = false; clearTimeout(holdTm); if (!held) stepRot(-1); });
+    dl.addEventListener('pointercancel', () => { down = false; clearTimeout(holdTm); });
   })();
   $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
   $('eqSuck').addEventListener('click', () => { if (!eqSel) return; const id = '__slp:' + eqSel; closeSidePanels(); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; $('eqDial').hidden = true; $('eqBannerTxt').textContent = '📍 ลากวงจุดดูดเลน (รัศมี 50 ซม.) ไปวางตรงที่อยากดูด'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id); });
