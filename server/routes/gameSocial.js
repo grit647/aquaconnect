@@ -23,7 +23,7 @@ async function totalPlayers() {
   try { await game.ensureTable(); const r = await query('SELECT count(*)::int AS n FROM game_players'); totalCache.n = (r.rows[0] && r.rows[0].n) || 0; } catch (e) { totalCache.n = null; }
   return totalCache.n;
 }
-const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 10 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
+const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 30 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
 const zlib = require('zlib');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }

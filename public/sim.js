@@ -2458,7 +2458,7 @@
     // เข้าชมในหน้าเดิม (ไม่โหลดหน้าใหม่ / ไม่ผ่านหน้าโหลด): เก็บเกมของผู้เยี่ยมไว้ในหน่วยความจำ → ใส่ข้อมูลฟาร์มเจ้าของลงฉาก → ออกแล้วคืนเกมเดิม (เจ้าของสั่ง 2026-12-10)
     const SPEC_KEYS = ['__onEquipTap', '__onTruckTap', '__onTruckSpot', '__onRitualSpot']; let own = null, leaveHook = null, specGuardOff = () => {};
     function showVisitGo(o) {
-      $('visitGoTxt').textContent = (o.to.name || 'เจ้าของฟาร์ม') + ' อนุญาตให้เข้าชมฟาร์มแล้ว (ดูอย่างเดียว เวลาเข้าชม 10 นาที) — เกมของคุณจะถูกพักไว้ แล้วกลับมาเล่นต่อได้เมื่อออกจากโหมดชม';
+      $('visitGoTxt').textContent = (o.to.name || 'เจ้าของฟาร์ม') + ' อนุญาตให้เข้าชมฟาร์มแล้ว (ดูอย่างเดียว เวลาเข้าชม 30 นาที) — เกมของคุณจะถูกพักไว้ แล้วกลับมาเล่นต่อได้เมื่อออกจากโหมดชม';
       $('visitGo').hidden = false; $('visitGoYes').onclick = () => { $('visitGo').hidden = true; window.__enterSpectate(o); };
       $('visitGoNo').onclick = async () => { $('visitGo').hidden = true; try { await post('/visit/end', { id: o.id }); } catch (e) { /* ข้าม */ } };
     }
@@ -2481,7 +2481,7 @@
     }
     function startSpectate() {
       const sp = window.__spectate; if (!sp) return; const hud = $('specHud'); hud.hidden = false; $('specName').textContent = sp.hostName || 'เจ้าของฟาร์ม';
-      let left = Number(sp.left) || 600, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      let left = Number(sp.left) || 1800, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
       const draw = () => { $('specTime').textContent = 'เหลือ ' + mmss(Math.max(0, left)); };
       const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } clearInterval(tClock); clearInterval(tPull); specGuardOff(); leaveSpectate(); };
       let tClock = null, tPull = null; $('specExit').onclick = () => exit();
