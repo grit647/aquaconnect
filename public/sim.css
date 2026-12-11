@@ -887,3 +887,5 @@ body.spectating input:not(#specHud *):not(#musicBox *), body.spectating select, 
 .guide-blink { outline: 2px solid rgba(250, 204, 21, .25); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
 @keyframes guideBlinkSvg { 0%, 100% { filter: drop-shadow(0 0 0 rgba(250, 204, 21, 0)); } 50% { filter: drop-shadow(0 0 5px #facc15) drop-shadow(0 0 10px #facc15); } }
 .flow .gear-btn.guide-blink { outline: none; animation: guideBlinkSvg 1s ease-in-out infinite; }
+/* การ์ดเครื่องตีน้ำ: ซ่อนข้อความอธิบาย เหลือหัวข้อ + ปุ่ม (เจ้าของสั่ง 2026-12-11) */
+#eqAer .eq-note, #eqAer #eqAerSum, #eqCard:has(#eqAer:not([hidden])) #eqNote { display: none; }
