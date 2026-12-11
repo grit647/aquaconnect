@@ -929,3 +929,7 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 .soc-t[hidden] { display: none; } .soc-t b { color: #7dd3fc; } .soc-o b.soc-n { color: #4ade80; }
 .soc-t:hover, .soc-o:hover { border-color: var(--neon); }
 .soc-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; display: inline-block; }
+
+/* มือถือ/จอเล็ก (<=1250px): ป้ายผู้ชมฟาร์มด้านบนซ้อนกับแถบอื่น → ซ่อนป้ายบน แล้วใช้ชิป 👀 N ในกลุ่มปุ่มมุมล่างซ้ายแทน (เจ้าของแจ้ง 2026-12-11) */
+.soc-w { display: none; height: 2.2em; border-radius: 999px; border: 1px solid #fbbf24; background: rgba(19, 26, 48, .88); color: #fbbf24; font: inherit; font-size: .9em; font-weight: 800; padding: 0 10px; cursor: pointer; white-space: nowrap; }
+@media (max-width: 1250px) { .watch-hud { display: none !important; } .soc-w.on { display: inline-flex; align-items: center; } }

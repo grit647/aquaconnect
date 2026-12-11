@@ -2313,6 +2313,7 @@
       return o;
     };
     function watchUi(ws) {   /* ฝั่งเจ้าของฟาร์ม: แสดงโปรไฟล์ผู้เข้าชมไว้บนฉาก (คนเดียว = รูป+ชื่อ ; มากกว่า 1 = จำนวนคนที่ชม) */
+      { const sw = $('socWatch'); window.__watchNames = ws.map((w) => w.name); if (sw) { if (ws.length && !window.__spectate) { sw.textContent = '👀 ' + ws.length; sw.classList.add('on'); } else sw.classList.remove('on'); } }   /* จอเล็ก: ชิป 👀 N ในกลุ่มปุ่มล่างซ้าย */
       const el = $('watchHud'); if (!el) return; if (!ws.length || window.__spectate) { el.hidden = true; return; }
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
       el.innerHTML = ws.length === 1 ? av(ws[0]) + '<span><b>' + esc(ws[0].name) + '</b> กำลังชมฟาร์มของคุณ</span>' : ws.slice(0, 3).map(av).join('') + '<span><b>' + ws.length + ' คน</b>กำลังชมฟาร์มของคุณ</span>'; el.hidden = false;
@@ -2355,6 +2356,7 @@
       } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
+    $('socWatch').addEventListener('click', () => { toast('👀 กำลังชมฟาร์มของคุณ: ' + (window.__watchNames || []).join(', ')); });
     $('socTotal').addEventListener('click', () => { toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
     $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
