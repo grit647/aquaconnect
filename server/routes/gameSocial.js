@@ -70,11 +70,12 @@ function cancelStale() {
   for (const r of requests.values()) {
     if (r.status !== 'pending' && r.status !== 'accepted') continue;
     const from = players.get(r.from), to = players.get(r.to), fromGone = !from || now - from.seen > GONE_MS, toGone = !to || now - to.seen > GONE_MS;
-    if (r.status === 'pending') { if (fromGone) r.status = 'cancelled'; else if (toGone || now - r.t0 > REQ_TTL_MS) r.status = 'expired'; }
+    if (r.status === 'pending') { if (!fromGone && isVisiting(r.to)) r.status = 'busy'; else if (fromGone) r.status = 'cancelled'; else if (toGone || now - r.t0 > REQ_TTL_MS) r.status = 'expired'; }
     else if (fromGone || !to || now - to.seen > HOST_AWAY_MS) r.status = 'ended';
   }
 }
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
+const isVisiting = (pid) => { for (const r of requests.values()) if (r.from === pid && r.status === 'accepted') return true; return false; };   // ผู้เล่นคนนี้กำลังเข้าชมฟาร์มคนอื่นอยู่ → รับแขกไม่ได้ (เจ้าของสั่ง 2026-12-11)
 const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
@@ -116,7 +117,8 @@ router.get('/online', async (req, res) => {
 router.post('/visit', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const to = String((req.body && req.body.toId) || '');
   const host = players.get(to); if (!host || !isOnline(host) || to === pid) return res.status(400).json({ error: 'ผู้เล่นคนนี้ไม่ได้ออนไลน์แล้ว' });
-  cancelStale();
+  cancelStale(); expireVisits();
+  if (isVisiting(to)) return res.status(400).json({ error: 'เจ้าของฟาร์มกำลังเข้าชมฟาร์มคนอื่นอยู่ ลองขอใหม่ภายหลัง' });
   if (watcherCount(to) >= MAX_WATCHERS) return res.status(400).json({ error: 'ฟาร์มนี้มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คนพร้อมกัน) ลองใหม่ภายหลัง' });
   for (const r of requests.values()) if (r.from === pid && (r.status === 'pending' || r.status === 'accepted')) return res.status(400).json({ error: 'คุณมีคำขอ/การเข้าชมค้างอยู่แล้ว (ยกเลิกหรือออกก่อน)' });
   const id = 'v' + (++reqSeq) + Date.now().toString(36); requests.set(id, { id, from: pid, to, status: 'pending', t0: Date.now() }); res.json({ ok: true, id });
@@ -124,6 +126,7 @@ router.post('/visit', async (req, res) => {
 router.post('/visit/respond', async (req, res) => {
   const pid = await auth(req, res); if (!pid) return; const r = requests.get(String((req.body && req.body.id) || ''));
   if (!r || r.to !== pid || r.status !== 'pending') return res.status(400).json({ error: 'คำขอนี้หมดเวลาหรือถูกจัดการแล้ว' });
+  if (req.body && req.body.accept && isVisiting(pid)) return res.status(400).json({ error: 'คุณกำลังเข้าชมฟาร์มคนอื่นอยู่ ยังรับผู้เข้าชมไม่ได้' });
   if (req.body && req.body.accept && watcherCount(pid) >= MAX_WATCHERS) return res.status(400).json({ error: 'มีผู้เข้าชมเต็มแล้ว (สูงสุด ' + MAX_WATCHERS + ' คน)' });
   if (req.body && req.body.accept && !hasWatchers(pid)) chats.delete(pid);   // ผู้ชมคนแรกของรอบนี้ → แชทเริ่มใหม่เสมอ
   if (req.body && req.body.accept) {   // เปิดห้อง (รหัสห้อง sid) + จดรายชื่อผู้ร่วมห้อง เพื่อให้ดูประวัติย้อนหลังได้เฉพาะคนในห้อง

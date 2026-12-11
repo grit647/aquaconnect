@@ -62,6 +62,13 @@ const mk = (pid, name) => social._test.players.set(pid, { pid, name, pic: '', fa
       social._test.players.get(AH).seen = Date.now() - 100 * 1000; r = await call('/ping', AV, {}); assert.strictEqual(r.j.outgoing.status, 'accepted', 'เจ้าของเงียบ 100 วิ → การเข้าชมยังอยู่ (เดิม 45 วิ ก็หลุด)'); assert.strictEqual(r.j.outgoing.away, true, 'ผู้ชมได้สถานะ away (เจ้าของพักหน้าจอ)');
       social._test.players.get(AH).seen = Date.now() - 4 * 60 * 1000; r = await call('/ping', AV, {}); assert.strictEqual(r.j.outgoing.status, 'ended', 'เจ้าของเงียบเกิน 3 นาที → จบการเข้าชม');
       for (const p of [AH, AV]) social._test.players.delete(p); }
+    // เจ้าของฟาร์มกำลังเข้าชมฟาร์มคนอื่นอยู่ → ขอเข้าชมเขาไม่ได้ ; คำขอที่ค้างอยู่ก่อนหน้าถูกปิดเป็น busy
+    { const P = '55555555-0000-4000-8000-000000000001', Q = '55555555-0000-4000-8000-000000000002', Z = '55555555-0000-4000-8000-000000000003'; for (const p of [P, Q, Z]) { mk(p, 'บิส' + p.slice(-1)); await call('/ping', p, {}); }
+      let q0 = await call('/visit', Z, { toId: P }); assert.strictEqual(q0.s, 200, 'ขอ P ได้ตอน P ว่าง');
+      let q1 = await call('/visit', P, { toId: Q }); await call('/visit/respond', Q, { id: q1.j.id, accept: true });
+      r = await call('/ping', Z, {}); assert.strictEqual(r.j.outgoing.status, 'busy', 'คำขอค้างถูกปิดเป็น busy ตอน P ไปเยี่ยมคนอื่น');
+      let ZZ = '55555555-0000-4000-8000-000000000004'; mk(ZZ, 'บิส4'); await call('/ping', ZZ, {}); r = await call('/visit', ZZ, { toId: P }); assert.strictEqual(r.s, 400, 'ขอเยี่ยมคนที่กำลังเยี่ยมคนอื่นไม่ได้'); assert.ok(/กำลังเข้าชมฟาร์มคนอื่น/.test(r.j.error));
+      for (const p of [P, Q, Z, ZZ]) social._test.players.delete(p); }
     // ข้อมูลฟาร์มในรายชื่อออนไลน์ (ไร่ / ลงกี่ตัว / สายพันธุ์ / ความเค็ม / ความหนาแน่น)
     { const F1 = '88888888-0000-4000-8000-000000000001', F2 = '88888888-0000-4000-8000-000000000002'; mk(F1, 'ฟาร์มเอ'); mk(F2, 'ดู'); await call('/ping', F2, {});
       await call('/ping', F1, { farm: { name: 'บ่อใหญ่', day: 5, stocked: true, rai: 1.5, stock: 150000, strain: 'CPF', sal: 10, dens: 52.1 } });

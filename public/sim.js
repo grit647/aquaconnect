@@ -2329,6 +2329,7 @@
       if (o.status !== 'accepted') $('visitGo').hidden = true;
       if (o.status === 'accepted') showVisitGo(o);   /* เด้งหน้าต่างในหน้าที่เล่นอยู่เลย ไม่โหลดหน้าใหม่ (เจ้าของสั่ง 2026-12-10) */
       else if (o.status === 'declined') toast('❌ ' + o.to.name + ' ไม่อนุญาตให้เข้าชมครั้งนี้');
+      else if (o.status === 'busy') toast('⏳ ' + o.to.name + ' กำลังเข้าชมฟาร์มคนอื่นอยู่ ลองขอใหม่ภายหลัง');
       else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
       else if (o.status === 'ended' && prev && /^accepted/.test(prev)) { toast('จบการเข้าชมฟาร์มแล้ว'); if (window.__leaveSpectate) window.__leaveSpectate(true); }
     }
