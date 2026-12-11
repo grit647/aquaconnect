@@ -118,7 +118,7 @@
     try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }
     try { sessionStorage.setItem('simForceNew', '1'); } catch (err) { /* ข้าม */ }
     location.reload(); }); }
-  { const pm = $('p3Modes'), mm = $('p3ModeMain'); if (pm && mm) { mm.addEventListener('click', () => { const was = mm.classList.contains('on'); pm.classList.toggle('open', was ? !pm.classList.contains('open') : false); }, true); pm.querySelectorAll('#p3More [data-p3]').forEach((b) => b.addEventListener('click', () => pm.classList.remove('open'))); } }   // ปุ่มมุมมองบ่อ: แตะ = ยืด/หุบรายการมุมมองอื่น
+  { const pm = $('p3Modes'), mm = $('p3ModeMain'); if (pm && mm) { mm.addEventListener('click', () => { const was = mm.classList.contains('on'); pm.classList.toggle('open', was ? !pm.classList.contains('open') : false); }, true); pm.querySelectorAll('#p3More [data-p3]').forEach((b) => b.addEventListener('click', () => pm.classList.remove('open'))); document.addEventListener('pointerdown', (e) => { if (pm.classList.contains('open') && !pm.contains(e.target)) pm.classList.remove('open'); }, true);   /* แตะที่อื่นบนหน้าจอ = หุบรายการมุมมอง (เจ้าของสั่ง 2026-12-11) */ } }   // ปุ่มมุมมองบ่อ: แตะ = ยืด/หุบรายการมุมมองอื่น
   $('exitNo').addEventListener('click', () => { $('exitBox').hidden = true; });
   $('exitYes').addEventListener('click', () => {
     try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }
