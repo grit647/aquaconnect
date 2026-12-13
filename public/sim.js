@@ -2050,8 +2050,20 @@
     const box = $('birdPop'); if (!box || window.__spectate) return; box.hidden = false;
     $('birdWalk').onclick = () => { box.hidden = true; toast('🚶 เดินไปไล่นก — วงกลม 20 ม. นกในวงจะบินหนี'); if (window.__p3Walker) window.__p3Walker(bx, bz, 20, (n) => toast(n ? '🚶 ไล่นกบินหนี ' + n + ' ตัว' : '🚶 ไม่มีนกอยู่ในระยะ')); };
     $('birdBomb').onclick = () => { box.hidden = true; toast('💥 แตะจุดว่างบนบก (นอกบ่อ) เพื่อวางระเบิดไล่นก'); if (window.__birdPickOff) window.__birdPickOff(); window.__birdPickOff = window.__p3PickLand ? window.__p3PickLand((x, z) => { window.__birdPickOff = null; toast('⏳ ระเบิดจะดังใน 10 วินาที — รัศมี 30 ม.'); window.__p3Firecracker(x, z, 10, 30, (n) => toast(n ? '💥 ระเบิด! นกบินหนี ' + n + ' ตัว' : '💥 ระเบิดแล้ว ไม่มีนกอยู่ในระยะ 30 ม.')); }) : null; };
+    $('birdGun').onclick = () => { box.hidden = true; scopeOpen(); };
     $('birdClose').onclick = () => { box.hidden = true; };
   };
+  // โหมดกล้องเล็งปืนไล่นก (เจ้าของสั่ง: ซูมได้แต่ไม่ต้องใกล้เกินไป → ×1.5–×3) — ยิง = นกที่อยู่กลางกล้องบินหนี (ยังไม่ทำให้นกตาย ฝูง 20 ตัวเก็บไว้ให้ต่อยอด)
+  const scope = { on: false, z: 2, cd: 0 };
+  function scopeSet(z) { scope.z = Math.max(1.5, Math.min(3, Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
+  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopeSet(2); toast('🔫 โหมดกล้องเล็ง — ลากภาพเพื่อเล็ง แล้วกดยิง'); }
+  function scopeClose() { scope.on = false; $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
+  $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
+  { const bk = $('p3Back'); if (bk) bk.addEventListener('click', () => { if (scope.on) scopeClose(); }); }
+  $('scFire').addEventListener('click', () => {
+    const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
+    const n = window.__p3Shoot ? window.__p3Shoot(80) : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางกล้อง');
+  });
   window.__birdEat = (k) => {
     const p = state.pop; if (window.__spectate || !(state.speed > 0) || !p || !(p.alive > 0)) return 0; let n = 0;
     for (let t = 0; t < k * 60 && n < k; t++) { const i = (Math.random() * p.n) | 0; if (!p.ok[i] || p.w[i] < BIRD_W0 || p.w[i] > BIRD_W1) continue; p.ok[i] = 0; p.alive--; p.stats.dead++; p.stats.deadEaten++; n++; }

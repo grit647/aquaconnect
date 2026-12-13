@@ -1462,6 +1462,13 @@
     CM.birds.forEach((b) => { if (b.st === 'away' || b.st === 'out' || !b.g.visible) return; const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > r) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const k = d > 0.5 ? 1 / d : 0, a = Math.random() * 6.283; b.tx = b.x + (k ? dx * k : Math.cos(a)) * (half + 60); b.tz = b.z + (k ? dz * k : Math.sin(a)) * (half + 60); b.fw = 90 + Math.random() * 120; });
     return n;
   };
+  const SCP = { on: false, base: 50 };
+  window.__p3Scope = (on, z) => { if (!R || !R.camera) return; if (on && !SCP.on) SCP.base = R.camera.fov; SCP.on = !!on; R.camera.fov = on ? SCP.base / Math.max(1, z || 1) : SCP.base; R.camera.updateProjectionMatrix(); };   // กล้องเล็ง: ซูมด้วยการบีบมุมมองกล้อง (fov)
+  window.__p3Shoot = (px) => {   // ยิงไล่: นกที่ภาพอยู่ห่างจากกลางจอไม่เกิน px พิกเซล (อ้างอิงจอสูง 600) บินหนีออกนอกฉาก
+    if (!CM.grp) return 0; const r = R.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(), lim = px * r.height / 600, cx = r.left + r.width / 2, cy = r.top + r.height / 2, cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6)); let n = 0;
+    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away' || b.st === 'out') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const sx = (v.x + 1) / 2 * r.width + r.left, sy = (1 - v.y) / 2 * r.height + r.top; if (Math.hypot(sx - cx, sy - cy) > lim) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const dx = b.x - cp.x, dz = b.z - cp.z, d = Math.max(1, Math.hypot(dx, dz)); b.tx = b.x + dx / d * (half + 60); b.tz = b.z + dz / d * (half + 60); b.fw = 90 + Math.random() * 120; });
+    return n;
+  };
   window.__p3PickLand = (cb) => {   // รอแตะ 1 ครั้งบนบก (หลังคัน/นอกบ่อ ไม่ใช่การลาก) → cb(x, z) ; คืนฟังก์ชันยกเลิก
     const cv = R.renderer.domElement; let d0 = null; const off = () => { cv.removeEventListener('pointerdown', dn, true); cv.removeEventListener('pointerup', up, true); };
     const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };

@@ -997,3 +997,13 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 .pk-conflict { background: rgba(251, 191, 36, .14); border: 1px solid #fbbf24; color: #fde68a; border-radius: 10px; padding: 7px 9px; font-size: .92em; font-weight: 700; margin-bottom: 6px; } .pk-conflict[hidden] { display: none; }
 #pkClear.flash { animation: pkFlash .9s ease-in-out infinite; border-color: #fbbf24; color: #fbbf24; font-weight: 800; } @keyframes pkFlash { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, .95); background: rgba(251, 191, 36, .22); } 50% { box-shadow: 0 0 0 9px rgba(251, 191, 36, 0); background: transparent; } }
 .tankcard .btn.blocked { opacity: .45; }
+
+/* กล้องเล็งปืนไล่นก (ต่อ 257) */
+#scopeOv { position: fixed; inset: 0; z-index: 52; pointer-events: none; --sc: min(92vh, 92vw); }
+#scopeOv[hidden] { display: none; }
+#scopeOv .sc-lens { position: absolute; left: 50%; top: 50%; width: calc(var(--sc) * 0.83); height: calc(var(--sc) * 0.83); transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.94); }
+#scopeOv .sc-ring { position: absolute; left: 50%; top: 50%; width: var(--sc); height: auto; transform: translate(-50%, -50%); }
+#scopeOv .sc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 0.3s; }
+#scopeOv .sc-flash.on { opacity: 0.55; transition: none; }
+#scopeOv .sc-hint { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#scopeOv .sc-ui { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; pointer-events: auto; color: #fff; font-weight: 700; }
