@@ -392,6 +392,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       sw.addEventListener('change', async () => { try { const o = {}; o[it[0]] = sw.checked; await api('PUT', '/api/admin/sim-flags', o); st.textContent = sw.checked ? 'เปิด' : 'ปิด'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; toast((sw.checked ? 'เปิด' : 'ปิด') + ' ' + it[1] + ' แล้ว'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } });
       row.append(t, sw, st); box.appendChild(row);
     });
+    { const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode('จำนวนนกนางแอ่นที่แสดง (ตัว)')); t.appendChild(el('small', 'id: swallowCount — 0 = ปิด, สูงสุด 30, ค่าเริ่มต้น 8 • แสดงเฉพาะกลางวัน (เช้า/เย็นบินวน, มีเตือนหรือแมลงเยอะบินโฉบผิวน้ำ)'));
+      const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 30; inp.step = 1; inp.value = f.swallowCount == null ? 8 : f.swallowCount; inp.style.width = '80px';
+      const sv = el('button', 'บันทึก', 'act'); sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/sim-flags', { swallowCount: Number(inp.value) }); toast('บันทึกจำนวนนก ' + inp.value + ' ตัวแล้ว'); } catch (e) { toast(e.message); } });
+      row.append(t, inp, sv); box.appendChild(row); }
   }
   async function loadSimModules() {
     const { modules } = await api('GET', '/api/admin/sim-modules'), box = $('simModules'); box.textContent = '';
