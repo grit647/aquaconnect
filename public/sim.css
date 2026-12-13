@@ -1010,3 +1010,9 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 #scopeOv .sc-ui { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; color: #fff; font-weight: 700; z-index: 6; }
 #scopeOv .sc-fire { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 84px; height: 84px; border-radius: 50%; border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #ff8a5c, #d1380d); font-size: 36px; color: #fff; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); z-index: 6; touch-action: manipulation; }
 #scopeOv .sc-fire:active { transform: translateY(-50%) scale(0.92); }
+
+/* ต่อ 258c: มือถือ/จอสัมผัส (pointer: coarse) = วงเล็งอยู่กลางจอคงที่ ปล่อยให้นิ้วลากเลื่อน/บีบซูมภาพ 3 มิติตามปกติ ; เมาส์ (pointer: fine) = วงเล็งตามเมาส์ผ่านชั้นรับเมาส์ */
+#scopeOv { pointer-events: none; }
+#scopeOv .sc-catch { pointer-events: none; }
+@media (pointer: fine) { #scopeOv .sc-catch { pointer-events: auto; } }
+#scopeOv .sc-ui, #scopeOv .sc-fire { pointer-events: auto; }

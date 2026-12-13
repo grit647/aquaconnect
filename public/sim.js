@@ -2069,7 +2069,7 @@
   const scope = { on: false, z: 2, cd: 0, x: 0, y: 0, lx: null, ly: null };
   function scopePos(x, y) { scope.x = Math.max(0, Math.min(innerWidth, x)); scope.y = Math.max(0, Math.min(innerHeight, y)); const o = $('scopeOv'); o.style.setProperty('--sx', scope.x + 'px'); o.style.setProperty('--sy', scope.y + 'px'); }
   function scopeSet(z) { scope.z = Math.max(1.5, Math.min(3, Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
-  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopePos(innerWidth / 2, innerHeight / 2); scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เมาส์/ลากนิ้วเพื่อเล็ง แล้วคลิก/กดปุ่มยิง'); }
+  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopePos(innerWidth / 2, innerHeight / 2); { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วเลื่อนภาพให้นกอยู่กลางวง • บีบนิ้วซูมได้ตามปกติ • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เมาส์/ลากนิ้วเพื่อเล็ง แล้วคลิก/กดปุ่มยิง'); }
   function scopeClose() { scope.on = false; $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
