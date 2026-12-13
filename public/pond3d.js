@@ -1403,7 +1403,7 @@
     const blocked = aer.length > 0 && (CM.free == null ? 1 : CM.free) < 0.25;   // เครื่องตีน้ำเต็มบ่อ → นกไม่ลงน้ำ แค่บินวน
     while (CM.birds.length < nCfg) {
       const g = new THREE.Group(), mat = (name) => new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide });
-      const fly = new THREE.Group(), fup = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.98), mat('cormorant_flytop.png')), fdn = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.98), mat('cormorant_flyunder.png')); fup.rotation.x = -Math.PI / 2; fdn.rotation.x = Math.PI / 2; fdn.position.y = -0.01; fly.add(fup, fdn); fly.up = fup; fly.dn = fdn;   // บิน: กางปีกเต็ม มองจากบน/ล่าง กระพือด้วยย่อ-ขยายความกว้างปีก (เจ้าของแจ้งว่าท่าเดิมแข็ง)
+      const fly = new THREE.Group(), fup = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 1.27), mat('cormorant_flytop.png')), fdn = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 1.27), mat('cormorant_flyunder.png')); fup.rotation.x = -Math.PI / 2; fdn.rotation.x = Math.PI / 2; fdn.position.y = -0.01; fly.add(fup, fdn); fly.up = fup; fly.dn = fdn;   // บิน: กางปีกเต็ม มองจากบน/ล่าง กระพือด้วยย่อ-ขยายความกว้างปีก (เจ้าของแจ้งว่าท่าเดิมแข็ง)
       const swim = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.99), mat('cormorant_swim.png')); swim.rotation.x = -Math.PI / 2;   // ว่ายน้ำ: เล็กลง 70% (เจ้าของสั่ง) ; มุมกล้องต่ำใช้ภาพด้านข้าง sw2 แทน
       const sp = (name, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: img(name), transparent: true, alphaTest: 0.06 })); s.center.set(0.5, 0); s.scale.set(w, h, 1); return s; };
       const frames = [0, 1, 2, 3].map((k) => img('cormorant_wing' + k + '.png')), stand = sp('cormorant_wing0.png', 1.46, 1.13), dry = sp('cormorant_wing0.png', 1.46, 1.13);   // 4 เฟรมยืนตากปีก (เจ้าของส่งมา): 0 พับปีก • 1–2 ยกปีก • 3 กางปีกออกข้าง
@@ -1500,7 +1500,7 @@
     CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const px = (v.x + 1) / 2 * r.width + r.left, py = (1 - v.y) / 2 * r.height + r.top, d = Math.hypot(px - e.clientX, py - e.clientY); if (d < bd) { bd = d; best = { x: b.x, z: b.z }; } });
     return best;
   }
-  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.3, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
+  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 1.15, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
   const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true, mid: 0.5 };   // mid = มาได้ทั้งวัน: ช่วงที่ไม่ใช่เช้า/เย็น/มีเตือน/แมลงเยอะ มาแค่ครึ่งหนึ่งของจำนวนตั้ง และนาน ๆ บินวนมาที
   function flockFrame(SW, time) {
