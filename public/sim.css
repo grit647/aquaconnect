@@ -973,3 +973,6 @@ body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ�
 .num-kb .nk { flex: 1 1 0; min-width: 0; max-width: 64px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #1c2745; color: var(--text); font: inherit; font-size: 20px; font-weight: 800; cursor: pointer; } .num-kb .nk:active { background: #27345c; border-color: var(--neon); }
 .num-kb .nk.wide { flex: 1.7 1 0; max-width: 110px; font-size: 16px; } .num-kb .nk.go { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; }
 body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { border-color: var(--neon) !important; box-shadow: 0 0 0 2px rgba(34, 211, 238, .35); }
+
+/* หน้าสถิติผู้เล่นในเกม (แอดมิน): กว้างขึ้น ตัวอักษรใหญ่ขึ้น */
+#admStats .cat-card { max-width: 760px !important; width: 96%; } #admStats .adm-body { font-size: 16px; } #admStats .adm-card b { font-size: 1.5em; } #admStats .adm-card small { font-size: .9em; }
