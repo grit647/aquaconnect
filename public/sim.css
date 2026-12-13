@@ -960,3 +960,7 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 /* ค่าจากหลังบ้าน: แถบซูมซ่อนไว้ก่อน (เปิดที่ แอดมิน → จำลองเลี้ยงกุ้ง → ตัวเลือกเกม) */
 body.hide-zoom .zoomsl { display: none !important; }
 body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ่อนไว้ก่อน เปิดที่หลังบ้าน (showCycleBtn) */
+
+/* หน้าต่างรายชื่อเยี่ยมฟาร์ม: เลื่อนดูได้ถึงปุ่มปิดเสมอ (ใช้ความสูงจริงของเวที ไม่ใช่ vh เพราะหน้าจอแนวตั้งถูกหมุน) */
+#visitBox .pick-card { max-height: calc(var(--sh, 100vh) - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#visitBox #visitList { max-height: calc(var(--sh, 100vh) - 150px) !important; }

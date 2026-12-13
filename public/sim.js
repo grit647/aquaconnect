@@ -2255,7 +2255,7 @@
         const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3); } catch (e) { /* ข้าม */ }
     }
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('กำลังอัปเดต…'); setTimeout(() => location.reload(), 400); });
+    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); setTimeout(() => location.reload(), 600); });
   })();
   (function guide() {
     const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
@@ -2393,6 +2393,8 @@
     $('admStatsClose').addEventListener('click', () => { $('admStats').hidden = true; }); $('admStats').addEventListener('click', (e) => { if (e.target === $('admStats')) $('admStats').hidden = true; });
     $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
+    $('visitBox').addEventListener('click', (e) => { if (e.target === $('visitBox')) { listOpen = false; $('visitBox').hidden = true; } });   // แตะพื้นที่นอกกล่อง = ปิด (เหมือนปุ่มปิด) เจ้าของสั่ง 2026-12-13
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('visitBox').hidden) { listOpen = false; $('visitBox').hidden = true; } });
     $('visitList').addEventListener('click', async (ev) => { const cb = ev.target.closest('[data-cancel]'); if (cb) { cb.disabled = true; try { await post('/visit/end', { id: cb.dataset.cancel }); curOut = null; toast('ยกเลิกคำขอแล้ว'); renderList(); ping(); } catch (e) { cb.disabled = false; toast('ยกเลิกไม่สำเร็จ'); } return; }
       const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
       try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
