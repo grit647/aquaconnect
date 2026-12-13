@@ -2072,7 +2072,7 @@
   // แตะที่ตัวนก → ป๊อปอัปไล่นก 3 วิธี
   window.__onBirdTap = (bx, bz) => {
     const box = $('birdPop'); if (!box || window.__spectate) return; box.hidden = false;
-    $('birdWalk').onclick = () => { box.hidden = true; toast('🚶 เดินไปไล่นก — วงกลม 20 ม. นกในวงจะบินหนี'); if (window.__p3Walker) window.__p3Walker(bx, bz, 20, (n) => toast(n ? '🚶 ไล่นกบินหนี ' + n + ' ตัว' : '🚶 ไม่มีนกอยู่ในระยะ')); };
+    $('birdWalk').onclick = () => { box.hidden = true; toast('🚶 คนเดินวนรอบบ่อไล่นก — นกในวง 20 ม. จะบินหนี จนไม่มีนกเหลือในบ่อ'); if (window.__p3Walker) window.__p3Walker(bx, bz, 20, (n) => toast(n ? '🚶 ไล่นกบินหนี ' + n + ' ตัว' : '🚶 ไม่มีนกอยู่ในระยะ')); };
     $('birdBomb').onclick = () => { box.hidden = true; toast('💥 แตะจุดว่างบนบก (นอกบ่อ) เพื่อวางระเบิดไล่นก'); if (window.__birdPickOff) window.__birdPickOff(); window.__birdPickOff = window.__p3PickLand ? window.__p3PickLand((x, z) => { window.__birdPickOff = null; toast('⏳ ระเบิดจะดังใน 10 วินาที — รัศมี 30 ม.'); itemUse('bird_bomb', 'ระเบิดไล่นก', 'ลูก'); window.__p3Firecracker(x, z, 10, 30, (n) => toast(n ? '💥 ระเบิด! นกบินหนี ' + n + ' ตัว' : '💥 ระเบิดแล้ว ไม่มีนกอยู่ในระยะ 30 ม.')); }) : null; };
     $('birdGun').onclick = () => { box.hidden = true; scopeOpen(); };
     $('birdClose').onclick = () => { box.hidden = true; };

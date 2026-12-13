@@ -1523,17 +1523,18 @@
     } });
   };
   window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
-    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้)
+    chEnsure(); if (CH.items.some((q) => q.walker)) return; const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้)
     const tx0 = -dxAt(RAMP + 1.2), obs = [[tx0, 0, 6], [tx0, 7, 4]];   // สิ่งกีดขวางบนคันบ่อ: ถังใหญ่ + ถังหมักใบเล็ก (ตำแหน่งตามที่สร้างในฉาก) + ปั๊ม/เครื่องเป่าลมที่ผู้เล่นวาง
     ((window.__pond3dCfg || {}).equip || []).forEach((e) => { if (GROUND_T[e.type] && e.x != null) obs.push([e.x, e.z, 4]); });
     const avoid = (p) => { let x = p[0], z = p[1]; for (let k = 0; k < 3; k++) obs.forEach((o) => { const dx = x - o[0], dz = z - o[1], d = Math.hypot(dx, dz); if (d < o[2]) { const px = d > 0.05 ? dx / d : x / Math.max(1, Math.hypot(x, z)), pz = d > 0.05 ? dz / d : z / Math.max(1, Math.hypot(x, z)); x = o[0] + px * o[2]; z = o[1] + pz * o[2]; } }); return [x, z]; };   // ถ้าจุดเดินอยู่ใกล้สิ่งกีดขวางเกินรัศมี ดันออกไปรอบ ๆ
     const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return avoid([dx * s, dz * s]); };
-    const a0 = Math.PI / 2, a1 = Math.atan2(bz, bx), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), p0 = crest(a0), dur = Math.max(4, Math.abs(da) * Math.hypot(p0[0], p0[1]) / 2.4);
-    let prog = 0, hold = 0, since = 0, scared = 0, wd = 'R', wt = 0, pp = null;
-    CH.items.push({ g, upd(dt, tm) {
-      if (prog < 1) prog = Math.min(1, prog + dt / dur); else hold += dt; const p = crest(a0 + da * prog); g.position.set(p[0], terrainY(p[0], p[1]) + 0.3, p[1]); ring.material.opacity = 0.25 + 0.4 * Math.abs(Math.sin(tm * 5));
-      if (pp) { const e = R.camera.matrixWorld.elements, dR = (p[0] - pp[0]) * e[0] + (p[1] - pp[1]) * e[2]; if (Math.abs(dR) > 1e-4) wd = dR > 0 ? 'R' : 'L'; } pp = p; if (prog < 1) wt += dt; man.material.map = WF[wd][prog < 1 ? Math.floor(wt * 9) % 8 : 0];
-      since += dt; if (since > 0.4) { since = 0; scared += window.__birdScare(p[0], p[1], r); } if (hold > 4) { if (done) done(scared); return true; } return false;
+    const a0 = Math.PI / 2, p0 = crest(a0);
+    let ang = a0, none = 0, life = 0, since = 0, scared = 0, wd = 'R', wt = 0, pp = null;   // เดินวนรอบบ่อไปเรื่อย ๆ (เจ้าของสั่ง 2026-12-14) จนไม่มีนกในบ่อเหลือ → คนหายไป
+    CH.items.push({ g, walker: true, upd(dt, tm) {
+      life += dt; const p = crest(ang); ang += (2.4 / Math.max(8, Math.hypot(p[0], p[1]))) * dt; g.position.set(p[0], terrainY(p[0], p[1]) + 0.3, p[1]); ring.material.opacity = 0.25 + 0.4 * Math.abs(Math.sin(tm * 5));
+      if (pp) { const e = R.camera.matrixWorld.elements, dR = (p[0] - pp[0]) * e[0] + (p[1] - pp[1]) * e[2]; if (Math.abs(dR) > 1e-4) wd = dR > 0 ? 'R' : 'L'; } pp = p; wt += dt; man.material.map = WF[wd][Math.floor(wt * 9) % 8];
+      since += dt; if (since > 0.4) { since = 0; scared += window.__birdScare(p[0], p[1], r); }
+      none = window.__cmLanded ? 0 : none + dt; if (none > 2 || life > 900) { if (done) done(scared); return true; } return false;   // ไม่มีนกในบ่อต่อเนื่อง 2 วิ (หรือเดินเกิน 15 นาที) = จบ ; ปุ่ม "ไล่นก" ก็หายเองเพราะ __cmLanded เป็น null
     } });
   };
   function birdTapAt(e) {   // แตะใกล้ตัวนก → คืนตำแหน่งนกตัวนั้น ; ใช้ ptrNdc (รองรับเวทีที่หมุน 90° บนมือถือแนวตั้ง) และรัศมีแตะกว้างขึ้นบนจอสัมผัส (110 พิกเซล เดิม 46) เพราะนกตัวเล็ก
