@@ -479,6 +479,29 @@ router.put('/sim-flags', async (req, res) => {
   catch (err) { console.error('admin sim-flags save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.readSimFlags = readSimFlags;
+// ไอเท็มสิ้นเปลืองในเกม (กระสุน/ระเบิดไล่นก) — ราคาต่อชิ้นตั้งที่หลังบ้านเมนู 9 ; ค่าเริ่มต้น 0 = ใช้ฟรี (เจ้าของสั่ง 2026-12-13: ตอนนี้ฟรี ภายหลังต้องซื้อ) — เก็บใน app_settings 'sim_items'
+const SIM_ITEMS = [
+  { key: 'bird_ammo', name: 'กระสุนไล่นก', unit: 'นัด', icon: '🔫', note: 'หักทุกครั้งที่ยิงปืนไล่นก (โหมดกล้องเล็ง)' },
+  { key: 'bird_bomb', name: 'ระเบิดไล่นก', unit: 'ลูก', icon: '💥', note: 'หักทุกครั้งที่วางระเบิดไล่นก' },
+];
+async function readSimItems() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'sim_items'"), saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  SIM_ITEMS.forEach((s) => { const n = Number(saved[s.key]); out[s.key] = Number.isFinite(n) && n >= 0 && n <= SUPPLY_MAX ? n : 0; });
+  return out;
+}
+router.get('/sim-items', async (req, res) => {
+  try { const v = await readSimItems(); res.json({ items: SIM_ITEMS.map((s) => Object.assign({}, s, { price: v[s.key] })) }); }
+  catch (err) { console.error('admin sim-items error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/sim-items', async (req, res) => {
+  try {
+    const b = (req.body && req.body.prices) || {}, next = await readSimItems();
+    for (const s of SIM_ITEMS) if (s.key in b) { const n = Number(b[s.key]); if (b[s.key] === null || b[s.key] === '' || !Number.isFinite(n) || n < 0 || n > SUPPLY_MAX) return res.status(400).json({ error: s.name + ': ราคาต้องอยู่ระหว่าง 0 ถึง ' + SUPPLY_MAX + ' บาท' }); next[s.key] = n; }
+    await query("INSERT INTO app_settings (key, value) VALUES ('sim_items', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]);
+    res.json({ ok: true, prices: next });
+  } catch (err) { console.error('admin sim-items save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readSimItems = readSimItems;
 router.readSimModules = readSimModules;
 
 // แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)

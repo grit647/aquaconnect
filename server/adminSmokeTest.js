@@ -47,6 +47,18 @@ const cleanup = async () => {
       await call('PUT', '/api/admin/sim-flags', { showZoom: !want }, a.cookie); const f2 = await call('GET', '/api/sim/flags');
       check('แอดมินแก้สวิตช์ → ผู้เล่นเห็นค่าใหม่ทันที (แคชถูกล้าง) และคืนค่าเดิมได้', f1.json.showZoom === want && f2.json.showZoom === !want, 'ก่อน ' + !want + ' → ' + f1.json.showZoom + ' → ' + f2.json.showZoom);
     }
+    { // ไอเท็มไล่นก (เมนู 9): ค่าเริ่มต้นฟรี → ตั้งราคา → ผู้เล่นเห็น → ตรวจค่าผิด → คืนค่าเดิม
+      const old = (await query("SELECT value FROM app_settings WHERE key = 'sim_items'")).rows[0];
+      const g0 = await call('GET', '/api/admin/sim-items', null, a.cookie), p0 = await call('GET', '/api/sim/items');
+      check('ไอเท็มไล่นก: ไม่ล็อกอินแก้ราคาไม่ได้ (401)', (await call('PUT', '/api/admin/sim-items', { prices: { bird_ammo: 5 } })).status === 401);
+      check('ไอเท็มไล่นก: มี 2 รายการ และผู้เล่นอ่านราคาได้', g0.status === 200 && (g0.json.items || []).length === 2 && p0.json.prices && typeof p0.json.prices.bird_ammo === 'number');
+      const s1 = await call('PUT', '/api/admin/sim-items', { prices: { bird_ammo: 2.5, bird_bomb: 40 } }, a.cookie), p1 = await call('GET', '/api/sim/items');
+      check('ตั้งราคากระสุน 2.5 / ระเบิด 40 → ผู้เล่นเห็นทันที (แคชถูกล้าง)', s1.status === 200 && p1.json.prices.bird_ammo === 2.5 && p1.json.prices.bird_bomb === 40);
+      check('ราคาติดลบ/ไม่ใช่ตัวเลข → 400', (await call('PUT', '/api/admin/sim-items', { prices: { bird_ammo: -1 } }, a.cookie)).status === 400 && (await call('PUT', '/api/admin/sim-items', { prices: { bird_bomb: 'abc' } }, a.cookie)).status === 400);
+      if (old) await query("UPDATE app_settings SET value = $1::jsonb WHERE key = 'sim_items'", [JSON.stringify(old.value)]); else await query("DELETE FROM app_settings WHERE key = 'sim_items'");
+      await call('PUT', '/api/admin/sim-flags', { showZoom: (await call('GET', '/api/sim/flags')).json.showZoom }, a.cookie);   // ล้างแคชหลังคืนค่า
+      const p2 = await call('GET', '/api/sim/items'); check('คืนค่าเดิมแล้ว ราคาไอเท็มกลับเป็นค่าเริ่มต้น/ค่าเดิม', old ? p2.json.prices.bird_ammo === old.value.bird_ammo : p2.json.prices.bird_ammo === 0);
+    }
     { const pf2 = await call('GET', '/api/admin/perf?full=1', null, a.cookie); check('perf?full=1 (ไฟล์ดาวน์โหลด) มีรายงานดิบ+meta และไม่มีรหัสผู้เล่น', pf2.status === 200 && Array.isArray(pf2.json.reports) && pf2.json.meta && !JSON.stringify(pf2.json.reports).includes('player_id'), pf2.status + ''); }
     check('perf ไม่ล็อกอิน → 401', (await call('GET', '/api/admin/perf')).status === 401);
     const pf = await call('GET', '/api/admin/perf', null, a.cookie);

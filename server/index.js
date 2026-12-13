@@ -86,6 +86,7 @@ app.get('/api/sim/karaoke/:id/file', async (req, res) => { try { const b = await
 app.get('/api/sim/build', async (req, res) => { try { res.json({ seq: await deployTrack.get() }); } catch (e) { res.json({ seq: 0 }); } });   // จำนวนครั้งที่ deploy (ให้ปุ่มอัปเดตในเกมนับ)
 app.get('/api/sim/flags', async (req, res) => { try { res.json(await sc.cached('flags', 60000, () => adminRouter.readSimFlags())); } catch (e) { res.json({ skipSplash: false, guideBlink: true, showZoom: false, showAutoBtn: false, showCycleBtn: false, swallowCount: 8, gullCount: 4, cormorantCount: 4, cormorantUntil: 15, cormorantEat: true, gullTempMin: 24, gullTempMax: 34 }); } });
 app.get('/api/sim/prices', async (req, res) => { try { res.json(await sc.cached('prices', 60000, async () => ({ prices: await adminRouter.readSimPrices() }))); } catch (e) { res.json({ prices: null }); } });
+app.get('/api/sim/items', async (req, res) => { try { res.json(await sc.cached('items', 60000, async () => ({ prices: await adminRouter.readSimItems() }))); } catch (e) { res.json({ prices: null }); } });
 app.get('/api/sim/supplies', async (req, res) => { try { res.json(await sc.cached('supplies', 60000, async () => ({ prices: await adminRouter.readSimSupplies() }))); } catch (e) { res.json({ prices: null }); } });
 app.get('/sim', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sim.html')));
 app.get('/sim/me', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'game-me.html')));   // หน้าโปรไฟล์/ติชมของผู้เล่นเกม (เปิดผ่าน LIFF /me จากริชเมนู — อยู่ใต้ Endpoint /sim ของ LIFF)

@@ -243,6 +243,11 @@
 
   // ===== เวลาเกม + สูบน้ำ (เรียลไทม์: ระดับน้ำขึ้นตามอัตราสูบจริงของอุปกรณ์) =====
   // ราคาวัสดุ ปูน/สารเคมี/ปุ๋ย/กากน้ำตาล (฿/กก.) จากหลังบ้าน (หน้าแอดมิน "ราคาปูน / สารเคมี / ปุ๋ย") → คิดเป็นต้นทุนตอนผู้เล่นใส่วัสดุ (เจ้าของเลือกแบบ A 2026-12-11) ; รายการที่ไม่มีราคา = ไม่คิดเงิน
+  let ITEMP = {}; try { fetch('/api/sim/items', { cache: 'no-store' }).then((r) => r.json()).then((j) => { ITEMP = (j && j.prices) || {}; }).catch(() => {}); } catch (e) { /* ข้าม */ }   // ราคาไอเท็มไล่นก (บาท/ชิ้น) จากหลังบ้านเมนู 9 — 0/ไม่มี = ฟรี
+  function itemUse(key, label, unit) {   // ใช้ไอเท็ม 1 ชิ้น: นับจำนวนที่ใช้ (เก็บข้อมูลไว้ตั้งราคา) + หักต้นทุนเข้า "ค่าอื่น ๆ" ถ้าราคา > 0 ; ผู้ชมฟาร์มคนอื่นไม่หัก
+    if (window.__spectate || !state.cost) return; state.cost[key] = (state.cost[key] || 0) + 1; const p = Number(ITEMP[key]) || 0;
+    if (p > 0) { state.cost.otherBaht = (state.cost.otherBaht || 0) + p; log('💰 ค่า' + label + ' 1 ' + unit + ' = ' + p.toLocaleString('en') + ' บาท'); }
+  }
   let SUPPLY = {}; try { fetch('/api/sim/supplies', { cache: 'no-store' }).then((r) => r.json()).then((j) => { SUPPLY = (j && j.prices) || {}; }).catch(() => {}); } catch (e) { /* ข้าม */ }
   function matCost(key, kg, bucket) { const p = Number(SUPPLY[key]); if (!(p > 0) || !(kg > 0) || !state.cost) return 0; const b = Math.round(p * kg * 100) / 100; state.cost[bucket] = (state.cost[bucket] || 0) + b; return b; }
   const PRICE = { diesel: 40, kwh: 4.0 };   // ฿/ลิตร ดีเซล • ฿/หน่วย ไฟฟ้า (ค่าประมาณ ปรับได้)
@@ -2062,7 +2067,7 @@
   window.__onBirdTap = (bx, bz) => {
     const box = $('birdPop'); if (!box || window.__spectate) return; box.hidden = false;
     $('birdWalk').onclick = () => { box.hidden = true; toast('🚶 เดินไปไล่นก — วงกลม 20 ม. นกในวงจะบินหนี'); if (window.__p3Walker) window.__p3Walker(bx, bz, 20, (n) => toast(n ? '🚶 ไล่นกบินหนี ' + n + ' ตัว' : '🚶 ไม่มีนกอยู่ในระยะ')); };
-    $('birdBomb').onclick = () => { box.hidden = true; toast('💥 แตะจุดว่างบนบก (นอกบ่อ) เพื่อวางระเบิดไล่นก'); if (window.__birdPickOff) window.__birdPickOff(); window.__birdPickOff = window.__p3PickLand ? window.__p3PickLand((x, z) => { window.__birdPickOff = null; toast('⏳ ระเบิดจะดังใน 10 วินาที — รัศมี 30 ม.'); window.__p3Firecracker(x, z, 10, 30, (n) => toast(n ? '💥 ระเบิด! นกบินหนี ' + n + ' ตัว' : '💥 ระเบิดแล้ว ไม่มีนกอยู่ในระยะ 30 ม.')); }) : null; };
+    $('birdBomb').onclick = () => { box.hidden = true; toast('💥 แตะจุดว่างบนบก (นอกบ่อ) เพื่อวางระเบิดไล่นก'); if (window.__birdPickOff) window.__birdPickOff(); window.__birdPickOff = window.__p3PickLand ? window.__p3PickLand((x, z) => { window.__birdPickOff = null; toast('⏳ ระเบิดจะดังใน 10 วินาที — รัศมี 30 ม.'); itemUse('bird_bomb', 'ระเบิดไล่นก', 'ลูก'); window.__p3Firecracker(x, z, 10, 30, (n) => toast(n ? '💥 ระเบิด! นกบินหนี ' + n + ' ตัว' : '💥 ระเบิดแล้ว ไม่มีนกอยู่ในระยะ 30 ม.')); }) : null; };
     $('birdGun').onclick = () => { box.hidden = true; scopeOpen(); };
     $('birdClose').onclick = () => { box.hidden = true; };
   };
@@ -2074,7 +2079,7 @@
   function scopeOpen() { scope.on = true; document.body.classList.add('scoped'); $('scopeOv').hidden = false; { const st = $('stage'); scopePos((st.clientWidth || innerWidth) / 2, (st.clientHeight || innerHeight) / 2); } { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วบนจอเพื่อเลื่อนวงเล็งหานก • บีบ/ขยายสองนิ้วเพื่อซูม • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เลื่อนวงเล็งไปที่นก แล้วยิง'); }
   function scopeClose() { scope.on = false; document.body.classList.remove('scoped'); scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scopeFire() {
-    const now = Date.now(); if (now - scope.cd < 700) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
+    const now = Date.now(); if (now - scope.cd < 700) return; scope.cd = now; sfx.shot(); itemUse('bird_ammo', 'กระสุนไล่นก', 'นัด'); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
     const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, s: 0 }; let left = 0; if (r.k && window.__birdKilled) left = window.__birdKilled(r.k);
     toast(r.k ? '🔫 ปัง! ยิงโดนนกกาน้ำ ' + r.k + ' ตัว ตาย' + (r.s ? ' • ตัวอื่นบินหนี ' + r.s : '') : r.s ? '🔫 ปัง! นกบินหนี ' + r.s + ' ตัว (ไม่โดนตัว — เล็งให้นกอยู่กลางวง)' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
     if (r.k) { const mi = $('scMission'); mi.classList.remove('show'); void mi.offsetWidth; mi.classList.add('show'); }   // ป้าย MISSION COMPLETE กลางกล้อง
@@ -2186,9 +2191,11 @@
   $('pipBtn').addEventListener('click', togglePip);
 
   // ===== คลังอุปกรณ์ฟาร์ม (ภาพจาก public/sim-assets • ตัวเลขอ้างอิงตาราง PUMPS) =====
-  const CATS = { all: 'ทั้งหมด', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง' };
+  const CATS = { all: 'ทั้งหมด', item: '🎒 ไอเท็ม', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง' };
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
+    { cat: 'item', priceKey: 'bird_ammo', unit: 'นัด', img: 'water-gun.png', name: 'กระสุนไล่นก', d: 'ใช้กับปืนไล่นกในโหมดกล้องเล็ง (แตะที่ตัวนก → ยิงปืนไล่) — หักทุกครั้งที่ยิง', s: '', on: true },
+    { cat: 'item', priceKey: 'bird_bomb', unit: 'ลูก', img: 'bomb_mark.png', name: 'ระเบิดไล่นก', d: 'วางบนบกนอกบ่อ นับถอยหลัง 10 วินาที แล้วระเบิดไล่นกในรัศมี 30 เมตร — หักทุกครั้งที่วาง', s: '', on: true },
     { cat: 'air', add: 'aerator', img: 'eq-aerator.png', name: 'เครื่องตีน้ำใบพัด', d: 'ตีผิวน้ำให้ออกซิเจนละลายและทำให้น้ำหมุนเวียน ลอยอยู่กลางบ่อ', s: 'ทั่วไป: ไฟฟ้า ~2–5 HP หรือดีเซล ~7.5–16 HP • เกมวางให้ 2 ตัว/ไร่ (สูงสุด 10)', on: true },
     // เครื่องตีน้ำ 3 แบบใหม่ (paddle4 / arm / spiron — เจ้าของสั่งเพิ่ม 2026-12-09) ใช้ในเกมจริงแล้ว: วางในบ่อได้ผ่าน addEquip('aerator', model) • กำลังไฟ/ช่วงแขน/จุดพ่นน้ำ ดู AER_MODELS ใน sim.js และ AERM/aerEmitters ใน pond3d.js
     { cat: 'air', add: 'aerator', model: 'paddle4', img: 'eq-aerator4.png', name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', d: 'กังหันตีน้ำลอยน้ำ 4 ใบพัด ทุ่นพลาสติกสีฟ้า 2 ลูก โครงสแตนเลส ใบพัดพลาสติกสีเขียว 2 ชุดต่อด้าน — รุ่นสำหรับฟาร์มที่เดินระบบไฟโรงงาน', s: 'ข้อมูลจากสินค้าจริง: มอเตอร์ 2 แรงม้า • ไฟ 3 เฟส 380V • ราคาอ้างอิงร้านออนไลน์ ~15,000 บาท (สินค้าใหม่ ธ.ค. 2569) • ใช้ในเกมแล้ว — ไฟ ≈1.5 kW ที่ 100 รอบ เลือกรอบ 60–120 ได้ • ออกซิเจนเติมตามกำลังไฟ (เทียบเครื่องใบพัดเดิม 2.2 kW)', on: true },
@@ -2229,7 +2236,7 @@
       i.onerror = () => { if (window.ASSET_BASE && i.src.indexOf(window.ASSET_BASE) === 0) { i.onerror = () => { im.textContent = '🖼️ ภาพกำลังมา'; }; i.src = '/sim-assets/' + it.img; return; } im.textContent = '🖼️ ภาพกำลังมา'; }; im.appendChild(i);
       const t = document.createElement('b'); t.textContent = it.name; t.title = it.name;
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
-      const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.s;
+      const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.priceKey ? (Number(ITEMP[it.priceKey]) > 0 ? 'ราคา ' + Number(ITEMP[it.priceKey]).toLocaleString('en') + ' บาท/' + it.unit : 'ใช้ฟรี (ช่วงเปิดตัว) — ต่อไปจะต้องซื้อ') : it.s;
       const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
       // การ์ดสั้น: รูป + ชื่อ 1 บรรทัด + ป้ายสถานะ ; รายละเอียด (คำอธิบาย/สเปก) เปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10)
       const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'btn small ghost ci-info'; ib.textContent = 'ℹ️ รายละเอียด'; ib.addEventListener('click', () => showCatDetail(it, im, d, sp, tag));

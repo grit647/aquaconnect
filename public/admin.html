@@ -93,6 +93,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
     <button class="choice" id="goStats" type="button"><b>6. สถิติการเล่น (สำหรับสปอนเซอร์)</b><small>ประวัติเลือกชนิดกุ้ง/สายพันธุ์ในเกม • ออนไลน์พร้อมกันสูงสุดต่อวัน</small></button>
     <button class="choice" id="goKaraoke" type="button"><b>7. คาราโอเกะในเกม</b><small>อัปโหลดเพลง MIDI (.mid / .midi / .kar) ให้ผู้เล่นเลือกร้องในเกม • เปิด-ปิด/แก้ชื่อ/ลบ</small></button>
+    <button class="choice" id="goItems" type="button"><b>9. ไอเท็ม</b><small>ตั้งราคากระสุนไล่นก / ระเบิดไล่นก (บาทต่อชิ้น) • ใส่ 0 = ใช้ฟรี (ค่าเริ่มต้น) • ผู้เล่นจะเห็นราคาในหน้าคลัง และต้นทุนเข้าบัญชีฟาร์มตอนใช้</small></button>
     <button class="choice" id="goPerf" type="button"><b>8. ประสิทธิภาพเกม</b><small>เซิร์ฟเวอร์ (CPU/หน่วยความจำ/เวลาตอบ) • เครื่องผู้เล่น (FPS/เวลาโหลด) • เวลาในขั้นตอนเยี่ยมฟาร์ม — ใช้ดูว่า "ช้าเพราะอะไร"</small></button>
   </main>
   <main id="adsMain" hidden>
@@ -135,6 +136,11 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="muted" id="kaNote" style="margin-bottom:6px"></div>
     <div id="kaList"></div>
     <div class="muted" id="kaEmpty" hidden>ยังไม่มีเพลง — ผู้เล่นจะเห็น "ยังไม่มีเพลงคาราโอเกะ"</div>
+  </main>
+  <main id="itemsMain" hidden>
+    <h2>ไอเท็ม (ของใช้สิ้นเปลือง)</h2>
+    <div class="muted" style="margin:4px 0 8px">ใส่ราคา 0 = ฟรี (ตอนนี้เปิดให้ใช้ฟรี) • เมื่อพร้อมคิดเงินแค่ใส่ราคาแล้วกดบันทึก — ผู้เล่นเห็นผลภายใน ~1 นาที • ควรประกาศผู้เล่นล่วงหน้า และแจกชุดแรกให้ก่อน</div>
+    <div class="box tablewrap"><table id="itemsTbl"></table></div>
   </main>
   <main id="perfMain" hidden>
     <h2>ประสิทธิภาพเกม</h2>
@@ -412,6 +418,16 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       row.append(t, sw, st); box.appendChild(row);
     });
   }
+  async function loadItems() {   // ไอเท็มไล่นก: ราคาต่อชิ้น (0 = ฟรี)
+    const { items } = await api('GET', '/api/admin/sim-items'), tb = $('itemsTbl'); tb.textContent = ''; const hd = el('tr'); ['ไอเท็ม', 'ราคา (บาท/ชิ้น)', 'สถานะ', 'แก้ไข'].forEach((x) => hd.appendChild(el('th', x))); tb.appendChild(hd);
+    items.forEach((s) => {
+      const r = el('tr'), inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 0; inp.value = s.price; inp.style.width = '110px';
+      const st = el('td', s.price > 0 ? '💰 คิดเงิน ' + s.price + ' บาท/' + s.unit : '🆓 ฟรี'), nm = el('td', s.icon + ' ' + s.name + ' (' + s.unit + ')'); nm.appendChild(el('small', s.note)); nm.lastChild.style.display = 'block'; nm.lastChild.style.opacity = '0.7';
+      const td = el('td'); td.appendChild(inp); const sv = el('button', 'บันทึก', 'act');
+      sv.addEventListener('click', async () => { try { const o = {}; o[s.key] = inp.value === '' ? 0 : inp.value; const rs = await api('PUT', '/api/admin/sim-items', { prices: o }); st.textContent = rs.prices[s.key] > 0 ? '💰 คิดเงิน ' + rs.prices[s.key] + ' บาท/' + s.unit : '🆓 ฟรี'; toast('บันทึก ' + s.name + ' แล้ว'); lk.lock(); } catch (e) { toast(e.message); } });
+      const lk = lockable([inp], [sv]), td2 = el('td'); td2.append(lk.ed, sv, lk.cn); r.append(nm, td, st, td2); tb.appendChild(r);
+    });
+  }
   async function loadSimSupplies() {
     const { items } = await api('GET', '/api/admin/sim-supplies'), tb = $('simSupplies'); tb.textContent = ''; const h = el('tr'); ['รายการ', 'ราคา (฿/กก.)', 'แก้ไข'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     let g = null; items.forEach((s) => {
@@ -608,8 +624,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('perfMain').hidden = v !== 'perf'; if (v === 'perf') loadPerf().catch((e) => toast(e.message)); $('karaokeMain').hidden = v !== 'karaoke'; if (v === 'karaoke') loadKaraoke().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
-  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goKaraoke').addEventListener('click', () => showView('karaoke')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('itemsMain').hidden = v !== 'items'; if (v === 'items') loadItems().catch((e) => toast(e.message)); $('perfMain').hidden = v !== 'perf'; if (v === 'perf') loadPerf().catch((e) => toast(e.message)); $('karaokeMain').hidden = v !== 'karaoke'; if (v === 'karaoke') loadKaraoke().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goItems').addEventListener('click', () => showView('items')); $('goKaraoke').addEventListener('click', () => showView('karaoke')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');
