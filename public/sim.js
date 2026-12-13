@@ -2077,20 +2077,19 @@
   function scopeXY(e) { const st = $('stage'), rot = window.matchMedia && matchMedia('(orientation: portrait)').matches && !st.classList.contains('in-setup'); return rot ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }   // พิกัดจอ → พิกัดในเวที (#stage หมุน 90° ตอนถือมือถือแนวตั้ง)
   function scopePos(x, y) { const st = $('stage'), W = st.clientWidth || innerWidth, H = st.clientHeight || innerHeight; scope.x = Math.max(0, Math.min(W, x)); scope.y = Math.max(0, Math.min(H, y)); const o = $('scopeOv'); o.style.setProperty('--sx', scope.x + 'px'); o.style.setProperty('--sy', scope.y + 'px'); }
   function scopeSet(z, free) { scope.z = Math.max(1.5, Math.min(6, free ? z : Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
-  function scopeOpen() { scope.on = true; scope.openAt = Date.now(); document.body.classList.add('scoped'); $('scopeOv').hidden = false; { const st = $('stage'); scopePos((st.clientWidth || innerWidth) / 2, (st.clientHeight || innerHeight) / 2); } { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วบนจอเพื่อเลื่อนวงเล็งหานก • บีบ/ขยายสองนิ้วเพื่อซูม • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(3); toast('🔫 โหมดกล้องเล็ง — เลื่อนวงเล็งไปที่นก แล้วยิง'); }
-  function scopeClose() { scope.on = false; document.body.classList.remove('scoped'); scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
+  function scopeOpen() { scope.on = true; scopeClear(); scope.openAt = Date.now(); document.body.classList.add('scoped'); $('scopeOv').hidden = false; { const st = $('stage'); scopePos((st.clientWidth || innerWidth) / 2, (st.clientHeight || innerHeight) / 2); } { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วบนจอเพื่อเลื่อนวงเล็งหานก • บีบ/ขยายสองนิ้วเพื่อซูม • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(3); toast('🔫 โหมดกล้องเล็ง — เลื่อนวงเล็งไปที่นก แล้วยิง'); }
+  function scopeClear() { ['scShot', 'scMission', 'scMsg'].forEach((id) => { const e = $(id); if (e) e.classList.remove('show'); }); }   // เคลียร์ป้ายผลยิงเก่า — ไม่งั้นแอนิเมชันที่ค้างคลาส show จะเล่นซ้ำทุกครั้งที่เปิดโหมดใหม่ (display:none → แสดง)
+  function scopeClose() { scope.on = false; scopeClear(); document.body.classList.remove('scoped'); scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scShot(kind) { const im = $('scShot'); im.classList.remove('show'); if (!kind) return; im.src = '/sim-assets/' + (kind === 'hit' ? 'shot-hit.png' : 'shot-miss.png'); void im.offsetWidth; im.classList.add('show'); }   // ป้ายภาพ ยิงโดนเป้า!/พลาดเป้า!
   function scMsg(text, tone) { const mi = $('scMission'); mi.classList.remove('show'); scShot(null); const m = $('scMsg'); m.className = 'sc-msg'; void m.offsetWidth; m.textContent = text; m.className = 'sc-msg ' + tone; void m.offsetWidth; m.classList.add('show'); }   // ผลยิงใหม่แทนที่ของเก่าทันที (ล้างข้อความ+ป้ายมิชชันเก่าก่อน ไม่ให้ซ้อนกัน)   // ข้อความผลการยิงกลางกล้องซูม
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 700 || now - scope.openAt < 700) return;   // 700 มิลลิวินาทีแรกหลังเปิดโหมดไม่ยิง (กันคลิกที่ใช้เปิดโหมดกลายเป็นนัดยิง)
     scope.cd = now; sfx.shot(); itemUse('bird_ammo', 'กระสุนไล่นก', 'นัด'); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
     const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, w: 0, s: 0, head: false }; if (r.k && window.__birdKilled) window.__birdKilled(r.k);
-    const sc = r.s ? '\nตัวอื่นตกใจบินหนี ' + r.s + ' ตัว' : '';
-    if (r.k) scMsg((r.head ? '🎯 ยิงหัว! นกกาน้ำตาย' : '🎯 โดนตัวที่บาดเจ็บ! นกกาน้ำตาย') + sc, 'kill');
-    else if (r.w) { scMsg('นกบาดเจ็บ (เลือดเหลือ 50%) บินหนี\nไม่กลับใน 1 วันเกม' + sc, 'hurt'); scShot('hit'); }
-    else { scMsg('', 'miss'); $('scMsg').className = 'sc-msg'; scShot('miss'); }
+    scMsg('', 'miss'); $('scMsg').className = 'sc-msg';
+    if (r.k) { const mi = $('scMission'); void mi.offsetWidth; mi.classList.add('show'); }
+    else scShot(r.w ? 'hit' : 'miss');
     if (r.w) log('🐦 ยิงโดนนกกาน้ำ บาดเจ็บ บินหนี');
-    if (r.k) { const mi = $('scMission'); mi.classList.remove('show'); void mi.offsetWidth; mi.classList.add('show'); }   // ป้าย MISSION COMPLETE กลางกล้อง
     if (r.k) log('🐦 ยิงนกกาน้ำตาย ' + r.k + ' ตัว');   // ไม่บอกจำนวนฝูงที่เหลือ (เจ้าของสั่ง — จะผูกกับไอเท็มกระสุน/ระเบิดในคลังภายหลัง)
   }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
