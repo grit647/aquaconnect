@@ -991,3 +991,9 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 .chat-in { align-items: stretch; }
 .chat-box.adm .chat-in textarea { font-size: 22px; padding: 12px 14px; } .chat-box.adm.kb-open .chat-in textarea { font-size: 18px; }
 .chat-box.kb-open .chat-note { display: none; } .chat-box.kb-open .chat-list { min-height: 50px; max-height: max(56px, calc(var(--sh, 360px) - 308px)); }
+
+/* ถังหมักจุลินทรีย์ใบเล็ก: 2 หัวข้อ (ลงจุล / ลงสารเคมี) + เตือนให้เคลียร์ถังก่อนสลับชนิด (เจ้าของสั่ง 2026-12-13) */
+.pk-tabs { display: flex; gap: 6px; margin: 6px 0; } .pk-tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font: inherit; font-weight: 800; cursor: pointer; } .pk-tab.on { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; border-color: transparent; }
+.pk-conflict { background: rgba(251, 191, 36, .14); border: 1px solid #fbbf24; color: #fde68a; border-radius: 10px; padding: 7px 9px; font-size: .92em; font-weight: 700; margin-bottom: 6px; } .pk-conflict[hidden] { display: none; }
+#pkClear.flash { animation: pkFlash .9s ease-in-out infinite; border-color: #fbbf24; color: #fbbf24; font-weight: 800; } @keyframes pkFlash { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, .95); background: rgba(251, 191, 36, .22); } 50% { box-shadow: 0 0 0 9px rgba(251, 191, 36, 0); background: transparent; } }
+.tankcard .btn.blocked { opacity: .45; }
