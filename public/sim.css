@@ -1025,3 +1025,7 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #scopeOv .sc-fire { right: 11%; width: 136px; height: 92px; border-radius: 46px; touch-action: none; }
 #scopeOv .sc-fire::after { content: ''; position: absolute; inset: -18px; }
 #scopeOv .sc-fire img { width: 108px; }
+/* ต่อ 259: ยิงนกตาย = ไม่แสดงภาพนกตาย แต่แสดงป้าย MISSION COMPLETE กลางกล้อง (เจ้าของสั่ง) */
+#scopeOv .sc-mission { position: absolute; left: var(--sx); top: var(--sy); width: calc(var(--sc) * 0.66); transform: translate(-50%, -50%) scale(0.3); opacity: 0; pointer-events: none; z-index: 7; }
+#scopeOv .sc-mission.show { animation: scMis 2.4s ease-out forwards; }
+@keyframes scMis { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 18% { transform: translate(-50%, -50%) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); } }

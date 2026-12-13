@@ -2043,6 +2043,7 @@
     }
     return day >= bd.skip;
   }
+  window.__birdKilled = (k) => { const c = state.cfg; if (!c || window.__spectate) return 20; const bd = c.bird || (c.bird = { day: -1, vis: 0, got: 0, fails: 0, skip: -1, flock: 20 }); bd.flock = Math.max(0, (bd.flock == null ? 20 : bd.flock) - k); bd.killed = (bd.killed || 0) + k; return bd.flock; };   // ยิงตาย → ลดฝูง 20 ตัวถาวร (เซฟในเกม)
   window.__birdVisit = () => { const b = state.cfg && state.cfg.bird; if (b && !window.__spectate) b.vis = 1; };
   window.__birdGot = () => { const b = state.cfg && state.cfg.bird; if (b && !window.__spectate) b.got = 1; };
   // เสียงเอฟเฟกต์ "สร้างสด" ด้วย WebAudio (ไม่ใช้ไฟล์เสียง) — เจ้าของสั่ง 2026-12-13: tick = ติ๊กนับถอยหลังระเบิด (3 วิสุดท้ายถี่/แหลมขึ้น) • boom = ระเบิด • shot = ยิงปืน ; window.__sfxOff = true ปิดเสียงทั้งหมด (ใช้ตอนทดสอบ)
@@ -2074,7 +2075,10 @@
   function scopeClose() { scope.on = false; document.body.classList.remove('scoped'); scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 700) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
-    const n = window.__p3Shoot ? window.__p3Shoot() : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
+    const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, s: 0 }; let left = 0; if (r.k && window.__birdKilled) left = window.__birdKilled(r.k);
+    toast(r.k ? '🔫 ปัง! ยิงโดนนกกาน้ำ ' + r.k + ' ตัว ตาย — ฝูงเหลือ ' + left + '/20' + (r.s ? ' • ตัวอื่นบินหนี ' + r.s : '') : r.s ? '🔫 ปัง! นกบินหนี ' + r.s + ' ตัว (ไม่โดนตัว — เล็งให้นกอยู่กลางวง)' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
+    if (r.k) { const mi = $('scMission'); mi.classList.remove('show'); void mi.offsetWidth; mi.classList.add('show'); }   // ป้าย MISSION COMPLETE กลางกล้อง
+    if (r.k) log('🐦 ยิงนกกาน้ำตาย ' + r.k + ' ตัว — ฝูงเหลือ ' + left + ' จาก 20 ตัว');
   }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
   window.addEventListener('keydown', (e) => { if (scope.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); scopeClose(); } }, true);   // คอม: กด Esc ออกจากโหมดกล้องเล็ง (เจ้าของสั่ง)

@@ -1401,7 +1401,9 @@
     const farPt = () => { const a = Math.random() * 6.283; return [Math.cos(a) * (half + 40), Math.sin(a) * (half + 40)]; };
     if (!CM.frT || time - CM.frT > 1.5) { CM.frT = time; let ok = 0; for (let i = 0; i < 80; i++) { const p = dirPt(wn * 0.95 * Math.sqrt(Math.random())); if (!aer.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < 8)) ok++; } CM.free = ok / 80; }   // พื้นที่ผิวน้ำที่ยังว่างจากเครื่องตีน้ำที่เปิดอยู่ (รัศมี 8 ม./เครื่อง)
     const blocked = aer.length > 0 && (CM.free == null ? 1 : CM.free) < 0.25;   // เครื่องตีน้ำเต็มบ่อ → นกไม่ลงน้ำ แค่บินวน
-    while (CM.birds.length < nCfg) {
+    if (cfg.birdFlock != null && CM.lastFlock != null && cfg.birdFlock > CM.lastFlock) CM.birds.forEach((q) => { q.dead = false; });   // เกมใหม่/ฝูงถูกคืนค่า → นกที่เคยถูกยิงกลับมา
+    CM.lastFlock = cfg.birdFlock;
+    while (CM.birds.filter((q) => !q.dead).length < nCfg) {
       const g = new THREE.Group(), mat = (name) => new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide });
       const fly = new THREE.Group(), fup = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 1.27), mat('cormorant_flytop.png')), fdn = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 1.27), mat('cormorant_flyunder.png')); fup.rotation.x = -Math.PI / 2; fdn.rotation.x = Math.PI / 2; fdn.position.y = -0.01; fly.add(fup, fdn); fly.up = fup; fly.dn = fdn;   // บิน: กางปีกเต็ม มองจากบน/ล่าง กระพือด้วยย่อ-ขยายความกว้างปีก (เจ้าของแจ้งว่าท่าเดิมแข็ง)
       const swim = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.99), mat('cormorant_swim.png')); swim.rotation.x = -Math.PI / 2;   // ว่ายน้ำ: เล็กลง 70% (เจ้าของสั่ง) ; มุมกล้องต่ำใช้ภาพด้านข้าง sw2 แทน
@@ -1414,8 +1416,10 @@
       CM.birds.push({ g, fly, swim, sw2, sv, cat, cg: 0, cr: 0, fi: 0, ft: 1 + Math.random() * 2, stand, dry, frames, x: 0, z: 0, y: 0, h: 0, st: 'away', wait: 3 + Math.random() * 30, t: 0, tx: 0, tz: 0, dv: 0, nd: 5, cyc: 1, sw1: 1, spd: 0.9 + Math.random() * 0.25, bank: 0 });
     }
     const dm = Math.max(0.8, S.dim == null ? 1 : S.dim), cnt = {};
-    CM.birds.forEach((b, i) => {
-      const on = i < nCfg;
+    let rank = 0;   // นับเฉพาะนกที่ยังไม่ตายเพื่อตัดสินว่าตัวไหนอยู่ในจำนวนที่ใช้งาน
+    CM.birds.forEach((b) => {
+      if (b.dead) { b.g.visible = false; return; }
+      const on = rank++ < nCfg;
       const steer = (tx, tz, sp, tr) => { const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz); let dh = Math.atan2(-dx, -dz) - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-tr * dt, Math.min(tr * dt, dh)); b.h += turn; b.x += -Math.sin(b.h) * sp * b.spd * dt; b.z += -Math.cos(b.h) * sp * b.spd * dt; b.bank = turn / Math.max(dt, 1e-3); return d; };
       const leave = () => { b.st = 'out'; const p = farPt(); b.tx = p[0]; b.tz = p[1]; };
       if (b.st === 'away') {
@@ -1472,11 +1476,14 @@
     R.renderer.setScissorTest(true); R.renderer.setViewport(cx - size / 2, cr.height - cy - size / 2, size, size); R.renderer.setScissor(cx - size / 2, cr.height - cy - size / 2, size, size);
     R.renderer.render(S.scene, cam); R.renderer.setScissorTest(false); R.renderer.setViewport(0, 0, cr.width, cr.height);
   }
-  window.__p3Shoot = () => {   // ยิงไล่: นกที่อยู่กลางวงเลนส์ (ภายใน ~18% ของรัศมี NDC) บินหนีออกนอกฉาก
-    if (!CM.grp || !SCP.cam) return 0; const v = new THREE.Vector3(), cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6)); let n = 0;
-    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away' || b.st === 'out') return; v.set(b.x, b.y + 0.5, b.z).project(SCP.cam); if (v.z > 1 || Math.hypot(v.x, v.y) > 0.18) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const dx = b.x - cp.x, dz = b.z - cp.z, d = Math.max(1, Math.hypot(dx, dz)); b.tx = b.x + dx / d * (half + 60); b.tz = b.z + dz / d * (half + 60); b.fw = 90 + Math.random() * 120; });
-    return n;
+  window.__p3Shoot = (kill) => {   // ยิง: นกที่อยู่กลางวงเลนส์ (ภายใน 18% ของรัศมี) = ถูกยิงโดน (kill=true → ตายถาวร) ; นกอื่นในวงเลนส์ (ภายใน 75%) ตกใจบินหนี ; คืน { k: ตาย, s: บินหนี }
+    if (!CM.grp || !SCP.cam) return { k: 0, s: 0 }; const v = new THREE.Vector3(), cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6)); let k = 0, s = 0;
+    CM.birds.forEach((b) => { if (b.dead || !b.g.visible || b.st === 'away' || b.st === 'out') return; v.set(b.x, b.y + 0.5, b.z).project(SCP.cam); if (v.z > 1) return; const rr = Math.hypot(v.x, v.y);
+      if (rr <= 0.18 && kill) { k++; b.dead = true; b.st = 'away'; b.cg = 0; b.dv = 0; b.g.visible = false; return; }
+      if (rr > 0.75) return; s++; b.st = 'out'; b.cg = 0; b.dv = 0; const dx = b.x - cp.x, dz = b.z - cp.z, d = Math.max(1, Math.hypot(dx, dz)); b.tx = b.x + dx / d * (half + 60); b.tz = b.z + dz / d * (half + 60); b.fw = 90 + Math.random() * 120; });
+    return { k, s };
   };
+  window.__cmScreen = () => { const v = new THREE.Vector3(), W = R.renderer.domElement.clientWidth, H = R.renderer.domElement.clientHeight; return CM.birds.filter((b) => !b.dead && b.g.visible && b.st !== 'away').map((b) => { v.set(b.x, b.y + 0.5, b.z).project(R.camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, st: b.st }; }); };   // ดีบัก: ตำแหน่งนกบนจอ (พิกัดเวที)
   window.__p3PickLand = (cb) => {   // รอแตะ 1 ครั้งบนบก (หลังคัน/นอกบ่อ ไม่ใช่การลาก) → cb(x, z) ; คืนฟังก์ชันยกเลิก
     const cv = R.renderer.domElement; let d0 = null; const off = () => { cv.removeEventListener('pointerdown', dn, true); cv.removeEventListener('pointerup', up, true); };
     const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };
