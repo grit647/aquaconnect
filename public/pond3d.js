@@ -1389,12 +1389,12 @@
   // เช้า/เย็น = บินวนสูง • ปุ่มแจ้งเตือนขึ้น (lv>=1) = บินโฉบต่ำที่ผิวน้ำ (ธรรมชาติเตือน) • แมลงตัวเต็มวัยเยอะ (หนอนแดงมาก) = โฉบกิน ; จำนวนตัวตั้งที่หลังบ้าน (swallowCount)
   const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.3, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
-  const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true };
+  const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true, mid: 0.5 };   // mid = มาได้ทั้งวัน: ช่วงที่ไม่ใช่เช้า/เย็น/มีเตือน/แมลงเยอะ มาแค่ครึ่งหนึ่งของจำนวนตั้ง และนาน ๆ บินวนมาที
   function flockFrame(SW, time) {
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow(), day = hr >= 5.5 && hr < 19;
     const nCfg = Math.max(0, Math.min(SW.max, fl[SW.cnt] == null ? SW.def : Math.round(Number(fl[SW.cnt]) || 0))), tmin = fl.gullTempMin == null ? 24 : Number(fl.gullTempMin), tmax = fl.gullTempMax == null ? 34 : Number(fl.gullTempMax), tOk = !SW.temp || (cfg.waterTemp != null && cfg.waterTemp >= tmin && cfg.waterTemp <= tmax);
     const alert = (cfg.alertLv || 0) >= 1, midge = Math.max(0, Math.min(1, cfg.midge || 0)), morn = (hr >= 5.5 && hr < 8.5) || (hr >= 16 && hr < 19);
-    const want = day && tOk && S.hasWater && nCfg > 0 && (alert || midge >= 0.25 || morn) ? nCfg : 0;
+    const busy = alert || midge >= 0.25 || morn, calm = !busy && !!SW.mid, want = day && tOk && S.hasWater && nCfg > 0 && (busy ? nCfg : SW.mid ? Math.max(1, Math.ceil(nCfg * SW.mid)) : 0);
     const dt = SW.last ? Math.min(0.1, time - SW.last) : 0.016; SW.last = time;
     if (!SW.grp) { if (!want) return; SW.grp = new THREE.Group(); SW.grp.frustumCulled = false; S.scene.add(SW.grp); }
     else if (SW.grp.parent !== S.scene) S.scene.add(SW.grp);   // ฉากถูกสร้างใหม่
@@ -1412,10 +1412,10 @@
       if (b.sc < 0.02 && !on) { b.g.visible = false; return; } b.g.visible = true; shown++;
       if (b.st === 'away') {   // อยู่นอกฉาก รอเวลาแล้วเข้าใหม่ทางมุมสุ่ม
         b.wait -= dt; b.g.visible = false; shown--; if (b.wait > 0 || !on) return;
-        const a = Math.random() * 6.283, r = half + 22; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 5 + Math.random() * 6; b.h = Math.atan2(b.x, b.z); b.st = 'in'; b.n = 2 + Math.floor(Math.random() * 3); b.init = 0; b.sc = 1; b.g.visible = true; shown++;
+        const a = Math.random() * 6.283, r = half + 22; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 5 + Math.random() * 6; b.h = Math.atan2(b.x, b.z); b.st = 'in'; b.n = calm ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 3); b.init = 0; b.sc = 1; b.g.visible = true; shown++;
       }
       const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
-      if (b.st === 'out' && Math.hypot(b.x, b.z) > half + 18) { b.st = 'away'; b.wait = 2 + Math.random() * 10; b.g.visible = false; shown--; return; }
+      if (b.st === 'out' && Math.hypot(b.x, b.z) > half + 18) { b.st = 'away'; b.wait = calm ? 25 + Math.random() * 50 : 2 + Math.random() * 10; b.g.visible = false; shown--; return; }
       if (d < 2 || !b.init) {   // เลือกเป้าใหม่
         if (b.init && b.st === 'in' && --b.n <= 0) b.st = 'out';
         b.init = 1;
