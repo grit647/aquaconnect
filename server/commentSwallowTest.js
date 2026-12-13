@@ -22,7 +22,7 @@ files.forEach((f) => {
     }
     if (cut < 0) return;
     const rest = line.slice(cut + 2);
-    if (/\)\s*;\s*(?:const |let |var |if \(|for \(|return\b|[A-Za-z_$][\w$.]*\s*(?:=[^=]|\())/.test(rest) || /\s(?:let|const|var)\s+[A-Za-z_$][\w$]*\s*=[^=]/.test(rest)) {   // + ประกาศตัวแปรต่อท้ายคอมเมนต์ (เกิดจริง 2026-12-13: const PING_MS = 8000; // … let curOut = …)
+    if (/\)\s*;\s*(?:const |let |var |if \(|for \(|return\b|[A-Za-z_$][\w$.]*\s*(?:=[^=]|\())/.test(rest) || /\s(?:let|const|var)\s+[A-Za-z_$][\w$]*\s*=[^=]/.test(rest) || /\selse\s+(?:if\s*\(|\{)/.test(rest) || /\s[A-Za-z_$][\w$.]*\.(?:add|push|remove|setScalar|set)\([^)]*\);\s*$/.test(rest)) {   // + else if/else { ที่ตกอยู่ในคอมเมนต์ + คำสั่ง obj.add(...); ท้ายบรรทัด (พลาดมาแล้วหลายครั้งในงานนกกาน้ำ)   // + ประกาศตัวแปรต่อท้ายคอมเมนต์ (เกิดจริง 2026-12-13: const PING_MS = 8000; // … let curOut = …)
       bad++; console.log('❌', path.basename(f) + ':' + (i + 1), '— มีโค้ดตามหลัง // : ' + rest.slice(0, 90).trim());
     }
   });
