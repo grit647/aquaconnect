@@ -1391,7 +1391,7 @@
   const CM = { grp: null, birds: [], last: 0 };
   function cormorantFrame(time) {
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow();
-    const nCfg = Math.max(0, Math.min(8, fl.cormorantCount == null ? 4 : Math.round(Number(fl.cormorantCount) || 0))), until = fl.cormorantUntil == null || !Number.isFinite(Number(fl.cormorantUntil)) ? 15 : Number(fl.cormorantUntil), eatOn = fl.cormorantEat !== false;
+    const nCfg = Math.max(0, Math.min(8, cfg.birdFlock == null ? 20 : cfg.birdFlock, fl.cormorantCount == null ? 4 : Math.round(Number(fl.cormorantCount) || 0))), until = fl.cormorantUntil == null || !Number.isFinite(Number(fl.cormorantUntil)) ? 15 : Number(fl.cormorantUntil), eatOn = fl.cormorantEat !== false;
     const active = hr >= 5.5 && hr < until && S.hasWater && nCfg > 0 && cfg.birdOK !== false;   // birdOK = ความจำของนก: หากินไม่ได้ 3 วันติด → หายไปหลายวัน (sim.js birdPolicy)
     const dt = CM.last ? Math.min(0.1, time - CM.last) : 0.016; CM.last = time;
     if (!CM.grp) { if (!active) return; CM.grp = new THREE.Group(); S.scene.add(CM.grp); } else if (CM.grp.parent !== S.scene) S.scene.add(CM.grp);
@@ -1410,7 +1410,7 @@
       const fr3 = (nm, d) => d.map((s, k) => [img('cormorant_f' + nm + (k ? k : '') + '.png'), s[0], s[1]]), sv = { left: fr3('left', [[304, 126], [303, 117], [305, 121]]), right: fr3('right', [[305, 126], [303, 117], [306, 120]]), front: fr3('front', [[134, 155], [134, 146], [134, 150]]), back: fr3('back', [[134, 167], [134, 160], [134, 163]]) };   // 4 ด้านของนกลอยน้ำ × 3 เฟรมองศาหัว (เจ้าของส่งมา) เลือกด้านตามทิศที่ว่ายเทียบกล้อง ; เฟรมสลับทุก 1–3.5 วิ ให้นกขยับหัวดูสมจริง
       const sw2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: sv.left[0][0], transparent: true, alphaTest: 0.06 })); sw2.center.set(0.5, 0.15); sw2.scale.set(1.5, 0.63, 1);
       g.add(fly, swim, sw2, stand, dry); g.visible = false; CM.grp.add(g);
-      const cat = [0, 1].map((r) => [0, 1, 2].map((c) => [img('cormorant_c' + r + c + '.png'), 331, 152]));   // ภาพงับกุ้ง 3 เฟรม: แถว 0 = กุ้งขาว • แถว 1 = กุ้งก้ามกราม/กุลาดำ (เจ้าของส่งมา)
+      const cat = [0, 1].map((r) => [0, 1, 2].map((c) => [img('cormorant_c' + r + c + '.png'), 331, 152, img('cormorant_m' + r + c + '.png')]));   // ภาพงับกุ้ง 3 เฟรม: แถว 0 = กุ้งขาว • แถว 1 = กุ้งก้ามกราม/กุลาดำ (เจ้าของส่งมา)
       CM.birds.push({ g, fly, swim, sw2, sv, cat, cg: 0, cr: 0, fi: 0, ft: 1 + Math.random() * 2, stand, dry, frames, x: 0, z: 0, y: 0, h: 0, st: 'away', wait: 3 + Math.random() * 30, t: 0, tx: 0, tz: 0, dv: 0, nd: 5, cyc: 1, sw1: 1, spd: 0.9 + Math.random() * 0.25, bank: 0 });
     }
     const dm = Math.max(0.8, S.dim == null ? 1 : S.dim), cnt = {};
@@ -1441,7 +1441,7 @@
       else if (b.st === 'out') { d = steer(b.tx, b.tz, 10, 2); b.y += (yw + 8 - b.y) * Math.min(1, dt * 0.8); vF = true; if (Math.hypot(b.x, b.z) > half + 25) { b.st = 'away'; b.wait = b.fw || (15 + Math.random() * 70); b.fw = 0; } }
       cnt[b.st] = (cnt[b.st] || 0) + 1;
       b.g.visible = b.st !== 'away'; b.fly.visible = vF; const low = orb.pol > 0.95; b.swim.visible = vS && !low; b.sw2.visible = vS && low; b.stand.visible = vSt; b.dry.visible = vD;
-      b.g.position.set(b.x, b.y, b.z); b.fly.rotation.z = 0; b.g.rotation.y = (vF || vS) ? b.h : 0; b.g.rotation.z = vF ? -b.bank * 0.2 : 0; b.swim.scale.set(b.sw1, 1, b.sw1); { const e = R.camera.matrixWorld.elements, vx = -Math.sin(b.h), vz = -Math.cos(b.h), dR = vx * e[0] + vz * e[2], dF = vx * -e[8] + vz * -e[10], k = Math.max(0.001, b.sw1); const key = Math.abs(dF) > Math.abs(dR) * 1.2 ? (dF > 0 ? 'back' : 'front') : (dR > 0 ? 'right' : 'left'); b.ft -= dt; if (b.ft <= 0) { b.fi = (b.fi + 1 + Math.floor(Math.random() * 2)) % 3; b.ft = 1 + Math.random() * 2.5; } let q = b.sv[key][b.fi], flip = 1, cx = 0.5; if (b.cg > 0) { b.cg -= dt; q = b.cat[b.cr][Math.min(2, Math.floor((3.6 - b.cg) / 1.2))]; flip = dR > 0 ? -1 : 1; cx = 0.54; } b.sw2.center.set(cx, 0.15); if (b.sw2.material.map !== q[0]) b.sw2.material.map = q[0]; b.sw2.scale.set(q[1] * 0.0036 * k * flip, q[2] * 0.0036 * k, 1); b.sw2.material.color.setScalar(dm); }   // เลือกภาพ หน้า/หลัง/ซ้าย/ขวา ตามทิศที่ว่ายเทียบกับกล้อง ; ขนาดรวมเล็กลง 70% ตามที่เจ้าของสั่ง
+      b.g.position.set(b.x, b.y, b.z); b.fly.rotation.z = 0; b.g.rotation.y = (vF || vS) ? b.h : 0; b.g.rotation.z = vF ? -b.bank * 0.2 : 0; b.swim.scale.set(b.sw1, 1, b.sw1); { const e = R.camera.matrixWorld.elements, vx = -Math.sin(b.h), vz = -Math.cos(b.h), dR = vx * e[0] + vz * e[2], dF = vx * -e[8] + vz * -e[10], k = Math.max(0.001, b.sw1); const key = Math.abs(dF) > Math.abs(dR) * 1.2 ? (dF > 0 ? 'back' : 'front') : (dR > 0 ? 'right' : 'left'); b.ft -= dt; if (b.ft <= 0) { b.fi = (b.fi + 1 + Math.floor(Math.random() * 2)) % 3; b.ft = 1 + Math.random() * 2.5; } let q = b.sv[key][b.fi], tx = q[0], cx = 0.5; if (b.cg > 0) { b.cg -= dt; q = b.cat[b.cr][Math.min(2, Math.floor((3.6 - b.cg) / 1.2))]; tx = dR > 0 ? q[3] : q[0]; cx = dR > 0 ? 0.46 : 0.54; } b.sw2.center.set(cx, 0.15); if (b.sw2.material.map !== tx) b.sw2.material.map = tx; b.sw2.scale.set(q[1] * 0.0036 * k, q[2] * 0.0036 * k, 1); b.sw2.material.color.setScalar(dm); }   // เลือกภาพ หน้า/หลัง/ซ้าย/ขวา ตามทิศที่ว่ายเทียบกับกล้อง ; ขนาดรวมเล็กลง 70% ตามที่เจ้าของสั่ง
       [b.fly.up, b.fly.dn, b.swim].forEach((m) => m.material.color.setScalar(dm)); b.ph = (b.ph || 0) + dt * 9 * b.spd; b.fly.scale.set(vF ? (b.st === 'in' && d < 6 ? 0.9 + 0.1 * Math.abs(Math.sin(b.ph * 0.3)) : 0.55 + 0.45 * Math.abs(Math.sin(b.ph))) : 1, 1, 1);   [b.stand, b.dry].forEach((m) => m.material.color.setScalar(dm));   // ใกล้ลงน้ำ = กางร่อน
     });
     window.__cmState = cnt;
@@ -1483,7 +1483,10 @@
   };
   window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
     chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้)
-    const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
+    const tx0 = -dxAt(RAMP + 1.2), obs = [[tx0, 0, 6], [tx0, 7, 4]];   // สิ่งกีดขวางบนคันบ่อ: ถังใหญ่ + ถังหมักใบเล็ก (ตำแหน่งตามที่สร้างในฉาก) + ปั๊ม/เครื่องเป่าลมที่ผู้เล่นวาง
+    ((window.__pond3dCfg || {}).equip || []).forEach((e) => { if (GROUND_T[e.type] && e.x != null) obs.push([e.x, e.z, 4]); });
+    const avoid = (p) => { let x = p[0], z = p[1]; for (let k = 0; k < 3; k++) obs.forEach((o) => { const dx = x - o[0], dz = z - o[1], d = Math.hypot(dx, dz); if (d < o[2]) { const px = d > 0.05 ? dx / d : x / Math.max(1, Math.hypot(x, z)), pz = d > 0.05 ? dz / d : z / Math.max(1, Math.hypot(x, z)); x = o[0] + px * o[2]; z = o[1] + pz * o[2]; } }); return [x, z]; };   // ถ้าจุดเดินอยู่ใกล้สิ่งกีดขวางเกินรัศมี ดันออกไปรอบ ๆ
+    const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return avoid([dx * s, dz * s]); };
     const a0 = Math.PI / 2, a1 = Math.atan2(bz, bx), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), p0 = crest(a0), dur = Math.max(4, Math.abs(da) * Math.hypot(p0[0], p0[1]) / 2.4);
     let prog = 0, hold = 0, since = 0, scared = 0, wd = 'R', wt = 0, pp = null;
     CH.items.push({ g, upd(dt, tm) {
