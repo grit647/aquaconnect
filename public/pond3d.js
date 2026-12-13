@@ -1507,8 +1507,9 @@
     const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };
     const up = (e) => {
       if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || performance.now() - d0.t > 700) return;
-      const r = cv.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(nd, R.camera);
-      const hit = new THREE.Vector3(); if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4), hit) && zoneOf(hit.x, hit.z) >= 2) { off(); window.__p3NoTap = true; setTimeout(() => { window.__p3NoTap = false; }, 0); cb(hit.x, hit.z); }
+      const pn = ptrNdc(e), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(pn.x, pn.y), R.camera);   // ptrNdc รองรับเวทีที่หมุน 90° บนมือถือแนวตั้ง (เดิมใช้พิกัดจอตรง ๆ จึงคลาดเคลื่อน)
+      const hit = new THREE.Vector3(); let hf = false; { const o = rc.ray.origin, dr = rc.ray.direction; for (let s = 0; s < 1200; s++) { const q = s * 0.5; hit.set(o.x + dr.x * q, o.y + dr.y * q, o.z + dr.z * q); if (hit.y <= terrainY(hit.x, hit.z)) { hf = true; break; } } }   // เดินตามรังสีจนชนผิวดินจริง (เดิมตัดระนาบสูง -0.4 คงที่ → จุดคลาดบนคัน/ตลิ่งที่สูงกว่านั้น)
+      if (hf && zoneOf(hit.x, hit.z) >= 2) { off(); window.__p3NoTap = true; setTimeout(() => { window.__p3NoTap = false; }, 0); cb(hit.x, hit.z); }
     };
     cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
   };
