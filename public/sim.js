@@ -2076,9 +2076,9 @@
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 700) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
     const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, s: 0 }; let left = 0; if (r.k && window.__birdKilled) left = window.__birdKilled(r.k);
-    toast(r.k ? '🔫 ปัง! ยิงโดนนกกาน้ำ ' + r.k + ' ตัว ตาย — ฝูงเหลือ ' + left + '/20' + (r.s ? ' • ตัวอื่นบินหนี ' + r.s : '') : r.s ? '🔫 ปัง! นกบินหนี ' + r.s + ' ตัว (ไม่โดนตัว — เล็งให้นกอยู่กลางวง)' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
+    toast(r.k ? '🔫 ปัง! ยิงโดนนกกาน้ำ ' + r.k + ' ตัว ตาย' + (r.s ? ' • ตัวอื่นบินหนี ' + r.s : '') : r.s ? '🔫 ปัง! นกบินหนี ' + r.s + ' ตัว (ไม่โดนตัว — เล็งให้นกอยู่กลางวง)' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
     if (r.k) { const mi = $('scMission'); mi.classList.remove('show'); void mi.offsetWidth; mi.classList.add('show'); }   // ป้าย MISSION COMPLETE กลางกล้อง
-    if (r.k) log('🐦 ยิงนกกาน้ำตาย ' + r.k + ' ตัว — ฝูงเหลือ ' + left + ' จาก 20 ตัว');
+    if (r.k) log('🐦 ยิงนกกาน้ำตาย ' + r.k + ' ตัว');   // ไม่บอกจำนวนฝูงที่เหลือ (เจ้าของสั่ง — จะผูกกับไอเท็มกระสุน/ระเบิดในคลังภายหลัง)
   }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
   window.addEventListener('keydown', (e) => { if (scope.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); scopeClose(); } }, true);   // คอม: กด Esc ออกจากโหมดกล้องเล็ง (เจ้าของสั่ง)
