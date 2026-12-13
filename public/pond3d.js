@@ -1451,10 +1451,11 @@
   function chTextTex(txt, size) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.font = 'bold ' + size + 'px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 8; cx.strokeStyle = '#000'; cx.strokeText(txt, 64, 70); cx.fillStyle = '#fff'; cx.fillText(txt, 64, 70); return new THREE.CanvasTexture(cv); }
   function chEnsure() { if (!CH.grp) CH.grp = new THREE.Group(); if (CH.grp.parent !== S.scene) S.scene.add(CH.grp); }
   function chRing(r, color) { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.05, r - 0.12), r, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 20; return m; }
+  function chAdd(tex, w, h) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, blending: THREE.AdditiveBlending })); s.scale.set(w, h, 1); s.renderOrder = 21; return s; }   // สไปรต์เรืองแสง (ภาพพื้นดำ/โปร่งใส บวกสีเข้าไปในฉาก)
   function chSprite(tex, w, h) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); s.scale.set(w, h, 1); s.renderOrder = 21; return s; }
   function chaseFrame(time) {
     const dt = CH.last ? Math.min(0.1, time - CH.last) : 0.016; CH.last = time; if (!CH.items.length) return; chEnsure();
-    for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
+    for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && (o.material.map.isCanvasTexture || o.material.map.userData.own)) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
   }
   window.__birdScare = (x, z, r) => {   // นกที่อยู่ในรัศมี r (ม.) รอบจุด (x,z) บินหนีออกนอกฉากทันที แล้วไม่กลับมาสักพัก (90–210 วิ)
     let n = 0; const half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6));
@@ -1472,12 +1473,12 @@
     cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
   };
   window.__p3Firecracker = (x, z, secs, r, done) => {   // ระเบิดไล่นก: วงรัศมี r กระพริบ + เลขนับถอยหลัง → ระเบิด → นกในรัศมีบินหนี
-    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chRing(0.7, 0xff2200), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 2.4; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chAdd(img('bomb_mark.png'), 7, 4.2), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 2.4; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
     let left = secs, boom = 0, shown = secs, flash = null;
     CH.items.push({ g, upd(dt, tm) {
       if (boom === 0) { left -= dt; ring.material.opacity = 0.3 + 0.4 * Math.abs(Math.sin(tm * 6)); const s = Math.max(0, Math.ceil(left)); if (s !== shown) { shown = s; lab.material.map.dispose(); lab.material.map = chTextTex(String(s), 90); }
-        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); flash = chSprite(chTextTex('💥', 100), 9, 9); flash.position.y = 2.5; g.add(flash); } return false; }
-      boom += dt * 1.1; flash.scale.setScalar(9 * (0.6 + boom)); flash.material.opacity = Math.max(0, 1 - boom); ring.material.opacity = Math.max(0, 0.9 - boom * 0.9); return boom > 1.05;
+        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); g.remove(dot); flash = [['expG.png', 16, 16.8, 1.2], ['expR.png', 12, 12.6, 3]].map((q) => { const t = loadAsset(q[0]); t.userData.own = true; t.repeat.set(1 / 8, 1); const s = chAdd(t, q[1], q[2]); s.position.y = q[3]; g.add(s); return s; }); } else dot.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(tm * 4)); return false; }   // ระเบิด: ภาพ 8 เฟรมที่เจ้าของสร้างให้ (ระเบิดพื้น + ลูกไฟกลม) ; จุดวาง = วงกลมเรืองแสงกระพริบ
+      boom += dt * 0.9; const fi = Math.min(7, Math.floor(boom * 8)); flash.forEach((s) => { s.material.map.offset.x = fi / 8; }); ring.material.opacity = Math.max(0, 0.9 - boom * 0.9); return boom > 1.0;
     } });
   };
   window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
