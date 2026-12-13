@@ -1398,20 +1398,27 @@
     else if (SW.grp.parent !== S.scene) S.scene.add(SW.grp);   // ฉากถูกสร้างใหม่
     const half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), yw = -MAXD + (S.cfg ? S.cfg.water : 1), swoopP = alert ? 0.85 : midge >= 0.25 ? 0.35 + 0.55 * midge : 0.06;
     while (SW.birds.length < want) {   // สร้างเพิ่มตามต้องการ (ไม่เกิน 30)
-      const i = SW.birds.length, g = new THREE.Group(), W = 3.2, H = W * 193 / 300;
+      const i = SW.birds.length, g = new THREE.Group(), W = 2.9, H = W * 193 / 300;
       const mk = (name, rx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide })); m.rotation.x = rx; return m; };
       const up = mk('swallow_top.png', -Math.PI / 2), dn = mk('swallow_under.png', Math.PI / 2); dn.position.y = -0.01; g.add(up, dn); g.rotation.order = 'YXZ'; g.visible = false; SW.grp.add(g);
       const a = Math.random() * 6.283, r = half + 8;
-      SW.birds.push({ g, up, dn, x: Math.cos(a) * r, z: Math.sin(a) * r, y: yw + 8, h: a + Math.PI, tx: 0, tz: 0, ty: yw + 8, sw: false, ph: Math.random() * 6, sc: 0, k: i });
+      SW.birds.push({ g, up, dn, x: Math.cos(a) * r, z: Math.sin(a) * r, y: yw + 8, h: a + Math.PI, tx: 0, tz: 0, ty: yw + 8, sw: false, ph: Math.random() * 6, sc: 0, k: i, st: 'in', n: 2 + Math.floor(Math.random() * 3), wait: Math.random() * 6 });   // แต่ละตัวอิสระ: เข้าฉากจากมุมไหนก็ได้ → หากินในบ่อ 2–4 รอบ → บินออกนอกฉาก → พักสุ่ม → เข้าใหม่
     }
     let shown = 0;
     SW.birds.forEach((b, i) => {
       const on = i < want, goal = on ? 1 : 0; b.sc += (goal - b.sc) * Math.min(1, dt * 1.5);
       if (b.sc < 0.02 && !on) { b.g.visible = false; return; } b.g.visible = true; shown++;
+      if (b.st === 'away') {   // อยู่นอกฉาก รอเวลาแล้วเข้าใหม่ทางมุมสุ่ม
+        b.wait -= dt; b.g.visible = false; shown--; if (b.wait > 0 || !on) return;
+        const a = Math.random() * 6.283, r = half + 22; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 5 + Math.random() * 6; b.h = Math.atan2(b.x, b.z); b.st = 'in'; b.n = 2 + Math.floor(Math.random() * 3); b.init = 0; b.sc = 1; b.g.visible = true; shown++;
+      }
       const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
+      if (b.st === 'out' && Math.hypot(b.x, b.z) > half + 18) { b.st = 'away'; b.wait = 2 + Math.random() * 10; b.g.visible = false; shown--; return; }
       if (d < 2 || !b.init) {   // เลือกเป้าใหม่
-        b.init = 1; b.sw = Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9;
-        b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6;
+        if (b.init && b.st === 'in' && --b.n <= 0) b.st = 'out';
+        b.init = 1;
+        if (b.st === 'out') { const a = Math.random() * 6.283; b.sw = false; b.tx = Math.cos(a) * (half + 30); b.tz = Math.sin(a) * (half + 30); b.ty = yw + 5 + Math.random() * 6; }   // ออกนอกฉากทางมุมสุ่ม
+        else { b.sw = Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
       }
       const want_h = Math.atan2(-dx, -dz); let dh = want_h - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-2.4 * dt, Math.min(2.4 * dt, dh)); b.h += turn;
       const sp = b.sw ? 10 : 6.5; b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
@@ -1419,7 +1426,7 @@
       b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = b.h; b.g.rotation.z = -turn / Math.max(dt, 1e-3) * 0.25; b.g.scale.set(fl2 * b.sc, b.sc, b.sc);
       const dm = Math.max(0.8, S.dim == null ? 1 : S.dim); b.up.material.color.setScalar(dm); b.dn.material.color.setScalar(dm);
     });
-    window.__swState = { b0: SW.birds[0] && [SW.birds[0].x, SW.birds[0].y, SW.birds[0].z, SW.birds[0].g.visible, SW.birds[0].g.scale.x, SW.birds[0].g.parent && 1], shown, want, swoop: SW.birds.filter((b) => b.g.visible && b.sw).length };
+    window.__swState = { away: SW.birds.filter((q) => q.st === "away").length, outN: SW.birds.filter((q) => q.st === "out").length, b0: SW.birds[0] && [SW.birds[0].x, SW.birds[0].y, SW.birds[0].z, SW.birds[0].g.visible, SW.birds[0].g.scale.x, SW.birds[0].g.parent && 1], shown, want, swoop: SW.birds.filter((b) => b.g.visible && b.sw).length };
   }
   function skyTex(key) {
     R.sky = R.sky || {};
