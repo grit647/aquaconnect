@@ -1387,7 +1387,7 @@
   const hourNow = () => { const h = window.__pond3dCfg && window.__pond3dCfg.hour; return typeof h === 'number' ? ((h % 24) + 24) % 24 : 12; };
   // ===== นกนางแอ่น (2026-12-13) — เฉพาะกลางวัน (05:30–19:00) ; กลางคืนไม่แสดงแม้มีเตือน =====
   // เช้า/เย็น = บินวนสูง • ปุ่มแจ้งเตือนขึ้น (lv>=1) = บินโฉบต่ำที่ผิวน้ำ (ธรรมชาติเตือน) • แมลงตัวเต็มวัยเยอะ (หนอนแดงมาก) = โฉบกิน ; จำนวนตัวตั้งที่หลังบ้าน (swallowCount)
-  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.9, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
+  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.3, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
   const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true };
   function flockFrame(SW, time) {
