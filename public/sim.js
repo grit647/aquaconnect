@@ -2066,11 +2066,12 @@
     $('birdClose').onclick = () => { box.hidden = true; };
   };
   // โหมดกล้องเล็งปืนไล่นก (เจ้าของสั่ง: ซูมได้แต่ไม่ต้องใกล้เกินไป → ×1.5–×3) — ยิง = นกที่อยู่กลางกล้องบินหนี (ยังไม่ทำให้นกตาย ฝูง 20 ตัวเก็บไว้ให้ต่อยอด)
-  const scope = { on: false, z: 2, cd: 0, x: 0, y: 0, lx: null, ly: null };
-  function scopePos(x, y) { scope.x = Math.max(0, Math.min(innerWidth, x)); scope.y = Math.max(0, Math.min(innerHeight, y)); const o = $('scopeOv'); o.style.setProperty('--sx', scope.x + 'px'); o.style.setProperty('--sy', scope.y + 'px'); }
-  function scopeSet(z) { scope.z = Math.max(1.5, Math.min(3, Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
-  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopePos(innerWidth / 2, innerHeight / 2); { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วเลื่อนภาพให้นกอยู่กลางวง • บีบนิ้วซูมได้ตามปกติ • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เมาส์/ลากนิ้วเพื่อเล็ง แล้วคลิก/กดปุ่มยิง'); }
-  function scopeClose() { scope.on = false; $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
+  const scope = { on: false, z: 2, cd: 0, x: 0, y: 0, ptr: new Map(), pd: 0 };
+  function scopeXY(e) { const st = $('stage'), rot = window.matchMedia && matchMedia('(orientation: portrait)').matches && !st.classList.contains('in-setup'); return rot ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }   // พิกัดจอ → พิกัดในเวที (#stage หมุน 90° ตอนถือมือถือแนวตั้ง)
+  function scopePos(x, y) { const st = $('stage'), W = st.clientWidth || innerWidth, H = st.clientHeight || innerHeight; scope.x = Math.max(0, Math.min(W, x)); scope.y = Math.max(0, Math.min(H, y)); const o = $('scopeOv'); o.style.setProperty('--sx', scope.x + 'px'); o.style.setProperty('--sy', scope.y + 'px'); }
+  function scopeSet(z, free) { scope.z = Math.max(1.5, Math.min(3, free ? z : Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
+  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; { const st = $('stage'); scopePos((st.clientWidth || innerWidth) / 2, (st.clientHeight || innerHeight) / 2); } { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วบนจอเพื่อเลื่อนวงเล็งหานก • บีบ/ขยายสองนิ้วเพื่อซูม • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เลื่อนวงเล็งไปที่นก แล้วยิง'); }
+  function scopeClose() { scope.on = false; scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
     const n = window.__p3Shoot ? window.__p3Shoot() : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
@@ -2079,10 +2080,17 @@
   window.addEventListener('keydown', (e) => { if (scope.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); scopeClose(); } }, true);   // คอม: กด Esc ออกจากโหมดกล้องเล็ง (เจ้าของสั่ง)
   $('scFire').addEventListener('click', scopeFire);
   { const bk = $('p3Back'); if (bk) bk.addEventListener('click', () => { if (scope.on) scopeClose(); }); }
-  { const cz = $('scCatch');   // คอม: วงเลนส์ตามเมาส์ + คลิกยิง + ล้อเมาส์ซูม • มือถือ: ลากนิ้วบนจอดำเพื่อเลื่อนวง (ปุ่มยิงอยู่ด้านขวา)
-    cz.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') scopePos(e.clientX, e.clientY); else if (scope.lx != null) { scopePos(scope.x + (e.clientX - scope.lx) * 1.4, scope.y + (e.clientY - scope.ly) * 1.4); scope.lx = e.clientX; scope.ly = e.clientY; } });
-    cz.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { if (e.button === 0) { scopePos(e.clientX, e.clientY); scopeFire(); } } else { scope.lx = e.clientX; scope.ly = e.clientY; try { cz.setPointerCapture(e.pointerId); } catch (err) { /* ข้าม */ } } });
-    const up = () => { scope.lx = null; scope.ly = null; }; cz.addEventListener('pointerup', up); cz.addEventListener('pointercancel', up);
+  { const cz = $('scCatch');   // คอม: วงเลนส์ตามเมาส์ + คลิกยิง + ล้อเมาส์ซูม • มือถือ: ลากนิ้วเลื่อนวงเล็ง + บีบ/ขยายสองนิ้วซูม (ปุ่มยิงอยู่ด้านขวา) — พิกัดแปลงเป็นพิกัดเวทีเสมอ
+    const pdist = () => { const v = [...scope.ptr.values()]; return v.length > 1 ? Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) : 0; };
+    cz.addEventListener('pointermove', (e) => { const p = scopeXY(e);
+      if (e.pointerType === 'mouse') { scopePos(p.x, p.y); return; }
+      const old = scope.ptr.get(e.pointerId); if (!old) return; scope.ptr.set(e.pointerId, p);
+      if (scope.ptr.size >= 2) { const d = pdist(); if (scope.pd > 0 && d > 0) scopeSet(scope.z * d / scope.pd, true); scope.pd = d; }
+      else scopePos(scope.x + (p.x - old.x) * 1.4, scope.y + (p.y - old.y) * 1.4); });
+    cz.addEventListener('pointerdown', (e) => { const p = scopeXY(e);
+      if (e.pointerType === 'mouse') { if (e.button === 0) { scopePos(p.x, p.y); scopeFire(); } return; }
+      scope.ptr.set(e.pointerId, p); scope.pd = pdist(); try { cz.setPointerCapture(e.pointerId); } catch (err) { /* ข้าม */ } });
+    const up = (e) => { scope.ptr.delete(e.pointerId); scope.pd = pdist(); }; cz.addEventListener('pointerup', up); cz.addEventListener('pointercancel', up);
     cz.addEventListener('wheel', (e) => { e.preventDefault(); scopeSet(scope.z + (e.deltaY < 0 ? 0.5 : -0.5)); }, { passive: false }); }
   window.__birdEat = (k) => {
     const p = state.pop; if (window.__spectate || !(state.speed > 0) || !p || !(p.alive > 0)) return 0; let n = 0;

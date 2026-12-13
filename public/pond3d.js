@@ -1465,8 +1465,8 @@
   const SCP = { on: false, base: 50, z: 2, cam: null };
   window.__p3Scope = (on, z) => { SCP.on = !!on; SCP.z = Math.max(1, z || 1); };   // กล้องเล็ง: ซูมด้วยการเรนเดอร์ซ้ำเฉพาะวงเลนส์ด้วยกล้องที่มุมแคบ (ดู scopePass) ; วงเลนส์เลื่อนตามเมาส์/นิ้ว
   function scopePass(c) {   // วาดฉากซ้ำในกรอบเลนส์ (#scopeOv .sc-lens) ด้วยกล้องที่เล็งตามจุดกลางเลนส์ + มุมแคบ (fov/ซูม)
-    const el = document.querySelector('#scopeOv .sc-lens'); if (!el) return; const lr = el.getBoundingClientRect(), cv = R.renderer.domElement, cr = cv.getBoundingClientRect(), size = lr.width; if (!(size > 20)) return;
-    const cx = lr.left + lr.width / 2 - cr.left, cy = lr.top + lr.height / 2 - cr.top; if (!SCP.cam) SCP.cam = new THREE.PerspectiveCamera(20, 1, c.near, c.far);
+    const el = document.querySelector('#scopeOv .sc-lens'), ov = document.getElementById('scopeOv'); if (!el || !ov) return; const cv = R.renderer.domElement, cr = { width: cv.clientWidth, height: cv.clientHeight }, size = el.offsetWidth; if (!(size > 20) || !(cr.width > 0)) return;   // พิกัดในเวที (หมุน 90° ตอนมือถือแนวตั้ง) ใช้ --sx/--sy ที่ sim.js ตั้งไว้
+    const cx = (parseFloat(ov.style.getPropertyValue('--sx')) || cr.width / 2) - (cv.offsetLeft || 0), cy = (parseFloat(ov.style.getPropertyValue('--sy')) || cr.height / 2) - (cv.offsetTop || 0); if (!SCP.cam) SCP.cam = new THREE.PerspectiveCamera(20, 1, c.near, c.far);
     const ray = new THREE.Raycaster(), cam = SCP.cam; ray.setFromCamera(new THREE.Vector2(cx / cr.width * 2 - 1, -(cy / cr.height) * 2 + 1), c);
     cam.position.copy(c.position); cam.up.copy(c.up); cam.lookAt(c.position.clone().add(ray.ray.direction)); cam.fov = c.fov / SCP.z; cam.aspect = 1; cam.near = c.near; cam.far = c.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     R.renderer.setScissorTest(true); R.renderer.setViewport(cx - size / 2, cr.height - cy - size / 2, size, size); R.renderer.setScissor(cx - size / 2, cr.height - cy - size / 2, size, size);

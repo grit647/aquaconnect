@@ -999,7 +999,7 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 .tankcard .btn.blocked { opacity: .45; }
 
 /* กล้องเล็งปืนไล่นก (ต่อ 257/258): วงเลนส์เลื่อนตามเมาส์/นิ้ว (--sx/--sy) — ในวงเป็นภาพซูมที่ pond3d.js วาดซ้ำ */
-#scopeOv { position: fixed; inset: 0; z-index: 52; --sc: min(72vh, 72vw); --sx: 50%; --sy: 50%; }
+#scopeOv { position: fixed; inset: 0; z-index: 52; --sc: calc(var(--u) * 72); --sx: 50%; --sy: 50%; }
 #scopeOv[hidden] { display: none; }
 #scopeOv .sc-catch { position: absolute; inset: 0; touch-action: none; cursor: crosshair; z-index: 1; }
 #scopeOv .sc-lens { position: absolute; left: var(--sx); top: var(--sy); width: calc(var(--sc) * 0.83); height: calc(var(--sc) * 0.83); transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.9); pointer-events: none; z-index: 2; }
@@ -1013,6 +1013,5 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 
 /* ต่อ 258c: มือถือ/จอสัมผัส (pointer: coarse) = วงเล็งอยู่กลางจอคงที่ ปล่อยให้นิ้วลากเลื่อน/บีบซูมภาพ 3 มิติตามปกติ ; เมาส์ (pointer: fine) = วงเล็งตามเมาส์ผ่านชั้นรับเมาส์ */
 #scopeOv { pointer-events: none; }
-#scopeOv .sc-catch { pointer-events: none; }
-@media (pointer: fine) { #scopeOv .sc-catch { pointer-events: auto; } }
+#scopeOv .sc-catch { pointer-events: auto; }
 #scopeOv .sc-ui, #scopeOv .sc-fire { pointer-events: auto; }
