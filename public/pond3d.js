@@ -1418,11 +1418,13 @@
       CM.birds.push({ idx: CM.birds.length, hp: (cfg.birdHurt || []).indexOf(CM.birds.length) >= 0 ? 0.5 : 1, backSec: 0, g, fly, swim, sw2, sv, cat, cg: 0, cr: 0, fi: 0, ft: 1 + Math.random() * 2, stand, dry, frames, x: 0, z: 0, y: 0, h: 0, st: 'away', wait: 3 + Math.random() * 30, t: 0, tx: 0, tz: 0, dv: 0, nd: 5, cyc: 1, sw1: 1, spd: 0.9 + Math.random() * 0.25, bank: 0 });
     }
     const dm = Math.max(0.8, S.dim == null ? 1 : S.dim), cnt = {};
+    const bs = SCP.on ? 0.5 : 1;   // ตอนอยู่ในโหมดกล้องเล็ง นกเคลื่อนที่ช้าลงครึ่งหนึ่ง (ช่วยเล็ง — เจ้าของแจ้งว่าเป้าเคลื่อนที่ทำให้ยิงยาก)
     let rank = 0;   // นับเฉพาะนกที่ยังไม่ตายเพื่อตัดสินว่าตัวไหนอยู่ในจำนวนที่ใช้งาน
     CM.birds.forEach((b) => {
       if (b.dead) { b.g.visible = false; return; }
+      if (b.hp < 1 && cfg.birdHurt && cfg.birdHurt.indexOf(b.idx) < 0 && performance.now() - (b.woundAt || 0) > 6000) b.hp = 1;   // หายดีแล้ว (ครบ 3 วันเกม) — รอ 6 วิหลังโดนยิง กันเวลาซิงก์รายการบาดเจ็บยังไม่ทัน
       const on = rank++ < nCfg;
-      const steer = (tx, tz, sp, tr) => { const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz); let dh = Math.atan2(-dx, -dz) - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-tr * dt, Math.min(tr * dt, dh)); b.h += turn; b.x += -Math.sin(b.h) * sp * b.spd * dt; b.z += -Math.cos(b.h) * sp * b.spd * dt; b.bank = turn / Math.max(dt, 1e-3); return d; };
+      const steer = (tx, tz, sp, tr) => { const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz); let dh = Math.atan2(-dx, -dz) - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-tr * dt, Math.min(tr * dt, dh)); b.h += turn; b.x += -Math.sin(b.h) * sp * b.spd * bs * dt; b.z += -Math.cos(b.h) * sp * b.spd * bs * dt; b.bank = turn / Math.max(dt, 1e-3); return d; };
       const leave = () => { b.st = 'out'; const p = farPt(); b.tx = p[0]; b.tz = p[1]; };
       if (b.st === 'away') {
         b.g.visible = false; cnt.away = (cnt.away || 0) + 1; if (!(active && on)) return; if (b.backSec && cfg.simSec != null && cfg.simSec < b.backSec) return; b.wait -= dt; if (b.wait > 0) return;
@@ -1489,14 +1491,14 @@
     const none = { k: 0, w: 0, s: 0, head: false }; if (!CM.grp || !SCP.cam) return none; const cfg = window.__pond3dCfg || {}, v = new THREE.Vector3(), cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), HEAD_R = 0.07, BODY_R = 0.15;
     const proj = (x, y, z) => { v.set(x, y, z).project(SCP.cam); return v.z > 1 ? null : Math.hypot(v.x, v.y); };
     let best = null;
-    CM.birds.forEach((b) => { if (b.dead || !b.g.visible || b.st === 'away' || b.st === 'out') return; const q = birdPts(b), dh = proj(q.hx, q.hy, q.hz), db = proj(q.bx, q.by, q.bz); let kind = null, d = 9;
-      if (dh != null && dh <= HEAD_R && (db == null || dh < db)) { kind = 'head'; d = dh; } else if (db != null && db <= BODY_R) { kind = 'body'; d = db; }   // ยิงหัวได้ก็ต่อเมื่อเส้นเล็งใกล้หัวมากกว่าใกล้กลางตัว
+    CM.birds.forEach((b) => { if (b.dead || !b.g.visible || b.st === 'away' || b.st === 'out') return; const q = birdPts(b), dh = proj(q.hx, q.hy, q.hz), db = proj(q.bx, q.by, q.bz), dist = Math.max(1, Math.hypot(b.x - cp.x, b.y - cp.y, b.z - cp.z)), kz = 1 / (dist * Math.tan(SCP.cam.fov * Math.PI / 360)), hr = Math.min(0.45, Math.max(0.06, 0.4 * kz)), br = Math.min(0.8, Math.max(0.12, 0.85 * kz)); let kind = null, d = 9;
+      if (dh != null && dh <= hr && (db == null || dh < db)) { kind = 'head'; d = dh; } else if (db != null && db <= br) { kind = 'body'; d = db; }   // ยิงหัวได้ก็ต่อเมื่อเส้นเล็งใกล้หัวมากกว่าใกล้กลางตัว
       if (kind && (!best || d < best.d)) best = { b, kind, d }; });
     if (!best) return none;
     const b = best.b, back = (cfg.simSec || 0) + 86400, flee = (q) => { q.st = 'out'; q.cg = 0; q.dv = 0; q.backSec = back; const dx = q.x - cp.x, dz = q.z - cp.z, dd = Math.max(1, Math.hypot(dx, dz)); q.tx = q.x + dx / dd * (half + 60); q.tz = q.z + dz / dd * (half + 60); q.fw = 60; };
     let k = 0, w = 0, s = 0; const head = best.kind === 'head';
     if ((head || b.hp < 1) && kill) { k = 1; b.dead = true; b.st = 'away'; b.cg = 0; b.dv = 0; b.g.visible = false; }
-    else { w = 1; b.hp = 0.5; flee(b); if (window.__birdWound) window.__birdWound(b.idx); }
+    else { w = 1; b.hp = 0.5; b.woundAt = performance.now(); flee(b); if (window.__birdWound) window.__birdWound(b.idx); }
     CM.birds.forEach((q) => { if (q === b || q.dead || q.st === 'away' || q.st === 'out' || !q.g.visible) return; if (Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) <= 3) { s++; flee(q); } });   // ตกใจเสียงปืน (รัศมี 3 ม.)
     return { k, w, s, head };
   };
