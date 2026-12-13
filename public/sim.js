@@ -1949,6 +1949,27 @@
   $('cfYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ข้าม */ } location.reload(); });
   ['saveBtn', 'hSave'].forEach((id) => $(id).addEventListener('click', () => saveGame()));
   // บันทึกอัตโนมัติ: ทุก 3 นาที (เวลาจริง) ขณะเล่น + ตอนซ่อนหน้า/ปิดหน้า — ไม่เด้งข้อความรบกวน (เล่นจริงทุกอย่างเรียลไทม์ ไม่ควรเสียความคืบหน้า)
+  // ===== วัดประสิทธิภาพ (เจ้าของสั่ง 2026-12-13) — เก็บ FPS / เวลาโหลด / เวลาตอบ API ที่เครื่องผู้เล่นเห็น / เวลาในขั้นตอนเยี่ยมฟาร์ม แล้วส่งรายงานสั้น ๆ ให้หลังบ้านหัวข้อ 8 =====
+  // ไม่เก็บ User-Agent เต็ม/IP/ข้อมูลส่วนตัว ; ผู้เล่นที่ล็อกอินเท่านั้น (ไม่นับแอดมิน/โหมดชม) ; ล้มเหลวเงียบ ๆ ไม่กระทบการเล่น
+  (function perfMeter() {
+    const SID = Math.random().toString(36).slice(2, 10), api = {}, fpsAll = [], fps3d = [], visitEv = [], T0 = performance.now(); let sent = 0, sendT = 0;
+    const apiKey = (u) => String(u).split('?')[0].replace(/^https?:\/\/[^/]+/, '').replace(/^\/api\//, '').replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ':id').replace(/\/(chat|snapshot|chat-history)\/[^/]+$/, '/$1/:id').slice(0, 40);
+    const _fetch = window.fetch.bind(window);
+    window.fetch = function (u, o) { const url = typeof u === 'string' ? u : (u && u.url) || '', t0 = performance.now(), p = _fetch(u, o); if (url.indexOf('/api/game/') >= 0 || url.indexOf('/api/sim/') >= 0) p.then(() => { const k = apiKey(url), a = api[k] || (api[k] = []); if (a.length < 200) a.push(performance.now() - t0); }, () => {}); return p; };   // จับเวลาจนได้หัวตอบกลับ (ไม่แก้ผลลัพธ์ของ fetch)
+    window.__perfNote = (k, ms) => { if (visitEv.length < 20 && Number.isFinite(ms) && ms >= 0) visitEv.push({ k, ms: Math.round(ms) }); };
+    const pc = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p / 100 * s.length))] : null; };
+    // FPS: ทุก 20 วิ นับเฟรม 2.5 วิ (ข้ามถ้าแท็บซ่อน/เบราว์เซอร์ไม่วาดเฟรม) ; แยกตอนเปิดฉาก 3 มิติ
+    function sampleFps() { if (document.hidden) return; let n = 0; const t0 = performance.now(), is3d = !!($('pond3d') && !$('pond3d').hidden); const f = () => { n++; const dt = performance.now() - t0; if (dt < 2500) requestAnimationFrame(f); else if (document.hidden || n < 4) return; else { const v = Math.round(n / dt * 1000 * 10) / 10; (is3d ? fps3d : fpsAll).push(v); if (fpsAll.length > 40) fpsAll.shift(); if (fps3d.length > 40) fps3d.shift(); } }; requestAnimationFrame(f); }
+    setInterval(sampleFps, 20000); setTimeout(sampleFps, 8000);
+    function report(final) {
+      if (!statsOk() || performance.now() - T0 < 45000 && !final) return; const now = Date.now(); if (!final && now - sendT < 240000) return; sendT = now;
+      const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null, cn = navigator.connection || {}, apiOut = {}; Object.keys(api).slice(0, 12).forEach((k) => { if (api[k].length) apiOut[k] = { n: api[k].length, p50: pc(api[k], 50), p95: pc(api[k], 95), max: Math.max.apply(null, api[k]) }; });
+      let q = ''; try { q = localStorage.getItem('p3q') || 'auto'; } catch (e) { /* ข้าม */ }
+      const body = { sid: SID, dev: { mob: !!((window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android/i.test(navigator.userAgent)), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, dpr: window.devicePixelRatio || 1, sw: screen.width, sh: screen.height, conn: cn.effectiveType || '', rtt: cn.rtt || null, q }, load: { dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : null, load: nav && nav.loadEventEnd ? Math.round(nav.loadEventEnd) : null }, fps: { all: fpsAll.slice(-20), p3d: fps3d.slice(-20) }, api: apiOut, visit: visitEv.splice(0) };
+      try { _fetch('/api/game/perf', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}); sent++; } catch (e) { /* ข้าม */ }
+    }
+    setInterval(() => report(false), 60000); document.addEventListener('visibilitychange', () => { if (document.hidden) report(true); });
+  })();
   // ส่งสถิติให้หลังบ้าน (เฉพาะผู้เล่นที่ล็อกอิน ไม่นับแอดมิน/โหมดชม): เหตุการณ์เริ่มเกม/เลือกสายพันธุ์ + สรุปสถานะเกมล่าสุด — ล้มเหลวเงียบ ๆ ไม่กระทบการเล่น (เจ้าของสั่ง 2026-12-13)
   function statsOk() { return !!(window.__simPlayer && !window.__simPlayer.admin && !window.__simAdmin && !window.__spectate); }
   function gameEvent(kind, extra) { if (!statsOk()) return; try { fetch('/api/game/event', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ kind }, extra)), keepalive: true }).catch(() => {}); } catch (e) { /* ข้าม */ } }
@@ -2381,13 +2402,13 @@
     function place() { const cr = $('credit'); if (cr) document.documentElement.style.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); }
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }
-      const q = inc[0]; if (reqShown !== q.id) { reqShown = q.id; $('visitReqTxt').textContent = (q.from.name || 'ผู้เล่น') + ' ขอเข้าชมฟาร์มของคุณ (ดูอย่างเดียว ควบคุมอะไรไม่ได้) — ไม่ตอบภายใน 5 นาทีคำขอจะหมดเวลา'; $('visitReq').hidden = false; }
+      const q = inc[0]; if (reqShown !== q.id) { reqShown = q.id; if (window.__perfNote) window.__perfNote('reqSeen', (300 - q.left) * 1000); $('visitReqTxt').textContent = (q.from.name || 'ผู้เล่น') + ' ขอเข้าชมฟาร์มของคุณ (ดูอย่างเดียว ควบคุมอะไรไม่ได้) — ไม่ตอบภายใน 5 นาทีคำขอจะหมดเวลา'; $('visitReq').hidden = false; }
     }
     function outUi(o) {
       const prev = lastOut; lastOut = o ? o.status + ':' + o.id : null; if (!o || lastOut === prev) return;
       if (window.__spectate) return;   /* อยู่ในหน้าโหมดชมอยู่แล้ว ห้ามเปิดซ้ำ (เคยวนลูปโหลดไปมา) */
       if (o.status !== 'accepted') $('visitGo').hidden = true;
-      if (o.status === 'accepted') showVisitGo(o);   /* เด้งหน้าต่างในหน้าที่เล่นอยู่เลย ไม่โหลดหน้าใหม่ (เจ้าของสั่ง 2026-12-10) */
+      if (o.status === 'accepted') { if (window.__perfNote) window.__perfNote('acceptSeen', (1800 - o.left) * 1000); showVisitGo(o); }   /* เด้งหน้าต่างในหน้าที่เล่นอยู่เลย ไม่โหลดหน้าใหม่ (เจ้าของสั่ง 2026-12-10) */
       else if (o.status === 'declined') toast('❌ ' + o.to.name + ' ไม่อนุญาตให้เข้าชมครั้งนี้');
       else if (o.status === 'busy') toast('⏳ ' + o.to.name + ' กำลังเข้าชมฟาร์มคนอื่นอยู่ ลองขอใหม่ภายหลัง');
       else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
@@ -2597,7 +2618,7 @@
     }
     function startSpectate() {
       const sp = window.__spectate; if (!sp) return; const hud = $('specHud'); hud.hidden = false; $('specName').textContent = sp.hostName || 'เจ้าของฟาร์ม';
-      let left = Number(sp.left) || 1800, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      const specT0 = performance.now(); let left = Number(sp.left) || 1800, ended = false, popAt = 0, first = true; const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
       const draw = () => { $('specTime').textContent = 'เหลือ ' + mmss(Math.max(0, left)); };
       const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } clearInterval(tClock); clearInterval(tPull); specGuardOff(); leaveSpectate(); };
       let tClock = null, tPull = null; $('specExit').onclick = () => exit();
@@ -2613,7 +2634,7 @@
           const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
           if (Array.isArray(d.log)) { const lb = $('logBody'); lb.textContent = ''; d.log.forEach((m) => { const dv = document.createElement('div'); dv.textContent = m; lb.appendChild(dv); }); if (!d.log.length) lb.innerHTML = '<div class="muted">ฟาร์มนี้ยังไม่มีเหตุการณ์</div>'; }
-          const wasFirst = first; applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.popSaved = d.game.pop; state.pop = null; } first = false;   /* รอบเต็มใหม่ (ทุก ~1 นาที) ต้องเอาประชากรกุ้งของเจ้าของมาใช้จริง — เดิมตั้ง pop=null แต่ไม่ได้ใส่ popSaved ใหม่ ทำให้ข้อมูลกุ้งค้างเก่า */
+          const wasFirst = first; if (first && window.__perfNote) window.__perfNote('snapReady', performance.now() - specT0); applyGameData(d, first); if (!first && keepPop) { state.popSaved = oldPop; state.pop = oldLive; } else if (!first) { state.popSaved = d.game.pop; state.pop = null; } first = false;   /* รอบเต็มใหม่ (ทุก ~1 นาที) ต้องเอาประชากรกุ้งของเจ้าของมาใช้จริง — เดิมตั้ง pop=null แต่ไม่ได้ใส่ popSaved ใหม่ ทำให้ข้อมูลกุ้งค้างเก่า */
           if (wasFirst && window.__openPond3d && $('pond3d').hidden) window.__openPond3d();   /* เข้าชมแล้วเปิดภาพ 3 มิติของฟาร์มเจ้าของเลย: ตารางพื้นบ่อพร้อม → แผงกุ้ง/สิ่งมีชีวิตแสดงข้อมูลของฟาร์มที่ชมได้ครบ (เจ้าของสั่ง 2026-12-11) */
           if (!state.pop && state.popSaved) { try { ensurePop(); } catch (e) { /* ตารางพื้นบ่อยังไม่พร้อม ลองใหม่รอบหน้า */ } }
         } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }

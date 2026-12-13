@@ -19,6 +19,7 @@ const app = express();
 app.set('trust proxy', 1); // อยู่หลังพร็อกซีของ Render — ให้ req.ip / req.secure ถูกต้อง (ใช้กันเดา PIN และตั้งคุกกี้ secure)
 // บีบอัดไฟล์ตอนส่ง (gzip) — โค้ด/HTML/CSS/JSON เล็กลง ~70% ; รูป PNG/JPG ไม่บีบซ้ำ (compression ข้ามชนิดที่บีบไม่ได้เอง) (2026-12-09)
 app.use(require('compression')());
+app.use(require('./perfStats').middleware);   // จับเวลาตอบของ /api/game และ /api/sim (หลังบ้านหัวข้อ 8 ประสิทธิภาพ)
 // ไฟล์เสียงที่ส่งมาถอดเป็นข้อความมีขนาดใหญ่กว่า JSON ทั่วไป — ขยายเพดานเฉพาะเส้นทางนี้ (ต้องประกาศก่อนตัวอ่าน JSON ทั่วไปด้านล่าง
 // ไม่งั้นตัวทั่วไปจะตัดทิ้งที่ 1MB ก่อน) ส่วนเพดานที่แท้จริง (5MB + จำนวนครั้ง) ตรวจซ้ำอีกชั้นใน routes/chat.js
 app.use('/api/chat/transcribe', express.json({ limit: '7mb' }));

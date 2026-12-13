@@ -41,6 +41,9 @@ const cleanup = async () => {
     check('game-stats โครงข้อมูลครบ (3 ชนิดกุ้ง + peak 30 วัน)', gs.status === 200 && Array.isArray(gs.json.species) && gs.json.species.length === 3 && Array.isArray(gs.json.peak) && gs.json.peak.length === 30 && Array.isArray(gs.json.strains), JSON.stringify(gs.json).slice(0, 120));
     const gp = await call('GET', '/api/admin/game-players/all', null, a.cookie);
     check('game-players/all คืนรายชื่อทั้งหมด', gp.status === 200 && Array.isArray(gp.json.players) && (!gp.json.players[0] || ('profile' in gp.json.players[0] && 'game' in gp.json.players[0])));
+    check('perf ไม่ล็อกอิน → 401', (await call('GET', '/api/admin/perf')).status === 401);
+    const pf = await call('GET', '/api/admin/perf', null, a.cookie);
+    check('perf โครงข้อมูลครบ (now/hist/routes/clients/devices/visit)', pf.status === 200 && pf.json.now && Array.isArray(pf.json.hist) && Array.isArray(pf.json.routes) && pf.json.clients && Array.isArray(pf.json.devices) && Array.isArray(pf.json.visit), pf.status + '');
     check('POST /api/game/event ไม่ล็อกอินเกม → 401', (await call('POST', '/api/game/event', { kind: 'start', species: 'vannamei' })).status === 401);
     check('POST /api/game/status ไม่ล็อกอินเกม → 401', (await call('POST', '/api/game/status', { farm: 'x' })).status === 401);
   }

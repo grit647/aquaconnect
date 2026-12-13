@@ -517,6 +517,8 @@ router.delete('/karaoke/:id', async (req, res) => {
   try { if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'ไม่พบเพลง' }); await karaoke.ensureTable(); await query('DELETE FROM game_karaoke WHERE id = $1', [req.params.id]); karaoke.clearCache(); res.json({ ok: true }); }
   catch (err) { console.error('admin karaoke delete error:', err); res.status(500).json({ error: 'ลบไม่สำเร็จ' }); }
 });
+// ประสิทธิภาพเกม: เวลาตอบเซิร์ฟเวอร์/CPU/หน่วยความจำ + รายงานจากเครื่องผู้เล่น (หน้า "8. ประสิทธิภาพเกม")
+router.get('/perf', async (req, res) => { try { res.json(await require('../perfStats').adminSummary()); } catch (err) { console.error('admin perf error:', err); res.status(500).json({ error: 'อ่านข้อมูลประสิทธิภาพไม่สำเร็จ' }); } });
 // สถิติการเลือกชนิดกุ้ง/สายพันธุ์ + ออนไลน์พร้อมกันสูงสุดต่อวัน (หน้า "6. สถิติการเล่น")
 router.get('/game-stats', async (req, res) => {
   try {

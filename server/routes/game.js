@@ -252,6 +252,11 @@ router.post('/status', rl('status', 80), async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('POST /api/game/status error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });
+// รายงานประสิทธิภาพจากเครื่องผู้เล่น (FPS/เวลาโหลด/อุปกรณ์แบบหยาบ/เวลาตอบ API) — เฉพาะผู้เล่นที่ล็อกอิน ไม่นับแอดมิน
+router.post('/perf', rl('perf', 40), async (req, res) => {
+  try { const t = requirePlayer(req, res); if (!t) return; await require('../perfStats').recordClient(t.pid, req.body); res.json({ ok: true }); }
+  catch (err) { console.error('POST /api/game/perf error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
 router.readCap = readCap; router.countNew = countNew; router.ensureStats = ensureStats; router.SPECIES = SPECIES;

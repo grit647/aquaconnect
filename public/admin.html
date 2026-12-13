@@ -93,6 +93,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
     <button class="choice" id="goStats" type="button"><b>6. สถิติการเล่น (สำหรับสปอนเซอร์)</b><small>ประวัติเลือกชนิดกุ้ง/สายพันธุ์ในเกม • ออนไลน์พร้อมกันสูงสุดต่อวัน</small></button>
     <button class="choice" id="goKaraoke" type="button"><b>7. คาราโอเกะในเกม</b><small>อัปโหลดเพลง MIDI (.mid / .midi / .kar) ให้ผู้เล่นเลือกร้องในเกม • เปิด-ปิด/แก้ชื่อ/ลบ</small></button>
+    <button class="choice" id="goPerf" type="button"><b>8. ประสิทธิภาพเกม</b><small>เซิร์ฟเวอร์ (CPU/หน่วยความจำ/เวลาตอบ) • เครื่องผู้เล่น (FPS/เวลาโหลด) • เวลาในขั้นตอนเยี่ยมฟาร์ม — ใช้ดูว่า "ช้าเพราะอะไร"</small></button>
   </main>
   <main id="adsMain" hidden>
     <h2>โฆษณาในเกม</h2>
@@ -134,6 +135,30 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="muted" id="kaNote" style="margin-bottom:6px"></div>
     <div id="kaList"></div>
     <div class="muted" id="kaEmpty" hidden>ยังไม่มีเพลง — ผู้เล่นจะเห็น "ยังไม่มีเพลงคาราโอเกะ"</div>
+  </main>
+  <main id="perfMain" hidden>
+    <h2>ประสิทธิภาพเกม</h2>
+    <div class="box" id="pfVerdict" style="line-height:1.8"></div>
+    <h2>เซิร์ฟเวอร์ตอนนี้</h2>
+    <div class="cards" id="pfCards"></div>
+    <div class="muted" id="pfNote" style="margin:6px 0"></div>
+    <h2>CPU เซิร์ฟเวอร์ รายชั่วโมง (24 ชม. ล่าสุด)</h2>
+    <div class="muted" style="margin-bottom:6px">ตัวเลขเป็น % ของ 1 แกน CPU — แผน Starter มี 0.5 แกน ดังนั้น <b>ติดเพดานเมื่อเกิน ~50%</b> • แท่ง = ค่าสูงสุดของชั่วโมงนั้น</div>
+    <div class="box"><div class="bars" id="pfCpu"></div></div>
+    <h2>เวลาตอบของเซิร์ฟเวอร์ ต่อเส้นทาง (24 ชม. ล่าสุด)</h2>
+    <div class="box tablewrap gp-scroll"><table id="pfRoutes"></table></div>
+    <h2>เครื่องผู้เล่น (รายงานจากเกม 7 วันล่าสุด)</h2>
+    <div class="cards" id="pfClientCards"></div>
+    <div class="muted" id="pfClientNote" style="margin:6px 0"></div>
+    <h2>แยกตามชนิดเครื่อง</h2>
+    <div class="box tablewrap"><table id="pfDevices"></table></div>
+    <h2>แยกตามการเชื่อมต่อ</h2>
+    <div class="box tablewrap"><table id="pfConn"></table></div>
+    <h2>เวลาตอบ API ที่ผู้เล่นเห็น (มิลลิวินาที)</h2>
+    <div class="box tablewrap"><table id="pfClientApi"></table></div>
+    <h2>ขั้นตอนเยี่ยมฟาร์ม (มิลลิวินาที)</h2>
+    <div class="muted" style="margin-bottom:6px">เจ้าของเห็นคำขอ = นับจากผู้ขอกดส่ง • ผู้ขอเห็นว่าอนุญาต = นับจากเจ้าของกดอนุญาต • ได้ข้อมูลฟาร์ม = นับจากเริ่มเข้าโหมดชมจนได้ข้อมูลครั้งแรก</div>
+    <div class="box tablewrap"><table id="pfVisit"></table></div>
   </main>
   <main id="statsMain" hidden>
     <h2>ชนิดกุ้งที่ผู้เล่นเลือกเลี้ยง (นับตอน "เริ่มเกม")</h2>
@@ -413,6 +438,36 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     catch (e) { toast((ok ? 'อัปโหลดได้ ' + ok + ' เพลง แล้วหยุดที่ไฟล์ที่มีปัญหา: ' : '') + e.message); }
     btn.disabled = false; await loadKaraoke().catch(() => {});
   });
+  // ---- ประสิทธิภาพเกม ----
+  async function loadPerf() {
+    const d = await api('GET', '/api/admin/perf'), n1 = (v, s) => (v == null ? '–' : (Math.round(v * 10) / 10) + (s || '')), cur = d.now || {};
+    const cards = $('pfCards'); cards.textContent = ''; cards.append(card(n1(cur.cpu, '%'), 'CPU ล่าสุด (ของ 1 แกน)'), card(n1(cur.rss, ' MB'), 'หน่วยความจำ (เพดาน 512)'), card(n1(cur.loopP95, ' ms'), 'ความหน่วงของระบบ p95'), card(cur.online == null ? '–' : cur.online, 'ผู้เล่นออนไลน์ตอนนี้'), card(cur.inflight == null ? '–' : cur.inflight, 'คำขอซ้อนกันสูงสุด'));
+    $('pfNote').textContent = 'เริ่มเก็บตั้งแต่เซิร์ฟเวอร์ตื่นรอบล่าสุด (ทุกครั้งที่ deploy ตัวเลขสดเริ่มใหม่ แต่สรุปรายชั่วโมงเก็บไว้ 14 วัน) • บันทึกสรุปทุก 10 นาที';
+    // CPU รายชั่วโมง
+    const byH = {}; d.hist.forEach((r) => { const k = new Date(r.at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', day: '2-digit', hour12: false }); const o = byH[k] || (byH[k] = { k, max: 0, on: 0 }); o.max = Math.max(o.max, Number(r.cpu_max) || 0); o.on = Math.max(o.on, r.online || 0); });
+    const hs = Object.values(byH).slice(-24), box = $('pfCpu'); box.textContent = ''; const mx = Math.max(60, ...hs.map((h) => h.max));
+    hs.forEach((h) => { const b = el('div', undefined, 'bar'); b.appendChild(el('span', String(Math.round(h.max)))); const i = el('i'); i.style.height = Math.max(2, Math.round(h.max / mx * 80)) + 'px'; if (h.max > 50) i.style.background = '#f87171'; b.appendChild(i); b.appendChild(el('span', h.k.replace(/.*\s/, '') + (h.on ? ' • ' + h.on + ' คน' : ''))); box.appendChild(b); });
+    if (!hs.length) box.appendChild(el('span', 'ยังไม่มีข้อมูลรายชั่วโมง (รออย่างน้อย 10 นาทีหลัง deploy)', 'muted'));
+    // เส้นทาง
+    const tb = $('pfRoutes'); tb.textContent = ''; const h1 = el('tr'); ['เส้นทาง', 'จำนวนคำขอ', 'p50 (ms)', 'p95 สูงสุด (ms)', 'ช้าสุด (ms)'].forEach((x) => h1.appendChild(el('th', x))); tb.appendChild(h1);
+    d.routes.forEach((r) => { const tr = el('tr'); [r.route, r.n, n1(r.p50), n1(r.p95), n1(r.max)].forEach((v, i) => { const td = el('td', String(v)); if (i === 3 && r.p95 > 800) td.style.color = '#f87171'; tr.appendChild(td); }); tb.appendChild(tr); });
+    if (!d.routes.length) { const tr = el('tr'), td = el('td', 'ยังไม่มีข้อมูล'); td.colSpan = 5; tr.appendChild(td); tb.appendChild(tr); }
+    // เครื่องผู้เล่น
+    const c = d.clients || {}, cc = $('pfClientCards'); cc.textContent = ''; cc.append(card(c.players || 0, 'ผู้เล่นที่ส่งรายงาน'), card(n1(c.fps3d_p50), 'FPS ฉาก 3 มิติ (กลาง)'), card(n1(c.fps3d_p10), 'FPS ฉาก 3 มิติ (เครื่องช้า 10%)'), card(n1(c.fps_p50), 'FPS หน้าปกติ (กลาง)'), card(c.load_p50 == null ? '–' : Math.round(c.load_p50 / 100) / 10 + ' วิ', 'เวลาโหลดเกม (กลาง)'), card(c.load_p90 == null ? '–' : Math.round(c.load_p90 / 100) / 10 + ' วิ', 'เวลาโหลดเกม (ช้า 10%)'));
+    $('pfClientNote').textContent = c.n3d ? 'ฉาก 3 มิติ: ช้า (<20 FPS) ' + c.slow3d + ' รายงาน • พอใช้ (20–40) ' + c.mid3d + ' • ลื่น (≥40) ' + c.good3d + ' จากทั้งหมด ' + c.n3d + ' รายงาน' : 'ยังไม่มีรายงานจากฉาก 3 มิติ — เกมเริ่มส่งตั้งแต่อัปเดตระบบนี้ ต้องมีผู้เล่นเปิดฉาก 3 มิติค้างไว้สักครู่';
+    const simple = (id, heads, rows) => { const t = $(id); t.textContent = ''; const h = el('tr'); heads.forEach((x) => h.appendChild(el('th', x))); t.appendChild(h); rows.forEach((r) => { const tr = el('tr'); r.forEach((v) => tr.appendChild(el('td', String(v == null ? '–' : v)))); t.appendChild(tr); }); if (!rows.length) { const tr = el('tr'), td = el('td', 'ยังไม่มีข้อมูล'); td.colSpan = heads.length; tr.appendChild(td); t.appendChild(tr); } };
+    simple('pfDevices', ['ชนิด', 'แกน CPU', 'รายงาน', 'FPS 3 มิติ (กลาง)', 'โหลด (วิ)'], d.devices.map((r) => [r.mob ? '📱 มือถือ/แท็บเล็ต' : '💻 คอมพิวเตอร์', r.cores || '?', r.n, n1(r.fps3d), r.load == null ? '–' : Math.round(r.load / 100) / 10]));
+    simple('pfConn', ['การเชื่อมต่อ (เบราว์เซอร์ประเมิน)', 'รายงาน', 'โหลดเกม (วิ)'], d.conn.map((r) => [r.conn, r.n, r.load == null ? '–' : Math.round(r.load / 100) / 10]));
+    simple('pfClientApi', ['API', 'จำนวน', 'p50 (ms)', 'p95 (ms)'], d.clientApi.map((r) => [r.name, r.n, n1(r.p50), n1(r.p95)]));
+    const VN = { reqSeen: 'เจ้าของเห็นคำขอ', acceptSeen: 'ผู้ขอเห็นว่าอนุญาต', snapReady: 'ได้ข้อมูลฟาร์ม' };
+    simple('pfVisit', ['ขั้นตอน', 'จำนวนครั้ง', 'กลาง (ms)', 'ช้า 10% (ms)', 'ช้าสุด (ms)'], d.visit.map((r) => [VN[r.key] || r.key, r.n, r.p50, r.p95, r.max]));
+    // สรุปเบื้องต้น
+    const cpuMax = Math.max(0, ...d.hist.map((r) => Number(r.cpu_max) || 0)), lag = Math.max(0, ...d.hist.map((r) => Number(r.loop_p95) || 0)), msgs = [];
+    msgs.push(d.hist.length ? (cpuMax > 50 ? '🔴 <b>เซิร์ฟเวอร์:</b> CPU เคยสูงสุด ' + Math.round(cpuMax) + '% (เพดานแผน Starter ~50%) — เครื่องเริ่มไม่พอในบางช่วง ควรพิจารณาแผนที่แรงกว่า หรือลดภาระ' : '🟢 <b>เซิร์ฟเวอร์:</b> CPU สูงสุด ' + Math.round(cpuMax) + '% ยังต่ำกว่าเพดาน (~50%) — เครื่องยังไม่ใช่คอขวด') + (lag > 100 ? ' • ⚠️ ระบบหน่วงสูงสุด p95 ' + Math.round(lag) + ' ms' : '') : '⚪ <b>เซิร์ฟเวอร์:</b> ยังไม่มีข้อมูลรายชั่วโมง (รอหลัง deploy ≥10 นาที)');
+    msgs.push(c.n3d ? (c.fps3d_p10 != null && c.fps3d_p10 < 20 ? '🔴 <b>เครื่องผู้เล่น:</b> ' + c.slow3d + ' จาก ' + c.n3d + ' รายงานฉาก 3 มิติต่ำกว่า 20 FPS — มีผู้เล่นเครื่องช้าอยู่ ควรลดคุณภาพภาพอัตโนมัติ' : '🟢 <b>เครื่องผู้เล่น:</b> FPS ฉาก 3 มิติกลาง ' + n1(c.fps3d_p50) + ' — ส่วนใหญ่ลื่น') : '⚪ <b>เครื่องผู้เล่น:</b> ยังไม่มีรายงานฉาก 3 มิติ');
+    const v = d.visit.find((x) => x.key === 'reqSeen'); if (v) msgs.push((v.p50 > 6000 ? '🔴' : '🟢') + ' <b>เยี่ยมฟาร์ม:</b> เจ้าของเห็นคำขอช้ากลาง ' + (Math.round(v.p50 / 100) / 10) + ' วิ (ช้า 10%: ' + (Math.round(v.p95 / 100) / 10) + ' วิ)');
+    $('pfVerdict').innerHTML = msgs.join('<br>');
+  }
   async function loadStats() {
     const s = await api('GET', '/api/admin/game-stats');
     $('stNote').textContent = 'นับเฉพาะผู้เล่นที่ล็อกอินด้วย LINE (ไม่นับแอดมินทดสอบ) ' + (s.since ? '• เริ่มเก็บข้อมูลเมื่อ ' + fmtDT(s.since) : '• ยังไม่มีข้อมูล — เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้');
@@ -528,8 +583,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('karaokeMain').hidden = v !== 'karaoke'; if (v === 'karaoke') loadKaraoke().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
-  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goKaraoke').addEventListener('click', () => showView('karaoke')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('perfMain').hidden = v !== 'perf'; if (v === 'perf') loadPerf().catch((e) => toast(e.message)); $('karaokeMain').hidden = v !== 'karaoke'; if (v === 'karaoke') loadKaraoke().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goKaraoke').addEventListener('click', () => showView('karaoke')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');
