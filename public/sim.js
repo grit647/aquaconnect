@@ -937,12 +937,48 @@
     const c = state.cfg; if (!c || !tr) return; const pl = plVal(); if (pl == null) { toast('กรอกราคาลูกพันธุ์ ตัวละกี่บาท ก่อนครับ (บังคับกรอก)'); $('feePl').focus(); return; } feeId = null; $('feeBox').hidden = true;
     { const plB = Math.round(pl * (tr.n || 0)); c.plPrice = pl; state.cost.plBaht = (state.cost.plBaht || 0) + plB; log('🦐 ค่าลูกพันธุ์รถคันที่ ' + ((tr.q || 0) + 1) + ': ' + fmt(tr.n) + ' ตัว × ' + pl + ' บาท = ' + plB.toLocaleString('en-US') + ' บาท'); }
     if (baht > 0) { state.cost.otherBaht = (state.cost.otherBaht || 0) + baht; log('🚚 ค่าขนส่งลูกกุ้งรถคันที่ ' + ((tr.q || 0) + 1) + ': ' + baht.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); } else log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ': ฟรีค่าขนส่ง');
+    { const lg = state.cost.plLog || (state.cost.plLog = []); lg.push({ q: (tr.q || 0) + 1, n: tr.n || 0, pl: pl, fee: baht > 0 ? baht : 0 }); }   // เก็บรายคันไว้ให้แก้ไขภายหลังได้ (หน้าต้นทุน → ลูกกุ้ง)
     tr.rel = true; tr.st = 'leaving'; const all = c.trucks, left = all.filter((q) => !q.rel).length;
     if (!left && c.stockPlan) { const plan = c.stockPlan; releaseShrimp(plan.strain, plan.total, all.map((q) => ({ x: q.spot.x, z: q.spot.z, n: q.n }))); } else if (left) toast('เหลืออีก ' + left + ' คัน');
     trSync(); showNextFee(); try { refreshSim(); } catch (e) { /* ข้าม */ }   /* อัปเดตตัวเลขหน้าต้นทุนทันที */
   }
   $('feeOk').addEventListener('click', () => { const tr = trFind(feeId); if (!tr) return; const v = Math.round(Number($('feeAmt').value)); if (!(v > 0)) { toast('กรอกค่าขนส่งเป็นตัวเลข หรือกด "ฟรีค่าขนส่ง"'); return; } finishTruck(tr, v); });
   $('feeFree').addEventListener('click', () => { const tr = trFind(feeId); if (tr) finishTruck(tr, 0); });
+  // ===== แก้ไขข้อมูลลูกกุ้ง (ราคาลูกพันธุ์/ตัว + ค่าขนส่งรายคัน) จากหน้าต้นทุน — เจ้าของสั่ง 2026-12-13 (บางคนกรอกตัวเลขผิด) =====
+  function openPlEdit() {
+    if (window.__spectate) return; const lg = state.cost && state.cost.plLog || [], list = $('plEditList'); list.textContent = '';
+    const mkField = (label, val, key, isInt) => { const w = document.createElement('label'); w.className = 'blab'; w.textContent = label; const i = document.createElement('input'); i.type = 'text'; i.setAttribute('data-numpad', '1'); if (isInt) i.setAttribute('data-int', '1'); i.setAttribute('autocomplete', 'off'); i.setAttribute('inputmode', isInt ? 'numeric' : 'decimal'); i.value = String(val); i.dataset.k = key; i.style.cssText = 'width:100%;box-sizing:border-box;margin-top:4px;padding:12px 14px;font-size:20px;font-weight:700;border-radius:12px;border:1px solid var(--line);background:#0e1730;color:var(--text);text-align:right'; w.appendChild(i); window.__numpadApply && window.__numpadApply(i); return w; };
+    if (lg.length) { $('plEditInfo').textContent = 'แก้ราคาลูกพันธุ์ตัวละ (บาท) และค่าขนส่งของแต่ละคัน — ยอดต้นทุนจะปรับตามให้'; lg.forEach((e, k) => { const box = document.createElement('div'); box.className = 'adm-card'; box.dataset.i = String(k); const t = document.createElement('b'); t.style.fontSize = '1em'; t.textContent = 'รถคันที่ ' + e.q + ' • ลูกกุ้ง ' + fmt(e.n) + ' ตัว'; box.append(t, mkField('ราคาลูกพันธุ์ ตัวละ (บาท)', e.pl, 'pl', false), mkField('ค่าขนส่งคันนี้ (บาท)', e.fee || 0, 'fee', true)); list.appendChild(box); }); }
+    else if ((state.cost.plBaht || 0) > 0) { $('plEditInfo').textContent = 'เกมนี้บันทึกก่อนมีระบบแก้ไขรายคัน — แก้ได้เฉพาะยอดรวมค่าลูกพันธุ์ (ค่าขนส่งแก้ไม่ได้)'; const box = document.createElement('div'); box.className = 'adm-card'; box.dataset.legacy = '1'; box.appendChild(mkField('รวมค่าลูกพันธุ์ (บาท)', Math.round(state.cost.plBaht), 'total', true)); list.appendChild(box); }
+    else { toast('ยังไม่มีข้อมูลลูกกุ้งให้แก้ไข (ต้องปล่อยกุ้งและกรอกราคาก่อน)'); return; }
+    $('plEditBox').hidden = false;
+  }
+  function savePlEdit() {
+    const lg = state.cost.plLog || [], num = (el) => { const s = String(el.value || '').trim(); if (s === '') return null; const v = Number(s); return Number.isFinite(v) && v >= 0 ? v : null; };
+    const boxes = qsa('#plEditList > div'); let bad = false, dPl = 0, dFee = 0; const upd = [];
+    boxes.forEach((b) => { if (b.dataset.legacy) { const v = num(b.querySelector('[data-k=total]')); if (v == null) bad = true; else dPl += Math.round(v) - Math.round(state.cost.plBaht || 0); return; }
+      const e = lg[Number(b.dataset.i)], p = num(b.querySelector('[data-k=pl]')), f = num(b.querySelector('[data-k=fee]')); if (!e || p == null || f == null) { bad = true; return; }
+      dPl += Math.round(p * e.n) - Math.round(e.pl * e.n); dFee += Math.round(f) - Math.round(e.fee || 0); upd.push([e, p, Math.round(f)]); });
+    if (bad) { toast('กรอกตัวเลขให้ครบทุกช่อง (0 ได้ ติดลบไม่ได้)'); return; }
+    upd.forEach(([e, p, f]) => { e.pl = p; e.fee = f; if (state.cfg) state.cfg.plPrice = p; });
+    state.cost.plBaht = Math.max(0, Math.round((state.cost.plBaht || 0) + dPl)); state.cost.otherBaht = Math.max(0, Math.round((state.cost.otherBaht || 0) + dFee));
+    log('✏️ แก้ไขข้อมูลลูกกุ้ง: ค่าลูกพันธุ์ ' + (dPl >= 0 ? '+' : '') + dPl.toLocaleString('en-US') + ' บาท • ค่าขนส่ง ' + (dFee >= 0 ? '+' : '') + dFee.toLocaleString('en-US') + ' บาท'); $('plEditBox').hidden = true; try { saveGame(true); } catch (e) { /* ข้าม */ } try { refreshSim(); } catch (e) { /* ข้าม */ } toast('✅ แก้ไขข้อมูลลูกกุ้งแล้ว');
+  }
+  $('costPlRow').addEventListener('click', openPlEdit); $('costPlRow').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openPlEdit(); });
+  $('plEditCancel').addEventListener('click', () => { $('plEditBox').hidden = true; }); $('plEditOk').addEventListener('click', savePlEdit); $('plEditBox').addEventListener('click', (e) => { if (e.target === $('plEditBox')) $('plEditBox').hidden = true; });
+  // ===== แป้นตัวเลขในเกม: มือถือแนวตั้ง (เวทีหมุน) ใช้แป้นของเกมแทนแป้นเครื่อง — ช่องที่มี data-numpad =====
+  (function numpad() {
+    const kb = $('numKb'); let cur = null; const portrait = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches);
+    const fire = () => { if (cur) cur.dispatchEvent(new Event('input', { bubbles: true })); };
+    function type(c) { if (!cur) return; let v = cur.value; if (c === '.') { if (cur.dataset.int === '1' || v.indexOf('.') >= 0) return; if (v === '') v = '0'; } if (v.length >= 12) return; cur.value = v + c; fire(); }
+    function render() { kb.textContent = ''; const mk = (l, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nk' + (cls ? ' ' + cls : ''); b.textContent = l; b.addEventListener('click', fn); kb.appendChild(b); }; '1234567890'.split('').forEach((c) => mk(c, () => type(c))); mk('.', () => type('.')); mk('⌫', () => { if (cur) { cur.value = cur.value.slice(0, -1); fire(); } }, 'wide'); mk('เสร็จ', hide, 'wide go'); }
+    function show(inp) { if (cur && cur !== inp) cur.classList.remove('np-on'); cur = inp; inp.classList.add('np-on'); if (kb.hidden) { render(); kb.hidden = false; document.body.classList.add('numpad-open'); } }
+    function hide() { if (cur) cur.classList.remove('np-on'); cur = null; kb.hidden = true; document.body.classList.remove('numpad-open'); }
+    function apply(inp) { if (portrait()) { inp.readOnly = true; inp.setAttribute('inputmode', 'none'); } else { inp.readOnly = false; inp.setAttribute('inputmode', inp.dataset.int === '1' ? 'numeric' : 'decimal'); } }
+    window.__numpadApply = apply; qsa('[data-numpad]').forEach(apply);
+    try { window.matchMedia('(orientation: portrait)').addEventListener('change', () => { qsa('[data-numpad]').forEach(apply); hide(); }); } catch (e) { /* ข้าม */ }
+    document.addEventListener('click', (e) => { const t = e.target, inp = t.closest && t.closest('[data-numpad]'); if (inp && portrait()) { show(inp); return; } if (t.closest && t.closest('#numKb')) return; if (!kb.hidden) hide(); });
+  })();
   function trNormalize() { const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return; c.trucks.forEach((t) => { if (t.st === 'releasing') { t.rel = true; t.st = 'leaving'; } if (t.st === 'fee') { t.st = 'parked'; } if (t.st !== 'gone') { t.x = null; t.z = null; t.hd = null; t.delay = 0; t.prevTh = null; if (t.st === 'wait') t.st = 'drive_in'; else if (t.st === 'parked') t.st = 'to_spot'; } }); trSync(); }
   // กดปุ่มปล่อยกุ้งสำเร็จ = ยืนยันการปล่อย ปิดป๊อปอัพทันที (เจ้าของสั่ง 2026-12-06)
   function releasePanel(box, wet) {

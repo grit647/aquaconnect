@@ -964,3 +964,12 @@ body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ�
 /* หน้าต่างรายชื่อเยี่ยมฟาร์ม: เลื่อนดูได้ถึงปุ่มปิดเสมอ (ใช้ความสูงจริงของเวที ไม่ใช่ vh เพราะหน้าจอแนวตั้งถูกหมุน) */
 #visitBox .pick-card { max-height: calc(var(--sh, 100vh) - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 #visitBox #visitList { max-height: calc(var(--sh, 100vh) - 150px) !important; }
+
+/* แถวต้นทุนที่แตะแก้ไขได้ (ลูกกุ้ง) */
+.kv.kv-edit { cursor: pointer; background: rgba(34, 211, 238, .13); border: 1px solid rgba(34, 211, 238, .45); border-radius: 8px; padding: 6px 8px; margin: 2px 0; } .kv.kv-edit:active { background: rgba(34, 211, 238, .28); } .kv.kv-edit small { color: #7dd3fc; font-size: .78em; margin-left: 4px; }
+/* แป้นตัวเลขในเกม (หน้าจอมือถือแนวตั้ง เวทีถูกหมุน แป้นของเครื่องไม่หมุนตาม) — ใช้กับช่องที่มี data-numpad */
+.num-kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 80; background: #0b1124; border-top: 1px solid var(--line); padding: 6px; display: flex; gap: 4px; justify-content: center; }
+.num-kb[hidden] { display: none; }
+.num-kb .nk { flex: 1 1 0; min-width: 0; max-width: 64px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #1c2745; color: var(--text); font: inherit; font-size: 20px; font-weight: 800; cursor: pointer; } .num-kb .nk:active { background: #27345c; border-color: var(--neon); }
+.num-kb .nk.wide { flex: 1.7 1 0; max-width: 110px; font-size: 16px; } .num-kb .nk.go { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; }
+body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { border-color: var(--neon) !important; box-shadow: 0 0 0 2px rgba(34, 211, 238, .35); }
