@@ -83,3 +83,13 @@ node server/compareLatency.js https://aquaconnect-web.onrender.com https://<ท�
 - ⏳ ตรวจ UptimeRobot/บุ๊กมาร์ก/ลิงก์ที่แชร์ที่ชี้ `aquaconnect-web` · เทียบผลวัดหลังย้าย (หลังบ้านเมนู 8 → ดาวน์โหลด) หลังผู้เล่นใช้ที่ใหม่สักพัก
 
 **ข้อควรระวังที่พบระหว่างทาง:** ภาพแคชหน้า LINE OA Manager เผลอโชว์ Channel secret ของ OA เกมเต็ม ๆ (เจ้าของรับทราบ) — ถ้าอยากเปลี่ยน ให้ Reissue แล้วอัปเดต `GAME_LINE_CHANNEL_SECRET` ทั้ง 2 บริการ
+
+## สถานะล่าสุด (2026-12-13 ~18:00) — ย้ายครบ รอ Suspend บริการเดิม
+- ✅ **LIFF ของเกม**, **webhook OA เกม**, **webhook OA เลขา** (`/api/line/webhook`) ชี้ `aquaconnect-sg` ทั้งหมด (Verify Success)
+- ✅ **LIFF ของเลขา** (`2012692131-bPltKaAs`): พบว่า Endpoint เคยเป็น `/admin` (กดปุ่ม "คุยกับเลขา" แล้วเปิดหลังบ้าน + LINE Login ขึ้น 400 Bad Request) → **แก้เป็น `https://aquaconnect-sg.onrender.com/`** แล้ว ทดสอบผ่าน เปิดหน้าแชทเลขาได้ ประวัติแชทยังอยู่
+- ✅ **แอปเลขา (PWA) ของแอดมิน**: เจ้าของติดตั้งตัวใหม่จาก `aquaconnect-sg` และถอนตัวเก่าแล้ว (ฟาร์มทดลองเก่าในแอปตัวเก่าไม่ย้ายตาม ตามที่ตกลง)
+- ✅ **โค้ดล่าสุดบน sg**: commit c77823d (แคช stale-while-revalidate, สาย DB อุ่น 2 สาย, สถิติฉาก 3 มิติละเอียด) deploy แล้ว 17:33
+- **ผู้เล่นเข้าเกมทางริชเมนูทางเดียว** (เจ้าของยืนยัน) → ไม่มีคนใช้ที่อยู่เดิมโดยตรง
+- ⏳ **เหลือ: Suspend บริการเดิม `aquaconnect-web` (Oregon)** — แนะนำภายในวันที่ 14 ธ.ค. หลังเช็ค Metrics ของบริการเดิมว่าไม่มีคำขอ (Render → aquaconnect-web → Metrics) · วิธี: Settings → ล่างสุด → **Suspend Service** (**ห้าม Delete**) · ย้อนกลับ = Resume + แก้ที่อยู่ใน LINE กลับ (ค่าเดิมอยู่ในหัวข้อก่อนหน้า) · ค่าซ้ำซ้อนวันละ ~$0.23
+- ⏳ ตรวจ UptimeRobot / บุ๊กมาร์ก / ลิงก์ที่แชร์ที่ชี้ `aquaconnect-web` (ถ้ามี)
+- **จากนี้กด Manual Deploy ที่ `aquaconnect-sg` เท่านั้น** (บริการเดิมไม่ได้โค้ดใหม่แล้ว)
