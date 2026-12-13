@@ -1015,3 +1015,6 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 #scopeOv { pointer-events: none; }
 #scopeOv .sc-catch { pointer-events: auto; }
 #scopeOv .sc-ui, #scopeOv .sc-fire { pointer-events: auto; }
+/* ต่อ 258e: ระหว่างโหมดกล้องเล็ง ซ่อนปุ่ม/เมนูอื่นทั้งหมด (เหลือแค่ภาพ 3 มิติ + กล้องเล็ง + ข้อความแจ้ง) */
+body.scoped #stage > *:not(#pond3d):not(#scopeOv):not(#toast) { visibility: hidden !important; }
+body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
