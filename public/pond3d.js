@@ -1500,7 +1500,7 @@
     CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const px = (v.x + 1) / 2 * r.width + r.left, py = (1 - v.y) / 2 * r.height + r.top, d = Math.hypot(px - e.clientX, py - e.clientY); if (d < bd) { bd = d; best = { x: b.x, z: b.z }; } });
     return best;
   }
-  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 1.15, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
+  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], spdK: 1.2, W: 1.15, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
   const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true, mid: 0.5 };   // mid = มาได้ทั้งวัน: ช่วงที่ไม่ใช่เช้า/เย็น/มีเตือน/แมลงเยอะ มาแค่ครึ่งหนึ่งของจำนวนตั้ง และนาน ๆ บินวนมาที
   function flockFrame(SW, time) {
@@ -1537,8 +1537,8 @@
         else { b.sw = molt ? b.sw : Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
       }
       const want_h = Math.atan2(-dx, -dz); let dh = want_h - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-2.4 * dt, Math.min(2.4 * dt, dh)); b.h += turn;
-      const sp = (b.sw ? 10 : 6.5) * b.spd; b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
-      b.ph += dt * (b.sw ? 16 : 11) * b.spd; const fl2 = 0.62 + 0.38 * Math.abs(Math.sin(b.ph));   // กระพือปีก (ย่อ/ขยายความกว้างปีก)
+      const sp = (b.sw ? 10 : 6.5) * b.spd * (SW.spdK || 1); b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
+      b.ph += dt * (b.sw ? 16 : 11) * b.spd * (SW.spdK || 1); const fl2 = 0.62 + 0.38 * Math.abs(Math.sin(b.ph));   // กระพือปีก (ย่อ/ขยายความกว้างปีก)
       b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = b.h; b.g.rotation.z = -turn / Math.max(dt, 1e-3) * 0.25; b.g.scale.set(fl2 * b.sc, b.sc, b.sc);
       const dm = Math.max(0.8, S.dim == null ? 1 : S.dim); b.up.material.color.setScalar(dm); b.dn.material.color.setScalar(dm);
     });
