@@ -2066,6 +2066,9 @@
     };
   })();
   window.__sfx = sfx;
+  // ปุ่ม "ไล่นก" กะพริบด้านล่างจอ ขึ้นเมื่อมีนกกาน้ำลงบ่อ (เจ้าของสั่ง 2026-12-14 — กันคนไม่รู้ว่าต้องแตะที่ตัวนก) ; แตะ = เหมือนแตะที่ตัวนก
+  { const ba = $('birdAlert'); if (ba) { ba.addEventListener('click', () => { const p = window.__cmLanded; if (p && window.__onBirdTap) window.__onBirdTap(p.x, p.z); });
+    setInterval(() => { const on = !!window.__cmLanded && !window.__spectate && !scope.on && $('birdPop').hidden && !document.body.classList.contains('scoped'); if (ba.hidden === on) ba.hidden = !on; }, 500); } }
   // แตะที่ตัวนก → ป๊อปอัปไล่นก 3 วิธี
   window.__onBirdTap = (bx, bz) => {
     const box = $('birdPop'); if (!box || window.__spectate) return; box.hidden = false;
