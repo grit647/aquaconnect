@@ -1402,7 +1402,7 @@
       const mk = (name, rx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide })); m.rotation.x = rx; return m; };
       const up = mk('swallow_top.png', -Math.PI / 2), dn = mk('swallow_under.png', Math.PI / 2); dn.position.y = -0.01; g.add(up, dn); g.rotation.order = 'YXZ'; g.visible = false; SW.grp.add(g);
       const a = Math.random() * 6.283, r = half + 8;
-      SW.birds.push({ g, up, dn, x: Math.cos(a) * r, z: Math.sin(a) * r, y: yw + 8, h: a + Math.PI, tx: 0, tz: 0, ty: yw + 8, sw: false, ph: Math.random() * 6, sc: 0, k: i, st: 'in', n: 2 + Math.floor(Math.random() * 3), wait: Math.random() * 6 });   // แต่ละตัวอิสระ: เข้าฉากจากมุมไหนก็ได้ → หากินในบ่อ 2–4 รอบ → บินออกนอกฉาก → พักสุ่ม → เข้าใหม่
+      SW.birds.push({ g, up, dn, x: Math.cos(a) * r, z: Math.sin(a) * r, y: yw + 8, h: a + Math.PI, tx: 0, tz: 0, ty: yw + 8, sw: false, ph: Math.random() * 6, sc: 0, k: i, spd: 1 + Math.random() * 0.3, st: 'in', n: 2 + Math.floor(Math.random() * 3), wait: Math.random() * 6 });   // แต่ละตัวอิสระ: เข้าฉากจากมุมไหนก็ได้ → หากินในบ่อ 2–4 รอบ → บินออกนอกฉาก → พักสุ่ม → เข้าใหม่
     }
     let shown = 0;
     SW.birds.forEach((b, i) => {
@@ -1421,8 +1421,8 @@
         else { b.sw = Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
       }
       const want_h = Math.atan2(-dx, -dz); let dh = want_h - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-2.4 * dt, Math.min(2.4 * dt, dh)); b.h += turn;
-      const sp = b.sw ? 10 : 6.5; b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
-      b.ph += dt * (b.sw ? 16 : 11); const fl2 = 0.62 + 0.38 * Math.abs(Math.sin(b.ph));   // กระพือปีก (ย่อ/ขยายความกว้างปีก)
+      const sp = (b.sw ? 10 : 6.5) * b.spd; b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
+      b.ph += dt * (b.sw ? 16 : 11) * b.spd; const fl2 = 0.62 + 0.38 * Math.abs(Math.sin(b.ph));   // กระพือปีก (ย่อ/ขยายความกว้างปีก)
       b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = b.h; b.g.rotation.z = -turn / Math.max(dt, 1e-3) * 0.25; b.g.scale.set(fl2 * b.sc, b.sc, b.sc);
       const dm = Math.max(0.8, S.dim == null ? 1 : S.dim); b.up.material.color.setScalar(dm); b.dn.material.color.setScalar(dm);
     });
