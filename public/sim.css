@@ -1027,11 +1027,13 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #scopeOv .sc-fire img { width: 108px; }
 /* ต่อ 259: ยิงนกตาย = ไม่แสดงภาพนกตาย แต่แสดงป้าย MISSION COMPLETE กลางกล้อง (เจ้าของสั่ง) */
 #scopeOv .sc-mission { position: absolute; left: var(--sx); top: var(--sy); width: calc(var(--sc) * 0.66); transform: translate(-50%, -50%) scale(0.3); opacity: 0; pointer-events: none; z-index: 7; }
-#scopeOv .sc-mission.show { animation: scMis 2.4s ease-out forwards; }
-@keyframes scMis { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 18% { transform: translate(-50%, -50%) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); } }
+#scopeOv .sc-mission.show { animation: scMis 3.6s ease-out forwards; }
+@keyframes scMis { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); } 8% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 14% { transform: translate(-50%, -50%) scale(1); } 86% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); } }
 /* ต่อ 263: ข้อความผลการยิง (ไม่โดน/โดนตัว/ตาย) แสดงในวงกล้องซูม ใต้เส้นเล็ง (เจ้าของสั่ง) */
-#scopeOv .sc-msg { position: absolute; left: var(--sx); top: calc(var(--sy) + var(--sc) * 0.26); transform: translate(-50%, -50%) scale(0.85); max-width: calc(var(--sc) * 0.72); text-align: center; padding: 6px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: 800; font-size: 15px; line-height: 1.35; text-shadow: 0 1px 3px #000; opacity: 0; pointer-events: none; z-index: 8; }
-#scopeOv .sc-msg.show { animation: scMsg 2.2s ease-out forwards; }
+#scopeOv .sc-msg { position: absolute; left: var(--sx); top: calc(var(--sy) + var(--sc) * 0.33); transform: translate(-50%, -50%) scale(0.85); max-width: calc(var(--sc) * 0.72); text-align: center; padding: 6px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: 800; font-size: 15px; line-height: 1.35; text-shadow: 0 1px 3px #000; opacity: 0; pointer-events: none; z-index: 8; }
+#scopeOv .sc-msg.show { animation: scMsg 3.6s ease-out forwards; }
 #scopeOv .sc-msg.miss { border: 2px solid #9aa4b8; } #scopeOv .sc-msg.hurt { border: 2px solid #fbbf24; color: #fde68a; } #scopeOv .sc-msg.kill { border: 2px solid #4ade80; color: #bbf7d0; }
-@keyframes scMsg { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 22% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+@keyframes scMsg { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } 8% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 14% { transform: translate(-50%, -50%) scale(1); } 86% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
 #scopeOv .sc-msg { white-space: pre-line; }
+
+#scopeOv .sc-mission { top: calc(var(--sy) - var(--sc) * 0.06); }   /* ป้ายมิชชันยกขึ้นเล็กน้อย ไม่ซ้อนข้อความผลยิงที่อยู่ด้านล่าง */
