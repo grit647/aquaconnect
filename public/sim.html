@@ -557,6 +557,18 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="plEditCancel" type="button">ยกเลิก</button><button class="btn" id="plEditOk" type="button">✅ บันทึกการแก้ไข</button></div>
   </div>
 </div>
+<div id="birdPop" class="modal" hidden style="z-index:59">
+  <div class="card pick-card">
+    <div class="card-t">🐦 ไล่นกกาน้ำ</div>
+    <div class="muted tiny">นกกาน้ำมากินกุ้งในบ่อ — เลือกวิธีไล่ (เสียงดังรัศมี 30 ม. นกในระยะจะบินหนี)</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">
+      <button class="btn" id="birdWalk" type="button">🚶 1) เดินไปไล่</button>
+      <button class="btn" id="birdBomb" type="button">💥 2) วางระเบิดไล่นก (นับถอยหลัง 10 วิ)</button>
+      <button class="btn ghost" id="birdGun" type="button" disabled>🔫 3) ยิงปืน — รออัปเดต</button>
+    </div>
+    <div class="row"><button class="btn ghost" id="birdClose" type="button">ปิด</button></div>
+  </div>
+</div>
 <div id="ritualBox" class="modal" hidden style="z-index:58">
   <div class="card pick-card">
     <div class="card-t">🙏 เลือกเครื่องเซ่นไหว้</div>
@@ -798,11 +810,11 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio-parts/display.js"></script>
 <script src="/bio.js"></script>
 <script src="/shrimp.js?v=2"></script>
-<script src="/pond3d.js?v=100"></script>
+<script src="/pond3d.js?v=103"></script>
 <script src="/music.js?v=3"></script>
 <script src="/splash.js?v=22"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=113"></script>
+<script src="/sim.js?v=115"></script>
 </body>
 </html>

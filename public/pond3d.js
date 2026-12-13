@@ -1392,17 +1392,19 @@
   function cormorantFrame(time) {
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow();
     const nCfg = Math.max(0, Math.min(8, fl.cormorantCount == null ? 4 : Math.round(Number(fl.cormorantCount) || 0))), until = fl.cormorantUntil == null || !Number.isFinite(Number(fl.cormorantUntil)) ? 15 : Number(fl.cormorantUntil), eatOn = fl.cormorantEat !== false;
-    const active = hr >= 5.5 && hr < until && S.hasWater && nCfg > 0;
+    const active = hr >= 5.5 && hr < until && S.hasWater && nCfg > 0 && cfg.birdOK !== false;   // birdOK = ความจำของนก: หากินไม่ได้ 3 วันติด → หายไปหลายวัน (sim.js birdPolicy)
     const dt = CM.last ? Math.min(0.1, time - CM.last) : 0.016; CM.last = time;
     if (!CM.grp) { if (!active) return; CM.grp = new THREE.Group(); S.scene.add(CM.grp); } else if (CM.grp.parent !== S.scene) S.scene.add(CM.grp);
     const yw = -MAXD + (S.cfg ? S.cfg.water : 1), wn = waterN(yw), half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6));
     const dirPt = (nT) => { const a = Math.random() * 6.283, dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
-    const waterPt = () => dirPt(wn * (0.1 + 0.75 * Math.random())), bankPt = () => dirPt(1 + (RAMP + 0.6 + Math.random() * (TOP - 1.2)) / REF());   // ขอบบ่อ = หลังคันทั้งวงรอบบ่อ ไม่จำกัดจุด
+    const aer = cfg.aerPts || [], bt = cfg.boat, boatOn = !!(bt && bt.active && S.hasWater), near = (x, z) => aer.some((q) => Math.hypot(q.x - x, q.z - z) < 8) || (boatOn && Math.hypot(bt.x - x, bt.z - z) < 14), waterPt = () => { let p = dirPt(wn * (0.1 + 0.75 * Math.random())); for (let k = 0; k < 14 && near(p[0], p[1]); k++) p = dirPt(wn * (0.1 + 0.75 * Math.random())); return p; }, bankPt = () => dirPt(1 + (RAMP + 0.6 + Math.random() * (TOP - 1.2)) / REF());   // ขอบบ่อ = หลังคันทั้งวงรอบบ่อ ไม่จำกัดจุด
     const farPt = () => { const a = Math.random() * 6.283; return [Math.cos(a) * (half + 40), Math.sin(a) * (half + 40)]; };
+    if (!CM.frT || time - CM.frT > 1.5) { CM.frT = time; let ok = 0; for (let i = 0; i < 80; i++) { const p = dirPt(wn * 0.95 * Math.sqrt(Math.random())); if (!aer.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < 8)) ok++; } CM.free = ok / 80; }   // พื้นที่ผิวน้ำที่ยังว่างจากเครื่องตีน้ำที่เปิดอยู่ (รัศมี 8 ม./เครื่อง)
+    const blocked = aer.length > 0 && (CM.free == null ? 1 : CM.free) < 0.25;   // เครื่องตีน้ำเต็มบ่อ → นกไม่ลงน้ำ แค่บินวน
     while (CM.birds.length < nCfg) {
       const g = new THREE.Group(), mat = (name) => new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide });
       const fly = new THREE.Group(), fup = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.98), mat('cormorant_flytop.png')), fdn = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.98), mat('cormorant_flyunder.png')); fup.rotation.x = -Math.PI / 2; fdn.rotation.x = Math.PI / 2; fdn.position.y = -0.01; fly.add(fup, fdn); fly.up = fup; fly.dn = fdn;   // บิน: กางปีกเต็ม มองจากบน/ล่าง กระพือด้วยย่อ-ขยายความกว้างปีก (เจ้าของแจ้งว่าท่าเดิมแข็ง)
-      const swim = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.99), mat('cormorant_swim.png'));   // ว่ายน้ำ: เล็กลง 70% (เจ้าของสั่ง) ; มุมกล้องต่ำใช้ภาพด้านข้าง sw2 แทน swim.rotation.x = -Math.PI / 2;
+      const swim = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.99), mat('cormorant_swim.png')); swim.rotation.x = -Math.PI / 2;   // ว่ายน้ำ: เล็กลง 70% (เจ้าของสั่ง) ; มุมกล้องต่ำใช้ภาพด้านข้าง sw2 แทน
       const sp = (name, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: img(name), transparent: true, alphaTest: 0.06 })); s.center.set(0.5, 0); s.scale.set(w, h, 1); return s; };
       const frames = [0, 1, 2, 3].map((k) => img('cormorant_wing' + k + '.png')), stand = sp('cormorant_wing0.png', 1.46, 1.13), dry = sp('cormorant_wing0.png', 1.46, 1.13);   // 4 เฟรมยืนตากปีก (เจ้าของส่งมา): 0 พับปีก • 1–2 ยกปีก • 3 กางปีกออกข้าง
       const fr3 = (nm, d) => d.map((s, k) => [img('cormorant_f' + nm + (k ? k : '') + '.png'), s[0], s[1]]), sv = { left: fr3('left', [[304, 126], [303, 117], [305, 121]]), right: fr3('right', [[305, 126], [303, 117], [306, 120]]), front: fr3('front', [[134, 155], [134, 146], [134, 150]]), back: fr3('back', [[134, 167], [134, 160], [134, 163]]) };   // 4 ด้านของนกลอยน้ำ × 3 เฟรมองศาหัว (เจ้าของส่งมา) เลือกด้านตามทิศที่ว่ายเทียบกล้อง ; เฟรมสลับทุก 1–3.5 วิ ให้นกขยับหัวดูสมจริง
@@ -1419,27 +1421,79 @@
       if (b.st === 'away') {
         b.g.visible = false; cnt.away = (cnt.away || 0) + 1; if (!(active && on)) return; b.wait -= dt; if (b.wait > 0) return;
         const a = Math.random() * 6.283, r = half + 32; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 9 + Math.random() * 4; b.h = Math.atan2(b.x, b.z); b.cyc = 1 + Math.floor(Math.random() * 3);
-        const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.st = 'in';   // บินเข้าจากมุมไหนก็ได้
+        const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.st = blocked ? 'circle' : 'in'; b.t = 25 + Math.random() * 35; b.oa = a; b.od = Math.random() < 0.5 ? 1 : -1;   // บินเข้าจากมุมไหนก็ได้ ; ถ้าเครื่องตีน้ำเต็มบ่อ = บินวนอย่างเดียว
       }
       if (!(active && on) && b.st !== 'out') leave();   // นอกเวลา/ปิด/ไม่มีน้ำ → บินออกไป
+      if (boatOn && ['in', 'swim', 'towater', 'tobank', 'perch', 'circle'].includes(b.st) && Math.hypot(bt.x - b.x, bt.z - b.z) < (b.st === 'perch' ? 11 : 16)) { leave(); b.fw = 40 + Math.random() * 70; }   // หลบเรือ
+      if (blocked && (b.st === 'swim' || b.st === 'towater')) { leave(); b.fw = 30 + Math.random() * 40; } else if (blocked && b.st === 'in') { b.st = 'circle'; b.t = 25 + Math.random() * 35; b.oa = Math.atan2(b.z, b.x); b.od = Math.random() < 0.5 ? 1 : -1; }
       let d = 0, ty = yw + 6, vF = false, vS = false, vSt = false, vD = false, gnd = 0;
-      if (b.st === 'in') { d = steer(b.tx, b.tz, 9, 1.8); ty = d < 18 ? yw + 0.12 : yw + 6; b.y += (ty - b.y) * Math.min(1, dt * (d < 18 ? 1.6 : 0.5)); vF = true; if (d < 1.5) { b.st = 'swim'; b.t = 45 + Math.random() * 50; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
+      if (b.st === 'in') { d = steer(b.tx, b.tz, 9, 1.8); ty = d < 18 ? yw + 0.12 : yw + 6; b.y += (ty - b.y) * Math.min(1, dt * (d < 18 ? 1.6 : 0.5)); vF = true; if (d < 1.5) { window.__birdVisit && window.__birdVisit(); b.st = 'swim'; b.t = 45 + Math.random() * 50; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
+      else if (b.st === 'circle') { b.oa += b.od * dt * 0.35 * b.spd; d = steer(Math.cos(b.oa) * half * 0.9, Math.sin(b.oa) * half * 0.9, 8, 2.4); b.y += (yw + 7 - b.y) * Math.min(1, dt * 0.8); vF = true; b.t -= dt; if (!blocked) { b.st = 'in'; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; } else if (b.t <= 0) { leave(); b.fw = 20 + Math.random() * 40; } }
       else if (b.st === 'swim') {
         b.y = yw + 0.06; vS = true;
-        if (b.dv > 0) { b.dv -= dt; if (b.dv <= 0) { let p = null; for (let k = 0; k < 8 && !p; k++) { const q = waterPt(); if (Math.hypot(q[0] - b.x, q[1] - b.z) < 14) p = q; } if (p) { b.x = p[0]; b.z = p[1]; } const q2 = waterPt(); b.tx = q2[0]; b.tz = q2[1]; b.nd = 6 + Math.random() * 9; if (Math.random() < 0.55) { b.cg = 3.6; b.cr = cfg.species === 'blacktiger' ? 1 : cfg.species === 'mix' ? (Math.random() < 0.5 ? 0 : 1) : 0; if (eatOn && window.__birdEat) window.__birdEat(1 + Math.floor(Math.random() * 3)); }   /* จับได้หรือไม่เป็นอิสระต่อกัน (สุ่ม 55%) ; ได้ = เล่นภาพงับกุ้ง 3.6 วิ */ } }   // โผล่แล้วมีโอกาสได้กุ้ง 1–3 ตัว
+        if (b.dv > 0) { b.dv -= dt; if (b.dv <= 0) { let p = null; for (let k = 0; k < 8 && !p; k++) { const q = waterPt(); if (Math.hypot(q[0] - b.x, q[1] - b.z) < 14) p = q; } if (p) { b.x = p[0]; b.z = p[1]; } const q2 = waterPt(); b.tx = q2[0]; b.tz = q2[1]; b.nd = 6 + Math.random() * 9; if (Math.random() < (cfg.birdP == null ? 0.55 : cfg.birdP)) { let got = true; if (eatOn && window.__birdEat) got = window.__birdEat(1 + Math.floor(Math.random() * 3)) > 0; if (got) { b.cg = 3.6; b.cr = cfg.species === 'blacktiger' ? 1 : cfg.species === 'mix' ? (Math.random() < 0.5 ? 0 : 1) : 0; window.__birdGot && window.__birdGot(); } }   /* จับได้หรือไม่ = สุ่มต่อครั้งตามปริมาณกุ้งขนาดที่กินได้ในบ่อ (birdP จาก sim.js) ; ได้ = เล่นภาพงับกุ้ง 3.6 วิ */ } }   // โผล่แล้วมีโอกาสได้กุ้ง 1–3 ตัว
         else { d = steer(b.tx, b.tz, 1.5, 2.5); if (d < 1.5) { const p = waterPt(); b.tx = p[0]; b.tz = p[1]; } b.nd -= dt; if (b.nd <= 0) b.dv = 3 + Math.random() * 3; b.t -= dt; if (b.t <= 0) { b.st = 'tobank'; const p = bankPt(); b.tx = p[0]; b.tz = p[1]; } }
         b.sw1 += ((b.dv > 0 ? 0 : 1) - b.sw1) * Math.min(1, dt * 4); vS = b.sw1 > 0.03;
       }
       else if (b.st === 'tobank') { gnd = terrainY(b.tx, b.tz); d = steer(b.tx, b.tz, 8, 2.2); ty = d < 10 ? gnd + 0.05 : gnd + 3; b.y += (ty - b.y) * Math.min(1, dt * 1.5); vF = true; if (d < 1.2) { b.st = 'perch'; b.t = 22 + Math.random() * 35; b.t0 = b.t; b.x = b.tx; b.z = b.tz; b.y = gnd; vF = false; } }
       else if (b.st === 'perch') { gnd = terrainY(b.x, b.z); b.y = gnd; b.t -= dt; vSt = b.t > b.t0 - 3; vD = !vSt; if (vD) { const sq = [1, 2, 3, 3, 2, 3, 2, 1, 0, 0], k = Math.max(0, Math.floor((b.t0 - b.t - 3) / 0.5)); b.dry.material.map = b.frames[sq[k % sq.length]]; }   /* กระพือปีกเป็นแอนิเมชันเฟรมต่อเฟรม */ if (b.t <= 0) { b.cyc--; if (b.cyc > 0) { b.st = 'towater'; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; } else leave(); } }   // ยืน 3 วิ แล้วกางปีกตากตัว
-      else if (b.st === 'towater') { d = steer(b.tx, b.tz, 8, 2.2); ty = d < 10 ? yw + 0.12 : yw + 3; b.y += (ty - b.y) * Math.min(1, dt * 1.2); vF = true; if (d < 1.5) { b.st = 'swim'; b.t = 40 + Math.random() * 45; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
-      else if (b.st === 'out') { d = steer(b.tx, b.tz, 10, 2); b.y += (yw + 8 - b.y) * Math.min(1, dt * 0.8); vF = true; if (Math.hypot(b.x, b.z) > half + 25) { b.st = 'away'; b.wait = 15 + Math.random() * 70; } }
+      else if (b.st === 'towater') { d = steer(b.tx, b.tz, 8, 2.2); ty = d < 10 ? yw + 0.12 : yw + 3; b.y += (ty - b.y) * Math.min(1, dt * 1.2); vF = true; if (d < 1.5) { window.__birdVisit && window.__birdVisit(); b.st = 'swim'; b.t = 40 + Math.random() * 45; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
+      else if (b.st === 'out') { d = steer(b.tx, b.tz, 10, 2); b.y += (yw + 8 - b.y) * Math.min(1, dt * 0.8); vF = true; if (Math.hypot(b.x, b.z) > half + 25) { b.st = 'away'; b.wait = b.fw || (15 + Math.random() * 70); b.fw = 0; } }
       cnt[b.st] = (cnt[b.st] || 0) + 1;
       b.g.visible = b.st !== 'away'; b.fly.visible = vF; const low = orb.pol > 0.95; b.swim.visible = vS && !low; b.sw2.visible = vS && low; b.stand.visible = vSt; b.dry.visible = vD;
       b.g.position.set(b.x, b.y, b.z); b.fly.rotation.z = 0; b.g.rotation.y = (vF || vS) ? b.h : 0; b.g.rotation.z = vF ? -b.bank * 0.2 : 0; b.swim.scale.set(b.sw1, 1, b.sw1); { const e = R.camera.matrixWorld.elements, vx = -Math.sin(b.h), vz = -Math.cos(b.h), dR = vx * e[0] + vz * e[2], dF = vx * -e[8] + vz * -e[10], k = Math.max(0.001, b.sw1); const key = Math.abs(dF) > Math.abs(dR) * 1.2 ? (dF > 0 ? 'back' : 'front') : (dR > 0 ? 'right' : 'left'); b.ft -= dt; if (b.ft <= 0) { b.fi = (b.fi + 1 + Math.floor(Math.random() * 2)) % 3; b.ft = 1 + Math.random() * 2.5; } let q = b.sv[key][b.fi], flip = 1, cx = 0.5; if (b.cg > 0) { b.cg -= dt; q = b.cat[b.cr][Math.min(2, Math.floor((3.6 - b.cg) / 1.2))]; flip = dR > 0 ? -1 : 1; cx = 0.54; } b.sw2.center.set(cx, 0.15); if (b.sw2.material.map !== q[0]) b.sw2.material.map = q[0]; b.sw2.scale.set(q[1] * 0.0036 * k * flip, q[2] * 0.0036 * k, 1); b.sw2.material.color.setScalar(dm); }   // เลือกภาพ หน้า/หลัง/ซ้าย/ขวา ตามทิศที่ว่ายเทียบกับกล้อง ; ขนาดรวมเล็กลง 70% ตามที่เจ้าของสั่ง
-      [b.fly.up, b.fly.dn, b.swim].forEach((m) => m.material.color.setScalar(dm)); b.ph = (b.ph || 0) + dt * 9 * b.spd; b.fly.scale.set(vF ? (b.st === 'in' && d < 6 ? 0.9 + 0.1 * Math.abs(Math.sin(b.ph * 0.3)) : 0.55 + 0.45 * Math.abs(Math.sin(b.ph))) : 1, 1, 1);   // ใกล้ลงน้ำ = กางร่อน [b.stand, b.dry].forEach((m) => m.material.color.setScalar(dm));
+      [b.fly.up, b.fly.dn, b.swim].forEach((m) => m.material.color.setScalar(dm)); b.ph = (b.ph || 0) + dt * 9 * b.spd; b.fly.scale.set(vF ? (b.st === 'in' && d < 6 ? 0.9 + 0.1 * Math.abs(Math.sin(b.ph * 0.3)) : 0.55 + 0.45 * Math.abs(Math.sin(b.ph))) : 1, 1, 1);   [b.stand, b.dry].forEach((m) => m.material.color.setScalar(dm));   // ใกล้ลงน้ำ = กางร่อน
     });
     window.__cmState = cnt;
+  }
+  // ===== ไล่นกกาน้ำ (2026-12-13): เดินไปไล่ (วงกลม 30 ม. กระพริบ) • ระเบิด (นับถอยหลัง 10 วิ รัศมี 30 ม.) • ปืน (รออัปเดต) =====
+  const CH = { grp: null, items: [], last: 0 };
+  function chTextTex(txt, size) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.font = 'bold ' + size + 'px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 8; cx.strokeStyle = '#000'; cx.strokeText(txt, 64, 70); cx.fillStyle = '#fff'; cx.fillText(txt, 64, 70); return new THREE.CanvasTexture(cv); }
+  function chEnsure() { if (!CH.grp) CH.grp = new THREE.Group(); if (CH.grp.parent !== S.scene) S.scene.add(CH.grp); }
+  function chRing(r, color) { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.05, r - 0.12), r, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 20; return m; }
+  function chSprite(tex, w, h) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); s.scale.set(w, h, 1); s.renderOrder = 21; return s; }
+  function chaseFrame(time) {
+    const dt = CH.last ? Math.min(0.1, time - CH.last) : 0.016; CH.last = time; if (!CH.items.length) return; chEnsure();
+    for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
+  }
+  window.__birdScare = (x, z, r) => {   // นกที่อยู่ในรัศมี r (ม.) รอบจุด (x,z) บินหนีออกนอกฉากทันที แล้วไม่กลับมาสักพัก (90–210 วิ)
+    let n = 0; const half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6));
+    CM.birds.forEach((b) => { if (b.st === 'away' || b.st === 'out' || !b.g.visible) return; const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > r) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const k = d > 0.5 ? 1 / d : 0, a = Math.random() * 6.283; b.tx = b.x + (k ? dx * k : Math.cos(a)) * (half + 60); b.tz = b.z + (k ? dz * k : Math.sin(a)) * (half + 60); b.fw = 90 + Math.random() * 120; });
+    return n;
+  };
+  window.__p3PickLand = (cb) => {   // รอแตะ 1 ครั้งบนบก (หลังคัน/นอกบ่อ ไม่ใช่การลาก) → cb(x, z) ; คืนฟังก์ชันยกเลิก
+    const cv = R.renderer.domElement; let d0 = null; const off = () => { cv.removeEventListener('pointerdown', dn, true); cv.removeEventListener('pointerup', up, true); };
+    const dn = (e) => { d0 = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    const up = (e) => {
+      if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || performance.now() - d0.t > 700) return;
+      const r = cv.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(nd, R.camera);
+      const hit = new THREE.Vector3(); if (rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4), hit) && zoneOf(hit.x, hit.z) >= 2) { off(); window.__p3NoTap = true; setTimeout(() => { window.__p3NoTap = false; }, 0); cb(hit.x, hit.z); }
+    };
+    cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
+  };
+  window.__p3Firecracker = (x, z, secs, r, done) => {   // ระเบิดไล่นก: วงรัศมี r กระพริบ + เลขนับถอยหลัง → ระเบิด → นกในรัศมีบินหนี
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chRing(0.7, 0xff2200), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 2.4; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
+    let left = secs, boom = 0, shown = secs, flash = null;
+    CH.items.push({ g, upd(dt, tm) {
+      if (boom === 0) { left -= dt; ring.material.opacity = 0.3 + 0.4 * Math.abs(Math.sin(tm * 6)); const s = Math.max(0, Math.ceil(left)); if (s !== shown) { shown = s; lab.material.map.dispose(); lab.material.map = chTextTex(String(s), 90); }
+        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); flash = chSprite(chTextTex('💥', 100), 9, 9); flash.position.y = 2.5; g.add(flash); } return false; }
+      boom += dt * 1.1; flash.scale.setScalar(9 * (0.6 + boom)); flash.material.opacity = Math.max(0, 1 - boom); ring.material.opacity = Math.max(0, 0.9 - boom * 0.9); return boom > 1.05;
+    } });
+  };
+  window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), man = chSprite(chTextTex('🚶', 100), 3.4, 3.4); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);
+    const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
+    const a0 = Math.PI / 2, a1 = Math.atan2(bz, bx), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), p0 = crest(a0), dur = Math.max(4, Math.abs(da) * Math.hypot(p0[0], p0[1]) / 2.4);
+    let prog = 0, hold = 0, since = 0, scared = 0;
+    CH.items.push({ g, upd(dt, tm) {
+      if (prog < 1) prog = Math.min(1, prog + dt / dur); else hold += dt; const p = crest(a0 + da * prog); g.position.set(p[0], terrainY(p[0], p[1]) + 0.3, p[1]); ring.material.opacity = 0.25 + 0.4 * Math.abs(Math.sin(tm * 5));
+      since += dt; if (since > 0.4) { since = 0; scared += window.__birdScare(p[0], p[1], r); } if (hold > 4) { if (done) done(scared); return true; } return false;
+    } });
+  };
+  function birdTapAt(e) {   // แตะใกล้ตัวนก (ภายใน ~46 พิกเซล) → คืนตำแหน่งนกตัวนั้น
+    if (!CM.grp) return null; const r = R.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 46;
+    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const px = (v.x + 1) / 2 * r.width + r.left, py = (1 - v.y) / 2 * r.height + r.top, d = Math.hypot(px - e.clientX, py - e.clientY); if (d < bd) { bd = d; best = { x: b.x, z: b.z }; } });
+    return best;
   }
   const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.3, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
@@ -1690,7 +1744,7 @@
       if (low && !S.fvHid) { S.fvHid = true; S.fvObjs.forEach((q) => { q.v = q.o.visible; }); }
       if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
-    try { flockFrame(SW, time); flockFrame(GL, time); cormorantFrame(time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
+    try { flockFrame(SW, time); flockFrame(GL, time); cormorantFrame(time); chaseFrame(time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
@@ -2003,6 +2057,7 @@
     if (window.__p3RitualPick) { ritualFromTap(); return; }
     if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
+    { const bt = birdTapAt(e); if (bt) { if (window.__onBirdTap) window.__onBirdTap(bt.x, bt.z); return; } }   // แตะที่ตัวนก → ป๊อปอัปไล่นก
     const hits = tapRay.intersectObjects(S.picks, false); let hit = hits[0]; const th = hits.find((q) => q.object.userData.kind === 'tray'); if (th) hit = th;   // ยอมีลำดับก่อน (วางอยู่ในวงเครื่องหว่าน/ใกล้เครื่องอื่นได้)
     if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
   }
