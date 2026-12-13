@@ -1394,11 +1394,11 @@
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow(), day = hr >= 5.5 && hr < 19;
     const nCfg = Math.max(0, Math.min(SW.max, fl[SW.cnt] == null ? SW.def : Math.round(Number(fl[SW.cnt]) || 0))), tmin = fl.gullTempMin == null ? 24 : Number(fl.gullTempMin), tmax = fl.gullTempMax == null ? 34 : Number(fl.gullTempMax), tOk = !SW.temp || (cfg.waterTemp != null && cfg.waterTemp >= tmin && cfg.waterTemp <= tmax);
     const alert = (cfg.alertLv || 0) >= 1, midge = Math.max(0, Math.min(1, cfg.midge || 0)), morn = (hr >= 5.5 && hr < 8.5) || (hr >= 16 && hr < 19);
-    const busy = alert || midge >= 0.25 || morn, calm = !busy && !!SW.mid, want = day && tOk && S.hasWater && nCfg > 0 && (busy ? nCfg : SW.mid ? Math.max(1, Math.ceil(nCfg * SW.mid)) : 0);
+    const molt = !!SW.mid && (cfg.moltSoft || 0) >= 0.12, busy = alert || midge >= 0.25 || morn || molt, calm = !busy && !!SW.mid, want = day && tOk && S.hasWater && nCfg > 0 && (busy ? nCfg : SW.mid ? Math.max(1, Math.ceil(nCfg * SW.mid)) : 0);
     const dt = SW.last ? Math.min(0.1, time - SW.last) : 0.016; SW.last = time;
     if (!SW.grp) { if (!want) return; SW.grp = new THREE.Group(); SW.grp.frustumCulled = false; S.scene.add(SW.grp); }
     else if (SW.grp.parent !== S.scene) S.scene.add(SW.grp);   // ฉากถูกสร้างใหม่
-    const half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), yw = -MAXD + (S.cfg ? S.cfg.water : 1), swoopP = alert ? 0.85 : midge >= 0.25 ? 0.35 + 0.55 * midge : 0.06;
+    const half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), yw = -MAXD + (S.cfg ? S.cfg.water : 1), swoopP = alert ? 0.85 : midge >= 0.25 ? 0.35 + 0.55 * midge : molt ? 0.15 : 0.06;
     while (SW.birds.length < want) {   // สร้างเพิ่มตามต้องการ (ไม่เกิน 30)
       const i = SW.birds.length, g = new THREE.Group(), W = SW.W, H = W * SW.ar;
       const mk = (name, rx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide })); m.rotation.x = rx; return m; };
@@ -1412,7 +1412,7 @@
       if (b.sc < 0.02 && !on) { b.g.visible = false; return; } b.g.visible = true; shown++;
       if (b.st === 'away') {   // อยู่นอกฉาก รอเวลาแล้วเข้าใหม่ทางมุมสุ่ม
         b.wait -= dt; b.g.visible = false; shown--; if (b.wait > 0 || !on) return;
-        const a = Math.random() * 6.283, r = half + 22; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 5 + Math.random() * 6; b.h = Math.atan2(b.x, b.z); b.st = 'in'; b.n = calm ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 3); b.init = 0; b.sc = 1; b.g.visible = true; shown++;
+        const a = Math.random() * 6.283, r = half + 22; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 5 + Math.random() * 6; b.h = Math.atan2(b.x, b.z); b.st = 'in'; b.n = calm ? 1 + Math.floor(Math.random() * 2) : molt ? 6 + Math.floor(Math.random() * 4) : 2 + Math.floor(Math.random() * 3); b.init = 0; b.sc = 1; b.g.visible = true; shown++;
       }
       const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
       if (b.st === 'out' && Math.hypot(b.x, b.z) > half + 18) { b.st = 'away'; b.wait = calm ? 25 + Math.random() * 50 : 2 + Math.random() * 10; b.g.visible = false; shown--; return; }
@@ -1420,7 +1420,8 @@
         if (b.init && b.st === 'in' && --b.n <= 0) b.st = 'out';
         b.init = 1;
         if (b.st === 'out') { const a = Math.random() * 6.283; b.sw = false; b.tx = Math.cos(a) * (half + 30); b.tz = Math.sin(a) * (half + 30); b.ty = yw + 5 + Math.random() * 6; }   // ออกนอกฉากทางมุมสุ่ม
-        else { b.sw = Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
+        else if (molt && !(b.sw = Math.random() < swoopP)) { b.od = b.od || (Math.random() < 0.5 ? 1 : -1); b.oa = (b.oa == null ? Math.atan2(b.z, b.x) : b.oa) + b.od * 0.9; const r = half * 0.85; b.tx = Math.cos(b.oa) * r; b.tz = Math.sin(b.oa) * r; b.ty = yw + 4 + Math.random() * 3; }   // กุ้งลอกคราบพร้อมกันเยอะ (กลิ่นคาว) → นกนางนวลบินวนรอบบ่อ
+        else { b.sw = molt ? b.sw : Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
       }
       const want_h = Math.atan2(-dx, -dz); let dh = want_h - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-2.4 * dt, Math.min(2.4 * dt, dh)); b.h += turn;
       const sp = (b.sw ? 10 : 6.5) * b.spd; b.x += -Math.sin(b.h) * sp * dt; b.z += -Math.cos(b.h) * sp * dt; b.y += (b.ty - b.y) * Math.min(1, dt * (b.sw ? 2.2 : 1));
