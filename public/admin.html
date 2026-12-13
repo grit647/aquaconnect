@@ -92,6 +92,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goFeedback" type="button"><b>5. ติชม/เสนอแนะ</b><small>ข้อความที่ผู้เล่นส่งจากริชเมนู OA เกม พร้อมสถานะผู้ส่ง</small></button>
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
     <button class="choice" id="goStats" type="button"><b>6. สถิติการเล่น (สำหรับสปอนเซอร์)</b><small>ประวัติเลือกชนิดกุ้ง/สายพันธุ์ในเกม • ออนไลน์พร้อมกันสูงสุดต่อวัน</small></button>
+    <button class="choice" id="goKaraoke" type="button"><b>7. คาราโอเกะในเกม</b><small>อัปโหลดเพลง MIDI (.mid / .midi / .kar) ให้ผู้เล่นเลือกร้องในเกม • เปิด-ปิด/แก้ชื่อ/ลบ</small></button>
   </main>
   <main id="adsMain" hidden>
     <h2>โฆษณาในเกม</h2>
@@ -120,6 +121,19 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="chips"><button class="chip on" id="fbAll" type="button">ทั้งหมด</button><button class="chip" id="fbNew" type="button">ยังไม่อ่าน</button></div>
     <div id="fbList"></div>
     <div class="muted" id="fbEmpty" hidden>ยังไม่มีข้อความติชม/เสนอแนะ</div>
+  </main>
+  <main id="karaokeMain" hidden>
+    <h2>คาราโอเกะในเกม</h2>
+    <div class="muted" style="line-height:1.7">รับไฟล์ <b>.kar</b> (คาราโอเกะ มีเนื้อเพลงในไฟล์) และ <b>.mid / .midi</b> (ถ้าในไฟล์มีเนื้อเพลงจะไล่สีให้ ถ้าไม่มีจะเล่นแต่ดนตรี) • ไฟล์ละไม่เกิน <span id="kaMax">400</span> KB • เกมเล่นด้วยเสียงสังเคราะห์ในเครื่องผู้เล่น (ยังไม่มีเสียงกลอง) • เนื้อเพลงภาษาไทยในไฟล์ .kar เก่า ๆ รองรับแล้ว (TIS-620) • อัปโหลดแล้ว <b>เปิดให้ผู้เล่นเห็นทันที</b> กดปิดได้ถ้าไม่อยากให้เห็น</div>
+    <div class="box sprow" style="margin:10px 0">
+      <input type="file" id="kaFile" accept=".mid,.midi,.kar" multiple>
+      <input type="text" id="kaTitle" maxlength="120" placeholder="ชื่อเพลง (เว้นว่าง = ใช้ชื่อไฟล์)" style="flex:1 1 220px">
+      <input type="text" id="kaArtist" maxlength="120" placeholder="ศิลปิน (ไม่ใส่ก็ได้)" style="flex:1 1 180px">
+      <button class="act" id="kaAdd" type="button">⬆️ อัปโหลดเพลง</button>
+    </div>
+    <div class="muted" id="kaNote" style="margin-bottom:6px"></div>
+    <div id="kaList"></div>
+    <div class="muted" id="kaEmpty" hidden>ยังไม่มีเพลง — ผู้เล่นจะเห็น "ยังไม่มีเพลงคาราโอเกะ"</div>
   </main>
   <main id="statsMain" hidden>
     <h2>ชนิดกุ้งที่ผู้เล่นเลือกเลี้ยง (นับตอน "เริ่มเกม")</h2>
@@ -373,6 +387,32 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   const fmtDT = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
   const drawPeak = (boxId, noteId, s) => { const box = $(boxId); box.textContent = ''; const max = Math.max(1, ...s.peak.map((d) => d.peak)); s.peak.forEach((d) => { const b = el('div', undefined, 'bar'); b.appendChild(el('span', String(d.peak))); const i = el('i'); i.style.height = Math.max(2, Math.round((d.peak / max) * 80)) + 'px'; b.appendChild(i); b.appendChild(el('span', d.day.slice(5))); box.appendChild(b); });
     $(noteId).textContent = s.best ? 'สูงสุดตลอดกาล: ' + s.best.peak + ' คนพร้อมกัน (วันที่ ' + s.best.day + ') • นับผู้เล่นที่ล็อกอินและเปิดเกมอยู่พร้อมกัน เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้' : 'ยังไม่มีข้อมูล — เริ่มเก็บเมื่อมีผู้เล่นออนไลน์หลังอัปเดตระบบนี้'; };
+  // ---- คาราโอเกะในเกม ----
+  const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf), CH = 0x8000; for (let i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(s); };
+  async function loadKaraoke() {
+    const d = await api('GET', '/api/admin/karaoke'), list = $('kaList'); list.textContent = ''; $('kaMax').textContent = Math.round(d.maxBytes / 1024); $('kaEmpty').hidden = d.songs.length > 0;
+    $('kaNote').textContent = 'ทั้งหมด ' + d.songs.length + ' เพลง (สูงสุด ' + d.max + ') • เปิดอยู่ ' + d.songs.filter((x) => x.enabled).length + ' เพลง';
+    d.songs.forEach((x, i) => {
+      const row = el('div', undefined, 'box sprow'); row.style.marginBottom = '8px';
+      const nm = document.createElement('input'); nm.type = 'text'; nm.value = x.title; nm.maxLength = 120; nm.style.cssText = 'flex:1 1 200px;min-width:0';
+      const ar = document.createElement('input'); ar.type = 'text'; ar.value = x.artist; ar.maxLength = 120; ar.placeholder = 'ศิลปิน'; ar.style.cssText = 'flex:1 1 150px;min-width:0';
+      const info = el('span', x.filename + ' • ' + Math.round(x.size / 1024 * 10) / 10 + ' KB', 'muted'); info.style.fontSize = '12px';
+      const sv = el('button', 'บันทึกชื่อ', 'act'); sv.addEventListener('click', async () => { try { await api('PATCH', '/api/admin/karaoke/' + x.id, { title: nm.value, artist: ar.value }); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
+      const tg = el('button', x.enabled ? '✅ เปิดอยู่ (กดเพื่อปิด)' : '⚪ ปิดอยู่ (กดเพื่อเปิด)', 'act' + (x.enabled ? '' : ' off')); tg.addEventListener('click', async () => { try { await api('PATCH', '/api/admin/karaoke/' + x.id, { enabled: !x.enabled }); await loadKaraoke(); } catch (e) { toast(e.message); } });
+      const up = el('button', '⬆️', 'act'), dn = el('button', '⬇️', 'act'); up.disabled = i === 0; dn.disabled = i === d.songs.length - 1;
+      const swap = async (o) => { try { await api('PATCH', '/api/admin/karaoke/' + x.id, { order: o.order }); await api('PATCH', '/api/admin/karaoke/' + o.id, { order: x.order }); await loadKaraoke(); } catch (e) { toast(e.message); } };
+      up.addEventListener('click', () => swap(d.songs[i - 1])); dn.addEventListener('click', () => swap(d.songs[i + 1]));
+      const del = el('button', '🗑️ ลบ', 'act danger'); del.addEventListener('click', async () => { if (!confirm('ลบเพลง "' + x.title + '" ถาวร?')) return; try { await api('DELETE', '/api/admin/karaoke/' + x.id); await loadKaraoke(); } catch (e) { toast(e.message); } });
+      row.append(nm, ar, info, sv, tg, up, dn, del); list.appendChild(row);
+    });
+  }
+  $('kaAdd').addEventListener('click', async () => {
+    const files = Array.from($('kaFile').files || []); if (!files.length) return toast('เลือกไฟล์เพลงก่อน (.mid / .midi / .kar)');
+    const btn = $('kaAdd'); btn.disabled = true; let ok = 0;
+    try { for (const f of files) { const one = files.length === 1; await api('POST', '/api/admin/karaoke', { filename: f.name, title: one ? $('kaTitle').value : '', artist: $('kaArtist').value, data: b64(await f.arrayBuffer()) }); ok++; } $('kaFile').value = ''; $('kaTitle').value = ''; $('kaArtist').value = ''; toast('อัปโหลดแล้ว ' + ok + ' เพลง'); }
+    catch (e) { toast((ok ? 'อัปโหลดได้ ' + ok + ' เพลง แล้วหยุดที่ไฟล์ที่มีปัญหา: ' : '') + e.message); }
+    btn.disabled = false; await loadKaraoke().catch(() => {});
+  });
   async function loadStats() {
     const s = await api('GET', '/api/admin/game-stats');
     $('stNote').textContent = 'นับเฉพาะผู้เล่นที่ล็อกอินด้วย LINE (ไม่นับแอดมินทดสอบ) ' + (s.since ? '• เริ่มเก็บข้อมูลเมื่อ ' + fmtDT(s.since) : '• ยังไม่มีข้อมูล — เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้');
@@ -488,8 +528,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
-  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('karaokeMain').hidden = v !== 'karaoke'; if (v === 'karaoke') loadKaraoke().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goKaraoke').addEventListener('click', () => showView('karaoke')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');
