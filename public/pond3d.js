@@ -1387,20 +1387,22 @@
   const hourNow = () => { const h = window.__pond3dCfg && window.__pond3dCfg.hour; return typeof h === 'number' ? ((h % 24) + 24) % 24 : 12; };
   // ===== นกนางแอ่น (2026-12-13) — เฉพาะกลางวัน (05:30–19:00) ; กลางคืนไม่แสดงแม้มีเตือน =====
   // เช้า/เย็น = บินวนสูง • ปุ่มแจ้งเตือนขึ้น (lv>=1) = บินโฉบต่ำที่ผิวน้ำ (ธรรมชาติเตือน) • แมลงตัวเต็มวัยเยอะ (หนอนแดงมาก) = โฉบกิน ; จำนวนตัวตั้งที่หลังบ้าน (swallowCount)
-  const SW = { grp: null, birds: [], last: 0, vis: 0 };
-  function swallowFrame(time) {
+  const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.9, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
+  // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
+  const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true };
+  function flockFrame(SW, time) {
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow(), day = hr >= 5.5 && hr < 19;
-    const nCfg = Math.max(0, Math.min(30, fl.swallowCount == null ? 8 : Math.round(Number(fl.swallowCount) || 0)));
+    const nCfg = Math.max(0, Math.min(SW.max, fl[SW.cnt] == null ? SW.def : Math.round(Number(fl[SW.cnt]) || 0))), tmin = fl.gullTempMin == null ? 24 : Number(fl.gullTempMin), tmax = fl.gullTempMax == null ? 34 : Number(fl.gullTempMax), tOk = !SW.temp || (cfg.airT != null && cfg.airT >= tmin && cfg.airT <= tmax);
     const alert = (cfg.alertLv || 0) >= 1, midge = Math.max(0, Math.min(1, cfg.midge || 0)), morn = (hr >= 5.5 && hr < 8.5) || (hr >= 16 && hr < 19);
-    const want = day && S.hasWater && nCfg > 0 && (alert || midge >= 0.25 || morn) ? nCfg : 0;
+    const want = day && tOk && S.hasWater && nCfg > 0 && (alert || midge >= 0.25 || morn) ? nCfg : 0;
     const dt = SW.last ? Math.min(0.1, time - SW.last) : 0.016; SW.last = time;
     if (!SW.grp) { if (!want) return; SW.grp = new THREE.Group(); SW.grp.frustumCulled = false; S.scene.add(SW.grp); }
     else if (SW.grp.parent !== S.scene) S.scene.add(SW.grp);   // ฉากถูกสร้างใหม่
     const half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), yw = -MAXD + (S.cfg ? S.cfg.water : 1), swoopP = alert ? 0.85 : midge >= 0.25 ? 0.35 + 0.55 * midge : 0.06;
     while (SW.birds.length < want) {   // สร้างเพิ่มตามต้องการ (ไม่เกิน 30)
-      const i = SW.birds.length, g = new THREE.Group(), W = 2.9, H = W * 193 / 300;
+      const i = SW.birds.length, g = new THREE.Group(), W = SW.W, H = W * SW.ar;
       const mk = (name, rx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide })); m.rotation.x = rx; return m; };
-      const up = mk('swallow_top.png', -Math.PI / 2), dn = mk('swallow_under.png', Math.PI / 2); dn.position.y = -0.01; g.add(up, dn); g.rotation.order = 'YXZ'; g.visible = false; SW.grp.add(g);
+      const up = mk(SW.tex[0], -Math.PI / 2), dn = mk(SW.tex[1], Math.PI / 2); dn.position.y = -0.01; g.add(up, dn); g.rotation.order = 'YXZ'; g.visible = false; SW.grp.add(g);
       const a = Math.random() * 6.283, r = half + 8;
       SW.birds.push({ g, up, dn, x: Math.cos(a) * r, z: Math.sin(a) * r, y: yw + 8, h: a + Math.PI, tx: 0, tz: 0, ty: yw + 8, sw: false, ph: Math.random() * 6, sc: 0, k: i, spd: 1 + Math.random() * 0.3, st: 'in', n: 2 + Math.floor(Math.random() * 3), wait: Math.random() * 6 });   // แต่ละตัวอิสระ: เข้าฉากจากมุมไหนก็ได้ → หากินในบ่อ 2–4 รอบ → บินออกนอกฉาก → พักสุ่ม → เข้าใหม่
     }
@@ -1426,7 +1428,7 @@
       b.g.position.set(b.x, b.y, b.z); b.g.rotation.y = b.h; b.g.rotation.z = -turn / Math.max(dt, 1e-3) * 0.25; b.g.scale.set(fl2 * b.sc, b.sc, b.sc);
       const dm = Math.max(0.8, S.dim == null ? 1 : S.dim); b.up.material.color.setScalar(dm); b.dn.material.color.setScalar(dm);
     });
-    window.__swState = { away: SW.birds.filter((q) => q.st === "away").length, outN: SW.birds.filter((q) => q.st === "out").length, b0: SW.birds[0] && [SW.birds[0].x, SW.birds[0].y, SW.birds[0].z, SW.birds[0].g.visible, SW.birds[0].g.scale.x, SW.birds[0].g.parent && 1], shown, want, swoop: SW.birds.filter((b) => b.g.visible && b.sw).length };
+    window[SW.st] = { away: SW.birds.filter((q) => q.st === "away").length, outN: SW.birds.filter((q) => q.st === "out").length, b0: SW.birds[0] && [SW.birds[0].x, SW.birds[0].y, SW.birds[0].z, SW.birds[0].g.visible, SW.birds[0].g.scale.x, SW.birds[0].g.parent && 1], shown, want, swoop: SW.birds.filter((b) => b.g.visible && b.sw).length };
   }
   function skyTex(key) {
     R.sky = R.sky || {};
@@ -1633,7 +1635,7 @@
       if (low && !S.fvHid) { S.fvHid = true; S.fvObjs.forEach((q) => { q.v = q.o.visible; }); }
       if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
-    try { swallowFrame(time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
+    try { flockFrame(SW, time); flockFrame(GL, time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
