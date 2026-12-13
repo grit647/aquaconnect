@@ -180,9 +180,11 @@ router.get('/snapshot/:hostId', async (req, res) => {
   let ok = false; for (const r of requests.values()) if (r.from === pid && r.to === host && r.status === 'accepted') ok = true;
   if (!ok) return res.status(403).json({ error: 'ยังไม่ได้รับอนุญาตให้เข้าชม' });
   const s = snaps.get(host); if (!s || !s.fullData) return res.json({ data: null });
+  if (s.gz && s.gzT === s.t) return sendSnap(req, res, s);   // มีแคชรอบนี้แล้ว
   let data = s.fullData; if (s.light) { data = Object.assign({}, s.fullData, { savedAt: s.light.savedAt, form: s.light.form || s.fullData.form, log: s.light.log || s.fullData.log }); if (s.light.game) data.game = Object.assign({}, s.fullData.game, s.light.game, { floor: s.fullData.game && s.fullData.game.floor, pop: s.fullData.game && s.fullData.game.pop }); }
-  res.json({ t: s.t, data });
+  s.gz = zlib.gzipSync(Buffer.from(JSON.stringify({ t: s.t, data }))); s.gzT = s.t; sendSnap(req, res, s);   // บีบอัดครั้งเดียวต่อรอบสแนปชอต แจกให้ผู้ชมทุกคน (เจ้าของสั่งแก้ช้า 2026-12-13)
 });
+function sendSnap(req, res, s) { if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' }).send(s.gz); res.type('json').send(zlib.gunzipSync(s.gz)); }
 
 // ---- แชทระหว่างเยี่ยมฟาร์ม: เจ้าของฟาร์ม + ผู้ชมที่ได้รับอนุญาต พิมพ์คุยกันได้ (ข้อความล้วน ไม่มีภาพ/ลิงก์พิเศษ) ----
 router.post('/chat/send', async (req, res) => {

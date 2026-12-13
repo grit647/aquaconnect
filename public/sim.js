@@ -2358,7 +2358,7 @@
 
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
   (function social() {
-    const PING_MS = 15000; let curOut = null, visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;
+    const PING_MS = 8000; let curOut = null, visitSeen = false, timer = null, lastOut = null, reqShown = null, watchersN = 0, listOpen = false;   // PING_MS ปกติ 8 วิ (เดิม 15) ; มีคำขอ/กำลังเข้าชม/มีผู้ชม/เปิดรายชื่อ = 3 วิ (เจ้าของสั่งแก้ช้า 2026-12-13)
     const post = (p, b) => fetch('/api/game/social' + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json().then((j) => ({ ok: r.ok, j })));
     const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const farmSum = () => {
@@ -2472,8 +2472,8 @@
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('visitBox').hidden) { listOpen = false; $('visitBox').hidden = true; } });
     $('visitList').addEventListener('click', async (ev) => { const cb = ev.target.closest('[data-cancel]'); if (cb) { cb.disabled = true; try { await post('/visit/end', { id: cb.dataset.cancel }); curOut = null; toast('ยกเลิกคำขอแล้ว'); renderList(); ping(); } catch (e) { cb.disabled = false; toast('ยกเลิกไม่สำเร็จ'); } return; }
       const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
-      try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); ping(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
-    $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
+      try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); window.__socKick(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
+    $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; try { await ping(); lastFullReset(); pushSnap(); } catch (e) { /* ข้าม */ } window.__socKick(); } });
     $('visitNo').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: false }); } catch (e) { /* ข้าม */ } reqShown = id; ping(); } });
     // ---- เจ้าของฟาร์ม: ส่งสแนปชอตฟาร์มขึ้นเซิร์ฟเวอร์ทุก 8 วิ ตอนมีผู้เข้าชม (บีบอัด gzip) ----
     let lastFull = 0, snapBusy = false; const lastFullReset = () => { lastFull = 0; };
@@ -2512,7 +2512,7 @@
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
-    setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 2 === 0) chatPoll(); }, 2500);   // เปิดแชทอยู่ = ทุก 2.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
+    setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 3 === 0) chatPoll(); }, 1500);   // เปิดแชทอยู่ = ทุก 1.5 วิ (เดิม 2.5) ; ปิดอยู่ = ทุก 4.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
     // ประวัติแชทย้อนหลัง 30 วัน: รายการห้องที่เคยคุย → กดดูข้อความ (เซิร์ฟเวอร์ให้ดูได้เฉพาะสมาชิกห้อง)
     const histTh = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
     async function openChatHist() {
@@ -2550,12 +2550,12 @@
     const KB_NUM = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙', '๐'], ['-', '/', ':', ';', '(', ')', '฿', '&', '@', '"'], ['.', ',', '?', '!', "'", '%', '+', '=', '#', '*']];
     const kbSt = { lang: 'th', shift: false, num: false };
     const kbWanted = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches) && !$('stage').classList.contains('in-setup');
-    function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
+    function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; inp.scrollTop = inp.scrollHeight; if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
     function kbRender() {
       const kb = $('chatKb'); kb.textContent = '';
       const row = (keys) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
-      const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('click', fn); return b; };
-      const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
+      const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }); b.addEventListener('click', (e) => { if (e.detail === 0) fn(); }); return b; };   /* แตะแล้วทำงานทันที (pointerdown) ; click ที่ detail=0 = กดด้วยคีย์บอร์ดจริง */
+      const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); inp.scrollTop = inp.scrollHeight; }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
       if (kbSt.num) {   // ชั้นตัวเลข/สัญลักษณ์ (เลขอารบิก + เลขไทย + เครื่องหมาย)
         KB_NUM.forEach((r) => row(r.map((c) => key(c, () => kbType(c)))));
         row([key(kbSt.lang === 'th' ? 'กขค' : 'ABC', () => { kbSt.num = false; kbRender(); }, 'kb-w'), space, key('.', () => kbType('.')), back, go]);
@@ -2566,7 +2566,7 @@
       row([key('⇧', () => { kbSt.shift = !kbSt.shift; kbRender(); }, 'kb-w' + (kbSt.shift ? ' kb-on' : '')), key('123', () => { kbSt.num = true; kbSt.shift = false; kbRender(); }, 'kb-w'), key(kbSt.lang === 'th' ? 'ไทย' : 'EN', () => { kbSt.lang = kbSt.lang === 'th' ? 'en' : 'th'; kbSt.shift = false; kbRender(); }, 'kb-w'),
         space, key('.', () => kbType('.')), back, go]);
     }
-    function kbShow() { const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); }
+    function kbShow() { const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); const L = $('chatList'); L.scrollTop = L.scrollHeight; setTimeout(() => { L.scrollTop = L.scrollHeight; }, 60); }
     function kbHide() { const inp = $('chatInput'); inp.readOnly = false; inp.removeAttribute('inputmode'); $('chatKb').hidden = true; $('chatBox').classList.remove('kb-open'); }
     // ---- ผู้เยี่ยม: เปิดหน้าโหมดเข้าชม (หน้าใหม่ ไม่ปนกับเกมของตัวเอง) ----
     // เข้าชมในหน้าเดิม (ไม่โหลดหน้าใหม่ / ไม่ผ่านหน้าโหลด): เก็บเกมของผู้เยี่ยมไว้ในหน่วยความจำ → ใส่ข้อมูลฟาร์มเจ้าของลงฉาก → ออกแล้วคืนเกมเดิม (เจ้าของสั่ง 2026-12-10)
@@ -2602,12 +2602,14 @@
       const exit = async (msg) => { if (ended) return; ended = true; if (msg) toast(msg); try { await post('/visit/end', { id: sp.reqId }); } catch (e) { /* ข้าม */ } clearInterval(tClock); clearInterval(tPull); specGuardOff(); leaveSpectate(); };
       let tClock = null, tPull = null; $('specExit').onclick = () => exit();
       draw(); tClock = setInterval(() => { if (ended) return; left -= 1; draw(); if (left <= 0) exit('⌛ หมดเวลาเข้าชมฟาร์ม'); }, 1000);
-      async function pull() {
+      let pulling = false, needFast = false;
+      async function pull() { if (pulling) return; pulling = true; try { await pullOnce(); } finally { pulling = false; } if (needFast && !ended) { needFast = false; setTimeout(pull, 1500); } }
+      async function pullOnce() {
         let away = false;   // เจ้าของฟาร์มพักหน้าจอ (ยังไม่ถึงเวลาตัดการเข้าชม)
         if (ended) return;
         try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); away = !!pj.j.outgoing.away; } } catch (e) { /* ข้าม */ }
         try { const r = await fetch('/api/game/social/snapshot/' + sp.hostId, { credentials: 'same-origin', cache: 'no-store' }); if (r.status === 403) return exit('จบการเข้าชมฟาร์มแล้ว'); const j = await r.json();
-          if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; return; } $('specMsg').hidden = !away; if (away) $('specMsg').textContent = '⏳ เจ้าของฟาร์มพักหน้าจออยู่… รอสักครู่ (ระบบยังไม่ตัดการเข้าชม)';
+          if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; needFast = true; return; } $('specMsg').hidden = !away; if (away) $('specMsg').textContent = '⏳ เจ้าของฟาร์มพักหน้าจออยู่… รอสักครู่ (ระบบยังไม่ตัดการเข้าชม)';
           const d = j.data; if (!first && Date.now() - popAt < 30000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
           if (Array.isArray(d.log)) { const lb = $('logBody'); lb.textContent = ''; d.log.forEach((m) => { const dv = document.createElement('div'); dv.textContent = m; lb.appendChild(dv); }); if (!d.log.length) lb.innerHTML = '<div class="muted">ฟาร์มนี้ยังไม่มีเหตุการณ์</div>'; }
@@ -2639,7 +2641,10 @@
       pull(); tPull = setInterval(pull, 8000);
     }
     if (window.__spectate) startSpectate();
-    function start() { if (timer) return; ping(); timer = setInterval(ping, PING_MS); document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); }); }
+    const nextPingMs = () => (((curOut && (curOut.status === 'pending' || curOut.status === 'accepted')) || reqShown || listOpen || watchersN > 0 || window.__spectate) ? 3000 : PING_MS);
+    function pingLoop() { ping().then(() => {}, () => {}).then(() => { timer = setTimeout(pingLoop, nextPingMs()); }); }
+    window.__socKick = () => { clearTimeout(timer); pingLoop(); };   // เช็คสถานะทันทีแล้วเข้าจังหวะเร็ว (หลังส่งคำขอ/ตอบรับ)
+    function start() { if (timer) return; timer = true; pingLoop(); document.addEventListener('visibilitychange', () => { if (!document.hidden) window.__socKick(); }); }
     if (window.__simPlayer) start(); else window.addEventListener('sim-player', start, { once: true });
   })();
 
