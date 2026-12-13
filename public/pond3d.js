@@ -1387,6 +1387,57 @@
   const hourNow = () => { const h = window.__pond3dCfg && window.__pond3dCfg.hour; return typeof h === 'number' ? ((h % 24) + 24) % 24 : 12; };
   // ===== นกนางแอ่น (2026-12-13) — เฉพาะกลางวัน (05:30–19:00) ; กลางคืนไม่แสดงแม้มีเตือน =====
   // เช้า/เย็น = บินวนสูง • ปุ่มแจ้งเตือนขึ้น (lv>=1) = บินโฉบต่ำที่ผิวน้ำ (ธรรมชาติเตือน) • แมลงตัวเต็มวัยเยอะ (หนอนแดงมาก) = โฉบกิน ; จำนวนตัวตั้งที่หลังบ้าน (swallowCount)
+  // ===== นกกาน้ำ (2026-12-13) — เจ้าของสั่ง: บินมาลงบ่อ ว่ายน้ำ ดำน้ำหากิน กินกุ้งได้ แล้วขึ้นยืนตากปีกที่ขอบบ่อ (จุดไหนก็ได้ รอบบ่อ) แล้วลงหากินใหม่ ; ครั้งละ 1–4 ตัวบินไปบินกลับ ; มาได้ตั้งแต่ 05:30 ถึงบ่ายสาม (ตั้งที่หลังบ้าน) =====
+  const CM = { grp: null, birds: [], last: 0 };
+  function cormorantFrame(time) {
+    const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow();
+    const nCfg = Math.max(0, Math.min(8, fl.cormorantCount == null ? 4 : Math.round(Number(fl.cormorantCount) || 0))), until = fl.cormorantUntil == null || !Number.isFinite(Number(fl.cormorantUntil)) ? 15 : Number(fl.cormorantUntil), eatOn = fl.cormorantEat !== false;
+    const active = hr >= 5.5 && hr < until && S.hasWater && nCfg > 0;
+    const dt = CM.last ? Math.min(0.1, time - CM.last) : 0.016; CM.last = time;
+    if (!CM.grp) { if (!active) return; CM.grp = new THREE.Group(); S.scene.add(CM.grp); } else if (CM.grp.parent !== S.scene) S.scene.add(CM.grp);
+    const yw = -MAXD + (S.cfg ? S.cfg.water : 1), wn = waterN(yw), half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6));
+    const dirPt = (nT) => { const a = Math.random() * 6.283, dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
+    const waterPt = () => dirPt(wn * (0.1 + 0.75 * Math.random())), bankPt = () => dirPt(1 + (RAMP + 0.6 + Math.random() * (TOP - 1.2)) / REF());   // ขอบบ่อ = หลังคันทั้งวงรอบบ่อ ไม่จำกัดจุด
+    const farPt = () => { const a = Math.random() * 6.283; return [Math.cos(a) * (half + 40), Math.sin(a) * (half + 40)]; };
+    while (CM.birds.length < nCfg) {
+      const g = new THREE.Group(), mat = (name) => new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide });
+      const fly = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 4.8), mat('cormorant_fly.png')); fly.rotation.x = -Math.PI / 2;
+      const swim = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 4.6), mat('cormorant_swim.png')); swim.rotation.x = -Math.PI / 2;
+      const sp = (name, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: img(name), transparent: true, alphaTest: 0.06 })); s.center.set(0.5, 0); s.scale.set(w, h, 1); return s; };
+      const stand = sp('cormorant_stand.png', 4.4, 4.48), dry = sp('cormorant_dry.png', 5.4, 3.8);
+      g.add(fly, swim, stand, dry); g.visible = false; CM.grp.add(g);
+      CM.birds.push({ g, fly, swim, stand, dry, x: 0, z: 0, y: 0, h: 0, st: 'away', wait: 3 + Math.random() * 30, t: 0, tx: 0, tz: 0, dv: 0, nd: 5, cyc: 1, sw1: 1, spd: 0.9 + Math.random() * 0.25, bank: 0 });
+    }
+    const dm = Math.max(0.8, S.dim == null ? 1 : S.dim), cnt = {};
+    CM.birds.forEach((b, i) => {
+      const on = i < nCfg;
+      const steer = (tx, tz, sp, tr) => { const dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz); let dh = Math.atan2(-dx, -dz) - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const turn = Math.max(-tr * dt, Math.min(tr * dt, dh)); b.h += turn; b.x += -Math.sin(b.h) * sp * b.spd * dt; b.z += -Math.cos(b.h) * sp * b.spd * dt; b.bank = turn / Math.max(dt, 1e-3); return d; };
+      const leave = () => { b.st = 'out'; const p = farPt(); b.tx = p[0]; b.tz = p[1]; };
+      if (b.st === 'away') {
+        b.g.visible = false; cnt.away = (cnt.away || 0) + 1; if (!(active && on)) return; b.wait -= dt; if (b.wait > 0) return;
+        const a = Math.random() * 6.283, r = half + 32; b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.y = yw + 9 + Math.random() * 4; b.h = Math.atan2(b.x, b.z); b.cyc = 1 + Math.floor(Math.random() * 3);
+        const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.st = 'in';   // บินเข้าจากมุมไหนก็ได้
+      }
+      if (!(active && on) && b.st !== 'out') leave();   // นอกเวลา/ปิด/ไม่มีน้ำ → บินออกไป
+      let d = 0, ty = yw + 6, vF = false, vS = false, vSt = false, vD = false, gnd = 0;
+      if (b.st === 'in') { d = steer(b.tx, b.tz, 9, 1.8); ty = d < 18 ? yw + 0.12 : yw + 6; b.y += (ty - b.y) * Math.min(1, dt * (d < 18 ? 1.6 : 0.5)); vF = true; if (d < 1.5) { b.st = 'swim'; b.t = 45 + Math.random() * 50; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
+      else if (b.st === 'swim') {
+        b.y = yw + 0.06; vS = true;
+        if (b.dv > 0) { b.dv -= dt; if (b.dv <= 0) { let p = null; for (let k = 0; k < 8 && !p; k++) { const q = waterPt(); if (Math.hypot(q[0] - b.x, q[1] - b.z) < 14) p = q; } if (p) { b.x = p[0]; b.z = p[1]; } const q2 = waterPt(); b.tx = q2[0]; b.tz = q2[1]; b.nd = 6 + Math.random() * 9; if (eatOn && Math.random() < 0.55 && window.__birdEat) window.__birdEat(1 + Math.floor(Math.random() * 3)); } }   // โผล่แล้วมีโอกาสได้กุ้ง 1–3 ตัว
+        else { d = steer(b.tx, b.tz, 1.5, 2.5); if (d < 1.5) { const p = waterPt(); b.tx = p[0]; b.tz = p[1]; } b.nd -= dt; if (b.nd <= 0) b.dv = 3 + Math.random() * 3; b.t -= dt; if (b.t <= 0) { b.st = 'tobank'; const p = bankPt(); b.tx = p[0]; b.tz = p[1]; } }
+        b.sw1 += ((b.dv > 0 ? 0 : 1) - b.sw1) * Math.min(1, dt * 4); vS = b.sw1 > 0.03;
+      }
+      else if (b.st === 'tobank') { gnd = terrainY(b.tx, b.tz); d = steer(b.tx, b.tz, 8, 2.2); ty = d < 10 ? gnd + 0.05 : gnd + 3; b.y += (ty - b.y) * Math.min(1, dt * 1.5); vF = true; if (d < 1.2) { b.st = 'perch'; b.t = 22 + Math.random() * 35; b.t0 = b.t; b.x = b.tx; b.z = b.tz; b.y = gnd; vF = false; } }
+      else if (b.st === 'perch') { gnd = terrainY(b.x, b.z); b.y = gnd; b.t -= dt; vSt = b.t > b.t0 - 3; vD = !vSt; if (b.t <= 0) { b.cyc--; if (b.cyc > 0) { b.st = 'towater'; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; } else leave(); } }   // ยืน 3 วิ แล้วกางปีกตากตัว
+      else if (b.st === 'towater') { d = steer(b.tx, b.tz, 8, 2.2); ty = d < 10 ? yw + 0.12 : yw + 3; b.y += (ty - b.y) * Math.min(1, dt * 1.2); vF = true; if (d < 1.5) { b.st = 'swim'; b.t = 40 + Math.random() * 45; b.nd = 4 + Math.random() * 6; b.dv = 0; const p = waterPt(); b.tx = p[0]; b.tz = p[1]; b.y = yw + 0.06; vF = false; } }
+      else if (b.st === 'out') { d = steer(b.tx, b.tz, 10, 2); b.y += (yw + 8 - b.y) * Math.min(1, dt * 0.8); vF = true; if (Math.hypot(b.x, b.z) > half + 25) { b.st = 'away'; b.wait = 15 + Math.random() * 70; } }
+      cnt[b.st] = (cnt[b.st] || 0) + 1;
+      b.g.visible = b.st !== 'away'; b.fly.visible = vF; b.swim.visible = vS; b.stand.visible = vSt; b.dry.visible = vD;
+      b.g.position.set(b.x, b.y, b.z); b.fly.rotation.z = 0; b.g.rotation.y = (vF || vS) ? b.h : 0; b.g.rotation.z = vF ? -b.bank * 0.2 : 0; b.swim.scale.set(b.sw1, 1, b.sw1);
+      [b.fly, b.swim].forEach((m) => m.material.color.setScalar(dm)); [b.stand, b.dry].forEach((m) => m.material.color.setScalar(dm));
+    });
+    window.__cmState = cnt;
+  }
   const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], W: 2.3, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };
   // นกนางนวล (2026-12-13): พฤติกรรมเหมือนนกนางแอ่น แต่ตัวใหญ่กว่า และมาเฉพาะเมื่ออุณหภูมิอากาศอยู่ในช่วงที่ตั้งที่หลังบ้าน (gullTempMin–gullTempMax)
   const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true, mid: 0.5 };   // mid = มาได้ทั้งวัน: ช่วงที่ไม่ใช่เช้า/เย็น/มีเตือน/แมลงเยอะ มาแค่ครึ่งหนึ่งของจำนวนตั้ง และนาน ๆ บินวนมาที
@@ -1636,7 +1687,7 @@
       if (low && !S.fvHid) { S.fvHid = true; S.fvObjs.forEach((q) => { q.v = q.o.visible; }); }
       if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
-    try { flockFrame(SW, time); flockFrame(GL, time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
+    try { flockFrame(SW, time); flockFrame(GL, time); cormorantFrame(time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }

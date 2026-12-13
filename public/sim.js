@@ -2024,6 +2024,13 @@
     if (window.__spectate && (Number(g.speed) || 0) !== state.speed) setSpeed(Number(g.speed) || 0);   /* ผู้ชมเห็นเกมเดินตามเจ้าของ: เล่น/หยุด/เร่งเวลา เหมือนกัน */
     if (full) { if (window.__p3Import) window.__p3Import(g.floor || null); state.pop = null; state.popSaved = g.pop || null; trNormalize(); ritualWatch(); paintGame(); } else { trSync(); refreshSim(); }
   }
+  // นกกาน้ำดำน้ำกินกุ้ง: ลบกุ้งจริง k ตัว (1 ตัวในประชากร = 1 ตัวจริง) นับเป็น "ถูกกิน" ; ผู้ชมฟาร์มคนอื่นไม่แก้ข้อมูลของเจ้าของ
+  window.__birdEat = (k) => {
+    const p = state.pop; if (window.__spectate || !p || !(p.alive > 0)) return 0; let n = 0;
+    for (let t = 0; t < k * 60 && n < k; t++) { const i = (Math.random() * p.n) | 0; if (!p.ok[i]) continue; p.ok[i] = 0; p.alive--; p.stats.dead++; p.stats.deadEaten++; n++; }
+    if (n) { window.__birdEaten = (window.__birdEaten || 0) + n; if (window.__birdEaten === n || Math.floor(window.__birdEaten / 20) !== Math.floor((window.__birdEaten - n) / 20)) log('🐦 นกกาน้ำกินกุ้งในบ่อไปแล้วรวม ' + window.__birdEaten + ' ตัว (ตั้งปิดได้ที่หลังบ้าน)'); }
+    return n;
+  };
   function loadSaved() {
     if (window.__spectate) return;
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }
