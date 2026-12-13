@@ -1447,7 +1447,7 @@
     window.__cmState = cnt;
   }
   // ===== ไล่นกกาน้ำ (2026-12-13): เดินไปไล่ (วงกลม 30 ม. กระพริบ) • ระเบิด (นับถอยหลัง 10 วิ รัศมี 30 ม.) • ปืน (รออัปเดต) =====
-  const CH = { grp: null, items: [], last: 0 };
+  const CH = { grp: null, items: [], last: 0 }; window.__CH = CH;   // ดีบัก: ดูรายการไล่นกที่กำลังทำงาน
   function chTextTex(txt, size) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.font = 'bold ' + size + 'px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 8; cx.strokeStyle = '#000'; cx.strokeText(txt, 64, 70); cx.fillStyle = '#fff'; cx.fillText(txt, 64, 70); return new THREE.CanvasTexture(cv); }
   function chEnsure() { if (!CH.grp) CH.grp = new THREE.Group(); if (CH.grp.parent !== S.scene) S.scene.add(CH.grp); }
   function chRing(r, color) { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.05, r - 0.12), r, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 20; return m; }
@@ -1482,7 +1482,7 @@
     } });
   };
   window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
-    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้) CH.grp.add(g);
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้)
     const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
     const a0 = Math.PI / 2, a1 = Math.atan2(bz, bx), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), p0 = crest(a0), dur = Math.max(4, Math.abs(da) * Math.hypot(p0[0], p0[1]) / 2.4);
     let prog = 0, hold = 0, since = 0, scared = 0, wd = 'R', wt = 0, pp = null;
