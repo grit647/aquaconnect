@@ -69,3 +69,17 @@ node server/compareLatency.js https://aquaconnect-web.onrender.com https://<ท�
 - สร้างบริการใหม่แล้ว: **aquaconnect-sg** (Region Singapore, Starter $7, Auto-Deploy Off) ที่ `https://aquaconnect-sg.onrender.com` · ขึ้น Live ครั้งแรกที่ commit 99fa2f0 · ล็อก: `server running` + `[game-richmenu] unchanged` (โทเคน LINE เกมใช้ได้) · `/api/game/config` ตรงกับของเดิม (liffId เดียวกัน loginReady true) · ข้อมูลจากฐานข้อมูลเดียวกัน (flags/sponsors ตรง)
 - **ผลวัดเทียบ (จากเครื่องเจ้าของ, ไบต์แรกกลาง):** `/api/sim/build` Oregon 229 ms → Singapore **51 ms (4.5×)** · `/sim` 235 → 58 ms · `sim.js` ครบ 360 → 114 ms · สายใหม่ครบรอบ 266 → 99 ms
 - ยังไม่ได้สลับ LINE (ขั้นที่ 3) — รอเจ้าของทดสอบหน้าเกม/หลังบ้านบนที่อยู่ใหม่ แล้วเลือกเวลาที่ผู้เล่นน้อย
+
+## สถานะล่าสุด (2026-12-13 ~16:05) — สลับ LINE ไปแล้ว 3 จุด เหลือตรวจ LIFF ของเลขา
+**ทำแล้ว (ที่ LINE Developers/Official Account Manager):**
+1. ✅ **LIFF ของเกม** (LIFF ID `2013068430-WLM3bPqD`, channel Aqua Farm Simulator [LINE Login]) Endpoint URL: `https://aquaconnect-web.onrender.com/sim` → `https://aquaconnect-sg.onrender.com/sim` · ทดสอบแล้ว: กด "เข้าเล่นเกม" จากริชเมนูเข้าบริการใหม่ ล็อกอินได้ (เกมเริ่มใหม่ตามที่ตกลง) · **ค่าเดิมสำหรับย้อนกลับ: `https://aquaconnect-web.onrender.com/sim`**
+2. ✅ **Webhook OA เกม** (@301hpbcu): `https://aquaconnect-sg.onrender.com/api/game/webhook` Verify = Success · ค่าเดิม: `https://aquaconnect-web.onrender.com/api/game/webhook` · Use webhook เปิด, redelivery ปิด
+3. ✅ **Webhook OA เลขา** (@786iworv, channel `aquaconnect` 2012691735): `https://aquaconnect-sg.onrender.com/api/line/webhook` Verify = Success · **เกิดเหตุพาธผิด** เคยตั้งเป็น `/admin` (ตอบ 404) ช่วงสั้น ๆ แก้แล้ว · redelivery เปิดอยู่ (ข้อความที่ตกหล่นจะถูกส่งซ้ำ) · ค่าเดิม (อนุมาน): `https://aquaconnect-web.onrender.com/api/line/webhook`
+
+**ยังค้าง:**
+- ⏳ **LIFF ของเลขา** (channel `AquaConnect Login` 2012692131, LIFF ID `2012692131-bPltKaAs`, ชื่อ app "AquaConnect"): ตอนนี้ Endpoint URL = `https://aquaconnect-sg.onrender.com/admin` (เจ้าของแก้โดเมนไปแล้ว แต่พาธ `/admin` **น่าสงสัย** — แชทเลขา `ai.html` อยู่ที่ราก `/` ปุ่มริชเมนู "คุยกับเลขา" เปิดผ่าน `liff.line.me/<LIFF_ID>` → ถ้าเปิดแล้วไม่ใช่หน้าแชทเลขา ให้แก้เป็น `https://aquaconnect-sg.onrender.com/`) · **ยังไม่รู้ค่าเดิมก่อนแก้** · วิธีตัดสิน: กดปุ่ม "คุยกับเลขา" ในริชเมนู OA เลขาบนมือถือ แล้วดูว่าเปิดอะไร · LINE Login tab ของ channel นี้: "Use LINE Login in your web app" ปิด → ไม่มี Callback URL ให้แก้
+- ⏳ **แอปเลขา (PWA) ที่ติดตั้งในเครื่องแอดมิน ยังเปิดที่อยู่เดิม** (`aquaconnect-web`): ลิงก์ในเมนู (เช่น "โมเดลจำลอง" = `/sim`) เป็นลิงก์สั้น ไปตามที่อยู่ของหน้าที่เปิดอยู่ → ถ้าจะย้าย: เปิด `https://aquaconnect-sg.onrender.com/` ล็อกอิน ติดตั้งแอปใหม่ แล้วถอนตัวเก่า · **ฟาร์มทดลองของแอดมินที่เซฟในเครื่อง (7 ไร่) อยู่ที่ที่อยู่เดิม จะไม่ย้ายตาม**
+- ⏳ เก็บบริการเดิม (aquaconnect-web, Oregon) ไว้ ≥3 วันหลังทุกอย่างปกติ แล้ว **Suspend (ไม่ลบ)** · ระหว่างนี้จ่ายซ้ำซ้อน ~$1.6 ต่อ 7 วัน · จากนี้กด Manual Deploy ที่ aquaconnect-sg เป็นหลัก (บริการเดิม Auto-Deploy ยังเป็นแบบที่เคยตั้ง — ถ้าไม่ได้ปิด จะ deploy เองตามการ push)
+- ⏳ ตรวจ UptimeRobot/บุ๊กมาร์ก/ลิงก์ที่แชร์ที่ชี้ `aquaconnect-web` · เทียบผลวัดหลังย้าย (หลังบ้านเมนู 8 → ดาวน์โหลด) หลังผู้เล่นใช้ที่ใหม่สักพัก
+
+**ข้อควรระวังที่พบระหว่างทาง:** ภาพแคชหน้า LINE OA Manager เผลอโชว์ Channel secret ของ OA เกมเต็ม ๆ (เจ้าของรับทราบ) — ถ้าอยากเปลี่ยน ให้ Reissue แล้วอัปเดต `GAME_LINE_CHANNEL_SECRET` ทั้ง 2 บริการ
