@@ -1510,9 +1510,9 @@
       since += dt; if (since > 0.4) { since = 0; scared += window.__birdScare(p[0], p[1], r); } if (hold > 4) { if (done) done(scared); return true; } return false;
     } });
   };
-  function birdTapAt(e) {   // แตะใกล้ตัวนก (ภายใน ~46 พิกเซล) → คืนตำแหน่งนกตัวนั้น
-    if (!CM.grp) return null; const r = R.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = 46;
-    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const px = (v.x + 1) / 2 * r.width + r.left, py = (1 - v.y) / 2 * r.height + r.top, d = Math.hypot(px - e.clientX, py - e.clientY); if (d < bd) { bd = d; best = { x: b.x, z: b.z }; } });
+  function birdTapAt(e) {   // แตะใกล้ตัวนก → คืนตำแหน่งนกตัวนั้น ; ใช้ ptrNdc (รองรับเวทีที่หมุน 90° บนมือถือแนวตั้ง) และรัศมีแตะกว้างขึ้นบนจอสัมผัส (110 พิกเซล เดิม 46) เพราะนกตัวเล็ก
+    if (!CM.grp) return null; const nd = ptrNdc(e), v = new THREE.Vector3(), w = cv.clientWidth / 2, h = cv.clientHeight / 2; let best = null, bd = e.pointerType === 'mouse' ? 64 : 110;
+    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const d = Math.hypot((v.x - nd.x) * w, (v.y - nd.y) * h); if (d < bd) { bd = d; best = { x: b.x, z: b.z }; } });
     return best;
   }
   const SW = { grp: null, birds: [], last: 0, tex: ['swallow_top.png', 'swallow_under.png'], spdK: 1.2, W: 1.15, ar: 193 / 300, cnt: 'swallowCount', def: 8, max: 30, st: '__swState' };

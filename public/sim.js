@@ -2073,11 +2073,12 @@
   function scopeOpen() { scope.on = true; document.body.classList.add('scoped'); $('scopeOv').hidden = false; { const st = $('stage'); scopePos((st.clientWidth || innerWidth) / 2, (st.clientHeight || innerHeight) / 2); } { const hn = document.querySelector('#scopeOv .sc-hint'), co = window.matchMedia && matchMedia('(pointer: coarse)').matches; if (hn) hn.textContent = co ? 'ลากนิ้วบนจอเพื่อเลื่อนวงเล็งหานก • บีบ/ขยายสองนิ้วเพื่อซูม • แล้วกดปุ่มยิงด้านขวา' : 'ขยับเมาส์เพื่อเล็ง • คลิกซ้ายเพื่อยิง • ล้อเมาส์ซูม • Esc ออก'; } scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เลื่อนวงเล็งไปที่นก แล้วยิง'); }
   function scopeClose() { scope.on = false; document.body.classList.remove('scoped'); scope.ptr.clear(); $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
   function scopeFire() {
-    const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
+    const now = Date.now(); if (now - scope.cd < 700) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
     const n = window.__p3Shoot ? window.__p3Shoot() : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
   }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
   window.addEventListener('keydown', (e) => { if (scope.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); scopeClose(); } }, true);   // คอม: กด Esc ออกจากโหมดกล้องเล็ง (เจ้าของสั่ง)
+  $('scFire').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); scopeFire(); });   // ยิงทันทีที่แตะ (ไม่รอปล่อยนิ้ว) กันกดไม่ติดบนมือถือ
   $('scFire').addEventListener('click', scopeFire);
   { const bk = $('p3Back'); if (bk) bk.addEventListener('click', () => { if (scope.on) scopeClose(); }); }
   { const cz = $('scCatch');   // คอม: วงเลนส์ตามเมาส์ + คลิกยิง + ล้อเมาส์ซูม • มือถือ: ลากนิ้วเลื่อนวงเล็ง + บีบ/ขยายสองนิ้วซูม (ปุ่มยิงอยู่ด้านขวา) — พิกัดแปลงเป็นพิกัดเวทีเสมอ

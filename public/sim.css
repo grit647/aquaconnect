@@ -1018,3 +1018,10 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 /* ต่อ 258e: ระหว่างโหมดกล้องเล็ง ซ่อนปุ่ม/เมนูอื่นทั้งหมด (เหลือแค่ภาพ 3 มิติ + กล้องเล็ง + ข้อความแจ้ง) */
 body.scoped #stage > *:not(#pond3d):not(#scopeOv):not(#toast) { visibility: hidden !important; }
 body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
+/* ต่อ 258f: ปุ่มยิง = ภาพปืนฉีดน้ำที่เจ้าของส่งมา */
+#scopeOv .sc-fire { width: 124px; height: 80px; border-radius: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#scopeOv .sc-fire img { width: 100px; height: auto; pointer-events: none; transform: rotate(-8deg); filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+/* ต่อ 258g: ปุ่มยิงขยับเข้ากลางจอและใหญ่ขึ้น (กดติดง่ายบนมือถือ) */
+#scopeOv .sc-fire { right: 11%; width: 136px; height: 92px; border-radius: 46px; touch-action: none; }
+#scopeOv .sc-fire::after { content: ''; position: absolute; inset: -18px; }
+#scopeOv .sc-fire img { width: 108px; }
