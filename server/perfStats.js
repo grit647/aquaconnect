@@ -64,7 +64,7 @@ async function recordClient(pid, b) {
     [pid, String(b.sid || '').slice(0, 24), !!d.mob, num(d.cores, 1, 128), num(d.mem, 0, 128), num(d.dpr, 0.5, 8), num(d.sw, 100, 10000), num(d.sh, 100, 10000), String(d.conn || '').slice(0, 10), num(d.rtt, 0, 100000), String(d.q || '').slice(0, 10), num(l.load, 0, 600000), num(l.dcl, 0, 600000), fa.med, fa.n, f3.med, f3.n, JSON.stringify(clipStat(b.api)), JSON.stringify(visit)]);
 }
 // ---- สรุปให้หลังบ้านแอดมิน ----
-async function adminSummary() {
+async function adminSummary(full) {
   await ensure(); const live = ring.slice(-30), cur = live[live.length - 1] || sample();
   const hist = (await query("SELECT at, cpu_pct, cpu_max, rss_mb, loop_p95, loop_max, inflight_max, online FROM game_perf_server WHERE at > now() - interval '24 hours' ORDER BY at")).rows;
   const sr = (await query("SELECT routes FROM game_perf_server WHERE at > now() - interval '24 hours'")).rows;
@@ -85,6 +85,11 @@ async function adminSummary() {
   const vRows = (await query("SELECT visit FROM game_perf_client WHERE at > now() - interval '7 days' AND visit IS NOT NULL")).rows, vAgg = {};
   vRows.forEach((r) => (r.visit || []).forEach((e) => { (vAgg[e.k] || (vAgg[e.k] = [])).push(e.ms); }));
   const visit = Object.entries(vAgg).map(([k, a]) => ({ key: k, n: a.length, p50: Math.round(pct(a, 50)), p95: Math.round(pct(a, 90)), max: Math.max.apply(null, a) }));
-  return { now: cur, live, hist, routes: Object.entries(agg).map(([k, v]) => ({ route: k, ...v })).sort((a, b) => b.p95 - a.p95).slice(0, 25), clients: c, devices: dev, conn, clientApi, visit };
+  const out = { now: cur, live, hist, routes: Object.entries(agg).map(([k, v]) => ({ route: k, ...v })).sort((a, b) => b.p95 - a.p95).slice(0, full ? 300 : 25), clients: c, devices: dev, conn, clientApi, visit };
+  if (full) {   // ไฟล์ดาวน์โหลดให้ผู้ช่วย AI อ่าน: เพิ่มรายงานดิบจากเครื่องผู้เล่น 300 รายการล่าสุด (ไม่มีรหัสผู้เล่น/IP) + ข้อมูลรุ่นของระบบ
+    out.reports = (await query("SELECT at, sid, mob, cores, mem, dpr, sw, sh, conn, rtt, q, load_ms, dcl_ms, fps_med, fps_n, fps3d_med, fps3d_n, api, visit FROM game_perf_client WHERE at > now() - interval '7 days' ORDER BY at DESC LIMIT 300")).rows;
+    out.meta = { commit: process.env.RENDER_GIT_COMMIT || null, uptimeMin: Math.round(process.uptime() / 60), node: process.version, region: process.env.RENDER_REGION || null, rendered: process.env.RENDER === 'true' };
+  }
+  return out;
 }
 module.exports = { middleware, sample, flush, ensure, recordClient, adminSummary, setOnline: (fn) => { onlineFn = fn; }, _t: { pct, stat, normalize, median, win, ring } };

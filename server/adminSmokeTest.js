@@ -47,6 +47,7 @@ const cleanup = async () => {
       await call('PUT', '/api/admin/sim-flags', { showZoom: !want }, a.cookie); const f2 = await call('GET', '/api/sim/flags');
       check('แอดมินแก้สวิตช์ → ผู้เล่นเห็นค่าใหม่ทันที (แคชถูกล้าง) และคืนค่าเดิมได้', f1.json.showZoom === want && f2.json.showZoom === !want, 'ก่อน ' + !want + ' → ' + f1.json.showZoom + ' → ' + f2.json.showZoom);
     }
+    { const pf2 = await call('GET', '/api/admin/perf?full=1', null, a.cookie); check('perf?full=1 (ไฟล์ดาวน์โหลด) มีรายงานดิบ+meta และไม่มีรหัสผู้เล่น', pf2.status === 200 && Array.isArray(pf2.json.reports) && pf2.json.meta && !JSON.stringify(pf2.json.reports).includes('player_id'), pf2.status + ''); }
     check('perf ไม่ล็อกอิน → 401', (await call('GET', '/api/admin/perf')).status === 401);
     const pf = await call('GET', '/api/admin/perf', null, a.cookie);
     check('perf โครงข้อมูลครบ (now/hist/routes/clients/devices/visit)', pf.status === 200 && pf.json.now && Array.isArray(pf.json.hist) && Array.isArray(pf.json.routes) && pf.json.clients && Array.isArray(pf.json.devices) && Array.isArray(pf.json.visit), pf.status + '');
