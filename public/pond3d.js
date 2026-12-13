@@ -1462,11 +1462,19 @@
     CM.birds.forEach((b) => { if (b.st === 'away' || b.st === 'out' || !b.g.visible) return; const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > r) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const k = d > 0.5 ? 1 / d : 0, a = Math.random() * 6.283; b.tx = b.x + (k ? dx * k : Math.cos(a)) * (half + 60); b.tz = b.z + (k ? dz * k : Math.sin(a)) * (half + 60); b.fw = 90 + Math.random() * 120; });
     return n;
   };
-  const SCP = { on: false, base: 50 };
-  window.__p3Scope = (on, z) => { if (!R || !R.camera) return; if (on && !SCP.on) SCP.base = R.camera.fov; SCP.on = !!on; R.camera.fov = on ? SCP.base / Math.max(1, z || 1) : SCP.base; R.camera.updateProjectionMatrix(); };   // กล้องเล็ง: ซูมด้วยการบีบมุมมองกล้อง (fov)
-  window.__p3Shoot = (px) => {   // ยิงไล่: นกที่ภาพอยู่ห่างจากกลางจอไม่เกิน px พิกเซล (อ้างอิงจอสูง 600) บินหนีออกนอกฉาก
-    if (!CM.grp) return 0; const r = R.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(), lim = px * r.height / 600, cx = r.left + r.width / 2, cy = r.top + r.height / 2, cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6)); let n = 0;
-    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away' || b.st === 'out') return; v.set(b.x, b.y + 0.5, b.z).project(R.camera); if (v.z > 1) return; const sx = (v.x + 1) / 2 * r.width + r.left, sy = (1 - v.y) / 2 * r.height + r.top; if (Math.hypot(sx - cx, sy - cy) > lim) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const dx = b.x - cp.x, dz = b.z - cp.z, d = Math.max(1, Math.hypot(dx, dz)); b.tx = b.x + dx / d * (half + 60); b.tz = b.z + dz / d * (half + 60); b.fw = 90 + Math.random() * 120; });
+  const SCP = { on: false, base: 50, z: 2, cam: null };
+  window.__p3Scope = (on, z) => { SCP.on = !!on; SCP.z = Math.max(1, z || 1); };   // กล้องเล็ง: ซูมด้วยการเรนเดอร์ซ้ำเฉพาะวงเลนส์ด้วยกล้องที่มุมแคบ (ดู scopePass) ; วงเลนส์เลื่อนตามเมาส์/นิ้ว
+  function scopePass(c) {   // วาดฉากซ้ำในกรอบเลนส์ (#scopeOv .sc-lens) ด้วยกล้องที่เล็งตามจุดกลางเลนส์ + มุมแคบ (fov/ซูม)
+    const el = document.querySelector('#scopeOv .sc-lens'); if (!el) return; const lr = el.getBoundingClientRect(), cv = R.renderer.domElement, cr = cv.getBoundingClientRect(), size = lr.width; if (!(size > 20)) return;
+    const cx = lr.left + lr.width / 2 - cr.left, cy = lr.top + lr.height / 2 - cr.top; if (!SCP.cam) SCP.cam = new THREE.PerspectiveCamera(20, 1, c.near, c.far);
+    const ray = new THREE.Raycaster(), cam = SCP.cam; ray.setFromCamera(new THREE.Vector2(cx / cr.width * 2 - 1, -(cy / cr.height) * 2 + 1), c);
+    cam.position.copy(c.position); cam.up.copy(c.up); cam.lookAt(c.position.clone().add(ray.ray.direction)); cam.fov = c.fov / SCP.z; cam.aspect = 1; cam.near = c.near; cam.far = c.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    R.renderer.setScissorTest(true); R.renderer.setViewport(cx - size / 2, cr.height - cy - size / 2, size, size); R.renderer.setScissor(cx - size / 2, cr.height - cy - size / 2, size, size);
+    R.renderer.render(S.scene, cam); R.renderer.setScissorTest(false); R.renderer.setViewport(0, 0, cr.width, cr.height);
+  }
+  window.__p3Shoot = () => {   // ยิงไล่: นกที่อยู่กลางวงเลนส์ (ภายใน ~18% ของรัศมี NDC) บินหนีออกนอกฉาก
+    if (!CM.grp || !SCP.cam) return 0; const v = new THREE.Vector3(), cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6)); let n = 0;
+    CM.birds.forEach((b) => { if (!b.g.visible || b.st === 'away' || b.st === 'out') return; v.set(b.x, b.y + 0.5, b.z).project(SCP.cam); if (v.z > 1 || Math.hypot(v.x, v.y) > 0.18) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const dx = b.x - cp.x, dz = b.z - cp.z, d = Math.max(1, Math.hypot(dx, dz)); b.tx = b.x + dx / d * (half + 60); b.tz = b.z + dz / d * (half + 60); b.fw = 90 + Math.random() * 120; });
     return n;
   };
   window.__p3PickLand = (cb) => {   // รอแตะ 1 ครั้งบนบก (หลังคัน/นอกบ่อ ไม่ใช่การลาก) → cb(x, z) ; คืนฟังก์ชันยกเลิก
@@ -1483,8 +1491,8 @@
     chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chAdd(img('bomb_mark.png'), 1.4, 0.84), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 1.2; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
     let left = secs, boom = 0, shown = secs, flash = null;
     CH.items.push({ g, upd(dt, tm) {
-      if (boom === 0) { left -= dt; ring.material.opacity = 0.3 + 0.4 * Math.abs(Math.sin(tm * 6)); const s = Math.max(0, Math.ceil(left)); if (s !== shown) { shown = s; lab.material.map.dispose(); lab.material.map = chTextTex(String(s), 90); }
-        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); g.remove(dot); flash = [['expG.png', 3.2, 3.36, 0.3], ['expR.png', 2.4, 2.52, 0.7]].map((q) => { const t = loadAsset(q[0]); t.userData.own = true; t.repeat.set(1 / 8, 1); const s = chAdd(t, q[1], q[2]); s.position.y = q[3]; g.add(s); return s; }); } else dot.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(tm * 4)); return false; }   // ระเบิด: ภาพ 8 เฟรมที่เจ้าของสร้างให้ (ระเบิดพื้น + ลูกไฟกลม) ; จุดวาง = วงกลมเรืองแสงกระพริบ
+      if (boom === 0) { left -= dt; ring.material.opacity = 0.3 + 0.4 * Math.abs(Math.sin(tm * 6)); const s = Math.max(0, Math.ceil(left)); if (s !== shown) { shown = s; lab.material.map.dispose(); lab.material.map = chTextTex(String(s), 90); if (s > 0 && window.__sfx) window.__sfx.tick(s <= 3); }
+        if (left <= 0) { boom = 0.001; if (window.__sfx) window.__sfx.boom(); const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); g.remove(dot); flash = [['expG.png', 3.2, 3.36, 0.3], ['expR.png', 2.4, 2.52, 0.7]].map((q) => { const t = loadAsset(q[0]); t.userData.own = true; t.repeat.set(1 / 8, 1); const s = chAdd(t, q[1], q[2]); s.position.y = q[3]; g.add(s); return s; }); } else dot.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(tm * 4)); return false; }   // ระเบิด: ภาพ 8 เฟรมที่เจ้าของสร้างให้ (ระเบิดพื้น + ลูกไฟกลม) ; จุดวาง = วงกลมเรืองแสงกระพริบ
       boom += dt * 0.9; const fi = Math.min(7, Math.floor(boom * 8)); flash.forEach((s) => { s.material.map.offset.x = fi / 8; }); ring.material.opacity = Math.max(0, 0.9 - boom * 0.9); return boom > 1.0;
     } });
   };
@@ -1779,6 +1787,7 @@
       c.rotation.set(view.pitch, view.yaw, 0);
     }
     R.renderer.render(S.scene, c);
+    if (SCP.on) { try { scopePass(c); } catch (e) { window.__p3Err = e && (e.stack || String(e)); } }   // วงเลนส์กล้องเล็ง
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
 

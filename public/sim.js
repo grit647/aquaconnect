@@ -2045,6 +2045,18 @@
   }
   window.__birdVisit = () => { const b = state.cfg && state.cfg.bird; if (b && !window.__spectate) b.vis = 1; };
   window.__birdGot = () => { const b = state.cfg && state.cfg.bird; if (b && !window.__spectate) b.got = 1; };
+  // เสียงเอฟเฟกต์ "สร้างสด" ด้วย WebAudio (ไม่ใช้ไฟล์เสียง) — เจ้าของสั่ง 2026-12-13: tick = ติ๊กนับถอยหลังระเบิด (3 วิสุดท้ายถี่/แหลมขึ้น) • boom = ระเบิด • shot = ยิงปืน ; window.__sfxOff = true ปิดเสียงทั้งหมด (ใช้ตอนทดสอบ)
+  const sfx = (() => {
+    let ac = null; const get = () => { if (window.__sfxOff) return null; if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ac = new AC(); } if (ac.state === 'suspended') ac.resume().catch(() => {}); return ac; };
+    const noise = (c, sec) => { const n = Math.max(1, Math.floor(c.sampleRate * sec)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; };
+    const env = (g, t, a, dec, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+    return {
+      tick(urgent) { const c = get(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = urgent ? 1500 : 900; env(g, t, 0.004, 0.07, urgent ? 0.18 : 0.12); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.1); },
+      boom() { const c = get(); if (!c) return; const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain(); n.buffer = noise(c, 1.6); f.type = 'lowpass'; f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(120, t + 1.4); env(g, t, 0.005, 1.4, 0.9); n.connect(f); f.connect(g); g.connect(c.destination); n.start(t); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9); env(og, t, 0.005, 1.0, 1.0); o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 1.2); },
+      shot() { const c = get(); if (!c) return; const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain(), dl = c.createDelay(), dg = c.createGain(); n.buffer = noise(c, 0.6); f.type = 'highpass'; f.frequency.value = 900; env(g, t, 0.002, 0.28, 0.8); n.connect(f); f.connect(g); g.connect(c.destination); dl.delayTime.value = 0.13; dg.gain.value = 0.25; g.connect(dl); dl.connect(dg); dg.connect(c.destination); n.start(t); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(og, t, 0.002, 0.2, 0.7); o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.3); }
+    };
+  })();
+  window.__sfx = sfx;
   // แตะที่ตัวนก → ป๊อปอัปไล่นก 3 วิธี
   window.__onBirdTap = (bx, bz) => {
     const box = $('birdPop'); if (!box || window.__spectate) return; box.hidden = false;
@@ -2054,16 +2066,23 @@
     $('birdClose').onclick = () => { box.hidden = true; };
   };
   // โหมดกล้องเล็งปืนไล่นก (เจ้าของสั่ง: ซูมได้แต่ไม่ต้องใกล้เกินไป → ×1.5–×3) — ยิง = นกที่อยู่กลางกล้องบินหนี (ยังไม่ทำให้นกตาย ฝูง 20 ตัวเก็บไว้ให้ต่อยอด)
-  const scope = { on: false, z: 2, cd: 0 };
+  const scope = { on: false, z: 2, cd: 0, x: 0, y: 0, lx: null, ly: null };
+  function scopePos(x, y) { scope.x = Math.max(0, Math.min(innerWidth, x)); scope.y = Math.max(0, Math.min(innerHeight, y)); const o = $('scopeOv'); o.style.setProperty('--sx', scope.x + 'px'); o.style.setProperty('--sy', scope.y + 'px'); }
   function scopeSet(z) { scope.z = Math.max(1.5, Math.min(3, Math.round(z * 2) / 2)); $('scZoomT').textContent = '×' + scope.z.toFixed(1); if (window.__p3Scope) window.__p3Scope(true, scope.z); }
-  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopeSet(2); toast('🔫 โหมดกล้องเล็ง — ลากภาพเพื่อเล็ง แล้วกดยิง'); }
+  function scopeOpen() { scope.on = true; $('scopeOv').hidden = false; scopePos(innerWidth / 2, innerHeight / 2); scopeSet(2); toast('🔫 โหมดกล้องเล็ง — เมาส์/ลากนิ้วเพื่อเล็ง แล้วคลิก/กดปุ่มยิง'); }
   function scopeClose() { scope.on = false; $('scopeOv').hidden = true; if (window.__p3Scope) window.__p3Scope(false, 1); }
+  function scopeFire() {
+    const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; sfx.shot(); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
+    const n = window.__p3Shoot ? window.__p3Shoot() : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
+  }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
+  $('scFire').addEventListener('click', scopeFire);
   { const bk = $('p3Back'); if (bk) bk.addEventListener('click', () => { if (scope.on) scopeClose(); }); }
-  $('scFire').addEventListener('click', () => {
-    const now = Date.now(); if (now - scope.cd < 1200) return; scope.cd = now; const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
-    const n = window.__p3Shoot ? window.__p3Shoot(80) : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางกล้อง');
-  });
+  { const cz = $('scCatch');   // คอม: วงเลนส์ตามเมาส์ + คลิกยิง + ล้อเมาส์ซูม • มือถือ: ลากนิ้วบนจอดำเพื่อเลื่อนวง (ปุ่มยิงอยู่ด้านขวา)
+    cz.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') scopePos(e.clientX, e.clientY); else if (scope.lx != null) { scopePos(scope.x + (e.clientX - scope.lx) * 1.4, scope.y + (e.clientY - scope.ly) * 1.4); scope.lx = e.clientX; scope.ly = e.clientY; } });
+    cz.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { if (e.button === 0) { scopePos(e.clientX, e.clientY); scopeFire(); } } else { scope.lx = e.clientX; scope.ly = e.clientY; try { cz.setPointerCapture(e.pointerId); } catch (err) { /* ข้าม */ } } });
+    const up = () => { scope.lx = null; scope.ly = null; }; cz.addEventListener('pointerup', up); cz.addEventListener('pointercancel', up);
+    cz.addEventListener('wheel', (e) => { e.preventDefault(); scopeSet(scope.z + (e.deltaY < 0 ? 0.5 : -0.5)); }, { passive: false }); }
   window.__birdEat = (k) => {
     const p = state.pop; if (window.__spectate || !(state.speed > 0) || !p || !(p.alive > 0)) return 0; let n = 0;
     for (let t = 0; t < k * 60 && n < k; t++) { const i = (Math.random() * p.n) | 0; if (!p.ok[i] || p.w[i] < BIRD_W0 || p.w[i] > BIRD_W1) continue; p.ok[i] = 0; p.alive--; p.stats.dead++; p.stats.deadEaten++; n++; }
