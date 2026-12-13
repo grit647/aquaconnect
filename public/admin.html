@@ -89,6 +89,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goAds" type="button"><b>3. โฆษณาในเกม</b><small>โลโก้สปอนเซอร์หน้าเปิดเกม (อัปโหลด/เปิด-ปิด) • popup ตามอายุกุ้ง (กำลังออกแบบ)</small></button>
     <button class="choice" id="goFeedback" type="button"><b>5. ติชม/เสนอแนะ</b><small>ข้อความที่ผู้เล่นส่งจากริชเมนู OA เกม พร้อมสถานะผู้ส่ง</small></button>
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
+    <button class="choice" id="goStats" type="button"><b>6. สถิติการเล่น (สำหรับสปอนเซอร์)</b><small>ประวัติเลือกชนิดกุ้ง/สายพันธุ์ในเกม • ออนไลน์พร้อมกันสูงสุดต่อวัน</small></button>
   </main>
   <main id="adsMain" hidden>
     <h2>โฆษณาในเกม</h2>
@@ -118,6 +119,16 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div id="fbList"></div>
     <div class="muted" id="fbEmpty" hidden>ยังไม่มีข้อความติชม/เสนอแนะ</div>
   </main>
+  <main id="statsMain" hidden>
+    <h2>ชนิดกุ้งที่ผู้เล่นเลือกเลี้ยง (นับตอน "เริ่มเกม")</h2>
+    <div class="muted" id="stNote" style="margin-bottom:6px"></div>
+    <div class="box tablewrap"><table id="stSpecies"></table></div>
+    <h2>สายพันธุ์ลูกกุ้งที่เลือกปล่อย (นับตอนเรียกรถปล่อยลูกกุ้ง)</h2>
+    <div class="box" id="stStrains"></div>
+    <h2>ออนไลน์พร้อมกันสูงสุดต่อวัน (30 วันล่าสุด)</h2>
+    <div class="muted" id="stPeakNote" style="margin-bottom:6px"></div>
+    <div class="box"><div class="bars" id="stPeak"></div></div>
+  </main>
   <main id="playersMain" hidden>
     <h2>ผู้เล่นเกม (ล็อกอินด้วย LINE ผ่าน OA เกม)</h2>
     <div class="muted">นับเฉพาะคนที่ <b>ล็อกอินด้วย LINE</b> ในเกม — ผู้เล่นแบบทดลองที่ไม่ได้ล็อกอิน และผู้ใช้เลขาที่เข้ามาเล่นเกม ไม่นับในหน้านี้ • วันนับตามเวลาไทย • "เข้าเกม" = เปิดเกมในวันนั้นขณะล็อกอินอยู่ (นับคนละ 1 ครั้งต่อวัน)</div>
@@ -132,7 +143,11 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="box" id="gpByStatus"></div>
     <div class="box" id="gpByExp"></div>
     <div class="box" id="gpByProvince"></div>
-    <h2>ผู้เล่นล่าสุด 20 คน</h2>
+    <h2>ออนไลน์พร้อมกันสูงสุดต่อวัน (30 วันล่าสุด)</h2>
+    <div class="muted" id="gpPeakNote" style="margin-bottom:6px"></div>
+    <div class="box"><div class="bars" id="gpPeak"></div></div>
+    <h2 id="gpAllTitle">ผู้เล่นทั้งหมด</h2>
+    <input type="text" id="gpSearch" placeholder="🔍 ค้นหาชื่อผู้เล่น" style="width:100%;max-width:340px;margin-bottom:6px">
     <div class="muted" id="gpRecentNote" style="margin-bottom:6px"></div>
     <div class="box tablewrap"><table id="gpRecent"></table></div>
   </main>
@@ -353,7 +368,41 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const lk = lockable([inp], [sv]), td2 = el('td'); td2.append(lk.ed, sv, lk.cn); r.append(el('td', s.name), td, td2); tb.appendChild(r);
     });
   }
+  const fmtDT = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
+  const drawPeak = (boxId, noteId, s) => { const box = $(boxId); box.textContent = ''; const max = Math.max(1, ...s.peak.map((d) => d.peak)); s.peak.forEach((d) => { const b = el('div', undefined, 'bar'); b.appendChild(el('span', String(d.peak))); const i = el('i'); i.style.height = Math.max(2, Math.round((d.peak / max) * 80)) + 'px'; b.appendChild(i); b.appendChild(el('span', d.day.slice(5))); box.appendChild(b); });
+    $(noteId).textContent = s.best ? 'สูงสุดตลอดกาล: ' + s.best.peak + ' คนพร้อมกัน (วันที่ ' + s.best.day + ') • นับผู้เล่นที่ล็อกอินและเปิดเกมอยู่พร้อมกัน เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้' : 'ยังไม่มีข้อมูล — เริ่มเก็บเมื่อมีผู้เล่นออนไลน์หลังอัปเดตระบบนี้'; };
+  async function loadStats() {
+    const s = await api('GET', '/api/admin/game-stats');
+    $('stNote').textContent = 'นับเฉพาะผู้เล่นที่ล็อกอินด้วย LINE (ไม่นับแอดมินทดสอบ) ' + (s.since ? '• เริ่มเก็บข้อมูลเมื่อ ' + fmtDT(s.since) : '• ยังไม่มีข้อมูล — เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้');
+    const tb = $('stSpecies'); tb.textContent = ''; const h = el('tr'); ['ชนิดกุ้ง', 'เริ่มเล่นทั้งหมด (ครั้ง)', 'จำนวนผู้เล่น (คน)', '7 วัน', '30 วัน', 'ปล่อยลูกกุ้งแล้ว (ครั้ง)'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    s.species.forEach((r) => { const tr = el('tr'); [r.label, r.plays, r.players, r.p7, r.p30, r.stocked].forEach((v) => tr.appendChild(el('td', String(v)))); tb.appendChild(tr); });
+    const box = $('stStrains'); box.textContent = ''; box.appendChild(el('div', 'จำนวนครั้งที่เลือกปล่อยแต่ละสายพันธุ์ (ทั้งหมด • 30 วัน • ผู้เล่นกี่คน)', 'muted')); const max = Math.max(1, ...s.strains.map((d) => d.count));
+    s.strains.forEach((d) => { const r = el('div'); r.style.cssText = 'display:grid;grid-template-columns:minmax(120px,30%) 1fr 150px;gap:8px;align-items:center;margin:4px 0;font-size:13px'; r.appendChild(el('span', d.label)); const t = el('div'); t.style.cssText = 'height:12px;background:var(--panel2);border-radius:6px;overflow:hidden'; const i = el('i'); i.style.cssText = 'display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--neon),var(--neon2));width:' + Math.max(3, Math.round(d.count / max * 100)) + '%'; t.appendChild(i); r.appendChild(t); const n = el('b', d.count + ' • ' + d.n30 + ' • ' + d.players + ' คน'); n.style.textAlign = 'right'; r.appendChild(n); box.appendChild(r); });
+    if (!s.strains.length) box.appendChild(el('div', 'ยังไม่มีข้อมูล', 'muted'));
+    drawPeak('stPeak', 'stPeakNote', s);
+  }
+  let gpAll = [];
+  function gpPopup(p) {
+    let ov = $('gpPop'); if (!ov) { ov = el('div'); ov.id = 'gpPop'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(5,8,20,.78);display:flex;align-items:center;justify-content:center;padding:12px;z-index:200'; ov.addEventListener('click', (e) => { if (e.target === ov) ov.hidden = true; }); document.body.appendChild(ov); }
+    ov.hidden = false; ov.textContent = ''; const card = el('div', undefined, 'box'); card.style.cssText = 'max-width:520px;width:100%;max-height:88vh;overflow-y:auto;background:var(--panel)';
+    const head = el('div'); head.style.cssText = 'display:flex;gap:10px;align-items:center;margin-bottom:8px'; head.appendChild(avatarEl(p.name, p.picture)); const nm = el('b', (p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : '')); nm.style.fontSize = '17px'; head.appendChild(nm); const x = el('button', '✕ ปิด', 'act'); x.style.marginLeft = 'auto'; x.addEventListener('click', () => { ov.hidden = true; }); head.appendChild(x); card.appendChild(head);
+    const kv = (k, v) => { const r = el('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px'; r.appendChild(el('span', k, 'muted')); const b = el('b', String(v == null || v === '' ? '–' : v)); b.style.textAlign = 'right'; r.appendChild(b); card.appendChild(r); };
+    const sec = (t) => { const s = el('div', t); s.style.cssText = 'margin:12px 0 4px;color:var(--neon);font-weight:700'; card.appendChild(s); };
+    sec('บัญชี'); kv('สมัครครั้งแรก', fmtDT(p.createdAt)); kv('เข้าเกมล่าสุด', fmtDT(p.lastLoginAt));
+    sec('โปรไฟล์ที่ผู้เล่นกรอกเอง'); if (p.profile) { kv('ชื่อที่ใช้', p.profile.displayName); kv('สถานะ', p.profile.status); kv('จังหวัด', p.profile.province); kv('ประสบการณ์เลี้ยงกุ้ง', p.profile.exp); kv('อัปเดตโปรไฟล์ล่าสุด', fmtDT(p.profile.updatedAt)); } else card.appendChild(el('div', 'ยังไม่เคยกรอก/อัปเดตโปรไฟล์', 'muted'));
+    sec('สถานะเกมล่าสุด'); if (p.game) { const g = p.game; kv('บันทึกล่าสุดเมื่อ', fmtDT(g.at)); kv('ชื่อฟาร์ม', g.farm); kv('ชนิดกุ้ง', g.speciesLabel); kv('สายพันธุ์', g.stocked ? g.strainLabel : 'ยังไม่ปล่อยกุ้ง'); kv('ขนาดบ่อ', g.rai != null ? g.rai + ' ไร่' : ''); kv('ลงกุ้ง', g.stock != null ? Number(g.stock).toLocaleString('en-US') + ' ตัว' : ''); kv('อายุกุ้ง', g.age != null ? g.age + ' วัน' : '–'); kv('กุ้งที่ยังมีชีวิต', g.alive != null ? Number(g.alive).toLocaleString('en-US') + ' ตัว' : '–'); kv('ระดับน้ำ', g.water != null ? Number(g.water).toFixed(2) + ' ม.' : ''); kv('ต้นทุนสะสม', g.spent != null ? '฿' + Number(g.spent).toLocaleString('en-US') : ''); kv('เวลาในเกม', g.gameDays != null ? g.gameDays + ' วัน' : ''); } else card.appendChild(el('div', 'ยังไม่มีข้อมูล — ผู้เล่นต้องเข้าเล่นเกมหลังอัปเดตระบบนี้ (เกมเก็บอยู่ในเครื่องผู้เล่น ระบบเพิ่งเริ่มส่งสรุปมาให้)', 'muted'));
+    ov.appendChild(card); }
+  function drawPlayerList() {
+    const q = ($('gpSearch').value || '').trim().toLowerCase(), rows = gpAll.filter((p) => !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.profile && String(p.profile.displayName).toLowerCase().indexOf(q) >= 0));
+    const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['ผู้เล่น', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    if (!rows.length) { const r = el('tr'), td = el('td', gpAll.length ? 'ไม่พบชื่อที่ค้นหา' : 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 3; r.appendChild(td); tb.appendChild(r); }
+    rows.forEach((p) => { const r = el('tr'), nm = el('td'); nm.style.cursor = 'pointer'; if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); nm.title = 'กดดูรายละเอียด'; nm.addEventListener('click', () => gpPopup(p)); r.append(nm, el('td', fmtDT(p.createdAt)), el('td', fmtDT(p.lastLoginAt))); tb.appendChild(r); });
+    const n = gpAll.filter((p) => p.test).length; $('gpAllTitle').textContent = 'ผู้เล่นทั้งหมด (' + gpAll.length + ' คน' + (q ? ' • พบ ' + rows.length : '') + ')'; $('gpRecentNote').textContent = 'กดที่ชื่อเพื่อดูโปรไฟล์และสถานะเกมล่าสุด • 🧪 = ผู้เล่นในโควต้าทดสอบ (' + n + ' คน)';
+  }
+  $('gpSearch').addEventListener('input', drawPlayerList);
   async function loadGamePlayers() {
+    api('GET', '/api/admin/game-stats').then((s) => drawPeak('gpPeak', 'gpPeakNote', s)).catch(() => {});
+    api('GET', '/api/admin/game-players/all').then((r) => { gpAll = r.players || []; drawPlayerList(); }).catch((e) => toast(e.message));
     api('GET', '/api/admin/game-cap').then((c) => { $('gpCap').textContent = c.cap ? '🔒 ช่วงทดสอบ: รับผู้เล่นใหม่ ' + c.cap + ' คน • เข้ามาแล้ว ' + c.used + ' • เหลือที่ว่าง ' + c.remaining + (c.remaining <= 0 ? ' (เต็มแล้ว)' : '') + ' — ตั้งค่าได้ที่เมนู "เกมจำลอง" → จำกัดจำนวนผู้เล่น' : '🔓 ไม่จำกัดจำนวนผู้เล่น (ตั้งช่วงทดสอบได้ที่เมนู "เกมจำลอง" → จำกัดจำนวนผู้เล่น)'; }).catch(() => {});
     const g = await api('GET', '/api/admin/game-players'), cards = $('gpCards'); cards.textContent = '';
     cards.append(card(g.total, 'ผู้เล่นทั้งหมด'), card(g.newToday, 'ใหม่วันนี้'), card(g.new7d, 'ใหม่ 7 วัน'), card(g.new30d, 'ใหม่ 30 วัน'), card(g.activeToday, 'เข้าเกมวันนี้'), card(g.active7d, 'เข้าเกม 7 วัน'), card(g.active30d, 'เข้าเกม 30 วัน'), card(g.suspended, 'ถูกระงับ'));
@@ -362,11 +411,6 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     $('gpProfiled').textContent = 'กรอกโปรไฟล์แล้ว ' + g.profiled + ' จาก ' + g.total + ' คน' + (g.profiled ? '' : ' — ยังไม่มีใครกรอก');
     const drawList = (id, title, rows) => { const box = $(id); box.textContent = ''; box.appendChild(el('div', title, 'muted')); const max = Math.max(1, ...rows.map((d) => d.count)); rows.forEach((d) => { const r = el('div'); r.style.cssText = 'display:grid;grid-template-columns:minmax(120px,38%) 1fr 36px;gap:8px;align-items:center;margin:4px 0;font-size:13px'; r.appendChild(el('span', d.label)); const tr = el('div'); tr.style.cssText = 'height:12px;background:var(--panel2);border-radius:6px;overflow:hidden'; const i = el('i'); i.style.cssText = 'display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--neon),var(--neon2));width:' + Math.max(3, Math.round(d.count / max * 100)) + '%'; tr.appendChild(i); r.appendChild(tr); const n = el('b', String(d.count)); n.style.textAlign = 'right'; r.appendChild(n); box.appendChild(r); }); if (!rows.length) box.appendChild(el('div', 'ยังไม่มีข้อมูล', 'muted')); };
     drawList('gpByStatus', 'สถานะ', g.byStatus); drawList('gpByExp', 'ประสบการณ์เลี้ยงกุ้ง', g.byExp); drawList('gpByProvince', 'จังหวัด (สูงสุด 8 อันดับ)', g.byProvince);
-    const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['ผู้เล่น', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
-    if (!g.recent.length) { const r = el('tr'), td = el('td', 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 3; r.appendChild(td); tb.appendChild(r); }
-    const fmt = (t) => (t ? new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '–');
-    { const n = g.recent.filter((p) => p.test).length; $('gpRecentNote').textContent = '🧪 = ผู้เล่นในโควต้าทดสอบ (สมัครหลังเริ่มจำกัดจำนวน) • ในรายการนี้ ' + n + ' คน' + (n === 0 ? ' — ถ้ายังไม่เห็นเครื่องหมาย แปลว่ายังไม่ได้ตั้ง "จำกัดจำนวนผู้เล่น" ที่เมนูเกมจำลอง หรือยังไม่มีผู้เล่นใหม่เข้ามาหลังตั้ง' : ''); }
-    g.recent.forEach((p) => { const r = el('tr'), nm = el('td'); if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); r.append(nm, el('td', fmt(p.createdAt)), el('td', fmt(p.lastLoginAt))); tb.appendChild(r); });
   }
   // ---- ติชม/เสนอแนะ ----
   let fbOnlyNew = false;
@@ -442,8 +486,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
-  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  function showView(v) { $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');

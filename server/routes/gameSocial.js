@@ -76,6 +76,12 @@ function cancelStale() {
 }
 function expireVisits() { for (const r of requests.values()) if (r.status === 'accepted' && visitLeft(r) <= 0) r.status = 'ended'; }
 const isVisiting = (pid) => { for (const r of requests.values()) if (r.from === pid && r.status === 'accepted') return true; return false; };   // ผู้เล่นคนนี้กำลังเข้าชมฟาร์มคนอื่นอยู่ → รับแขกไม่ได้ (เจ้าของสั่ง 2026-12-11)
+// ออนไลน์พร้อมกันสูงสุดต่อวัน (เวลาไทย): นับผู้เล่นที่ล็อกอินและเปิดเกมอยู่ (ไม่นับแอดมินทดสอบ) เก็บลงตาราง game_online_peak เมื่อสถิติของวันนั้นเพิ่มขึ้น
+const bkkDay = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); let peakMem = { day: '', n: 0 };
+function trackPeak() {
+  const n = onlineList().filter((p) => p.pid !== ADMIN_PID).length, day = bkkDay(); if (peakMem.day !== day) peakMem = { day, n: 0 }; if (n <= peakMem.n) return; peakMem.n = n;
+  game.ensureStats().then(() => query('INSERT INTO game_online_peak (day, peak, at) VALUES ($1, $2, now()) ON CONFLICT (day) DO UPDATE SET at = CASE WHEN EXCLUDED.peak > game_online_peak.peak THEN now() ELSE game_online_peak.at END, peak = GREATEST(game_online_peak.peak, EXCLUDED.peak)', [day, n])).catch((e) => console.error('online peak error:', e.message));
+}
 const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
@@ -104,6 +110,7 @@ router.post('/ping', async (req, res) => {
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
     }
     let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name, pic: h.pic } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
+    trackPeak();
     res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });

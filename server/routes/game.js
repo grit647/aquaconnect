@@ -220,7 +220,39 @@ router.post('/webhook', (req, res) => {
   for (const ev of (req.body && req.body.events) || []) handleEvent(ev).catch((err) => console.error('[game-line] handleEvent error:', err.message));
 });
 
+// ---- สถิติการเล่น (เจ้าของสั่ง 2026-12-13 ใช้ประกอบการขอสปอนเซอร์): ประวัติเลือกสายพันธุ์/ชนิดกุ้ง + ออนไลน์พร้อมกันสูงสุดต่อวัน + สถานะเกมล่าสุดของผู้เล่นแต่ละคน ----
+const SPECIES = { vannamei: 'กุ้งขาว', blacktiger: 'กุ้งกุลาดำ', mix: 'กุ้งขาวผสมก้ามกราม' };
+let statsEnsured = null;
+function ensureStats() {
+  if (!statsEnsured) statsEnsured = ensureTable()
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_play_log (id bigserial PRIMARY KEY, player_id uuid REFERENCES game_players(id) ON DELETE SET NULL, kind text NOT NULL, species text, strain text, rai numeric, stock bigint, created_at timestamptz NOT NULL DEFAULT now())'))
+    .then(() => query('CREATE INDEX IF NOT EXISTS game_play_log_kind_idx ON game_play_log (kind, created_at DESC)'))
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_online_peak (day date PRIMARY KEY, peak int NOT NULL, at timestamptz NOT NULL DEFAULT now())'))
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS last_status jsonb, ADD COLUMN IF NOT EXISTS last_status_at timestamptz'))
+    .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { statsEnsured = null; throw e; });
+  return statsEnsured;
+}
+// เกมส่งมาตอน "เริ่มเกม" (kind=start: ชนิดกุ้ง) และตอน "เรียกรถปล่อยลูกกุ้ง" (kind=stock: สายพันธุ์) — เฉพาะผู้เล่นที่ล็อกอิน (แอดมินทดสอบ/ผู้เล่นทดลองไม่นับ)
+router.post('/event', rl('event', 80), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, kind = b.kind === 'stock' ? 'stock' : b.kind === 'start' ? 'start' : null;
+    if (!kind || !Object.prototype.hasOwnProperty.call(SPECIES, b.species)) return res.status(400).json({ error: 'ข้อมูลไม่ถูกต้อง' });
+    await ensureStats(); const rai = Number(b.rai), stock = Number(b.stock);
+    await query("INSERT INTO game_play_log (player_id, kind, species, strain, rai, stock) SELECT id, $2, $3, $4, $5, $6 FROM game_players WHERE id = $1 AND status = 'active'", [t.pid, kind, b.species, kind === 'stock' ? String(b.strain || '').slice(0, 20) : null, Number.isFinite(rai) && rai > 0 && rai < 1000 ? rai : null, Number.isFinite(stock) && stock > 0 && stock < 1e9 ? Math.round(stock) : null]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/event error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
+// สรุปสถานะเกมล่าสุดของผู้เล่น (เกมเซฟไว้ในเครื่องผู้เล่นเอง เซิร์ฟเวอร์ไม่มีเซฟ → เกมส่งสรุปสั้น ๆ มาทุก ~3 นาทีตอนเล่น) ให้แอดมินกดชื่อดูในหน้าผู้เล่นเกม
+router.post('/status', rl('status', 80), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, clip = (v, n) => String(v == null ? '' : v).slice(0, n), num = (v, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(max, Math.round(x * 100) / 100) : null; };
+    const st = { farm: clip(b.farm, 40), species: Object.prototype.hasOwnProperty.call(SPECIES, b.species) ? b.species : null, strain: clip(b.strain, 20), rai: num(b.rai, 1000), stock: num(b.stock, 1e9), age: num(b.age, 9999), alive: num(b.alive, 1e9), water: num(b.water, 20), spent: num(b.spent, 1e10), stocked: !!b.stocked, gameDays: num(b.gameDays, 99999) };
+    await ensureStats(); await query("UPDATE game_players SET last_status = $2::jsonb, last_status_at = now() WHERE id = $1 AND status = 'active'", [t.pid, JSON.stringify(st)]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/status error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
-router.readCap = readCap; router.countNew = countNew;
+router.readCap = readCap; router.countNew = countNew; router.ensureStats = ensureStats; router.SPECIES = SPECIES;
 module.exports = router;

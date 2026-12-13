@@ -208,7 +208,7 @@
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
     state.cfg = { name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
-    state.started = true;
+    state.started = true; gameEvent('start', { species: state.cfg.species, rai: state.cfg.rai, stock: state.cfg.stock });
     state.alMsg = null; state.pop = null; state.popSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();
     $('setup').hidden = true;
@@ -848,7 +848,7 @@
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); const nTrucks = Math.ceil(n / TRUCK_MAX), baseQ = Math.floor(n / nTrucks), remQ = n - baseQ * nTrucks, trs = []; for (let k = 0; k < nTrucks; k++) { const q = baseQ + (k < remQ ? 1 : 0);   /* แบ่งยอดเท่าๆ กันทุกคัน ไม่ใช่เต็ม 250,000 แล้วคันสุดท้ายเศษ (เจ้าของสั่ง 2026-12-10) */ trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
-    c.stockPlan = { strain, total: n }; c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
+    c.stockPlan = { strain, total: n }; gameEvent('stock', { species: c.species, strain, rai: c.rai, stock: n }); c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
   }
   const trFind = (id) => ((state.cfg && state.cfg.trucks) || []).find((t) => t.id === id);
   function trNextWait() { return ((state.cfg && state.cfg.trucks) || []).find((t) => t.st === 'wait' && !t.spot); }
@@ -1949,6 +1949,16 @@
   $('cfYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ข้าม */ } location.reload(); });
   ['saveBtn', 'hSave'].forEach((id) => $(id).addEventListener('click', () => saveGame()));
   // บันทึกอัตโนมัติ: ทุก 3 นาที (เวลาจริง) ขณะเล่น + ตอนซ่อนหน้า/ปิดหน้า — ไม่เด้งข้อความรบกวน (เล่นจริงทุกอย่างเรียลไทม์ ไม่ควรเสียความคืบหน้า)
+  // ส่งสถิติให้หลังบ้าน (เฉพาะผู้เล่นที่ล็อกอิน ไม่นับแอดมิน/โหมดชม): เหตุการณ์เริ่มเกม/เลือกสายพันธุ์ + สรุปสถานะเกมล่าสุด — ล้มเหลวเงียบ ๆ ไม่กระทบการเล่น (เจ้าของสั่ง 2026-12-13)
+  function statsOk() { return !!(window.__simPlayer && !window.__simPlayer.admin && !window.__simAdmin && !window.__spectate); }
+  function gameEvent(kind, extra) { if (!statsOk()) return; try { fetch('/api/game/event', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ kind }, extra)), keepalive: true }).catch(() => {}); } catch (e) { /* ข้าม */ } }
+  let lastStatusAt = 0;
+  function pushStatus(force) {
+    if (!statsOk() || !state.started || !state.cfg) return; const now = Date.now(); if (!force && now - lastStatusAt < 150000) return; lastStatusAt = now;
+    try { const c = state.cfg, pop = state.pop, k = state.cost || {}, spent = Math.round((k.fuelL || 0) * PRICE.diesel + (k.kwh || 0) * PRICE.kwh + (k.feedBaht || 0) + (k.otherBaht || 0) + (k.plBaht || 0) + (k.matBaht || 0) + (k.micBaht || 0));
+      fetch('/api/game/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ farm: c.name, species: c.species, strain: pop ? pop.strain : (c.stockPlan ? c.stockPlan.strain : ''), rai: c.rai, stock: c.stock, age: pop ? Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) : null, alive: pop ? Math.round(pop.alive) : null, water: state.water, spent, stocked: !!(pop || state.stocked), gameDays: Math.floor(state.simSec / 86400) }) }).catch(() => {}); } catch (e) { /* ข้าม */ }
+  }
+  setInterval(() => { if (!document.hidden) pushStatus(false); }, 60000); document.addEventListener('visibilitychange', () => { if (document.hidden) pushStatus(true); });
   const AUTOSAVE_MS = 3 * 60 * 1000;
   setInterval(() => { if (state.started) { saveGame(true); toast('💾 บันทึกอัตโนมัติแล้ว'); } }, AUTOSAVE_MS);
   document.addEventListener('visibilitychange', () => { if (document.hidden && state.started) saveGame(true); });

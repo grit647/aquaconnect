@@ -480,6 +480,34 @@ router.readSimFlags = readSimFlags;
 router.readSimModules = readSimModules;
 
 // แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)
+// สถิติการเลือกชนิดกุ้ง/สายพันธุ์ + ออนไลน์พร้อมกันสูงสุดต่อวัน (หน้า "6. สถิติการเล่น")
+router.get('/game-stats', async (req, res) => {
+  try {
+    await gameRouter.ensureStats(); const TD = "(now() AT TIME ZONE 'Asia/Bangkok')::date";
+    const sp = (await query(`SELECT species, count(*)::int AS plays, count(DISTINCT player_id)::int AS players,
+      count(*) FILTER (WHERE created_at >= now() - interval '7 days')::int AS p7, count(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS p30
+      FROM game_play_log WHERE kind = 'start' GROUP BY species`)).rows;
+    const st = (await query(`SELECT strain, count(*)::int AS n, count(DISTINCT player_id)::int AS players, count(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS n30
+      FROM game_play_log WHERE kind = 'stock' AND strain <> '' GROUP BY strain ORDER BY n DESC`)).rows;
+    const stSp = (await query("SELECT species, count(*)::int AS n FROM game_play_log WHERE kind = 'stock' GROUP BY species")).rows;
+    const first = ((await query("SELECT min(created_at) AS t FROM game_play_log")).rows[0] || {}).t || null;
+    const peak = (await query(`SELECT to_char(d::date, 'YYYY-MM-DD') AS day, coalesce(p.peak, 0)::int AS peak FROM generate_series(${TD} - 29, ${TD}, interval '1 day') AS d LEFT JOIN game_online_peak p ON p.day = d::date ORDER BY d`)).rows;
+    const best = (await query("SELECT to_char(day, 'YYYY-MM-DD') AS day, peak FROM game_online_peak ORDER BY peak DESC, day DESC LIMIT 1")).rows[0] || null;
+    const SP = gameRouter.SPECIES, order = Object.keys(SP);
+    res.json({ since: first, species: order.map((k) => { const r = sp.find((x) => x.species === k) || {}; return { key: k, label: SP[k], plays: r.plays || 0, players: r.players || 0, p7: r.p7 || 0, p30: r.p30 || 0, stocked: (stSp.find((x) => x.species === k) || {}).n || 0 }; }),
+      strains: st.map((r) => ({ key: r.strain, label: (Shrimp.STRAINS[r.strain] && Shrimp.STRAINS[r.strain].name) || r.strain, count: r.n, players: r.players, n30: r.n30 })), peak, best });
+  } catch (err) { console.error('admin game-stats error:', err); res.status(500).json({ error: 'อ่านสถิติไม่สำเร็จ' }); }
+});
+// รายชื่อผู้เล่นทั้งหมด + โปรไฟล์ที่กรอก + สถานะเกมล่าสุดที่เกมส่งมา (กดชื่อดูใน popup)
+router.get('/game-players/all', async (req, res) => {
+  try {
+    await gameRouter.ensureStats(); const capCfg = await gameRouter.readCap(), safe = require('../line').safePictureUrl;
+    const rows = (await query('SELECT id, name, picture_url, created_at, last_login_at, status, display_name, profile_status, profile_province, profile_exp, profile_updated_at, last_status, last_status_at FROM game_players ORDER BY last_login_at DESC LIMIT 3000')).rows;
+    res.json({ players: rows.map((r) => ({ id: r.id, name: r.name || 'ผู้เล่น', picture: safe(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)),
+      profile: r.profile_status ? { displayName: r.display_name || '', status: gameRouter.PROFILE_STATUS[r.profile_status] || r.profile_status, province: r.profile_province || '', exp: gameRouter.PROFILE_EXP[r.profile_exp] || r.profile_exp || '', updatedAt: r.profile_updated_at } : null,
+      game: r.last_status ? Object.assign({}, r.last_status, { speciesLabel: gameRouter.SPECIES[r.last_status.species] || '', strainLabel: (Shrimp.STRAINS[r.last_status.strain] && Shrimp.STRAINS[r.last_status.strain].name) || r.last_status.strain || '', at: r.last_status_at }) : null })) });
+  } catch (err) { console.error('admin game-players/all error:', err); res.status(500).json({ error: 'อ่านรายชื่อผู้เล่นไม่สำเร็จ' }); }
+});
 router.get('/game-players', async (req, res) => {
   try {
     await gameRouter.ensureTable();
