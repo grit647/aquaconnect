@@ -24,15 +24,16 @@
   let last = 0; try { last = Number(localStorage.getItem('simSplashAt')) || 0; } catch (e) { /* ข้าม */ }
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
   let QUICK = false; try { QUICK = sessionStorage.getItem('simQuick') === '1'; if (QUICK) sessionStorage.removeItem('simQuick'); } catch (e) { /* ข้าม */ }   // ออกจากโหมดชมแล้วต้องโหลดหน้าใหม่ (เจ้าของยังไม่เคยเริ่มเกม): ข้ามหน้าโหลด
+  let RESUME = false; try { RESUME = sessionStorage.getItem('simResume') === '1'; if (RESUME) sessionStorage.removeItem('simResume'); } catch (e) { /* ข้าม */ }   // กดปุ่มอัปเดตในเกม → รีโหลดแล้วเล่นต่อจากที่บันทึกทันที ไม่หยุดที่หน้าโหลด/หน้าเลือกเล่นต่อ
   const SPEC = QUICK || /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
   const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // มือถือ/แท็บเล็ต: ต้องกดปุ่มหนึ่งครั้งถึงจะสั่งเต็มจอ/ล็อกแนวนอนได้ (กฎเบราว์เซอร์) จึงไม่ข้ามหน้าปุ่ม
-  let skipOn = SPEC, flagKnown = SPEC, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
+  let skipOn = SPEC || RESUME, flagKnown = SPEC || RESUME, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
   // สวิตช์ข้ามหน้าโหลด (หลังบ้านแอดมิน): เปิด = ไม่รอตัวจับเวลา ไปหน้าปุ่มเริ่มเกมทันทีที่หน้าเว็บโหลดเสร็จ ; จำค่าไว้ในเครื่อง ครั้งถัดไปมีผลทันทีไม่ต้องรอถามเซิร์ฟเวอร์
-  if (SPEC) total = 1;
+  if (SPEC || RESUME) total = 1;
   // ค่าสวิตช์ที่จำไว้ในเครื่องอาจเก่า (เจ้าของเพิ่งปิดสวิตช์ แต่เครื่องยังจำว่า "เปิด") → เคยทำให้หน้าปุ่ม "เล่นต่อ" โผล่มาพร้อมหน้าโหลด (มือถือ) ; จึงรอคำตอบจากเซิร์ฟเวอร์ก่อนเสมอ (flagKnown) ใช้ค่าที่จำไว้เฉพาะตอนถามเซิร์ฟเวอร์ไม่ได้ (2026-12-10)
   let staleSkip = false; try { staleSkip = localStorage.getItem('simSkipSplash') === '1'; } catch (e) { /* ข้าม */ }
   const giveUp = setTimeout(() => { if (!flagKnown) { flagKnown = true; if (staleSkip) { total = 1; skipOn = true; } } }, 3000);
-  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } clearTimeout(giveUp); skipOn = on || SPEC; flagKnown = true; total = (on || SPEC) ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000;   /* โหมดชมฟาร์มไม่รอตัวจับเวลา แม้สวิตช์ข้ามหน้าโหลดปิดอยู่ */ }).catch(() => {}); } catch (e) { /* ข้าม */ }
+  try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { const on = !!(j && j.skipSplash); try { localStorage.setItem('simSkipSplash', on ? '1' : '0'); } catch (e) { /* ข้าม */ } clearTimeout(giveUp); skipOn = on || SPEC || RESUME; flagKnown = true; total = (on || SPEC || RESUME) ? 1 : (short ? SHORT_SEC : SPLASH_SEC) * 1000;   /* โหมดชมฟาร์มไม่รอตัวจับเวลา แม้สวิตช์ข้ามหน้าโหลดปิดอยู่ */ }).catch(() => {}); } catch (e) { /* ข้าม */ }
   try { localStorage.setItem('simSplashAt', String(Date.now())); } catch (e) { /* ข้าม */ }
   const t0 = performance.now(); let done = false, tipI = 0;
   const bar = $('spBar'), pct = $('spPct'), st = $('spStage'), tip = $('spTip'), skip = $('spSkip'), tipBox = $('spTipBox');
@@ -59,6 +60,7 @@
       if (SPEC && !MOBILE) return finish();   /* คอม: ข้ามเลย ; มือถือ: แสดงปุ่ม "เข้าชมฟาร์ม" หนึ่งปุ่มให้กด เพื่อสั่งเต็มจอ/แนวนอนได้ (ต้องมีการกดของผู้ใช้) */
       let forceNew = false; try { forceNew = sessionStorage.getItem('simForceNew') === '1'; if (forceNew) sessionStorage.removeItem('simForceNew'); } catch (e) { /* ข้าม */ }
       if (forceNew) { const nb = saved && $('resumeNew'); if (nb) nb.click(); return finish(); }   /* กด "เริ่มเกมใหม่" ในเกม → ข้ามหน้าเล่นต่อ ไปหน้าตั้งค่าบ่อเริ่มต้นเลย */
+      if (RESUME && saved) { const yes = $('resumeYes'); if (yes) yes.click(); return finish(); }   /* อัปเดตแล้วเล่นต่อทันที (ทั้งคอมและมือถือ) */
       if (skipOn && !MOBILE) { const yes = saved && $('resumeYes'); if (yes) yes.click(); return finish(); }   /* สวิตช์หลังบ้าน "ข้ามหน้าโหลด" เปิด = ข้ามทั้งหน้า ไม่แสดงปุ่ม : มีเกมที่บันทึก = เล่นต่อเลย (ไม่สั่งเต็มจอ เพราะไม่มีการกดของผู้เล่น) ; ไม่มี = ไปหน้าตั้งค่าฟาร์ม */
       st.textContent = 'พร้อมเข้าสู่ฟาร์ม'; tipBox.hidden = true;
       $('spGateT').textContent = saved ? '💾 มีเกมที่บันทึกไว้' : 'พร้อมแล้ว';

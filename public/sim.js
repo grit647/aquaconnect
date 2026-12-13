@@ -2355,7 +2355,7 @@
         const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3); } catch (e) { /* ข้าม */ }
     }
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); setTimeout(() => location.reload(), 600); });
+    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); try { sessionStorage.setItem('simResume', '1'); } catch (e) { /* ข้าม */ } setTimeout(() => location.reload(), 600); });
   })();
   (function guide() {
     const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
