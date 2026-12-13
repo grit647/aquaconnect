@@ -121,7 +121,7 @@
   window.__p3PlumeOut = (frac) => { const Fs = FS; if (!Fs || !(frac > 0) || !Fs.plumeAny) return; const kk = Math.max(0, 1 - Math.min(0.95, frac)); [Fs.pCa, Fs.pMg, Fs.pAlk, Fs.pCt, Fs.pSal, Fs.pMic].forEach((arr) => { for (let n = 0; n < arr.length; n++) arr[n] *= kk; }); };   // น้ำออกจากบ่อ → ก้อนสารออกตามสัดส่วนปริมาตร (ความเข้มข้นเฉลี่ยคงเดิม)
   const _lampTex = {}; let _gearTex = null;
   function gearMat() {
-    if (!_gearTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.fillStyle = '#ffd24a'; g.strokeStyle = '#0b0f1e'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 0.5) / 16 * Math.PI * 2, r1 = i % 2 ? 44 : 33; g.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); g.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fillStyle = '#0b0f1e'; g.fill(); _gearTex = new THREE.CanvasTexture(c); }
+    if (!_gearTex) { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.translate(48, 48); g.fillStyle = '#ffd24a'; g.strokeStyle = '#0b0f1e'; g.lineWidth = 5; g.beginPath(); for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2, a1 = (i + 0.5) / 16 * Math.PI * 2, r1 = i % 2 ? 44 : 33; g.lineTo(Math.cos(a0) * r1, Math.sin(a0) * r1); g.lineTo(Math.cos(a1) * r1, Math.sin(a1) * r1); } g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fillStyle = '#0b0f1e'; g.fill(); _gearTex = new THREE.CanvasTexture(c); _gearTex.userData.keep = true; }
     const m = new THREE.SpriteMaterial({ map: _gearTex, depthTest: false, transparent: true }); S.gears.push(m); return m;
   }
   // ===== เครื่องตีน้ำหลายแบบ (เจ้าของสั่ง 2026-12-09): e.model = paddle (เดิม) | paddle4 | arm | spiron =====
@@ -734,7 +734,7 @@
     cur.ends.forEach((h) => { const ds = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0x8a5a2b, transparent: true, opacity: 0.38, depthTest: false, depthWrite: false })); ds.rotation.x = -Math.PI / 2; ds.position.set(h.x, yw + 0.3, h.z); ds.renderOrder = 17; wg.add(ds); });
   }
   let _dropTex = null;
-  function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); } return _dropTex; }
+  function dropTex() { if (!_dropTex) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); _dropTex = new THREE.CanvasTexture(c); _dropTex.userData.keep = true; } return _dropTex; }
   function makeFeedCast(e, y0, yl, rr) {   // เม็ดอาหารถูกหว่านเป็นวงกลมรอบเครื่อง (เห็นเฉพาะช่วงที่เครื่องกำลังหว่านตามเวลาที่ตั้ง)
     const N = 240, pos = new Float32Array(N * 3), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf0cf86, size: 0.55, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false;
@@ -768,17 +768,19 @@
   function addAnim(mesh, count) { const act = new THREE.InstancedBufferAttribute(new Float32Array(count), 1), seed = new THREE.InstancedBufferAttribute(new Float32Array(count), 1); for (let i = 0; i < count; i++) seed.array[i] = Math.random(); mesh.geometry.setAttribute('aAct', act); mesh.geometry.setAttribute('aSeed', seed); return act; }
   function lampMat(on) {
     const k = on ? 'on' : 'off';
-    if (!_lampTex[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = on ? '#22e06b' : '#8a93a8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0f1e'; g.stroke(); g.beginPath(); g.arc(24, 24, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); _lampTex[k] = new THREE.CanvasTexture(c); }
+    if (!_lampTex[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fillStyle = on ? '#22e06b' : '#8a93a8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#0b0f1e'; g.stroke(); g.beginPath(); g.arc(24, 24, 7, 0, 7); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill(); _lampTex[k] = new THREE.CanvasTexture(c); _lampTex[k].userData.keep = true; }
     return new THREE.SpriteMaterial({ map: _lampTex[k], depthTest: false, transparent: true });
   }
-  function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); }); }
+  // คืนทรัพยากรการ์ดจอของวัตถุที่เลิกใช้ — แก้รั่ว (พบจากไฟล์ perf 2026-12-13: texture สะสมเพิ่มขึ้น 40–200 ภาพ/นาที จนเป็นพัน ๆ เพราะเดิมคืนแค่ geometry+material ไม่คืน texture ของป้าย/สไปรต์ที่สร้างใหม่ทุกครั้งที่สร้างฉากน้ำใหม่) ; ภาพกลางที่ใช้ร่วมกัน (แคช img/tex/sky/ฟัน/หยด/ไฟ/แผ่น ฯลฯ) ติดธง userData.keep ไม่ถูกคืน
+  const TEX_KEYS = ['map', 'alphaMap', 'bumpMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'];
+  function disposeObj(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => { TEX_KEYS.forEach((k) => { const tx = x[k]; if (tx && tx.dispose && !(tx.userData && tx.userData.keep)) tx.dispose(); }); x.dispose(); }); }); }
   function mkMat(m) { S.clipped.push(m); return m; }
   // ทุนเขียวทรงจริง: พื้นสนามกีฬาปลายมน (ยาว 1.72 × กว้าง 0.31 ม.) ฝาบนแบนมีขอบยก ตัวเรือเรียวลงด้านล่าง ยาว 1.60 × 0.25 + แท่นยึดสีน้ำเงินกลางทุน ; (0,0,0) = ศูนย์กลางทุน ผิวฝาบนอยู่ที่ y≈+0.09
   const _flGeo = {};
   function stadiumPath(P, L, W) { const r = W / 2, h = Math.max(0.001, L / 2 - r); P.moveTo(-h, -r); P.lineTo(h, -r); P.absarc(h, 0, r, -Math.PI / 2, Math.PI / 2, false); P.lineTo(-h, r); P.absarc(-h, 0, r, Math.PI / 2, Math.PI * 1.5, false); return P; }
   // ล้อใบตีน้ำ 2 แบบ (เจ้าของส่งภาพสินค้าจริงมา 2026-12-09): 'orange' = ใบแผ่นเจาะรู 8 ใบบนก้านล้อ ; 'black' = ใบโค้ง 8 ใบ ดุมจานกลม — ต่างกันแค่รูปร่าง (ยังไม่มีข้อมูลสมรรถนะที่ต่างกัน)
   let _plateTex = null;
-  function plateTex() { if (_plateTex) return _plateTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f08c1a'; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16, 8 + j * 16, 4.2, 0, 6.3); x.fill(); } _plateTex = new THREE.CanvasTexture(c); return _plateTex; }
+  function plateTex() { if (_plateTex) return _plateTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#f08c1a'; x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(8 + i * 16, 8 + j * 16, 4.2, 0, 6.3); x.fill(); } _plateTex = new THREE.CanvasTexture(c); _plateTex.userData.keep = true; return _plateTex; }
   function makePaddleWheel(style, dia, th) {
     const R = (style === 'black' ? 0.66 : dia) / 2, w = new THREE.Group(); w.userData.axis = 'z';
     const lm = (c) => mkMat(new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })), dark = lm(0x2c3139);
@@ -825,13 +827,13 @@
   // พื้นผิวจากภาพที่ Gemini สร้าง (public/sim-assets) — โหลดครั้งเดียวแล้วใช้ซ้ำ; repeat = 1 / ความกว้างของแผ่น (เมตร)
   function tex(name, tileM) {
     R.tex = R.tex || {};
-    if (!R.tex[name]) { const t = loadAsset(name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.tex[name] = t; }
+    if (!R.tex[name]) { const t = loadAsset(name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); t.userData.keep = true; R.tex[name] = t; }
     const t = R.tex[name]; t.repeat.set(1 / tileM, 1 / tileM); return t;
   }
   // ภาพอุปกรณ์มุมบน (PNG โปร่งใส) วางแบนบนพื้น — ใช้แทนรูปทรงเรขาคณิตเฉพาะ "ท็อปวิว" (โหมดภาพตัด/สำรวจยังใช้รูปทรง 3 มิติ)
   function img(name) {
     R.img = R.img || {};
-    if (!R.img[name]) { const t = loadAsset(name); t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); R.img[name] = t; }
+    if (!R.img[name]) { const t = loadAsset(name); t.anisotropy = Math.min(8, R.renderer.capabilities.getMaxAnisotropy()); t.userData.keep = true; R.img[name] = t; }
     return R.img[name];
   }
   function decal(name, w, h, x, y, z, rotY, parent) {
@@ -1339,7 +1341,7 @@
       }
     });
     {   // เรือหว่านอาหาร / คนหว่านด้วยมือ (วาดเฉพาะตอนกำลังหว่าน) + เม็ดอาหารที่สาดเป็นครึ่งวงกลมหน้าเรือ
-      R.boatTex = R.boatTex || loadAsset('eq-boat.png');
+      R.boatTex = R.boatTex || loadAsset('eq-boat.png'); R.boatTex.userData.keep = true;
       const bg = new THREE.Group(), bm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 4.4), new THREE.MeshBasicMaterial({ map: R.boatTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); bm.rotation.x = -Math.PI / 2; bm.renderOrder = 22; bg.add(bm); bg.visible = false; wg.add(bg);
       const hc = document.createElement('canvas'); hc.width = hc.height = 64; { const g2 = hc.getContext('2d'); g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.fillStyle = '#1b2a4e'; g2.fill(); g2.save(); g2.beginPath(); g2.arc(32, 32, 27, 0, 7); g2.clip(); g2.fillStyle = '#e8eefc'; g2.beginPath(); g2.arc(32, 25, 10, 0, 7); g2.fill(); g2.beginPath(); g2.ellipse(32, 55, 20, 17, 0, 0, 7); g2.fill(); g2.restore(); g2.lineWidth = 4; g2.strokeStyle = '#22d3ee'; g2.beginPath(); g2.arc(32, 32, 29, 0, 7); g2.stroke(); }   // ไอคอนโปรไฟล์ (หัว+ไหล่ในวงกลม) แทนคนหว่าน
       const hTex = new THREE.CanvasTexture(hc), hDef = hc.getContext('2d').getImageData(0, 0, 64, 64), hs = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, depthTest: false, transparent: true })); hs.scale.set(3.2, 3.2, 1); hs.renderOrder = 30; hs.visible = false; wg.add(hs);
@@ -1582,7 +1584,7 @@
   }
   function skyTex(key) {
     R.sky = R.sky || {};
-    if (!R.sky[key]) { const t = loadAsset('sky-' + key + '.jpg', (tx) => { tx.userData.asp = tx.image.width / tx.image.height; }); t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.userData.asp = 2.2; R.sky[key] = t; }
+    if (!R.sky[key]) { const t = loadAsset('sky-' + key + '.jpg', (tx) => { tx.userData.asp = tx.image.width / tx.image.height; }); t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.userData.asp = 2.2; t.userData.keep = true; R.sky[key] = t; }
     return R.sky[key];
   }
   function todApply(h) {
@@ -2009,7 +2011,7 @@
     const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
     if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
     TR.group.visible = mode !== 'explore'; syncRitual(); syncRitualRing();
-    Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); if (o.ring) TR.group.remove(o.ring); if (o.hose) TR.group.remove(o.hose.g); TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
+    Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); disposeObj(o.g); if (o.ring) { TR.group.remove(o.ring); disposeObj(o.ring); } if (o.hose) { TR.group.remove(o.hose.g); disposeObj(o.hose.g); } TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
     const yw = -MAXD + (S.cfg ? S.cfg.water : 0);
     list.forEach((tr) => {
       if (tr.st === 'gone') return;
@@ -2023,7 +2025,7 @@
       const lab = { drive_in: 'กำลังเข้าฟาร์ม', wait: 'มาถึงแล้ว — แตะที่ผิวน้ำ|ใกล้คันบ่อเพื่อเลือกจุดปล่อย', to_spot: 'กำลังไปจุดปล่อย', parked: 'ถึงจุดปล่อยแล้ว|แตะที่รถ', releasing: 'กำลังปล่อยลูกกุ้ง...', leaving: 'ปล่อยแล้ว — กำลังออก' }[tr.st] || '';
       trLabel(o, '🚚 คันที่ ' + ((tr.q || 0) + 1) + ' • ' + (tr.n || 0).toLocaleString('en-US') + ' ตัว' + (lab ? '|' + lab : ''), tr.st === 'wait' || tr.st === 'parked');
       if (tr.spot && tr.st !== 'leaving' && tr.st !== 'gone') { if (!o.ring) { o.ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.07, 6, 28), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); o.ring.rotation.x = Math.PI / 2; TR.group.add(o.ring); } o.ring.position.set(tr.spot.x, yw + 0.15, tr.spot.z); const k = 1 + 0.08 * Math.sin(performance.now() / 260); o.ring.scale.set(k, k, k); }
-      else if (o.ring) { TR.group.remove(o.ring); o.ring = null; }
+      else if (o.ring) { TR.group.remove(o.ring); disposeObj(o.ring); o.ring = null; }
       if (tr.st === 'releasing' && tr.spot) {   // ท่อปล่อยลูกกุ้งจากท้ายรถลงบ่อ จนกว่า sim.js นับความคืบหน้า (tr.relP) ครบ (2026-12-10)
         const now = performance.now();
         if (!o.hose) {
@@ -2037,9 +2039,9 @@
         }
         const h = o.hose; h.drops.forEach((d, k) => { const u = ((now / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
         if (now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(tr.spot.x, yw + 0.12, tr.spot.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
-      } else if (o.hose) { TR.group.remove(o.hose.g); o.hose = null; }
+      } else if (o.hose) { TR.group.remove(o.hose.g); disposeObj(o.hose.g); o.hose = null; }
     });
-    for (let i = TR.fx.length - 1; i >= 0; i--) { const f = TR.fx[i], a = (performance.now() - f.t0) / 2200; if (a < 0) { f.m.visible = false; continue; } f.m.visible = true; if (a >= 1) { TR.group.remove(f.m); TR.fx.splice(i, 1); continue; } const sc = 1 + a * 7; f.m.scale.set(sc, sc, sc); f.m.material.opacity = 0.9 * (1 - a); }
+    for (let i = TR.fx.length - 1; i >= 0; i--) { const f = TR.fx[i], a = (performance.now() - f.t0) / 2200; if (a < 0) { f.m.visible = false; continue; } f.m.visible = true; if (a >= 1) { TR.group.remove(f.m); disposeObj(f.m); TR.fx.splice(i, 1); continue; } const sc = 1 + a * 7; f.m.scale.set(sc, sc, sc); f.m.material.opacity = 0.9 * (1 - a); }
   }
   window.__p3RitualPick = null;
   function ritualCalc() {   // จุดบนคันบ่อที่ลำแสงชี้ + ใช้ได้ไหม (ห่างขอบน้ำ ~1.2–18 ม.)
