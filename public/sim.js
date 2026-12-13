@@ -1331,7 +1331,7 @@
   }
   // ===== หว่านอาหารด้วยเรือ / มือ (เทอาหารใส่เรือ → เรือวิ่งตามขอบบ่อด้านที่เลือก หว่านครึ่งวงกลมหน้าเรือ; ไม่มีตั้งเวลา ผู้เลี้ยงสั่งเอง) =====
   const BOAT_SIDES = ['A', 'B', 'C', 'D'];
-  function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 0, rad: 8, sides: ['A'] }; return c.boatSet; }
+  function boatCfg() { const c = state.cfg; if (!c.boatSet) c.boatSet = { mode: 'boat', kg: 0, rad: 8, sides: ['A', 'B', 'C', 'D'] }; return c.boatSet; }   // ค่าเริ่มต้น = รอบบ่อ (ทั้ง 4 ด้าน) เจ้าของสั่ง 2026-12-13
   function boatStop(why) { const b = state.cfg && state.cfg.boat; if (!b || !b.active) return; flushBoat(b, true); b.active = false; if (window.__p3FeedFinish) window.__p3FeedFinish(); b.casting = false; log('หว่านอาหารเสร็จ: ' + why + ' (หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' กก.)'); toast('🚤 ' + why); if (window.__p3Refresh) window.__p3Refresh(); renderBoat(); }
   function flushBoat(b, force) {   // ส่งอาหารที่สะสมไว้ให้ฉาก 3 มิติคำนวณจุดตกจริง
     if (!(b.acc > 0) || (!force && b.acc < 150)) return; const g = b.acc; b.acc = 0; const fr = window.__p3BoatCast ? window.__p3BoatCast(b.x, b.z, b.hd, b.rad, g) : 1;
@@ -1676,7 +1676,7 @@
       } else { e._aw = false; e._awWarn = 0; if (e.on) { e.on = false; log('🤖 ออโต้ ปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.stop); } }
     });
   }
-  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
+  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; { const F = window.__simFlags || {}, has = !!(state.cfg && (state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0)); b.style.display = (F.showAutoBtn && has) ? '' : 'none'; }   /* ปุ่ม Auto: โชว์เมื่อหลังบ้านเปิด + มีเครื่องหว่านอาหารในบ่อแล้วเท่านั้น (เจ้าของสั่ง 2026-12-13) */ const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; }
   function renderAutoBox() {
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
     [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลาของแต่ละเครื่อง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
@@ -2245,6 +2245,18 @@
   // ===== โหมดแนะนำการเล่น: กรอบปุ่มกระพริบนำผู้เล่นใหม่ (เจ้าของสั่ง 2026-12-11, ต่อ 196) =====
   // ปุ่มที่ควรกดตามขั้นตอนกระพริบ (กรอบเหลือง) → กดเข้าไปดูแล้วหยุดกระพริบ (จำต่อผู้เล่นในเครื่องนี้) ; ผู้เล่นใช้งานครบ 7 วัน (นับจากวันแรกที่เปิดเกม) โหมดนี้หายไปเอง ; แอดมินเปิด/ปิดทั้งระบบที่หลังบ้าน (สวิตช์ guideBlink)
   // เพิ่มขั้นตอนใหม่: เติมแถวใน STEPS = { id (ไม่ซ้ำ), sel: 'ตัวเลือก CSS' หรือ els: () => [องค์ประกอบ] หรือ g: 'pump'|'tank' (วงกระพริบในฉาก 3 มิติ), when: () => เงื่อนไข }
+  // ค่าเปิด/ปิดจากหลังบ้าน (แถบซูม / ปุ่ม Auto) + ปุ่ม 🔄 อัปเดตเวอร์ชัน: นับจำนวน deploy ใหม่ตั้งแต่เปิดหน้านี้ ; ครบ 3 ครั้งกระพริบ ; กด = บันทึกเกมแล้วโหลดใหม่
+  (function simFlagsAndUpdate() {
+    document.body.classList.add('hide-zoom');
+    fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
+    let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
+    async function poll() {
+      try { const j = await (await fetch('/api/sim/build', { cache: 'no-store' })).json(), s = Number(j && j.seq); if (!Number.isFinite(s)) return; if (base === null) { base = s; return; }
+        const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3); } catch (e) { /* ข้าม */ }
+    }
+    poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('กำลังอัปเดต…'); setTimeout(() => location.reload(), 400); });
+  })();
   (function guide() {
     const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
     try { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((j) => { flagOn = !(j && j.guideBlink === false); }).catch(() => {}); } catch (e) { /* ข้าม */ }

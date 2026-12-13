@@ -952,3 +952,10 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 .chat-box.adm .chat-h button { width: 44px; height: 44px; font-size: 20px; border-radius: 10px; } .chat-box.adm .chat-h #chatHistBtn { width: auto; padding: 0 12px; font-size: 18px; }
 .chat-box.adm .chat-in input { font-size: 22px; padding: 12px 14px; } .chat-box.adm .chat-in button { font-size: 20px; padding: 0 22px; }
 .chat-box.adm.kb-open { font-size: 18px; } .chat-box.adm.kb-open .chat-in input { font-size: 18px; }
+
+/* ปุ่มอัปเดตเวอร์ชันเกม (ต่อจากชิปเงินสด) — กระพริบเมื่อมี deploy ใหม่ครบ 3 ครั้งขึ้นไป */
+.chip.upd { cursor: pointer; font: inherit; color: #7dd3fc; border-color: #22d3ee; } .chip.upd[hidden] { display: none; } .chip.upd b { color: #fff; }
+.chip.upd.blink { animation: updBlink 1s ease-in-out infinite; color: #fbbf24; border-color: #fbbf24; }
+@keyframes updBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, .9); } 50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); } }
+/* ค่าจากหลังบ้าน: แถบซูมซ่อนไว้ก่อน (เปิดที่ แอดมิน → จำลองเลี้ยงกุ้ง → ตัวเลือกเกม) */
+body.hide-zoom .zoomsl { display: none !important; }
