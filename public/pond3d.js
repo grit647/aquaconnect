@@ -1473,11 +1473,11 @@
     cv.addEventListener('pointerdown', dn, true); cv.addEventListener('pointerup', up, true); return off;
   };
   window.__p3Firecracker = (x, z, secs, r, done) => {   // ระเบิดไล่นก: วงรัศมี r กระพริบ + เลขนับถอยหลัง → ระเบิด → นกในรัศมีบินหนี
-    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chAdd(img('bomb_mark.png'), 7, 4.2), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 2.4; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xff5533), dot = chAdd(img('bomb_mark.png'), 1.4, 0.84), lab = chSprite(chTextTex(String(secs), 90), 3.4, 3.4); lab.position.y = 1.2; g.add(ring, dot, lab); g.position.set(x, terrainY(x, z) + 0.3, z); CH.grp.add(g);
     let left = secs, boom = 0, shown = secs, flash = null;
     CH.items.push({ g, upd(dt, tm) {
       if (boom === 0) { left -= dt; ring.material.opacity = 0.3 + 0.4 * Math.abs(Math.sin(tm * 6)); const s = Math.max(0, Math.ceil(left)); if (s !== shown) { shown = s; lab.material.map.dispose(); lab.material.map = chTextTex(String(s), 90); }
-        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); g.remove(dot); flash = [['expG.png', 16, 16.8, 1.2], ['expR.png', 12, 12.6, 3]].map((q) => { const t = loadAsset(q[0]); t.userData.own = true; t.repeat.set(1 / 8, 1); const s = chAdd(t, q[1], q[2]); s.position.y = q[3]; g.add(s); return s; }); } else dot.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(tm * 4)); return false; }   // ระเบิด: ภาพ 8 เฟรมที่เจ้าของสร้างให้ (ระเบิดพื้น + ลูกไฟกลม) ; จุดวาง = วงกลมเรืองแสงกระพริบ
+        if (left <= 0) { boom = 0.001; const n = window.__birdScare(x, z, r); if (done) done(n); g.remove(lab); g.remove(dot); flash = [['expG.png', 3.2, 3.36, 0.3], ['expR.png', 2.4, 2.52, 0.7]].map((q) => { const t = loadAsset(q[0]); t.userData.own = true; t.repeat.set(1 / 8, 1); const s = chAdd(t, q[1], q[2]); s.position.y = q[3]; g.add(s); return s; }); } else dot.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(tm * 4)); return false; }   // ระเบิด: ภาพ 8 เฟรมที่เจ้าของสร้างให้ (ระเบิดพื้น + ลูกไฟกลม) ; จุดวาง = วงกลมเรืองแสงกระพริบ
       boom += dt * 0.9; const fi = Math.min(7, Math.floor(boom * 8)); flash.forEach((s) => { s.material.map.offset.x = fi / 8; }); ring.material.opacity = Math.max(0, 0.9 - boom * 0.9); return boom > 1.0;
     } });
   };
