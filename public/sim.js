@@ -2247,8 +2247,8 @@
   // เพิ่มขั้นตอนใหม่: เติมแถวใน STEPS = { id (ไม่ซ้ำ), sel: 'ตัวเลือก CSS' หรือ els: () => [องค์ประกอบ] หรือ g: 'pump'|'tank' (วงกระพริบในฉาก 3 มิติ), when: () => เงื่อนไข }
   // ค่าเปิด/ปิดจากหลังบ้าน (แถบซูม / ปุ่ม Auto) + ปุ่ม 🔄 อัปเดตเวอร์ชัน: นับจำนวน deploy ใหม่ตั้งแต่เปิดหน้านี้ ; ครบ 3 ครั้งกระพริบ ; กด = บันทึกเกมแล้วโหลดใหม่
   (function simFlagsAndUpdate() {
-    document.body.classList.add('hide-zoom');
-    fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
+    document.body.classList.add('hide-zoom', 'hide-cyc');
+    fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn)); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     async function poll() {
       try { const j = await (await fetch('/api/sim/build', { cache: 'no-store' })).json(), s = Number(j && j.seq); if (!Number.isFinite(s)) return; if (base === null) { base = s; return; }

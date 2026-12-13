@@ -959,3 +959,4 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 @keyframes updBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, .9); } 50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0); } }
 /* ค่าจากหลังบ้าน: แถบซูมซ่อนไว้ก่อน (เปิดที่ แอดมิน → จำลองเลี้ยงกุ้ง → ตัวเลือกเกม) */
 body.hide-zoom .zoomsl { display: none !important; }
+body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ่อนไว้ก่อน เปิดที่หลังบ้าน (showCycleBtn) */
