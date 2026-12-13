@@ -1041,6 +1041,6 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 /* ต่อ 264: ป้ายผลยิง "ยิงโดนเป้า!" / "พลาดเป้า!" (ภาพที่เจ้าของสร้างให้) แสดงกลางวงกล้อง ใช้แอนิเมชันเดียวกับป้ายมิชชัน */
 #scopeOv .sc-shot { position: absolute; left: var(--sx); top: calc(var(--sy) - var(--sc) * 0.06); width: calc(var(--sc) * 0.6); transform: translate(-50%, -50%) scale(0.3); opacity: 0; pointer-events: none; z-index: 7; }
 #scopeOv .sc-shot.show { animation: scMis 3.6s ease-out forwards; }
-#birdAlert { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 40; padding: 10px 22px; border-radius: 30px; border: 2px solid #fff; background: linear-gradient(#ff8a5c, #d1380d); color: #fff; font: 700 16px/1 inherit; box-shadow: 0 4px 16px rgba(0,0,0,.5); animation: birdBlink 0.9s ease-in-out infinite; touch-action: manipulation; }
+#birdAlert { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 52; padding: 10px 22px; border-radius: 30px; border: 2px solid #fff; background: linear-gradient(#ff8a5c, #d1380d); color: #fff; font: 700 16px/1 inherit; box-shadow: 0 4px 16px rgba(0,0,0,.5); animation: birdBlink 0.9s ease-in-out infinite; touch-action: manipulation; }
 #birdAlert[hidden] { display: none; }
 @keyframes birdBlink { 0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); } 50% { opacity: .45; transform: translateX(-50%) scale(1.08); } }
