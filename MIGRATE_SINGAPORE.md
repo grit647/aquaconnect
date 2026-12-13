@@ -64,3 +64,8 @@ node server/compareLatency.js https://aquaconnect-web.onrender.com https://<ท�
 ```
 - **ค่าฐาน (วัดจากเครื่องคุณต้น 2026-12-13 ไป Oregon):** เส้นทางเบา `/api/sim/build` ไบต์แรกกลาง **~218 ms** · หน้าเกม `/sim` ~238 ms · ไฟล์เกมหลัก ~240 ms (ครบ ~365 ms) · เปิดสายใหม่ (DNS+TCP+TLS+คำขอ) ~270 ms
 - เป้าหมายหลังย้าย: เส้นทางเบาต่ำกว่า ~100 ms (ถ้ายังสูง ตรวจว่า Region ของบริการใหม่เป็น Singapore จริง)
+
+## สถานะ (2026-12-13 15:30) — ขั้นที่ 1–2 เสร็จ
+- สร้างบริการใหม่แล้ว: **aquaconnect-sg** (Region Singapore, Starter $7, Auto-Deploy Off) ที่ `https://aquaconnect-sg.onrender.com` · ขึ้น Live ครั้งแรกที่ commit 99fa2f0 · ล็อก: `server running` + `[game-richmenu] unchanged` (โทเคน LINE เกมใช้ได้) · `/api/game/config` ตรงกับของเดิม (liffId เดียวกัน loginReady true) · ข้อมูลจากฐานข้อมูลเดียวกัน (flags/sponsors ตรง)
+- **ผลวัดเทียบ (จากเครื่องเจ้าของ, ไบต์แรกกลาง):** `/api/sim/build` Oregon 229 ms → Singapore **51 ms (4.5×)** · `/sim` 235 → 58 ms · `sim.js` ครบ 360 → 114 ms · สายใหม่ครบรอบ 266 → 99 ms
+- ยังไม่ได้สลับ LINE (ขั้นที่ 3) — รอเจ้าของทดสอบหน้าเกม/หลังบ้านบนที่อยู่ใหม่ แล้วเลือกเวลาที่ผู้เล่นน้อย
