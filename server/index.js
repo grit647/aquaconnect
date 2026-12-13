@@ -77,16 +77,16 @@ app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')
 // ค่า % เทียบ feed ของสายพันธุ์กุ้ง (ตั้งจากหลังบ้านแอดมิน) — อ่านได้ทุกคน ไม่มีข้อมูลส่วนตัว
 // ค่าที่ตั้งจากหลังบ้านต้องตรงกันทุกเครื่อง (มือถือ/คอม) — ห้ามให้เบราว์เซอร์/พร็อกซีจำค่าเก่า (เจ้าของสั่ง 2026-12-06)
 app.use('/api/sim', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-app.get('/api/sim/strain-pct', async (req, res) => { try { res.json({ pct: await adminRouter.readStrainPct(), cfg: await adminRouter.readStrainCfg() }); } catch (e) { res.json({ pct: null }); } });
-app.get('/api/sim/feed-sink', async (req, res) => { try { res.json({ sink: await adminRouter.readFeedSink() }); } catch (e) { res.json({ sink: null }); } });
-app.get('/api/sim/modules', async (req, res) => { try { res.json({ modules: await adminRouter.readSimModules() }); } catch (e) { res.json({ modules: null }); } });   // เปิด/ปิดโมดูลน้ำ (หลังบ้านแอดมิน) — ล้มเหลว = null = เกมใช้ค่าเริ่มต้น เปิดทุกตัว
-const deployTrack = require('./deployTrack'), karaoke = require('./karaoke');
+app.get('/api/sim/strain-pct', async (req, res) => { try { res.json(await sc.cached('strain-pct', 60000, async () => ({ pct: await adminRouter.readStrainPct(), cfg: await adminRouter.readStrainCfg() }))); } catch (e) { res.json({ pct: null }); } });
+app.get('/api/sim/feed-sink', async (req, res) => { try { res.json(await sc.cached('feed-sink', 60000, async () => ({ sink: await adminRouter.readFeedSink() }))); } catch (e) { res.json({ sink: null }); } });
+app.get('/api/sim/modules', async (req, res) => { try { res.json(await sc.cached('modules', 60000, async () => ({ modules: await adminRouter.readSimModules() }))); } catch (e) { res.json({ modules: null }); } });   // เปิด/ปิดโมดูลน้ำ (หลังบ้านแอดมิน) — ล้มเหลว = null = เกมใช้ค่าเริ่มต้น เปิดทุกตัว
+const deployTrack = require('./deployTrack'), karaoke = require('./karaoke'), sc = require('./simConfigCache');   // sc = แคชค่าตั้งเกมในหน่วยความจำ (ล้างเองเมื่อแอดมินบันทึกอะไรก็ตาม)
 app.get('/api/sim/karaoke', async (req, res) => { try { res.json({ songs: await karaoke.publicList() }); } catch (e) { res.json({ songs: [] }); } });   // รายการเพลงคาราโอเกะที่เปิดอยู่
 app.get('/api/sim/karaoke/:id/file', async (req, res) => { try { const b = await karaoke.fileOf(String(req.params.id)); if (!b) return res.status(404).end(); res.set({ 'Content-Type': 'audio/midi', 'Cache-Control': 'public, max-age=3600' }).send(b); } catch (e) { res.status(500).end(); } });
 app.get('/api/sim/build', async (req, res) => { try { res.json({ seq: await deployTrack.get() }); } catch (e) { res.json({ seq: 0 }); } });   // จำนวนครั้งที่ deploy (ให้ปุ่มอัปเดตในเกมนับ)
-app.get('/api/sim/flags', async (req, res) => { try { res.json(await adminRouter.readSimFlags()); } catch (e) { res.json({ skipSplash: false, guideBlink: true, showZoom: false, showAutoBtn: false, showCycleBtn: false }); } });
-app.get('/api/sim/prices', async (req, res) => { try { res.json({ prices: await adminRouter.readSimPrices() }); } catch (e) { res.json({ prices: null }); } });
-app.get('/api/sim/supplies', async (req, res) => { try { res.json({ prices: await adminRouter.readSimSupplies() }); } catch (e) { res.json({ prices: null }); } });
+app.get('/api/sim/flags', async (req, res) => { try { res.json(await sc.cached('flags', 60000, () => adminRouter.readSimFlags())); } catch (e) { res.json({ skipSplash: false, guideBlink: true, showZoom: false, showAutoBtn: false, showCycleBtn: false }); } });
+app.get('/api/sim/prices', async (req, res) => { try { res.json(await sc.cached('prices', 60000, async () => ({ prices: await adminRouter.readSimPrices() }))); } catch (e) { res.json({ prices: null }); } });
+app.get('/api/sim/supplies', async (req, res) => { try { res.json(await sc.cached('supplies', 60000, async () => ({ prices: await adminRouter.readSimSupplies() }))); } catch (e) { res.json({ prices: null }); } });
 app.get('/sim', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'sim.html')));
 app.get('/sim/me', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'game-me.html')));   // หน้าโปรไฟล์/ติชมของผู้เล่นเกม (เปิดผ่าน LIFF /me จากริชเมนู — อยู่ใต้ Endpoint /sim ของ LIFF)
 // หน้าห้องสัมมนา/ประชุม (ลิงก์ที่ส่งให้คนอื่น — เปิดได้โดยไม่ต้องสมัคร)

@@ -41,6 +41,12 @@ const cleanup = async () => {
     check('game-stats โครงข้อมูลครบ (3 ชนิดกุ้ง + peak 30 วัน)', gs.status === 200 && Array.isArray(gs.json.species) && gs.json.species.length === 3 && Array.isArray(gs.json.peak) && gs.json.peak.length === 30 && Array.isArray(gs.json.strains), JSON.stringify(gs.json).slice(0, 120));
     const gp = await call('GET', '/api/admin/game-players/all', null, a.cookie);
     check('game-players/all คืนรายชื่อทั้งหมด', gp.status === 200 && Array.isArray(gp.json.players) && (!gp.json.players[0] || ('profile' in gp.json.players[0] && 'game' in gp.json.players[0])));
+    { // แคชค่าตั้งเกม: แอดมินแก้สวิตช์แล้ว ผู้เล่นต้องเห็นค่าใหม่ทันที (แคชถูกล้าง) แล้วคืนค่าเดิม
+      const f0 = await call('GET', '/api/sim/flags'), want = !f0.json.showZoom;
+      await call('PUT', '/api/admin/sim-flags', { showZoom: want }, a.cookie); const f1 = await call('GET', '/api/sim/flags');
+      await call('PUT', '/api/admin/sim-flags', { showZoom: !want }, a.cookie); const f2 = await call('GET', '/api/sim/flags');
+      check('แอดมินแก้สวิตช์ → ผู้เล่นเห็นค่าใหม่ทันที (แคชถูกล้าง) และคืนค่าเดิมได้', f1.json.showZoom === want && f2.json.showZoom === !want, 'ก่อน ' + !want + ' → ' + f1.json.showZoom + ' → ' + f2.json.showZoom);
+    }
     check('perf ไม่ล็อกอิน → 401', (await call('GET', '/api/admin/perf')).status === 401);
     const pf = await call('GET', '/api/admin/perf', null, a.cookie);
     check('perf โครงข้อมูลครบ (now/hist/routes/clients/devices/visit)', pf.status === 200 && pf.json.now && Array.isArray(pf.json.hist) && Array.isArray(pf.json.routes) && pf.json.clients && Array.isArray(pf.json.devices) && Array.isArray(pf.json.visit), pf.status + '');

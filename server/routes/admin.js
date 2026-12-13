@@ -9,6 +9,8 @@ const Shrimp = require('../../public/shrimp.js');   // ตารางสาย�
 
 const router = express.Router();
 router.use(requireAdmin);
+// แอดมินบันทึก/แก้/ลบอะไรก็ตาม → ล้างแคชค่าตั้งเกมทันที (ผู้เล่นเห็นค่าใหม่ในคำขอถัดไป) — ดู server/simConfigCache.js
+router.use((req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { try { require('../simConfigCache').clear(); } catch (e) { /* ข้าม */ } }); next(); });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
