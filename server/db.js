@@ -38,7 +38,7 @@ function getPool() {
     keepAlive: true,
   });
   pool.on('error', (err) => console.error('[db] pool error:', err.message));
-  const keep = setInterval(() => { if (pool) pool.query('SELECT 1').catch(() => {}); }, 25000); keep.unref();
+  const warmN = Math.max(1, Math.min(2, Number(process.env.DB_WARM) || 2)), keep = setInterval(() => { if (pool) for (let i = 0; i < warmN; i++) pool.query('SELECT 1').catch(() => {}); }, 25000); keep.unref();   // ยิงพร้อมกัน warmN คำสั่ง = ถือสายอุ่น warmN สาย (วัดจริง 2026-12-13: คำขอที่ซ้อนกันต้องเปิดสายที่ 2 ใหม่ ~500–990 ms)
   return pool;
 }
 

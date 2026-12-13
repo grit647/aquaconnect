@@ -37,7 +37,8 @@ const PID = '00000000-0000-4000-8000-0000000fe001', SID = 'perftest-' + Date.now
     check('flush() บันทึกสรุปเซิร์ฟเวอร์ลงฐานข้อมูล (CPU/หน่วยความจำ/เส้นทาง)', sv && sv.rss_mb > 20 && sv.routes && sv.routes['GET /api/sim/flags'] && sv.routes['GET /api/sim/flags'].n >= 5, sv && Object.keys(sv.routes).join(','));
     const sum = await perf.adminSummary();
     check('adminSummary โครงข้อมูลครบ', sum.now && Array.isArray(sum.hist) && Array.isArray(sum.routes) && sum.clients && typeof sum.clients.players === 'number' && Array.isArray(sum.devices) && Array.isArray(sum.visit) && Array.isArray(sum.clientApi));
-    const sumT = sum.trends.find((x) => x.reports >= 3 && x.fps_first === 40 && x.fps_last === 16);
+    const sumAll = await perf.adminSummary(false, { trendLimit: 5000 });   // ข้อมูลจริงในฐานข้อมูลมีผู้เล่นเยอะ — ขยายรายการเพื่อหาแถวทดสอบ
+    const sumT = sumAll.trends.find((x) => x.reports >= 3 && x.fps_first === 40 && x.fps_last === 16);
     check('แนวโน้มระหว่างเล่น: FPS 40→16, geometries 300→900, หน่วยความจำ 105→175', !!sumT && sumT.geoms_first === 300 && sumT.geoms_last === 900 && sumT.heap_first === 105 && sumT.heap_last === 175, JSON.stringify(sumT));
     const full = await perf.adminSummary(true); check('ไฟล์ดาวน์โหลดเต็ม: มี routesByWindow + รายงานดิบมี scene/heap/sess_min', Array.isArray(full.routesByWindow) && full.routesByWindow.length >= 1 && full.reports.some((r) => r.scene && r.heap_mb != null && r.sess_min != null));
     check('adminSummary เห็นรายงานทดสอบ (มือถือ 8 แกน, reqSeen)', sum.devices.some((d) => d.mob && d.cores === 8) && sum.visit.some((v) => v.key === 'reqSeen'));
