@@ -1454,7 +1454,7 @@
   function chSprite(tex, w, h) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); s.scale.set(w, h, 1); s.renderOrder = 21; return s; }
   function chaseFrame(time) {
     const dt = CH.last ? Math.min(0.1, time - CH.last) : 0.016; CH.last = time; if (!CH.items.length) return; chEnsure();
-    for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
+    for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map.isCanvasTexture) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
   }
   window.__birdScare = (x, z, r) => {   // นกที่อยู่ในรัศมี r (ม.) รอบจุด (x,z) บินหนีออกนอกฉากทันที แล้วไม่กลับมาสักพัก (90–210 วิ)
     let n = 0; const half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6));
@@ -1481,12 +1481,13 @@
     } });
   };
   window.__p3Walker = (bx, bz, r, done) => {   // เดินไปไล่: คนเดินจากถนนทางเข้า (ทิศใต้) ไปตามหลังคันรอบบ่อถึงใกล้ตัวนก พร้อมวงกลม r ม. กระพริบ — นกในวงบินหนี
-    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), man = chSprite(chTextTex('🚶', 100), 3.4, 3.4); man.center.set(0.5, 0); g.add(ring, man); CH.grp.add(g);
+    chEnsure(); const g = new THREE.Group(), ring = chRing(r, 0xffd24a), WF = { R: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_R' + k + '.png')), L: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => img('walk_L' + k + '.png')) }, man = chSprite(WF.R[0], 1.27, 2.6); man.center.set(0.5, 0); g.add(ring, man);   // คนเดิน 8 เฟรม หันหน้าตามทิศเดินเทียบกล้อง (ภาพเจ้าของสร้างให้) CH.grp.add(g);
     const nT = 1 + (RAMP + TOP / 2) / REF(), crest = (a) => { const dx = Math.cos(a), dz = Math.sin(a), s = nT / Math.max(1e-6, nrm(dx, dz)); return [dx * s, dz * s]; };
     const a0 = Math.PI / 2, a1 = Math.atan2(bz, bx), da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), p0 = crest(a0), dur = Math.max(4, Math.abs(da) * Math.hypot(p0[0], p0[1]) / 2.4);
-    let prog = 0, hold = 0, since = 0, scared = 0;
+    let prog = 0, hold = 0, since = 0, scared = 0, wd = 'R', wt = 0, pp = null;
     CH.items.push({ g, upd(dt, tm) {
       if (prog < 1) prog = Math.min(1, prog + dt / dur); else hold += dt; const p = crest(a0 + da * prog); g.position.set(p[0], terrainY(p[0], p[1]) + 0.3, p[1]); ring.material.opacity = 0.25 + 0.4 * Math.abs(Math.sin(tm * 5));
+      if (pp) { const e = R.camera.matrixWorld.elements, dR = (p[0] - pp[0]) * e[0] + (p[1] - pp[1]) * e[2]; if (Math.abs(dR) > 1e-4) wd = dR > 0 ? 'R' : 'L'; } pp = p; if (prog < 1) wt += dt; man.material.map = WF[wd][prog < 1 ? Math.floor(wt * 9) % 8 : 0];
       since += dt; if (since > 0.4) { since = 0; scared += window.__birdScare(p[0], p[1], r); } if (hold > 4) { if (done) done(scared); return true; } return false;
     } });
   };
@@ -1744,7 +1745,7 @@
       if (low && !S.fvHid) { S.fvHid = true; S.fvObjs.forEach((q) => { q.v = q.o.visible; }); }
       if (low) S.fvObjs.forEach((q) => { q.o.visible = false; }); else if (S.fvHid) { S.fvHid = false; S.fvObjs.forEach((q) => { q.o.visible = q.v; }); } }
     S.fx.forEach((f) => f.update(ptime));
-    try { flockFrame(SW, time); flockFrame(GL, time); cormorantFrame(time); chaseFrame(time); } catch (e) { /* นกผิดพลาดห้ามกระทบฉาก */ }
+    try { flockFrame(SW, time); flockFrame(GL, time); cormorantFrame(time); chaseFrame(time); } catch (e) { window.__p3Err = e && (e.stack || String(e)); /* นกผิดพลาดห้ามกระทบฉาก — เก็บข้อผิดพลาดไว้ดู */ }
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
