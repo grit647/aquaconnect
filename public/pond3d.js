@@ -1656,6 +1656,8 @@
   };
   // ความละเอียดภาพ 3 มิติ (เจ้าของสั่ง 2026-12-07): เลือกที่หน้าโปรไฟล์ (sim.js) — auto = ปรับเองตามความแรงเครื่อง • full = ความละเอียดเต็มของจอ ไม่ลดเอง • smooth = 0.6 เท่าคงที่
   // ค่าที่เก็บ (localStorage p3q) ใช้ชื่อเดิม: auto / sharp (= Full) / smooth
+  // สถิติฉาก 3 มิติสำหรับรายงานประสิทธิภาพ (หลังบ้านเมนู 8): ใช้ดูว่า FPS ตกเพราะของในฉากสะสมเพิ่ม (รั่ว) หรือเพราะมือถือร้อน — calls/tris = ของเฟรมล่าสุด, geoms/texs = ทรัพยากรที่ค้างในการ์ดจอ, objs = จำนวนวัตถุในฉาก
+  window.__p3Stats = () => { try { if (!R || !S || !S.scene) return null; const i = R.renderer.info; let objs = 0; S.scene.traverse(() => { objs++; }); return { calls: i.render.calls, tris: i.render.triangles, geoms: i.memory.geometries, texs: i.memory.textures, objs, pr: Math.round(R.renderer.getPixelRatio() * 100) / 100, open: !!open }; } catch (e) { return null; } };
   window.__p3Quality = {
     get: () => qMode,
     set(m) {

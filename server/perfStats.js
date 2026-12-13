@@ -36,6 +36,7 @@ function ensure() {
     .then(() => query('CREATE INDEX IF NOT EXISTS game_perf_server_at_idx ON game_perf_server (at DESC)'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_perf_client (id bigserial PRIMARY KEY, player_id uuid, sid text, at timestamptz NOT NULL DEFAULT now(), mob boolean, cores int, mem numeric, dpr numeric, sw int, sh int, conn text, rtt int, q text, load_ms int, dcl_ms int, fps_med numeric, fps_n int, fps3d_med numeric, fps3d_n int, api jsonb, visit jsonb)'))
     .then(() => query('CREATE INDEX IF NOT EXISTS game_perf_client_at_idx ON game_perf_client (at DESC)'))
+    .then(() => query('ALTER TABLE game_perf_client ADD COLUMN IF NOT EXISTS sess_min numeric, ADD COLUMN IF NOT EXISTS heap_mb int, ADD COLUMN IF NOT EXISTS scene jsonb'))
     .then(() => query('ALTER TABLE game_perf_server ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_perf_client ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { ensured = null; throw e; });
   return ensured;
@@ -56,12 +57,13 @@ setInterval(sample, SAMPLE_MS).unref(); setInterval(flush, FLUSH_MS).unref();
 // ---- รายงานจากเครื่องผู้เล่น ----
 const num = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) && x >= lo && x <= hi ? x : null; };
 const clipStat = (o) => { if (!o || typeof o !== 'object') return null; const out = {}; Object.keys(o).slice(0, 12).forEach((k) => { const v = o[k]; if (v && typeof v === 'object') out[String(k).slice(0, 30)] = { n: num(v.n, 0, 1e6), p50: num(v.p50, 0, 1e6), p95: num(v.p95, 0, 1e6), max: num(v.max, 0, 1e6) }; }); return out; };
+const clipScene = (s) => (s && typeof s === 'object') ? { calls: num(s.calls, 0, 1e7), tris: num(s.tris, 0, 1e9), geoms: num(s.geoms, 0, 1e7), texs: num(s.texs, 0, 1e7), objs: num(s.objs, 0, 1e8), pr: num(s.pr, 0, 16), open: !!s.open } : null;
 const median = (a) => { const x = (Array.isArray(a) ? a : []).map(Number).filter((v) => Number.isFinite(v) && v >= 0 && v <= 240); return { med: x.length ? r1(pct(x, 50)) : null, n: x.length }; };
 async function recordClient(pid, b) {
   b = b || {}; const d = b.dev || {}, f = b.fps || {}, l = b.load || {}, fa = median(f.all), f3 = median(f.p3d); await ensure();
   const visit = Array.isArray(b.visit) ? b.visit.slice(0, 20).map((e) => ({ k: String((e && e.k) || '').slice(0, 20), ms: num(e && e.ms, 0, 3600000) })).filter((e) => e.k && e.ms != null) : null;
-  await query('INSERT INTO game_perf_client (player_id, sid, mob, cores, mem, dpr, sw, sh, conn, rtt, q, load_ms, dcl_ms, fps_med, fps_n, fps3d_med, fps3d_n, api, visit) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::jsonb)',
-    [pid, String(b.sid || '').slice(0, 24), !!d.mob, num(d.cores, 1, 128), num(d.mem, 0, 128), num(d.dpr, 0.5, 8), num(d.sw, 100, 10000), num(d.sh, 100, 10000), String(d.conn || '').slice(0, 10), num(d.rtt, 0, 100000), String(d.q || '').slice(0, 10), num(l.load, 0, 600000), num(l.dcl, 0, 600000), fa.med, fa.n, f3.med, f3.n, JSON.stringify(clipStat(b.api)), JSON.stringify(visit)]);
+  await query('INSERT INTO game_perf_client (player_id, sid, mob, cores, mem, dpr, sw, sh, conn, rtt, q, load_ms, dcl_ms, fps_med, fps_n, fps3d_med, fps3d_n, api, visit, sess_min, heap_mb, scene) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb,$19::jsonb,$20,$21,$22::jsonb)',
+    [pid, String(b.sid || '').slice(0, 24), !!d.mob, num(d.cores, 1, 128), num(d.mem, 0, 128), num(d.dpr, 0.5, 8), num(d.sw, 100, 10000), num(d.sh, 100, 10000), String(d.conn || '').slice(0, 10), num(d.rtt, 0, 100000), String(d.q || '').slice(0, 10), num(l.load, 0, 600000), num(l.dcl, 0, 600000), fa.med, fa.n, f3.med, f3.n, JSON.stringify(clipStat(b.api)), JSON.stringify(visit), num(b.sess, 0, 100000), num(b.heap, 0, 100000), JSON.stringify(clipScene(b.scene))]);
 }
 // ---- สรุปให้หลังบ้านแอดมิน ----
 async function adminSummary(full) {
@@ -85,9 +87,14 @@ async function adminSummary(full) {
   const vRows = (await query("SELECT visit FROM game_perf_client WHERE at > now() - interval '7 days' AND visit IS NOT NULL")).rows, vAgg = {};
   vRows.forEach((r) => (r.visit || []).forEach((e) => { (vAgg[e.k] || (vAgg[e.k] = [])).push(e.ms); }));
   const visit = Object.entries(vAgg).map(([k, a]) => ({ key: k, n: a.length, p50: Math.round(pct(a, 50)), p95: Math.round(pct(a, 90)), max: Math.max.apply(null, a) }));
-  const out = { now: cur, live, hist, routes: Object.entries(agg).map(([k, v]) => ({ route: k, ...v })).sort((a, b) => b.p95 - a.p95).slice(0, full ? 300 : 25), clients: c, devices: dev, conn, clientApi, visit };
+  // แนวโน้มระหว่างเล่น (รายงานชุดเดียวกัน sid เดียวกัน ≥ 3 ชุด): FPS 3 มิติ/หน่วยความจำ/ทรัพยากรฉาก แรก → ล่าสุด — ดูว่าเล่นนานแล้วตกหรือรั่ว
+  const tr = (await query("SELECT sid, at, sess_min, fps3d_med, heap_mb, scene, mob, cores, q FROM game_perf_client WHERE at > now() - interval '24 hours' AND fps3d_med IS NOT NULL ORDER BY sid, at")).rows, bySid = {};
+  tr.forEach((r) => { (bySid[r.sid] || (bySid[r.sid] = [])).push(r); });
+  const trends = Object.values(bySid).filter((a) => a.length >= 3).map((a) => { const f = a[0], l = a[a.length - 1], sc = (r) => r.scene || {}; return { sid: String(f.sid).slice(0, 6), mob: f.mob, cores: f.cores, q: f.q, reports: a.length, minutes: Math.round((new Date(l.at) - new Date(f.at)) / 60000), fps_first: Number(f.fps3d_med), fps_last: Number(l.fps3d_med), heap_first: f.heap_mb, heap_last: l.heap_mb, geoms_first: sc(f).geoms == null ? null : sc(f).geoms, geoms_last: sc(l).geoms == null ? null : sc(l).geoms, texs_first: sc(f).texs == null ? null : sc(f).texs, texs_last: sc(l).texs == null ? null : sc(l).texs, objs_first: sc(f).objs == null ? null : sc(f).objs, objs_last: sc(l).objs == null ? null : sc(l).objs, calls_last: sc(l).calls == null ? null : sc(l).calls, tris_last: sc(l).tris == null ? null : sc(l).tris, pr_last: sc(l).pr == null ? null : sc(l).pr }; }).sort((x, y) => y.minutes - x.minutes).slice(0, 20);
+  const out = { now: cur, live, hist, trends, routes: Object.entries(agg).map(([k, v]) => ({ route: k, ...v })).sort((a, b) => b.p95 - a.p95).slice(0, full ? 300 : 25), clients: c, devices: dev, conn, clientApi, visit };
   if (full) {   // ไฟล์ดาวน์โหลดให้ผู้ช่วย AI อ่าน: เพิ่มรายงานดิบจากเครื่องผู้เล่น 300 รายการล่าสุด (ไม่มีรหัสผู้เล่น/IP) + ข้อมูลรุ่นของระบบ
-    out.reports = (await query("SELECT at, sid, mob, cores, mem, dpr, sw, sh, conn, rtt, q, load_ms, dcl_ms, fps_med, fps_n, fps3d_med, fps3d_n, api, visit FROM game_perf_client WHERE at > now() - interval '7 days' ORDER BY at DESC LIMIT 300")).rows;
+    out.reports = (await query("SELECT at, sid, mob, cores, mem, dpr, sw, sh, conn, rtt, q, load_ms, dcl_ms, fps_med, fps_n, fps3d_med, fps3d_n, api, visit, sess_min, heap_mb, scene FROM game_perf_client WHERE at > now() - interval '7 days' ORDER BY at DESC LIMIT 300")).rows;
+    out.routesByWindow = (await query("SELECT at, routes FROM game_perf_server WHERE at > now() - interval '24 hours' ORDER BY at")).rows;   // เวลาตอบแยกตามช่วง 10 นาที (เทียบก่อน/หลัง deploy ได้)
     out.meta = { commit: process.env.RENDER_GIT_COMMIT || null, uptimeMin: Math.round(process.uptime() / 60), node: process.version, region: process.env.RENDER_REGION || null, rendered: process.env.RENDER === 'true' };
   }
   return out;

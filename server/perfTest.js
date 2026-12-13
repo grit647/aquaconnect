@@ -22,11 +22,14 @@ const PID = '00000000-0000-4000-8000-0000000fe001', SID = 'perftest-' + Date.now
 
     const ck = 'aq_game=' + jwt.sign({ pid: PID, kind: 'game' }, KEY), post = (body, cookie) => fetch(base + '/api/game/perf', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, cookie ? { cookie } : {}), body: JSON.stringify(body) });
     check('POST /api/game/perf ไม่ล็อกอิน → 401', (await post({ sid: SID })).status === 401);
-    const good = { sid: SID, dev: { mob: true, cores: 8, mem: 4, dpr: 2.75, sw: 393, sh: 851, conn: '4g', rtt: 100, q: 'auto' }, load: { dcl: 800, load: 2500 }, fps: { all: [55, 58, 60], p3d: [22, 24, 30, 28] }, api: { 'game/social/ping': { n: 10, p50: 120, p95: 300, max: 500 } }, visit: [{ k: 'reqSeen', ms: 4200 }, { k: 'snapReady', ms: 9000 }, { k: 'bad', ms: 'x' }] };
+    const good = { sid: SID, dev: { mob: true, cores: 8, mem: 4, dpr: 2.75, sw: 393, sh: 851, conn: '4g', rtt: 100, q: 'auto' }, load: { dcl: 800, load: 2500 }, fps: { all: [55, 58, 60], p3d: [22, 24, 30, 28] }, api: { 'game/social/ping': { n: 10, p50: 120, p95: 300, max: 500 } }, visit: [{ k: 'reqSeen', ms: 4200 }, { k: 'snapReady', ms: 9000 }, { k: 'bad', ms: 'x' }], sess: 3.4, heap: 120, scene: { calls: 210, tris: 480000, geoms: 340, texs: 55, objs: 1800, pr: 1.5, open: true } };
     check('POST /api/game/perf ล็อกอิน → 200', (await post(good, ck)).status === 200);
+    // แนวโน้มระหว่างเล่น: รายงานชุดเดียวกัน 3 ชุด FPS ตกลง ทรัพยากรเพิ่ม
+    for (const [fps, geoms, sess] of [[40, 300, 1], [28, 520, 8], [16, 900, 15]]) await post(Object.assign({}, good, { sid: SID + 't', fps: { all: [60], p3d: [fps, fps, fps] }, sess, heap: 100 + sess * 5, scene: Object.assign({}, good.scene, { geoms }) }), ck);
     const junk = await post({ sid: 'x'.repeat(500), dev: { cores: 'abc', mem: -5, dpr: 99999, sw: 'z' }, fps: { all: 'no', p3d: [1e9] }, api: 'zzz', visit: 'q' }, ck); check('ข้อมูลขยะไม่ทำให้พัง (บันทึกเป็นค่าว่าง)', junk.status === 200);
     const row = (await query('SELECT * FROM game_perf_client WHERE sid = $1', [SID])).rows[0];
     check('บันทึกถูกต้อง: อุปกรณ์/FPS/โหลด', row && row.mob === true && row.cores === 8 && Number(row.fps_med) === 58 && Number(row.fps3d_med) === 28 && row.load_ms === 2500, row && JSON.stringify({ fps: row.fps_med, f3: row.fps3d_med }));
+    check('บันทึกสถิติฉาก 3 มิติ/หน่วยความจำ/นาทีที่เล่น', row && Number(row.sess_min) === 3.4 && row.heap_mb === 120 && row.scene && row.scene.geoms === 340 && row.scene.open === true, row && JSON.stringify(row.scene));
     check('บันทึกเวลาเยี่ยมฟาร์ม (ข้ามรายการเสีย)', row && Array.isArray(row.visit) && row.visit.length === 2 && row.visit[0].k === 'reqSeen');
     const junkRow = (await query("SELECT * FROM game_perf_client WHERE player_id = $1 AND sid = $2", [PID, 'x'.repeat(24)])).rows[0]; check('ข้อมูลขยะ: ค่าตัวเลขผิดช่วงถูกตัดเป็นค่าว่าง', junkRow && junkRow.cores === null && junkRow.mem === null && junkRow.dpr === null && junkRow.sw === null);
 
@@ -34,6 +37,9 @@ const PID = '00000000-0000-4000-8000-0000000fe001', SID = 'perftest-' + Date.now
     check('flush() บันทึกสรุปเซิร์ฟเวอร์ลงฐานข้อมูล (CPU/หน่วยความจำ/เส้นทาง)', sv && sv.rss_mb > 20 && sv.routes && sv.routes['GET /api/sim/flags'] && sv.routes['GET /api/sim/flags'].n >= 5, sv && Object.keys(sv.routes).join(','));
     const sum = await perf.adminSummary();
     check('adminSummary โครงข้อมูลครบ', sum.now && Array.isArray(sum.hist) && Array.isArray(sum.routes) && sum.clients && typeof sum.clients.players === 'number' && Array.isArray(sum.devices) && Array.isArray(sum.visit) && Array.isArray(sum.clientApi));
+    const sumT = sum.trends.find((x) => x.reports >= 3 && x.fps_first === 40 && x.fps_last === 16);
+    check('แนวโน้มระหว่างเล่น: FPS 40→16, geometries 300→900, หน่วยความจำ 105→175', !!sumT && sumT.geoms_first === 300 && sumT.geoms_last === 900 && sumT.heap_first === 105 && sumT.heap_last === 175, JSON.stringify(sumT));
+    const full = await perf.adminSummary(true); check('ไฟล์ดาวน์โหลดเต็ม: มี routesByWindow + รายงานดิบมี scene/heap/sess_min', Array.isArray(full.routesByWindow) && full.routesByWindow.length >= 1 && full.reports.some((r) => r.scene && r.heap_mb != null && r.sess_min != null));
     check('adminSummary เห็นรายงานทดสอบ (มือถือ 8 แกน, reqSeen)', sum.devices.some((d) => d.mob && d.cores === 8) && sum.visit.some((v) => v.key === 'reqSeen'));
   } finally {
     await query('DELETE FROM game_perf_client WHERE player_id = $1', [PID]); await query('DELETE FROM game_perf_server WHERE at >= $1', [t0]); srv.close();
