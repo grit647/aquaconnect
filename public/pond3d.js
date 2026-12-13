@@ -1398,7 +1398,7 @@
     else if (SW.grp.parent !== S.scene) S.scene.add(SW.grp);   // ฉากถูกสร้างใหม่
     const half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), yw = -MAXD + (S.cfg ? S.cfg.water : 1), swoopP = alert ? 0.85 : midge >= 0.25 ? 0.35 + 0.55 * midge : 0.06;
     while (SW.birds.length < want) {   // สร้างเพิ่มตามต้องการ (ไม่เกิน 30)
-      const i = SW.birds.length, g = new THREE.Group(), W = 8, H = W * 193 / 300;
+      const i = SW.birds.length, g = new THREE.Group(), W = 3.2, H = W * 193 / 300;
       const mk = (name, rx) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: img(name), transparent: true, alphaTest: 0.06, side: THREE.FrontSide })); m.rotation.x = rx; return m; };
       const up = mk('swallow_top.png', -Math.PI / 2), dn = mk('swallow_under.png', Math.PI / 2); dn.position.y = -0.01; g.add(up, dn); g.rotation.order = 'YXZ'; g.visible = false; SW.grp.add(g);
       const a = Math.random() * 6.283, r = half + 8;
