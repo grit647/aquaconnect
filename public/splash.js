@@ -25,6 +25,7 @@
   const short = last && Date.now() - last < REPEAT_WITHIN_MIN * 60000;
   let QUICK = false; try { QUICK = sessionStorage.getItem('simQuick') === '1'; if (QUICK) sessionStorage.removeItem('simQuick'); } catch (e) { /* ข้าม */ }   // ออกจากโหมดชมแล้วต้องโหลดหน้าใหม่ (เจ้าของยังไม่เคยเริ่มเกม): ข้ามหน้าโหลด
   let RESUME = false; try { RESUME = sessionStorage.getItem('simResume') === '1'; if (RESUME) sessionStorage.removeItem('simResume'); } catch (e) { /* ข้าม */ }   // กดปุ่มอัปเดตในเกม → รีโหลดแล้วเล่นต่อจากที่บันทึกทันที ไม่หยุดที่หน้าโหลด/หน้าเลือกเล่นต่อ
+  RESUME = false;   // เจ้าของสั่ง 2026-12-14: กดอัปเดต/โหลดแล้วต้องผ่านหน้าโหลด + ปุ่ม "เล่นต่อ" เหมือนเดิม (การกดของผู้เล่นทำให้เต็มจอแนวนอนอัตโนมัติ) — ห้ามข้ามหน้านี้ ไม่งั้นต้องกดขยายเอง
   const SPEC = QUICK || /[?&]spectate=1/.test(location.search);   // โหมดเข้าชมฟาร์ม: ข้ามหน้าโหลด/หน้าปุ่มทั้งหมด
   const MOBILE = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // มือถือ/แท็บเล็ต: ต้องกดปุ่มหนึ่งครั้งถึงจะสั่งเต็มจอ/ล็อกแนวนอนได้ (กฎเบราว์เซอร์) จึงไม่ข้ามหน้าปุ่ม
   let skipOn = SPEC || RESUME, flagKnown = SPEC || RESUME, total = (short ? SHORT_SEC : SPLASH_SEC) * 1000;
