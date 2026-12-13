@@ -2076,6 +2076,7 @@
     const n = window.__p3Shoot ? window.__p3Shoot() : 0; toast(n ? '🔫 ปัง! นกบินหนี ' + n + ' ตัว' : '🔫 ปัง! ไม่โดนนก — เล็งให้นกอยู่กลางวง');
   }
   $('scZoomIn').addEventListener('click', () => scopeSet(scope.z + 0.5)); $('scZoomOut').addEventListener('click', () => scopeSet(scope.z - 0.5)); $('scExit').addEventListener('click', scopeClose);
+  window.addEventListener('keydown', (e) => { if (scope.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); scopeClose(); } }, true);   // คอม: กด Esc ออกจากโหมดกล้องเล็ง (เจ้าของสั่ง)
   $('scFire').addEventListener('click', scopeFire);
   { const bk = $('p3Back'); if (bk) bk.addEventListener('click', () => { if (scope.on) scopeClose(); }); }
   { const cz = $('scCatch');   // คอม: วงเลนส์ตามเมาส์ + คลิกยิง + ล้อเมาส์ซูม • มือถือ: ลากนิ้วบนจอดำเพื่อเลื่อนวง (ปุ่มยิงอยู่ด้านขวา)
