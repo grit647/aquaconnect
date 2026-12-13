@@ -1392,7 +1392,7 @@
   const GL = { grp: null, birds: [], last: 0, tex: ['gull_top.png', 'gull_under.png'], W: 3.2, ar: 138 / 300, cnt: 'gullCount', def: 4, max: 20, st: '__glState', temp: true };
   function flockFrame(SW, time) {
     const cfg = window.__pond3dCfg || {}, fl = window.__simFlags || {}, hr = hourNow(), day = hr >= 5.5 && hr < 19;
-    const nCfg = Math.max(0, Math.min(SW.max, fl[SW.cnt] == null ? SW.def : Math.round(Number(fl[SW.cnt]) || 0))), tmin = fl.gullTempMin == null ? 24 : Number(fl.gullTempMin), tmax = fl.gullTempMax == null ? 34 : Number(fl.gullTempMax), tOk = !SW.temp || (cfg.airT != null && cfg.airT >= tmin && cfg.airT <= tmax);
+    const nCfg = Math.max(0, Math.min(SW.max, fl[SW.cnt] == null ? SW.def : Math.round(Number(fl[SW.cnt]) || 0))), tmin = fl.gullTempMin == null ? 24 : Number(fl.gullTempMin), tmax = fl.gullTempMax == null ? 34 : Number(fl.gullTempMax), tOk = !SW.temp || (cfg.waterTemp != null && cfg.waterTemp >= tmin && cfg.waterTemp <= tmax);
     const alert = (cfg.alertLv || 0) >= 1, midge = Math.max(0, Math.min(1, cfg.midge || 0)), morn = (hr >= 5.5 && hr < 8.5) || (hr >= 16 && hr < 19);
     const want = day && tOk && S.hasWater && nCfg > 0 && (alert || midge >= 0.25 || morn) ? nCfg : 0;
     const dt = SW.last ? Math.min(0.1, time - SW.last) : 0.016; SW.last = time;
