@@ -32,9 +32,13 @@ function getPool() {
     // Supabase โหมด session (พอร์ต 5432) จำกัด 15 สายรวมทุกเครื่อง (เครื่องเว็บ + deploy ซ้อน + เครื่อง dev) — เคยเต็มจริงตอน deploy 2026-12-09 (EMAXCONNSESSION)
     // → ลดสายสูงสุดของแอปนี้เหลือ 3 (ปรับได้ด้วย env DB_POOL_MAX) + คืนสายที่ว่างเร็วขึ้น (10 วินาที) ; และแนะนำให้ตั้ง DB_PORT=6543 (โหมด transaction ของ pooler ตัวเดิม) ให้รองรับ client พร้อมกันได้มากกว่ามาก
     max: Math.max(1, Number(process.env.DB_POOL_MAX) || 3),
-    idleTimeoutMillis: 10000,
+    // เดิม 10 วิ → ทุกคำขอที่มาหลังว่าง >10 วิต้องเปิดสายใหม่ (วัดจริง 2026-12-13: สายใหม่ ~750–950 ms แต่สายเดิม ~100 ms — เซิร์ฟเวอร์อยู่ไกลฐานข้อมูล) ทำให้เส้นทางที่อ่านฐานข้อมูลช้า ~700 ms
+    // ตอนนี้เก็บสายไว้ 60 วิ + ส่งคำสั่งเบา ๆ ทุก 25 วิให้มีสายอุ่นอยู่ 1 สายเสมอ (ยังไม่เกินเพดาน 15 สายของ Supabase โหมด session)
+    idleTimeoutMillis: Number(process.env.DB_IDLE_MS) || 60000,
+    keepAlive: true,
   });
   pool.on('error', (err) => console.error('[db] pool error:', err.message));
+  const keep = setInterval(() => { if (pool) pool.query('SELECT 1').catch(() => {}); }, 25000); keep.unref();
   return pool;
 }
 
