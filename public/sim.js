@@ -2299,7 +2299,7 @@
     r.append(h, bar); return r;
   }
   function openBio(key) {
-    const box = $('bioRows'); box.textContent = ''; { const hx = $('bioHeadX'); if (hx) hx.textContent = ''; }
+    const box = $('bioRows'); box.textContent = ''; { const hx = $('bioHeadX'); if (hx) hx.textContent = ''; } window.__shMoreOpen = false;   // เปิดแผงใหม่ทุกครั้ง = พับ "รายละเอียดเพิ่มเติม" ไว้ก่อน (เจ้าของสั่ง 2026-12-14) ; ระหว่างเปิดค้างที่รีเฟรชทุก 1.5 วิ ยังคงสถานะที่ผู้เล่นกางไว้
     const wet = state.water > 0.01, c = state.cfg;
     if (key === 'shrimp') {
       if (window.Shrimp && state.pop) { bioKey = 'shrimp'; shrimpPanel(box); }
