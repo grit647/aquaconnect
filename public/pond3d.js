@@ -617,7 +617,9 @@
   window.__p3ShrimpField = (bulkDO, aer) => {   // DO รายเซลล์ = ค่าเฉลี่ยทั้งบ่อ + เติมรอบเครื่องตีน้ำที่เปิด (รัศมี ~10 ม.) − พื้นก้นหลุมที่เลนหนา (ออกซิเจนต่ำที่พื้น)
     const F = FS; if (!F) return null; const doL = F.doL || (F.doL = new Float32Array(F.N)); let mm = 0, cnt = 0; if (F.mudInit) for (let n = 0; n < F.N; n++) if (F.mask[n]) { mm += F.mud[n]; cnt++; } mm = cnt ? mm / cnt : 1;
     for (let n = 0; n < F.N; n++) { if (!F.mask[n]) continue; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs; let v = bulkDO; for (let k = 0; k < aer.length; k++) { const d2 = ((x - aer[k].x) * (x - aer[k].x) + (z - aer[k].z) * (z - aer[k].z)) / 100; if (d2 < 4) v += 2.2 * (aer[k].w == null ? 1 : aer[k].w) * Math.exp(-d2); } if (F.mudInit) v -= 1.3 * Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 2.5)); doL[n] = Math.max(0.1, v); }
-    return { doL, feed: F.feed };
+    const ref = F.refuge || (F.refuge = new Float32Array(F.N)), nw = F.nw || 1;   // "ที่หลบ" ของตัวนิ่ม (เจ้าของกำหนด 2026-12-14): กลางบ่อ + แนวเลน + จุดที่น้ำเคลื่อนตัวช้า → 0..1 (ใช้ลดความเสี่ยงถูกกินกันเอง 50% และเป็นจุดที่กุ้งก่อนลอกคราบไปรอ)
+    for (let n = 0; n < F.N; n++) { if (!F.mask[n]) { ref[n] = 0; continue; } const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs, slow = F.avg ? Math.max(0, Math.min(1, 1 - F.avg[n] / 0.01)) : 0, sl = F.mudInit ? Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 1.5)) : 0, mid = Math.max(0, Math.min(1, 1 - nrm(x, z) / (0.97 * nw))); ref[n] = Math.max(0, Math.min(1, 0.5 * slow + 0.35 * sl + 0.15 * mid)); }
+    return { doL, feed: F.feed, refuge: ref };
   };
   window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
   // ===== สุ่มตรวจตามจุด: แตะผิวน้ำเพื่อวางวงกลมสุ่ม (กว้าง 1.5 ม.) =====

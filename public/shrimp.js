@@ -44,7 +44,7 @@
   // ---------- ประชากร ----------
   function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function alloc(n) {
-    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), res: new Float32Array(n), y: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n), fam: new Int32Array(n).fill(-1), famS: new Float32Array(n), rest: new Float32Array(n) };   // fam = ช่องที่หากินคุ้นเคยของตัวเอง (-1 = ยังไม่มี) • famS = ความเคยชิน 0–1 • rest = ความกระวนกระวายหาอาหาร 0–1
+    return { n, alive: 0, x: new Float32Array(n), z: new Float32Array(n), w: new Float32Array(n), gut: new Float32Array(n), hp: new Float32Array(n), moltT: new Float32Array(n), pend: new Float32Array(n), gene: new Float32Array(n), st: new Uint8Array(n), ok: new Uint8Array(n), hd: new Float32Array(n), ing: new Float32Array(n), res: new Float32Array(n), y: new Float32Array(n), cond: new Float32Array(n), gill: new Float32Array(n), ant: new Float32Array(n), str: new Float32Array(n), fam: new Int32Array(n).fill(-1), famS: new Float32Array(n), rest: new Float32Array(n), emT: new Float32Array(n) };   // emT = ชั่วโมงที่ไส้ว่างต่อเนื่อง (ใช้ตัดสินว่าเป็นนักล่ากินกันเองไหม) • fam = ช่องที่หากินคุ้นเคยของตัวเอง (-1 = ยังไม่มี) • famS = ความเคยชิน 0–1 • rest = ความกระวนกระวายหาอาหาร 0–1
   }
   // st: 0 = ระหว่างลอกคราบ (กินปกติ) • 1 = ก่อนลอกคราบ (กินน้อยลง) • 2 = ตัวนิ่ม (ลอกคราบแล้ว เปราะบาง)
   function create(o) {
@@ -97,13 +97,16 @@
     const dk = env.dmm > 0 ? 0.03 * Math.pow(env.dmm, 3) : 0;   // น้ำหนักกุ้งขั้นต่ำที่กินเม็ดขนาดนี้ได้สะดวก (เม็ดใหญ่เกินปาก กินได้น้อยมาก)
     // กินเป็นมื้อ: เจออาหารก็กินจนกระเพาะเต็ม (ความจุ ~2.5% น้ำหนักตัว) แต่ไม่เกินงบรายวัน (ความอยากอาหารต่อวัน × 1.3 หักส่วนที่กินไปแล้วใน ~1 วันล่าสุด p.ing)
     const want0 = (i, w, st, fDO) => Math.min(cap(w) * (1 - p.gut[i]), Math.max(0, appetite(p.strain, w) * p.gene[i] * fT * fWater * fDO * (st === 1 ? 0.6 : 1) * 1.3 - p.ing[i])) * pelletFactor(w, env.dmm);
-    let scar = 0;   // ความขาดแคลนอาหารรวม 0–1 (อาหารที่มีอยู่ เทียบกับความต้องการของกุ้งที่หิวทั้งหมด) — ยิ่งขาด ยิ่งออกหากินไกล/คุ้ยพื้น/รวมฝูง/แย่งกัน
+    const scarL = env.scarL || (env.scarL = new Float32Array(N)), cellP = env.cellP || (env.cellP = new Float32Array(N * 3)); cellP.fill(0);   // scarL = ความขาดแคลนอาหาร "รอบตัวกุ้ง" (ช่อง 3×3) — กุ้งไม่รู้ภาพรวมทั้งบ่อ (เจ้าของสั่ง 2026-12-14) • cellP = จำนวนนักล่า (กุ้งหิวเกิน 3–4 ชม.) ต่อช่องต่อชั้นน้ำ
+    const FM = 0.02, natEff = (env.nat || 0) * natK, noFood4 = (c) => { const cx = c % nx, cz = (c / nx) | 0; return !(env.feed[c] > FM) && !(cx > 0 && env.feed[c - 1] > FM) && !(cx < nx - 1 && env.feed[c + 1] > FM) && !(cz > 0 && env.feed[c - nx] > FM) && !(cz < g.nz - 1 && env.feed[c + nx] > FM); };   // นักล่า = ไส้ว่างเกิน 3–4 ชม. + รอบตัวไม่มีอาหารเม็ด/เศษ + อาหารธรรมชาติที่สายพันธุ์นี้กินได้ < 10%
+    // ความขาดแคลนอาหารรวม 0–1 (อาหารที่มีอยู่ เทียบกับความต้องการของกุ้งที่หิวทั้งหมด) — ยิ่งขาด ยิ่งออกหากินไกล/คุ้ยพื้น/รวมฝูง/แย่งกัน
     // ----- รอบที่ 1: นับตัวต่อเซลล์ + ความต้องการอาหารรวมของแต่ละเซลล์ (เพื่อแบ่งอาหารอย่างยุติธรรม) -----
     for (let i = slice; i < p.n; i += nSlices) {
       if (!p.ok[i]) continue; const cx = Math.round((p.x[i] - g.x0) / g.cs), cz = Math.round((p.z[i] - g.z0) / g.cs), c = clamp(cz, 0, g.nz - 1) * nx + clamp(cx, 0, nx - 1); cells[i] = c; cellN[c] += nSlices; cellW[c] += p.w[i] * nSlices; cellL[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] += nSlices;
+      if (p.st[i] !== 2 && p.emT[i] > 3 && natEff < 0.10 && noFood4(c)) cellP[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] += nSlices * clamp(p.emT[i] - 3, 0, 1);
       if (p.st[i] !== 2 && p.gut[i] < gTh) { cellHx[c] += Math.cos(p.hd[i]); cellHz[c] += Math.sin(p.hd[i]); cellHn[c] += nSlices; const doL = env.doL[c], fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; if (!env.floatFeed || p.y[i] >= 0.6 * D) cellD[c] += want0(i, p.w[i], p.st[i], fDO) * nSlices; }
     }
-    { let Ft = 0, Dt = 0; for (let c = 0; c < N; c++) { Ft += env.feed[c]; Dt += cellD[c]; } scar = Dt > 0 ? clamp(1 - Ft / Dt, 0, 1) : 0; }
+    for (let c = 0; c < N; c++) { if (!g.mask[c]) { scarL[c] = 0; continue; } const cx = c % nx, cz = (c / nx) | 0; let Fl = 0, Dl = 0; for (let dz = -1; dz <= 1; dz++) { const z2 = cz + dz; if (z2 < 0 || z2 >= g.nz) continue; for (let dx = -1; dx <= 1; dx++) { const x2 = cx + dx; if (x2 < 0 || x2 >= nx) continue; const nc = z2 * nx + x2; Fl += env.feed[nc]; Dl += cellD[nc]; } } scarL[c] = Dl > 0 ? clamp(1 - Fl / Dl, 0, 1) : 0; }
     // ความหนาแน่นของผลผลิต (เจ้าของสั่ง 2026-12-02): ผลผลิตต่อไร่ ≥ 300 กก. กุ้งยิ่งมารวมกันกินที่เครื่องหว่านมาก — crowd = (กก./ไร่) ÷ 300 (0.2–1.6) • กุ้งต้องโต ≥ ~2.5 ก. ถึงจะเรียนรู้พฤติกรรมเข้ากินเครื่องหว่าน (learnF) และยิ่งโตยิ่งแย่งกัน จนลอยผิวน้ำรอกิน
     let bioG = 0, nMask = 0; for (let c = 0; c < N; c++) { bioG += cellW[c]; if (g.mask[c]) nMask++; }
     const crowd = env.crowd != null ? env.crowd : clamp(bioG / 1000 / Math.max(0.05, nMask * area / 1600) / 300, 0.2, 1.6);
@@ -111,25 +114,24 @@
     let digN = 0, roamN = 0, digW = 0;   // digW = Σ √น้ำหนักกุ้งที่กำลังคุ้ยพื้น (ขยายเป็นทั้งประชากร) — กุ้งยิ่งแน่น/ยิ่งตัวใหญ่ ยิ่งคุ้ยแรง
     // พฤติกรรมหาอาหาร (เจ้าของสั่ง 2026-12-02): (1) ความเคยชินรายตัว p.fam/p.famS — กินที่ไหนซ้ำๆ จำที่นั่น ไปหาตอนหิว มารอกิน ลืมช้าๆ (τ ~6 วัน) และเร็วขึ้นเมื่อไปแล้วไม่มีอาหาร (2) กลิ่นอาหารลอยไกลขึ้น: scent = อาหารบนพื้นที่กระจายออก (blur 12 รอบ ≈ รัศมี 8–10 ม.) กุ้งหิวไล่กลิ่น (3) ความกระวนกระวาย p.rest — หิวนานและไม่เจออาหาร ยิ่งว่ายเร็ว/ไกล/ล่องหา ได้กินแล้วลดลง
     // อาหาร "พอให้รู้ว่ามี" ต่อช่อง (กรัม) — เศษอาหารที่ย่อยสลายเหลือน้อยกว่านี้ไม่นับว่าเจออาหาร (เดิมนับทุกค่า > 0 ทั้งที่อาหารสลายแบบเอ็กซ์โพเนนเชียลไม่เคยถึงศูนย์ → กุ้งรอที่เศษอาหารเรื่อยๆ)
-    const FOOD_MIN = 0.02, famDec = Math.exp(-dtd / 6), restDec = Math.exp(-dth * 1.5);
+    const KCAN = +(env.kcan || 0.001), FOOD_MIN = 0.02, famDec = Math.exp(-dtd / 6), restDec = Math.exp(-dth * 1.5);
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], edgeD = edgeMap(g);
     const scent = p.scent || (p.scent = new Float32Array(N)), scT = p.scentT || (p.scentT = new Float32Array(N)), scDir = p.scDir || (p.scDir = new Float32Array(N)), scV = p.scV || (p.scV = new Float32Array(N));
-    const fDist = p.fDist || (p.fDist = new Float32Array(N)), fNext = p.fNext || (p.fNext = new Int32Array(N)), fQ = p.fQ || (p.fQ = new Int32Array(N));
-    if (slice === 0) {   // แผนที่ "ทางสั้นสุดไปอาหาร" (BFS จากทุกช่องที่มีอาหาร) — กุ้งหิวทุกตัวรู้ทิศไปหาอาหารทั้งบ่อ ไม่จำกัดรัศมีกลิ่น (เจ้าของแจ้ง 2026-12-14: กุ้งจริงแห่เข้าหาอาหารภายในไม่กี่สิบนาที)
-      fDist.fill(-1); fNext.fill(-1); let qh = 0, qt = 0; for (let c = 0; c < N; c++) { if (g.mask[c] && env.feed[c] > FOOD_MIN) { fDist[c] = 0; fQ[qt++] = c; } }
-      while (qh < qt) { const c = fQ[qh++], cx = c % nx, cz = (c / nx) | 0, d1 = fDist[c] + 1; const tryN = (nc) => { if (g.mask[nc] && fDist[nc] < 0) { fDist[nc] = d1; fNext[nc] = c; fQ[qt++] = nc; } }; if (cx > 0) tryN(c - 1); if (cx < nx - 1) tryN(c + 1); if (cz > 0) tryN(c - nx); if (cz < g.nz - 1) tryN(c + nx); }
-      scent.set(env.feed);
-      for (let ps = 0; ps < 60; ps++) {   // เกลี่ยกลิ่นอาหาร 60 รอบ (รัศมีรับกลิ่น ~18 ม. เดิม 12 รอบ ~8 ม.)
+    const scentS = p.scentS || (p.scentS = new Float32Array(N));
+    if (slice === 0) {   // กลิ่นอาหารที่กระจายในน้ำ: เกลี่ยจากอาหารบนพื้น (รัศมีรับกลิ่น σ≈12 ม. ไกลสุด ~25 ม.) แล้วค่อย ๆ ไล่ตามภายใน ~15 นาทีเกม (ไม่ทันทีทั้งบ่อ) — กุ้งไล่ตามความเข้มกลิ่นเท่านั้น ไม่มีแผนที่ตำแหน่งอาหาร
+      scent.set(env.feed); const PN = clamp(Math.round(144 / (0.72 * g.cs * g.cs)), 10, 400);
+      for (let ps = 0; ps < PN; ps++) {
         for (let c = 0; c < N; c++) { if (!g.mask[c]) { scT[c] = 0; continue; } const cx = c % nx, cz = (c / nx) | 0, s0 = scent[c], l = cx > 0 && g.mask[c - 1] ? scent[c - 1] : s0, r = cx < nx - 1 && g.mask[c + 1] ? scent[c + 1] : s0, u = cz > 0 && g.mask[c - nx] ? scent[c - nx] : s0, d = cz < g.nz - 1 && g.mask[c + nx] ? scent[c + nx] : s0; scT[c] = 0.28 * s0 + 0.18 * (l + r + u + d); }
         scent.set(scT);
       }
-      for (let c = 0; c < N; c++) { scDir[c] = 99; scV[c] = 0; if (!g.mask[c]) continue; const cx = c % nx, cz = (c / nx) | 0; let sv = scent[c] * 1.15 + 0.01; for (const dr of DIRS) { const x2 = cx + dr[0], z2 = cz + dr[1]; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) continue; const nc = z2 * nx + x2; if (g.mask[nc] && scent[nc] > sv) { sv = scent[nc]; scDir[c] = Math.atan2(dr[1], dr[0]); scV[c] = sv; } } }   // ทิศไล่กลิ่นของแต่ละช่อง คำนวณครั้งเดียวต่อรอบ (ไม่คำนวณรายตัว)
+      { const kS = 1 - Math.exp(-dt / 900); for (let c = 0; c < N; c++) { scentS[c] += (scent[c] - scentS[c]) * kS; scent[c] = scentS[c]; } }
+      for (let c = 0; c < N; c++) { scDir[c] = 99; scV[c] = 0; if (!g.mask[c]) continue; const cx = c % nx, cz = (c / nx) | 0; let sv = scent[c] * 1.005 + 0.0002; for (const dr of DIRS) { const x2 = cx + dr[0], z2 = cz + dr[1]; if (x2 < 0 || x2 >= nx || z2 < 0 || z2 >= g.nz) continue; const nc = z2 * nx + x2; if (g.mask[nc] && scent[nc] > sv) { sv = scent[nc]; scDir[c] = Math.atan2(dr[1], dr[0]); scV[c] = sv; } } }   // ทิศไล่กลิ่นของแต่ละช่อง คำนวณครั้งเดียวต่อรอบ (ไม่คำนวณรายตัว)
     }
     const edgePull = (c, hd0) => { if (edgeD[c] <= 1) return hd0; const cx = c % nx, cz = (c / nx) | 0; let best = c, bd = edgeD[c]; for (const nc of [cx > 0 ? c - 1 : -1, cx < nx - 1 ? c + 1 : -1, cz > 0 ? c - nx : -1, cz < g.nz - 1 ? c + nx : -1]) if (nc >= 0 && g.mask[nc] && edgeD[nc] < bd) { bd = edgeD[nc]; best = nc; } return best === c ? hd0 : Math.atan2(((best / nx) | 0) - cz, (best % nx) - cx); };   // หันเข้าหาขอบบ่อ (กุ้งเล็ก)
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
     const S0 = STRAINS[p.strain] || STRAINS.other, spG = S0.gro / 100, spSens = S0.sen / 100, spMolt = 100 / S0.mol, Dm = Math.max(0.05, D * S0.hab / 100);   // Dm = เพดานความสูงที่สายพันธุ์นี้อาศัยได้ (ม.) — สายพันธุ์ที่อยู่พื้นขึ้นกินเม็ดลอย/ขึ้นผิวน้ำไม่ได้ และอัดแน่นต่อ ลบ.ม. ในชั้นล่าง   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
     for (let i = slice; i < p.n; i += nSlices) {
-      if (!p.ok[i]) continue; if (!(p.gut[i] >= 0)) p.gut[i] = 0.5; if (!(p.ing[i] >= 0)) p.ing[i] = 0; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
+      if (!p.ok[i]) continue; if (!(p.gut[i] >= 0)) p.gut[i] = 0.5; if (!(p.ing[i] >= 0)) p.ing[i] = 0; const c = cells[i], scarC = scarL[c]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
       let stress = 0, stressB = 0;
       let fam = p.fam[i], famS = p.famS[i], rest = p.rest[i]; famS *= famDec; if (famS < 0.02) { fam = -1; famS = 0; }
@@ -143,6 +145,10 @@
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
       let move = Math.min(5 * (1 + rest), 0.05 * dt * (0.4 + 0.6 * fDO) * (1 + rest)), dig = false, roam = false; if (st === 2) move *= 0.1;
       if (doL < 3) { let best = c, bv = doL; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.doL[nc] > bv) { bv = env.doL[nc]; best = nc; } } if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); } else hd += (rnd(p) - 0.5) * 1.5; }
+      else if (st === 1 && env.refuge) {   // ก่อนลอกคราบ: ไปรอที่ "ที่หลบ" (กลางบ่อ แนวเลน จุดน้ำเคลื่อนตัวช้า — เจ้าของกำหนด 2026-12-14)
+        let best = c, bv = env.refuge[c] + 0.05; for (let k = 0; k < 4; k++) { const nc = k === 0 ? c - 1 : k === 1 ? c + 1 : k === 2 ? c - nx : c + nx; if (nc >= 0 && nc < N && g.mask[nc] && env.refuge[nc] > bv) { bv = env.refuge[nc]; best = nc; } }
+        if (best !== c) { hd = Math.atan2(g.z0 + ((best / nx) | 0) * g.cs - z, g.x0 + (best % nx) * g.cs - x); move = Math.min(move, g.cs * 1.5); } else { hd += (rnd(p) - 0.5) * 0.8; move *= 0.1; }
+      }
       else if (st === 1 && cellN[c] > 2) {   // ก่อนลอกคราบ: หาที่ปลอดภัย — ไหลลงตามความหนาแน่น (ไปเซลล์ที่กุ้งน้อยกว่า) แต่ไม่ให้แห่ไปเซลล์เดียวกันหมด: โอกาสขยับ ∝ ผลต่างความหนาแน่น เลือกเซลล์ปลายทางสุ่มถ่วงน้ำหนักตามผลต่าง
         const dd = [0, 0, 0, 0], ncs = [c - 1, c + 1, c - nx, c + nx]; let tot = 0; for (let k = 0; k < 4; k++) { const nc = ncs[k]; if (nc >= 0 && nc < N && g.mask[nc] && cellN[nc] < cellN[c]) { dd[k] = cellN[c] - cellN[nc]; tot += dd[k]; } }
         if (tot > 0 && rnd(p) < Math.min(0.6, tot / (cellN[c] + 1))) { let r = rnd(p) * tot, k = 0; while (k < 3 && r > dd[k]) { r -= dd[k]; k++; } const nc = ncs[k]; hd = Math.atan2(g.z0 + ((nc / nx) | 0) * g.cs - z, g.x0 + (nc % nx) * g.cs - x); move = Math.min(move, g.cs * 0.9); }
@@ -155,13 +161,13 @@
         else {   // ไม่เจอเลย: อาหารไม่พอ → คุ้ยพื้นบ่อหาของกิน หรือล่องว่ายรอบบ่อ + รวมฝูงออกหากิน (ยิ่งขาดแคลน ยิ่งทำ)
           // (2) กลิ่นอาหารลอยไกล: ไล่ความเข้มกลิ่นใน 8 ทิศ (3) ที่หากินคุ้นเคยของตัวเอง (4) ไม่งั้นค้นหา
           if (fam >= 0 && cdF <= 1) famS = Math.max(0, famS - 0.5 * dtd);   // ไปที่หากินเดิมแล้วไม่เจออาหาร → ความเคยชินลดลง (ลดครึ่งใน ~1.4 วันถ้าไปซ้ำๆ)
-          let pulled = false, fn = fNext[c], sb = fn >= 0 ? Math.atan2(g.z0 + ((fn / nx) | 0) * g.cs - z, g.x0 + (fn % nx) * g.cs - x) : (scDir[c] < 50 ? scDir[c] : null), sv = fn >= 0 ? 1 : scV[c];
-          if (sb !== null && rnd(p) < (fn >= 0 ? 0.5 : 0.9 * (sv / (sv + 0.02)))) { hd = sb + (rnd(p) - 0.5) * 0.3; move = fn >= 0 ? Math.min(60, Math.max(g.cs * (1.5 + rest), 0.2 * dt), Math.max(g.cs, fDist[c] * g.cs)) : Math.min(15, Math.max(g.cs * (1.5 + rest), 0.15 * dt)); pulled = true; }   // แก้ 2026-12-14 (เจ้าของแจ้ง "หิว 92% แต่ยอไม่หมด/ไส้ว่าง/โตช้า"): เดิมไล่กลิ่นได้เฉพาะกุ้ง ≥2.2 ก. (คูณ learnF) และขยับได้แค่ ~1.5 ช่อง/ก้าว (ก้าว = 30–120 นาทีเกม) → กุ้งเล็กหาอาหารไม่เจอ กินแค่ 1–2% ของที่ให้ ; ใหม่: กุ้งทุกขนาดไล่กลิ่นได้ ว่ายด้วยความเร็ว ~0.15 ม./วินาที (สูงสุด 15 ม./ก้าว)
+          let pulled = false, sb = scDir[c] < 50 ? scDir[c] : null, sv = scV[c];
+          if (sb !== null && rnd(p) < 0.7 * (sv / (sv + 0.02))) { const mvM = Math.min(60, Math.max(g.cs * (1.5 + rest), 0.2 * dt)); let cur = c; for (let s2 = 0, st2 = Math.max(1, Math.floor(mvM / g.cs)); s2 < st2; s2++) { if (env.feed[cur] > FOOD_MIN) break; const a2 = scDir[cur]; if (a2 >= 50) break; const cx2 = cur % nx + Math.round(Math.cos(a2)), cz2 = ((cur / nx) | 0) + Math.round(Math.sin(a2)); if (cx2 < 0 || cx2 >= nx || cz2 < 0 || cz2 >= g.nz || !g.mask[cz2 * nx + cx2]) break; cur = cz2 * nx + cx2; } if (cur !== c) { x = g.x0 + (cur % nx) * g.cs + (rnd(p) - 0.5) * g.cs * 0.8; z = g.z0 + ((cur / nx) | 0) * g.cs + (rnd(p) - 0.5) * g.cs * 0.8; } move = 0; pulled = true; }   // ไล่ตามความชันของกลิ่นทีละช่อง (ว่าย ~0.2 ม./วินาที สูงสุด 60 ม./ก้าว) จนเจออาหารหรือกลิ่นไม่เพิ่มแล้ว
           else if (fam >= 0 && famS > 0.12 && cdF > 1 && rnd(p) < Math.min(1, 0.35 + famS + 0.4 * rest)) { hd = Math.atan2(g.z0 + ((fam / nx) | 0) * g.cs - z, g.x0 + (fam % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.3; move = Math.min(move, g.cs * (2 + rest)); pulled = true; }
           if (pulled) { /* ถูกดึงไปหาอาหาร/ที่หากินเดิม */ }
-          else if (rnd(p) < Math.min(0.95, (0.15 + 0.5 * scar) * (1 - 0.5 * rest) * (S0.dig == null ? 1 : S0.dig / 50))) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
+          else if (rnd(p) < Math.min(0.95, (0.15 + 0.5 * scarC) * (1 - 0.5 * rest) * (S0.dig == null ? 1 : S0.dig / 50))) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
           else { roam = true; move *= 1.3; hd += (rnd(p) - 0.5) * 0.5; if (w < 3 && rnd(p) < 0.5 * (1 - w / 3)) hd = edgePull(c, hd); }   // ล่องว่าย: เดินเป็นแนวตรงขึ้น ไกลขึ้น
-          if (scar > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scar * 0.9) * (pulled ? 0.5 : 1); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
+          if (scarC > 0.15 && cellHn[c] > 2) { const ah = Math.atan2(cellHz[c], cellHx[c]); let da = ah - hd; da = Math.atan2(Math.sin(da), Math.cos(da)); hd += da * Math.min(0.8, scarC * 0.9) * (pulled ? 0.5 : 1); }   // ไปเป็นฝูง: เลี้ยวตามทิศเฉลี่ยของเพื่อนที่หิวในเซลล์เดียวกัน
         }
       }
       else {   // อิ่ม/ลอกคราบเสร็จ: เดินเล่น ไม่อยู่นิ่ง (ตัวนิ่มหลบนิ่งๆ — move ลดลงข้างบนแล้ว)
@@ -209,8 +215,9 @@
         gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) { digN += nSlices; const dwt = nSlices * Math.sqrt(Math.max(0.05, w)); digW += dwt; if (env.digCell) env.digCell[c] += dwt; } if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && avail < 0.05 * pot && !(env.nat >= 0.02)) starving = true;   // อดอาหารจริง = ไม่มีอาหารเม็ด + ไม่มีพลังงานสำรอง (res) + ไม่มีอาหารธรรมชาติในบ่อ (เดิมเช็คแค่ nat===0 → กุ้งที่มีพลังงานสำรองจากมื้อก่อนถูกนับว่าอดอาหารและตายใน ~3 วัน)
       }
-      if (ate > 0) rest = Math.max(0, rest - 0.4); else if (st !== 2 && gut < gTh) rest = Math.min(1, rest + dth * 0.17 * (0.5 + 0.5 * scar)); else rest *= restDec;
+      if (ate > 0) rest = Math.max(0, rest - 0.4); else if (st !== 2 && gut < gTh) rest = Math.min(1, rest + dth * 0.17 * (0.5 + 0.5 * scarC)); else rest *= restDec;
       p.fam[i] = fam; p.famS[i] = famS; p.rest[i] = rest;
+      if (ate > 0 || gut >= 0.15) p.emT[i] = 0; else if (gut < 0.05) p.emT[i] += dth;   // นับชั่วโมงที่ไส้ว่างต่อเนื่อง (กินอะไรก็ตาม = เริ่มใหม่)
       p.w[i] = w; p.gut[i] = gut; p.st[i] = st; p.hd[i] = hd; p.x[i] = x; p.z[i] = z;
       // สภาพร่างกาย (ใช้ตอนสุ่มตรวจ): ความสมบูรณ์ (ตับ/สะสมไขมัน) ตามอาหารที่ได้ & คุณภาพน้ำ • ความเครียดสะสม • หนวดขาดจากการแย่งกัน/หิว • เหงือกสกปรกจากน้ำมีของเสีย/ซากอินทรีย์
       { const fed = ate > 0 ? 1 : clamp(gut * 1.2, 0, 0.8); p.cond[i] += (fed * (0.4 + 0.6 * fWater) - p.cond[i]) * (1 - Math.exp(-dtd / 2.5)); p.str[i] += (Math.min(1, stress * 0.6 + stressB + Math.min(1, rDO * 6)) - p.str[i]) * (1 - Math.exp(-dth / 3));
@@ -220,7 +227,8 @@
       if (starving) stressB += 1.0; const lossOth = (stress * 0.25 + stressB * 0.01) * spSens * dth; hp -= lossOth + lossDO; if (stress <= 0.05 && stressB <= 0.05 && rDO < 0.002 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
       let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : lossDO > lossOth ? 'do' : 'water';   // สาเหตุ = ตัวที่ลดพลังชีวิตมากกว่าในชั่วโมงนั้น
       // กินกันเอง: ลูกกุ้งเล็ก (<~0.05–1.5 ก.) แทบไม่กินกันเอง (ตัวเท่ากัน + อาหารธรรมชาติพอ) โตขึ้น/ไซส์แตก/ขาดอาหารยิ่งกิน
-      if (!die && st === 2) { const dens = cellL[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] / (area * D / 3), lam = 0.0008 * (dens / 75) * (gut < 0.3 ? 2 : 1) * clamp((w - 0.05) / 1.5, 0, 1) * (1 + scar); if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
+      if (!die && st === 2) { const pd = cellP[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] / (area * D / 3), lam = KCAN * (pd / 75) * clamp((w - 0.05) / 1.5, 0, 1) * (1 - 0.5 * (env.refuge ? env.refuge[c] : 0));   // เสี่ยงตามจำนวน "นักล่า" (หิวจัด+หาอาหารอื่นไม่ได้) ในช่อง ไม่ใช่ความแออัดเฉย ๆ ; ที่หลบลดความเสี่ยง 50%
+          if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
       if (!die && env.risk > 0 && rnd(p) < 1 - Math.exp(-env.risk * dtd)) { die = true; cause = 'disease'; }
       if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) { die = true; cause = 'nat'; }   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน
