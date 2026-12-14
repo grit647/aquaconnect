@@ -1572,9 +1572,10 @@
       }
       const dx = b.tx - b.x, dz = b.tz - b.z, d = Math.hypot(dx, dz);
       if (b.st === 'out' && Math.hypot(b.x, b.z) > half + 18) { b.st = 'away'; b.wait = calm ? 25 + Math.random() * 50 : 2 + Math.random() * 10; b.g.visible = false; shown--; return; }
-      if (d < 2 || !b.init) {   // เลือกเป้าใหม่
+      const spN = (b.sw ? 10 : 6.5) * b.spd * (SW.spdK || 1); b.tt = (b.tt || 0) + dt;   // รัศมีวงเลี้ยว R = ความเร็ว/อัตราเลี้ยว (2.4 rad/วิ) ; เป้าที่อยู่ใกล้กว่า ~2R นกเลี้ยวตามไม่ทัน → วนอยู่กับที่ไม่จบ (บั๊กนกนางแอ่นวนรอบเป้า) → ถือว่าถึงเมื่อเข้าในรัศมี 2.2R หรือพยายามเกิน 12 วิ
+      if (d < Math.max(2, 2.2 * spN / 2.4) || b.tt > 12 || !b.init) {   // เลือกเป้าใหม่
         if (b.init && b.st === 'in' && --b.n <= 0) b.st = 'out';
-        b.init = 1;
+        b.init = 1; b.tt = 0;
         if (b.st === 'out') { const a = Math.random() * 6.283; b.sw = false; b.tx = Math.cos(a) * (half + 30); b.tz = Math.sin(a) * (half + 30); b.ty = yw + 5 + Math.random() * 6; }   // ออกนอกฉากทางมุมสุ่ม
         else if (molt && !(b.sw = Math.random() < swoopP)) { b.od = b.od || (Math.random() < 0.5 ? 1 : -1); b.oa = (b.oa == null ? Math.atan2(b.z, b.x) : b.oa) + b.od * 0.9; const r = half * 0.85; b.tx = Math.cos(b.oa) * r; b.tz = Math.sin(b.oa) * r; b.ty = yw + 4 + Math.random() * 3; }   // กุ้งลอกคราบพร้อมกันเยอะ (กลิ่นคาว) → นกนางนวลบินวนรอบบ่อ
         else { b.sw = molt ? b.sw : Math.random() < swoopP; const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * half * 0.9; b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.ty = b.sw ? yw + 0.35 + Math.random() * 0.3 : yw + 6 + Math.random() * 6; }   // หากินเฉพาะพื้นที่บ่อน้ำ
