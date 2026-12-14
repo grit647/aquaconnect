@@ -2210,7 +2210,7 @@
   $('pipBtn').addEventListener('click', togglePip);
 
   // ===== คลังอุปกรณ์ฟาร์ม (ภาพจาก public/sim-assets • ตัวเลขอ้างอิงตาราง PUMPS) =====
-  const CATS = { all: 'ทั้งหมด', item: '🎒 ไอเท็ม', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง' };
+  const CATS = { all: 'ทั้งหมด', air: '💨 ให้อากาศ', pump: '🚰 สูบน้ำ', feed: '🍤 ให้อาหาร', pond: '🏞️ บ่อ/ระบบน้ำ', shrimp: '🦐 กุ้ง', item: '🎒 ไอเท็ม' };   // ไอเท็มอยู่ท้ายสุด (เจ้าของสั่ง 2026-12-14)
   const pumpSpec = (list) => list.map((p) => p.label + ': ~' + p.q + ' ม³/ชม. • ' + (p.lph ? p.lph + ' ล./ชม. (' + p.hp + ' แรงม้า)' : p.kw + ' kW')).join('  |  ');
   const ITEMS = [
     { cat: 'item', priceKey: 'bird_ammo', unit: 'นัด', img: 'water-gun.png', name: 'กระสุนไล่นก', d: 'ใช้กับปืนไล่นกในโหมดกล้องเล็ง (แตะที่ตัวนก → ยิงปืนไล่) — หักทุกครั้งที่ยิง', s: '', on: true },
@@ -2248,7 +2248,7 @@
     const tabs = $('catTabs'); tabs.textContent = '';
     Object.keys(CATS).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel)).forEach((it) => {
+    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
