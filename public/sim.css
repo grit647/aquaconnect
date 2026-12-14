@@ -1045,3 +1045,4 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #birdAlert img { height: 1.5em; width: auto; display: block; }
 #birdAlert[hidden] { display: none; }
 @keyframes birdBlink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+#scopeOv.fire-left .sc-fire { right: auto; left: 11%; }
