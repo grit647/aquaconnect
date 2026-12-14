@@ -36,6 +36,9 @@
     let lo = 0, hi = n - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (REF[k] <= w) lo = k; else hi = k; }
     const f = (w - REF[lo]) / (REF[lo + 1] - REF[lo]); return (FEED_STD[lo] + (FEED_STD[lo + 1] - FEED_STD[lo]) * f) * 0.01 * m;
   }
+  // ตัวคูณความเร็วกินตามขนาดเม็ดเทียบขนาดตัว (เจ้าของแก้แนวคิด 2026-12-14): เม็ดใหญ่เกิน → กุ้งอุ้มไปแทะได้ แต่ใช้เวลากินนานต่อเม็ด → กินช้าลง (ไม่ใช่กินไม่ได้) ; เม็ดเล็กเกิน → จับไม่ถนัด กินได้ลดลง ; พอดี = 1
+  // เม็ดโตสบาย dOpt ≈ (w/0.03)^(1/3) มม. (เดิมใช้เป็นขอบ "ใหญ่เกินปาก" แล้วลดเหลือ 10%) → ใหม่ลดตามอัตราส่วน dOpt/d ต่ำสุด 0.3 ; เม็ดเล็ก: ต่ำกว่า 0.5·w^(1/3) มม. ลดตามอัตราส่วน ต่ำสุด 0.3
+  function pelletFactor(w, dmm) { if (!(dmm > 0)) return 1; const ww = Math.max(w, 0.005), dOpt = Math.cbrt(ww / 0.03), dSmall = 0.5 * Math.cbrt(ww); let f = 1; if (dmm > dOpt) f *= clamp(dOpt / dmm, 0.3, 1); if (dmm < dSmall) f *= clamp(dmm / dSmall, 0.3, 1); return f; }
   const molt_days = (w) => 2.5 * Math.pow(Math.max(w, 0.005), 0.45);   // รอบลอกคราบ (วัน): 0.01 g ≈ 0.3 วัน • 1 g ≈ 2.5 • 10 g ≈ 7 • 30 g ≈ 11.5
 
   // ---------- ประชากร ----------
@@ -93,7 +96,7 @@
     const cells = p.cellOf || (p.cellOf = new Int32Array(p.n)), cap = (w) => 0.025 * w;   // ความจุกระเพาะ ~2.5% น้ำหนักตัว
     const dk = env.dmm > 0 ? 0.03 * Math.pow(env.dmm, 3) : 0;   // น้ำหนักกุ้งขั้นต่ำที่กินเม็ดขนาดนี้ได้สะดวก (เม็ดใหญ่เกินปาก กินได้น้อยมาก)
     // กินเป็นมื้อ: เจออาหารก็กินจนกระเพาะเต็ม (ความจุ ~2.5% น้ำหนักตัว) แต่ไม่เกินงบรายวัน (ความอยากอาหารต่อวัน × 1.3 หักส่วนที่กินไปแล้วใน ~1 วันล่าสุด p.ing)
-    const want0 = (i, w, st, fDO) => Math.min(cap(w) * (1 - p.gut[i]), Math.max(0, appetite(p.strain, w) * p.gene[i] * fT * fWater * fDO * (st === 1 ? 0.6 : 1) * 1.3 - p.ing[i])) * (w >= dk ? 1 : 0.1);
+    const want0 = (i, w, st, fDO) => Math.min(cap(w) * (1 - p.gut[i]), Math.max(0, appetite(p.strain, w) * p.gene[i] * fT * fWater * fDO * (st === 1 ? 0.6 : 1) * 1.3 - p.ing[i])) * pelletFactor(w, env.dmm);
     let scar = 0;   // ความขาดแคลนอาหารรวม 0–1 (อาหารที่มีอยู่ เทียบกับความต้องการของกุ้งที่หิวทั้งหมด) — ยิ่งขาด ยิ่งออกหากินไกล/คุ้ยพื้น/รวมฝูง/แย่งกัน
     // ----- รอบที่ 1: นับตัวต่อเซลล์ + ความต้องการอาหารรวมของแต่ละเซลล์ (เพื่อแบ่งอาหารอย่างยุติธรรม) -----
     for (let i = slice; i < p.n; i += nSlices) {
@@ -190,7 +193,7 @@
           const rel = scale < 1 && cellN[c] > 0 ? clamp(Math.pow(w / Math.max(1e-6, cellW[c] / cellN[c]), rivalK), 0.5, 1.8) : 1;   // อาหารไม่พอ → แย่งกิน: ตัวใหญ่ได้ส่วนแบ่งมากกว่า ตัวเล็กได้น้อย
           let got = canEat ? Math.min(want * scale * rel, env.feed[c]) : 0; if (scale < 0.6 && env.feed[c] > 0) p.ant[i] = Math.max(0, p.ant[i] - dth * 0.02 * (1 - scale));   // แย่งกัน → หนวดขาด
           if (got > 0) env.feed[c] = Math.max(0, env.feed[c] - got); ate = got; if (got > 0 && learnF > 0) { if (fam < 0) { fam = c; famS = 0.3 * clamp(got / (0.5 * cap(w)), 0.3, 1) * learnF; } else if (cdF <= 2) { fam = c; famS = Math.min(1, famS + 0.15 * clamp(got / (0.5 * cap(w)), 0.2, 1) * learnF); } else { famS *= 0.6; if (famS < 0.25) { fam = c; famS = 0.3; } } } gut = Math.min(1, gut + ate / cap(w)); p.ing[i] += got; p.stats.fed += got;
-          if (got > 0) dg.ate++; else if (!canEat) dg.flt++; else if (!(env.feed[c] > FOOD_MIN)) dg.nofood++; else if (w < dk) dg.big++; else dg.nobud++;
+          if (got > 0) dg.ate++; else if (!canEat) dg.flt++; else if (!(env.feed[c] > FOOD_MIN)) dg.nofood++; else if (pelletFactor(w, env.dmm) < 0.95) dg.big++; else dg.nobud++;
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         } else dg.full++;
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
@@ -258,6 +261,6 @@
   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
   // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
   function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
-    const Shrimp = { fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+    const Shrimp = { pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);
