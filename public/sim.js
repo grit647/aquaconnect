@@ -1991,6 +1991,23 @@
   $('cfNo').addEventListener('click', () => { $('confirmBox').hidden = true; });
   $('cfYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ข้าม */ } location.reload(); });
   ['saveBtn', 'hSave'].forEach((id) => $(id).addEventListener('click', () => saveGame()));
+  // ===== ชื่อฟาร์มจำไว้ข้ามเกมใหม่ + ปุ่มแก้ไข/ยืนยัน • บันทึกกระพริบ → กดแล้วไปกระพริบที่เริ่มเกม (เจ้าของสั่ง 2026-12-14) =====
+  (() => {
+    const KEY = 'simFarmName', inp = $('fName'), ed = $('fNameEdit'), ok = $('fNameOk'), sv = $('saveBtn'), st = $('startBtn'); let saved = '';
+    try { saved = (localStorage.getItem(KEY) || '').trim(); } catch (e) { /* ข้าม */ }
+    const lock = (on) => { inp.readOnly = on; ed.hidden = !on; ok.hidden = on; inp.classList.toggle('nm-lock', on); };
+    const blink = (saveOn) => { sv.classList.toggle('setup-blink', saveOn); st.classList.toggle('setup-blink', !saveOn); };
+    const confirmName = () => { const v = (inp.value || '').trim(); if (!v) { toast('กรอกชื่อฟาร์มก่อนกดยืนยัน'); return false; } inp.value = v; saved = v; try { localStorage.setItem(KEY, v); } catch (e) { /* ข้าม */ } lock(true); return true; };
+    const init = () => { if (saved) { inp.value = saved; lock(true); } else lock(false); };
+    window.__fnInit = init; init(); blink(true);
+    ed.addEventListener('click', () => { lock(false); inp.focus(); inp.select(); });
+    ok.addEventListener('click', () => { if (confirmName()) { blink(true); toast('✓ จำชื่อฟาร์มไว้แล้ว — เกมใหม่ครั้งต่อไปใช้ชื่อนี้'); } });
+    $('setup').addEventListener('input', (e) => { if (e.target === inp && inp.readOnly) return; blink(true); });
+    $('setup').addEventListener('change', (e) => { if (e.target === inp && inp.readOnly) return; blink(true); });
+    sv.addEventListener('click', () => { if (!ok.hidden) confirmName(); blink(false); });
+    st.addEventListener('click', () => { if (!ok.hidden) confirmName(); sv.classList.remove('setup-blink'); st.classList.remove('setup-blink'); });
+    $('resumeNew').addEventListener('click', () => { init(); blink(true); });
+  })();
   // บันทึกอัตโนมัติ: ทุก 3 นาที (เวลาจริง) ขณะเล่น + ตอนซ่อนหน้า/ปิดหน้า — ไม่เด้งข้อความรบกวน (เล่นจริงทุกอย่างเรียลไทม์ ไม่ควรเสียความคืบหน้า)
   // ===== วัดประสิทธิภาพ (เจ้าของสั่ง 2026-12-13) — เก็บ FPS / เวลาโหลด / เวลาตอบ API ที่เครื่องผู้เล่นเห็น / เวลาในขั้นตอนเยี่ยมฟาร์ม แล้วส่งรายงานสั้น ๆ ให้หลังบ้านหัวข้อ 8 =====
   // ไม่เก็บ User-Agent เต็ม/IP/ข้อมูลส่วนตัว ; ผู้เล่นที่ล็อกอินเท่านั้น (ไม่นับแอดมิน/โหมดชม) ; ล้มเหลวเงียบ ๆ ไม่กระทบการเล่น
@@ -2866,5 +2883,5 @@
 
   renderParams();
   selectPond('culture');
-  loadSaved();
+  loadSaved(); if (window.__fnInit) window.__fnInit();   // ชื่อฟาร์มที่จำไว้ ชนะชื่อในเซฟฟอร์มเก่า
 })();

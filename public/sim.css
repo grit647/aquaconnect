@@ -1054,3 +1054,7 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 
 #wxModeBox .btn.on { outline: 2px solid #22d3ee; }
 #wxModeBox .btn.on::before { content: "✓ "; }
+
+.nm-row { display: flex; gap: 6px; align-items: center; } .nm-row input { flex: 1; min-width: 0; } .nm-row .btn { white-space: nowrap; }
+#fName.nm-lock { opacity: .85; border-style: dashed; }
+.setup-blink { outline: 2px solid rgba(250, 204, 21, .25); outline-offset: 2px; animation: guideBlink 1s ease-in-out infinite; }
