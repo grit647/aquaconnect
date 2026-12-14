@@ -1491,7 +1491,7 @@
     const none = { k: 0, w: 0, s: 0, head: false }; if (!CM.grp || !SCP.cam) return none; const cfg = window.__pond3dCfg || {}, v = new THREE.Vector3(), cp = R.camera.position, half = Math.max(10, Math.min(70, Math.sqrt((cfg.rai || 4) * 1600) / 2 + 6)), HEAD_R = 0.07, BODY_R = 0.15;
     const proj = (x, y, z) => { v.set(x, y, z).project(SCP.cam); return v.z > 1 ? null : Math.hypot(v.x, v.y); };
     let best = null;
-    CM.birds.forEach((b) => { if (b.dead || !b.g.visible || b.st === 'away' || b.st === 'out') return; const q = birdPts(b), dh = proj(q.hx, q.hy, q.hz), db = proj(q.bx, q.by, q.bz), dist = Math.max(1, Math.hypot(b.x - cp.x, b.y - cp.y, b.z - cp.z)), kz = 1 / (dist * Math.tan(SCP.cam.fov * Math.PI / 360)), hr = Math.min(0.45, Math.max(0.06, 0.4 * kz)), br = Math.min(0.8, Math.max(0.12, 0.85 * kz)); let kind = null, d = 9;
+    CM.birds.forEach((b) => { if (b.dead || !b.g.visible || b.st === 'away' || b.st === 'out') return; const q = birdPts(b), dh = proj(q.hx, q.hy, q.hz), db = proj(q.bx, q.by, q.bz), dist = Math.max(1, Math.hypot(b.x - cp.x, b.y - cp.y, b.z - cp.z)), kz = 1 / (dist * Math.tan(SCP.cam.fov * Math.PI / 360)), hr = Math.min(0.36, Math.max(0.048, 0.32 * kz)), br = Math.min(0.72, Math.max(0.108, 0.765 * kz)); let kind = null, d = 9;
       if (dh != null && dh <= hr && (db == null || dh < db)) { kind = 'head'; d = dh; } else if (db != null && db <= br) { kind = 'body'; d = db; }   // ยิงหัวได้ก็ต่อเมื่อเส้นเล็งใกล้หัวมากกว่าใกล้กลางตัว
       if (kind && (!best || d < best.d)) best = { b, kind, d }; });
     if (!best) return none;
