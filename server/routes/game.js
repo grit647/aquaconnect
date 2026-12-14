@@ -227,6 +227,8 @@ function ensureStats() {
   if (!statsEnsured) statsEnsured = ensureTable()
     .then(() => query('CREATE TABLE IF NOT EXISTS game_play_log (id bigserial PRIMARY KEY, player_id uuid REFERENCES game_players(id) ON DELETE SET NULL, kind text NOT NULL, species text, strain text, rai numeric, stock bigint, created_at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('CREATE INDEX IF NOT EXISTS game_play_log_kind_idx ON game_play_log (kind, created_at DESC)'))
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_visit_counts (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, day date NOT NULL, n int NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day))'))   // จำนวนครั้งที่เข้าเกมต่อคนต่อวัน (เวลาไทย) — เริ่มนับ 2026-12-14 ; วันก่อนหน้ามีแค่ game_login_days (มาหรือไม่มา) นับเป็น 1 ครั้ง
+    .then(() => query('ALTER TABLE game_visit_counts ENABLE ROW LEVEL SECURITY'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_online_peak (day date PRIMARY KEY, peak int NOT NULL, at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS last_status jsonb, ADD COLUMN IF NOT EXISTS last_status_at timestamptz'))
     .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
@@ -234,6 +236,16 @@ function ensureStats() {
   return statsEnsured;
 }
 // เกมส่งมาตอน "เริ่มเกม" (kind=start: ชนิดกุ้ง) และตอน "เรียกรถปล่อยลูกกุ้ง" (kind=stock: สายพันธุ์) — เฉพาะผู้เล่นที่ล็อกอิน (แอดมินทดสอบ/ผู้เล่นทดลองไม่นับ)
+// นับ "การเข้าเล่นเกม 1 ครั้ง" = เปิดหน้าเกมแล้วรู้ตัวผู้เล่น 1 ครั้ง (ผู้ชมฟาร์ม/แอดมินไม่นับ — ฝั่งเกมไม่เรียก) ; กันรีเฟรชรัว: คนเดิมภายใน 60 วินาทีนับครั้งเดียว
+const visitLast = new Map();
+router.post('/visit', rl('visit', 60), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const now = Date.now(), last = visitLast.get(t.pid) || 0; if (now - last < 60000) return res.json({ ok: true, counted: false });
+    visitLast.set(t.pid, now); if (visitLast.size > 5000) visitLast.clear();
+    await ensureStats(); await query("INSERT INTO game_visit_counts (player_id, day, n) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, 1) ON CONFLICT (player_id, day) DO UPDATE SET n = game_visit_counts.n + 1", [t.pid]);
+    res.json({ ok: true, counted: true });
+  } catch (e) { console.error('POST /api/game/visit error:', e.message); res.json({ ok: false }); }
+});
 router.post('/event', rl('event', 80), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, kind = b.kind === 'stock' ? 'stock' : b.kind === 'start' ? 'start' : null;

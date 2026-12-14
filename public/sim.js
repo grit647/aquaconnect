@@ -2829,6 +2829,8 @@
     window.__socKick = () => { clearTimeout(timer); pingLoop(); };   // เช็คสถานะทันทีแล้วเข้าจังหวะเร็ว (หลังส่งคำขอ/ตอบรับ)
     function start() { if (timer) return; timer = true; pingLoop(); document.addEventListener('visibilitychange', () => { if (!document.hidden) window.__socKick(); }); }
     if (window.__simPlayer) start(); else window.addEventListener('sim-player', start, { once: true });
+    // นับการเข้าเล่นเกม 1 ครั้งต่อการเปิดหน้า (ไว้ทำสถิติหลังบ้าน เมนูผู้เล่น) — ไม่นับแอดมิน/ผู้ชมฟาร์ม
+    { const sendVisit = () => { try { if (window.__visitSent || window.__spectate || !window.__simPlayer || window.__simPlayer.admin || window.__simAdmin) return; window.__visitSent = true; fetch('/api/game/visit', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}); } catch (e) { /* ข้าม */ } }; if (window.__simPlayer) sendVisit(); else window.addEventListener('sim-player', sendVisit, { once: true }); }
   })();
 
   // ขนาดเวทีตามพื้นที่เห็นจริงของเบราว์เซอร์ (100dvh บางเครื่องล้ำไปใต้แถบปุ่มระบบ ทำให้ปุ่มขวาหาย)

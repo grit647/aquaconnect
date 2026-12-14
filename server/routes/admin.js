@@ -568,10 +568,21 @@ router.get('/game-players/all', async (req, res) => {
   try {
     await gameRouter.ensureStats(); const capCfg = await gameRouter.readCap(), safe = require('../line').safePictureUrl;
     const rows = (await query('SELECT id, name, picture_url, created_at, last_login_at, status, display_name, profile_status, profile_province, profile_exp, profile_updated_at, last_status, last_status_at FROM game_players ORDER BY last_login_at DESC LIMIT 3000')).rows;
-    res.json({ players: rows.map((r) => ({ id: r.id, name: r.name || 'ผู้เล่น', picture: safe(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)),
+    const vt = {}; (await query('SELECT COALESCE(d.player_id, v.player_id) AS pid, count(*)::int AS days, sum(COALESCE(v.n, 1))::int AS visits FROM game_login_days d FULL JOIN game_visit_counts v ON v.player_id = d.player_id AND v.day = d.day GROUP BY 1')).rows.forEach((r) => { vt[r.pid] = r; });   // รวมครั้งที่เข้าเกมต่อคน (วันเก่าที่ยังไม่มีจำนวนครั้ง นับ 1 ครั้งต่อวัน)
+    res.json({ players: rows.map((r) => ({ visits: (vt[r.id] || {}).visits || 0, visitDays: (vt[r.id] || {}).days || 0, id: r.id, name: r.name || 'ผู้เล่น', picture: safe(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)),
       profile: r.profile_status ? { displayName: r.display_name || '', status: gameRouter.PROFILE_STATUS[r.profile_status] || r.profile_status, province: r.profile_province || '', exp: gameRouter.PROFILE_EXP[r.profile_exp] || r.profile_exp || '', updatedAt: r.profile_updated_at } : null,
       game: r.last_status ? Object.assign({}, r.last_status, { speciesLabel: gameRouter.SPECIES[r.last_status.species] || '', strainLabel: (Shrimp.STRAINS[r.last_status.strain] && Shrimp.STRAINS[r.last_status.strain].name) || r.last_status.strain || '', at: r.last_status_at }) : null })) });
   } catch (err) { console.error('admin game-players/all error:', err); res.status(500).json({ error: 'อ่านรายชื่อผู้เล่นไม่สำเร็จ' }); }
+});
+// การเข้าเล่นรายวันของผู้เล่น 1 คน ในเดือนที่เลือก (?month=YYYY-MM เวลาไทย ค่าเริ่มต้น = เดือนนี้) : วันละกี่ครั้ง ; วันเก่าที่ยังไม่มีจำนวนครั้ง (ก่อน 2026-12-14) คืน n=1, legacy=true
+router.get('/game-players/:id/visits', async (req, res) => {
+  try {
+    await gameRouter.ensureStats(); const id = String(req.params.id || ''); if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'รหัสผู้เล่นไม่ถูกต้อง' });
+    const nowTh = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7), mm = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month || '')) ? String(req.query.month) : nowTh;
+    const r = await query("SELECT to_char(d.day, 'YYYY-MM-DD') AS day, v.n FROM game_login_days d FULL JOIN game_visit_counts v ON v.player_id = d.player_id AND v.day = d.day WHERE COALESCE(d.player_id, v.player_id) = $1 AND to_char(COALESCE(d.day, v.day), 'YYYY-MM') = $2 ORDER BY 1", [id, mm]);
+    const days = r.rows.map((x) => ({ day: x.day, n: x.n == null ? 1 : x.n, legacy: x.n == null })), total = days.reduce((a, x) => a + x.n, 0);
+    res.json({ month: mm, days, total, activeDays: days.length });
+  } catch (err) { console.error('admin game-players visits error:', err); res.status(500).json({ error: 'อ่านสถิติการเข้าเล่นไม่สำเร็จ' }); }
 });
 router.get('/game-players', async (req, res) => {
   try {
