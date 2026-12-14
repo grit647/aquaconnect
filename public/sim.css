@@ -1046,3 +1046,8 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #birdAlert[hidden] { display: none; }
 @keyframes birdBlink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 #scopeOv.fire-left .sc-fire { right: auto; left: 11%; }
+
+#bioHeadX { display: flex; gap: 6px; flex: 1; margin-left: 6px; flex-wrap: wrap; }
+#bioHeadX:empty { display: none; }
+.bio-more { margin-top: 6px; }
+.bio-more > summary { cursor: pointer; padding: 8px 4px; color: var(--cy, #22d3ee); font-weight: 600; }

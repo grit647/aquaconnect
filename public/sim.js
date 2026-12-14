@@ -768,11 +768,10 @@
     window.__shrimpPop = pop;   // pond3d เลือกกุ้งที่จะวาดเองจากประชากรจริง
   }
   function shrimpPanel(box) {
-    const c = state.cfg, pop = state.pop; let alt = false; const row = (n, v, f, t) => { box.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
+    const c = state.cfg, pop = state.pop; let alt = false, tgt = box; const row = (n, v, f, t) => { tgt.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
     { const sh = document.createElement('div'); sh.className = 'bio-sec'; sh.textContent = 'สายพันธุ์'; box.appendChild(sh); const sn = document.createElement('div'); sn.className = 'strain-name'; const si = document.createElement('img'); si.alt = ''; si.className = 'strain-img'; assetImg(si, 'shrimp-side.png'); const sx = document.createElement('span'); sx.textContent = (Shrimp.STRAINS[pop.strain] ? Shrimp.STRAINS[pop.strain].name : String(pop.strain)); sn.append(si, sx); box.appendChild(sn); }   /* กราฟิกกุ้ง (ภาพกุ้งขาวด้านข้างจากคลังภาพ) + ชื่อสายพันธุ์ — ยังไม่มีภาพแยกรายสายพันธุ์ */   /* หัวข้อ + ชื่อสายพันธุ์ที่ปล่อยไว้ (เจ้าของสั่ง 2026-12-11) */
-    // ปุ่มสุ่มชั่ง/สุ่มตรวจไว้บนสุดของแผง (เจ้าของสั่ง 2026-12-11) ผลสุ่มชั่งขึ้นต่อท้ายปุ่ม
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🎣 สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)'; b.style.margin = '2px 6px 8px 0'; b.addEventListener('click', () => weighShrimp(box)); const bar = document.createElement('div'); bar.className = 'bio-top-btns'; bar.append(b);
-    const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = '🎯 สุ่มตรวจตามจุด (วงกลม 1.5 ม.)'; b2.style.margin = '2px 0 8px'; b2.addEventListener('click', startSample); bar.append(b2); box.appendChild(bar);
+    // ปุ่มสุ่มชั่ง/สุ่มตรวจ อยู่แถวเดียวกับหัวแผง "🦐 กุ้ง" (เจ้าของสั่ง 2026-12-14) ; สร้างครั้งเดียวต่อการเปิดแผง (แผงรีเฟรชทุกไม่กี่วินาที ไม่สร้างปุ่มใหม่ทับ)
+    { const hx = $('bioHeadX'); if (hx && !hx.firstChild) { const mk = (txt, ttl, fn) => { const q = document.createElement('button'); q.type = 'button'; q.className = 'btn small'; q.textContent = txt; q.title = ttl; q.addEventListener('click', fn); hx.appendChild(q); }; mk('🎣 สุ่มชั่ง', 'สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)', () => weighShrimp($('bioRows'))); mk('🎯 สุ่มตรวจ', 'สุ่มตรวจตามจุด (วงกลม 1.5 ม.)', startSample); } }
     if (state.weigh) weighDraw(box, state.weigh);
     $('bioTitle').textContent = '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
     $('bioNote').textContent = '';   /* ซ่อนข้อความอธิบายใต้หัวแผงกุ้ง (เจ้าของสั่ง 2026-12-11) */
@@ -784,8 +783,9 @@
       if (wl.length === 2 && wl[1].s - wl[0].s >= 0.2 * 86400) { const dd = (wl[1].s - wl[0].s) / 86400, pdg = (wl[1].w - wl[0].w) / dd;
         row('PDG — โตต่อวัน ช่วงสุ่มครั้งก่อน → ครั้งล่าสุด', pdg.toFixed(3) + ' ก./วัน', Math.max(0, Math.min(1, pdg / 0.6)), 'PDG = (' + wl[1].w.toFixed(2) + ' ก. [วันที่ ' + dayOf(wl[1].s) + ' • ' + wl[1].src + '] − ' + wl[0].w.toFixed(2) + ' ก. [วันที่ ' + dayOf(wl[0].s) + ' • ' + wl[0].src + ']) ÷ ' + dd.toFixed(1) + ' วัน • เทียบกับ ADG ' + (adg == null ? '–' : adg.toFixed(3)) + ' ก./วัน' + (pdg > 0 && wl[0].w > 0 ? ' • โต ' + (pdg / wl[0].w * 100).toFixed(1) + '% ของตัวต่อวัน' : '') + ' • ตารางสายพันธุ์ (หลังบ้าน) ณ ' + wl[1].w.toFixed(2) + ' ก. = ' + thy(wl[1].w).toFixed(3) + ' ก./วัน (เม็ดล้วน ไม่รวมอาหารธรรมชาติ/อุณหภูมิ — ปรับค่าสายพันธุ์แล้วเลขนี้เปลี่ยนตาม)' + ' (ค่าจากการสุ่ม มีความคลาดเคลื่อนตามจำนวนตัวที่สุ่ม)'); }
       else row('PDG — โตต่อวัน ช่วงสุ่มครั้งก่อน → ครั้งล่าสุด', '–', 0, wl.length < 2 ? 'ยังไม่มี — ต้องสุ่มชั่งอย่างน้อย 2 ครั้ง (เหวี่ยงแห หรือสุ่มตรวจตามจุด) ห่างกันตั้งแต่ ~5 ชม.เกมขึ้นไป' : 'สุ่ม 2 ครั้งล่าสุดห่างกันน้อยเกินไป (< 5 ชม.เกม) — รอสักพักแล้วสุ่มใหม่'); }
-    row('ชีวมวลรวมในบ่อ', sm.biomassKg.toFixed(sm.biomassKg < 100 ? 1 : 0) + ' กก.', Math.min(1, sm.biomassKg / 3000), 'ความหนาแน่นชีวมวล ' + (sm.biomassKg / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(2) + ' กก./ลบ.ม. (กุ้งอยู่ได้ทั้งผิวน้ำ กลางน้ำ พื้นบ่อ)');
     row('ความหิว (ความต้องการกินที่ยังไม่ได้กิน)', Math.round(sm.hungry * 100) + '%', sm.hungry, 'เทียบกับความต้องการกินของกุ้งแต่ละไซส์/สายพันธุ์ (' + Shrimp.STRAINS[pop.strain].name + ') ตอนนี้ต้องการกิน ~' + sm.wantKg.toFixed(1) + ' กก./วัน (' + (sm.wantPct * 100).toFixed(1) + '% ของน้ำหนักตัว) • ตัวที่กระเพาะว่าง ' + Math.round(sm.gutEmpty * 100) + '% • ให้พอดีไม่ให้เหลือ');
+    { const dt = document.createElement('details'); dt.className = 'bio-more'; dt.open = !!window.__shMoreOpen; const sm0 = document.createElement('summary'); sm0.textContent = 'รายละเอียดเพิ่มเติม'; dt.appendChild(sm0); dt.addEventListener('toggle', () => { window.__shMoreOpen = dt.open; }); box.appendChild(dt); tgt = dt; }   // ย่อรายการที่เหลือไว้ (เจ้าของสั่ง: โชว์แค่ มีชีวิต/น้ำหนัก/ADG/PDG/ความหิว) จำสถานะเปิดข้ามการรีเฟรช
+    row('ชีวมวลรวมในบ่อ', sm.biomassKg.toFixed(sm.biomassKg < 100 ? 1 : 0) + ' กก.', Math.min(1, sm.biomassKg / 3000), 'ความหนาแน่นชีวมวล ' + (sm.biomassKg / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(2) + ' กก./ลบ.ม. (กุ้งอยู่ได้ทั้งผิวน้ำ กลางน้ำ พื้นบ่อ)');
     row('ช่วงลอกคราบ', 'ก่อนลอก ' + Math.round(sm.pre * 100) + '% • ตัวนิ่ม ' + (sm.soft * 100).toFixed(1) + '%', Math.min(1, sm.soft * 8), 'กินอาหารพอ → ลอกคราบถี่ขึ้น (กุ้งเล็กลอกได้ราววันละครั้ง) โตเร็ว • อดอาหารลอกช้า • สายพันธุ์โตเร็วลอกถี่กว่า • ตัวนิ่มเปราะบาง ถูกกินกันเองง่าย ต้องมีแคลเซียม/แมกนีเซียมพอ');
     row('พลังชีวิตเฉลี่ย', Math.round(sm.hp * 100) + '%', sm.hp, 'ลดเมื่อออกซิเจนต่ำ น้ำเสีย (แอมโมเนีย/ไนไตรท์/pH) อุณหภูมิสุดโต่ง หรืออดอาหาร • สายพันธุ์โตเร็ว (% สูง) ต้องการความพร้อม/ความสมบูรณ์มากกว่า น้ำหรืออาหารไม่ดีจะลดเร็วกว่า');
     const given = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0)), eatenKg = st.fed / 1000, leftKg = Math.max(0, given - eatenKg), leftPct = given > 0 ? leftKg / given : 0, netGain = Math.max(0, sm.biomassKg - (c.stockKg0 || 0)), fcrTot = netGain > 0.05 ? given / netGain : 0;
@@ -2295,7 +2295,7 @@
     r.append(h, bar); return r;
   }
   function openBio(key) {
-    const box = $('bioRows'); box.textContent = '';
+    const box = $('bioRows'); box.textContent = ''; { const hx = $('bioHeadX'); if (hx) hx.textContent = ''; }
     const wet = state.water > 0.01, c = state.cfg;
     if (key === 'shrimp') {
       if (window.Shrimp && state.pop) { bioKey = 'shrimp'; shrimpPanel(box); }
