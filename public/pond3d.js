@@ -865,10 +865,10 @@
     const N = S.sp.length, local = mode === 'explore' || (cam.position.y - floorY(cam.position.x, cam.position.z)) < 14;
     if (!S._shSelT || time - S._shSelT > 0.8) {   // เลือกกุ้งที่จะวาดใหม่: ใกล้กล้อง (ความหนาแน่นจริง รัศมีตามจำนวนช่อง) หรือสุ่มกระจายทั้งบ่อ (มองจากสูง)
       S._shSelT = time; if (!pop.slotOf || pop.slotOf.length !== pop.n) { pop.slotOf = new Int32Array(pop.n).fill(-1); pop.stamp = new Uint32Array(pop.n); S._shStamp = 0; for (let k = 0; k < N; k++) S.sp[k].a = -1; }
-      const st = ++S._shStamp, F = FS, area = Math.max(100, F ? F.mask.reduce((a, v) => a + (v ? 1 : 0), 0) * F.cs * F.cs : 2400), rho = pop.alive / area, cap = local ? N : Math.min(N, 3000), sel = []; let seen = 0;
+      const st = ++S._shStamp, F = FS, area = Math.max(100, F ? F.mask.reduce((a, v) => a + (v ? 1 : 0), 0) * F.cs * F.cs : 2400), rho = (pop.ra || pop.alive) / area, cap = local ? N : Math.min(N, 3000), sel = []; let seen = 0;
       if (local) { const R = Math.min(70, Math.sqrt(cap * 0.92 / (Math.PI * Math.max(rho, 1e-4)))), R2 = R * R, cx = cam.position.x, cz = cam.position.z;
         for (let i = 0; i < pop.n; i++) { if (!pop.ok[i]) continue; const dx = pop.x[i] - cx, dz = pop.z[i] - cz; if (dx * dx + dz * dz > R2) continue; seen++; if (sel.length < cap) sel.push(i); else { const r = (Math.random() * seen) | 0; if (r < cap) sel[r] = i; } } }
-      else { const stride = pop.alive / cap; let acc = 0, c2 = 0; for (let i = 0; i < pop.n && c2 < cap; i++) { if (!pop.ok[i]) continue; if (acc >= c2 * stride) { sel.push(i); c2++; } acc++; } }
+      else { const stride = (pop.ra || pop.alive) / cap; let acc = 0, c2 = 0; for (let i = 0; i < pop.n && c2 < cap; i++) { if (!pop.ok[i]) continue; if (acc >= c2 * stride) { sel.push(i); c2++; } acc++; } }
       sel.forEach((a) => { pop.stamp[a] = st; });
       for (let k = 0; k < N; k++) { const s = S.sp[k]; if (s.a >= 0 && (!pop.ok[s.a] || pop.stamp[s.a] !== st)) { pop.slotOf[s.a] = -1; s.a = -1; } }
       let k = 0; for (let q = 0; q < sel.length; q++) { const a = sel[q]; if (pop.slotOf[a] >= 0) continue; while (k < N && S.sp[k].a >= 0) k++; if (k >= N) break; const s = S.sp[k]; s.a = a; pop.slotOf[a] = k; s.x = pop.x[a]; s.z = pop.z[a]; s.r = pop.hd[a]; s.v = 0; k++; }

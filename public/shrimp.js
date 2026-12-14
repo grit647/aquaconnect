@@ -273,5 +273,17 @@
   // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
   function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
     const Shrimp = { pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+  // เครื่องยนต์ "ค่าคาดหมาย" (shrimp_pop.js) — ใช้เมื่อสร้างประชากรด้วย o.popEngine=true ; ประชากรแบบนั้นมี p.isPop และทุกฟังก์ชันด้านล่างส่งต่อไปให้เอง
+  const PE = () => root.ShrimpPop || (typeof require === 'function' && typeof module !== 'undefined' ? require('./shrimp_pop.js') : null);
+  const _create = create, _step = stepSlice, _sum = summary, _insp = inspect, _sw = sampleWeigh, _rs = renderSample, _save = save, _load = load;
+  Shrimp.popAvailable = () => !!(root.ShrimpPop);
+  Shrimp.create = (o) => (o && o.popEngine && PE() ? PE().popCreate(o) : _create(o));
+  Shrimp.stepSlice = (p, env, dt, k, n) => (p.isPop ? PE().popStepSlice(p, env, dt) : _step(p, env, dt, k, n));
+  Shrimp.summary = (p) => (p.isPop ? PE().popSummary(p) : _sum(p));
+  Shrimp.inspect = (p, x, z, r, Dd) => (p.isPop ? PE().popInspect(p, x, z, r, Dd) : _insp(p, x, z, r, Dd));
+  Shrimp.sampleWeigh = (p, k, seed) => (p.isPop ? PE().popSampleWeigh(p, k, seed) : _sw(p, k, seed));
+  Shrimp.renderSample = (p, k) => { if (!p.isPop) return _rs(p, k); const m = Math.min(k, p.ra || 0), a = new Int32Array(m); for (let i = 0; i < m; i++) a[i] = i; return a; };
+  Shrimp.save = (p) => (p.isPop ? PE().popSave(p) : _save(p));
+  Shrimp.load = (o, grid, seed) => (o && o.eng === 'pop' && PE() ? PE().popLoad(o, grid, seed) : _load(o, grid, seed));
   if (typeof module !== 'undefined' && module.exports) module.exports = Shrimp; else root.Shrimp = Shrimp;
 })(typeof window !== 'undefined' ? window : globalThis);
