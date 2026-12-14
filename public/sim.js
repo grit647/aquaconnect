@@ -2288,7 +2288,13 @@
       grid.appendChild(c);
     });
   }
-  $('catBtn').addEventListener('click', () => { renderCatalog(); $('catalogBox').hidden = false; });
+  $('catBtn').addEventListener('click', () => {
+    renderCatalog(); $('catalogBox').hidden = false;
+    // เปิดคลังแล้วมีการ์ดกระพริบ (ไกด์แนะนำ) → เลื่อนไปที่การ์ดนั้นให้เลย ไม่ต้องไล่หาเอง (เจ้าของสั่ง 2026-12-14) ; ถ้าอยู่แท็บหมวดอื่นแล้วการ์ดไม่โผล่ → สลับไป "ทั้งหมด" ก่อน
+    const goBlink = () => { if (window.__guideTick) window.__guideTick(); return document.querySelector('#catGrid .cat-item.guide-blink'); };
+    let t = goBlink(); if (!t && catSel !== 'all') { catSel = 'all'; renderCatalog(); t = goBlink(); }
+    if (t) setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { t.scrollIntoView(); } }, 60);
+  });
   $('catClose').addEventListener('click', () => { $('catalogBox').hidden = true; });
   $('tipClose').addEventListener('click', () => { $('tipBox').hidden = true; }); $('tipBox').addEventListener('click', (e) => { if (e.target === $('tipBox')) $('tipBox').hidden = true; });
   $('cdClose').addEventListener('click', () => { $('catDetail').hidden = true; }); $('catDetail').addEventListener('click', (e) => { if (e.target === $('catDetail')) $('catDetail').hidden = true; });
@@ -2536,7 +2542,7 @@
     document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; const hit = activeSteps().filter((s) => !s.g && elsOf(s).some((e) => e === tg || e.contains(tg))).map((s) => s.id); if (hit.length) mark(hit); }, true);
     // เปิดหน้าต่างสูบน้ำ / การ์ดถังผสม = รับรู้ขั้นตอนในฉาก 3 มิติ
     [['pumpBox', ['pump3d', 'gearRes', 'gearCul']], ['tankCard', ['tankBig']], ['ptankCard', ['tankSmall']]].forEach(([id, ids]) => { const el = $(id); if (!el) return; new MutationObserver(() => { if (!el.hidden) mark(ids); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
-    setInterval(tick, 700);
+    window.__guideTick = tick; setInterval(tick, 700);
   })();
 
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
