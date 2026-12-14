@@ -75,6 +75,7 @@
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = fTemp(T), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95), natK = (S00.nat == null ? 100 : S00.nat) / 100;   // natK = ความสามารถกินอาหารธรรมชาติของสายพันธุ์ (% ตั้งที่หลังบ้าน; 100 = เดิม; สายพันธุ์ที่ฝึกให้กินอาหารสำเร็จกินน้อยลง)   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
     { const fd = env.feed; let bad = 0; for (let c = 0; c < fd.length; c++) { if (!(fd[c] >= 0) || fd[c] === Infinity) { fd[c] = 0; bad++; } } if (bad) { p.nanFeed = (p.nanFeed || 0) + bad; root.__shrimpNaN = (root.__shrimpNaN || 0) + bad; } if (!Number.isFinite(p.stats.fed)) p.stats.fed = 0; if (!Number.isFinite(p.stats.gain)) p.stats.gain = 0; }   // ป้องกัน NaN ในช่องอาหารบนพื้น (ช่องเดียวที่เป็น NaN ทำให้ความหิว/อาหารที่กินสะสมเป็น NaN ทั้งประชากร — เจ้าของแจ้ง 2026-12-14) : ล้างเป็น 0 + นับไว้
+    const dg = p.diag || (p.diag = { n: 0, ate: 0, full: 0, soft: 0, nofood: 0, flt: 0, big: 0, nobud: 0 });   // ตัววินิจฉัย "ทำไมกุ้งไม่กิน" (เจ้าของท้วง 2026-12-14): นับทุกก้าวของทุกตัวว่าจบแบบไหน — ไม่เซฟลงไฟล์
     p.lastNat = env.nat;   // อาหารธรรมชาติล่าสุด (แสดงในแผงกุ้งให้ตรวจสอบ)
     const kT28 = Math.exp(0.05 * (T - 28)), kY = 1 - Math.exp(-dth / 0.25);   // ค่าคงที่ต่อรอบ (ไม่คำนวณซ้ำรายตัว)
     const D = env.depth > 0.05 ? env.depth : 1.2, night = env.hour != null && (env.hour >= 18 || env.hour < 6);   // ความลึกน้ำ (ม.) • กลางคืนกุ้งขึ้นมาอยู่กลางน้ำมากขึ้น
@@ -180,7 +181,7 @@
       if (st === 2) { p.pend[i] -= dth; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
       else { p.moltT[i] -= dth * q10 * (0.5 + 0.5 * fWater * fDO); if (p.moltT[i] <= 0) { out.molts++; st = 2; p.pend[i] = clamp(0.06 * cycleH * (0.7 + 0.6 * rnd(p)), 0.5, 12); const fail = (1 - fMin) * 0.25 + (fDO < 0.5 ? 0.1 : 0) + (env.alk < 40 ? 0.05 : 0); if (rnd(p) < fail) hp -= 0.35; p.ant[i] = Math.min(1, p.ant[i] + 0.7); p.gill[i] *= 0.15; } else if (p.moltT[i] <= 0.12 * cycleH) st = 1; else st = 0; }   // ลอกคราบ = เปลี่ยนเปลือก: หนวดงอกใหม่ เหงือกสะอาดขึ้น
       // === 3) หาอาหาร + การโต ===
-      let ate = 0, gain = 0, nat = 0, starving = false;
+      let ate = 0, gain = 0, nat = 0, starving = false; dg.n++; if (st === 2) dg.soft++;
       if (st !== 2) {
         const gutB = gut; gut = Math.max(0, gut - 0.35 * q10 * dth); const digst = cap(w) * (gutB - gut);   // ย่อยอาหาร (ว่างใน ~3 ชม.) — digst = อาหารที่ย่อยดูดซึมในก้าวนี้ (กรัม) ใช้เป็นพลังงานการโต (เดิมใช้อาหารที่เพิ่งกิน ทำให้โตเฉพาะก้าวที่กำลังกินและเพดานต่อก้าวทิ้งส่วนเกิน → โตแค่ ~30% ของที่กินจริง)
         p.ing[i] *= Math.exp(-dtd);
@@ -189,8 +190,9 @@
           const rel = scale < 1 && cellN[c] > 0 ? clamp(Math.pow(w / Math.max(1e-6, cellW[c] / cellN[c]), rivalK), 0.5, 1.8) : 1;   // อาหารไม่พอ → แย่งกิน: ตัวใหญ่ได้ส่วนแบ่งมากกว่า ตัวเล็กได้น้อย
           let got = canEat ? Math.min(want * scale * rel, env.feed[c]) : 0; if (scale < 0.6 && env.feed[c] > 0) p.ant[i] = Math.max(0, p.ant[i] - dth * 0.02 * (1 - scale));   // แย่งกัน → หนวดขาด
           if (got > 0) env.feed[c] = Math.max(0, env.feed[c] - got); ate = got; if (got > 0 && learnF > 0) { if (fam < 0) { fam = c; famS = 0.3 * clamp(got / (0.5 * cap(w)), 0.3, 1) * learnF; } else if (cdF <= 2) { fam = c; famS = Math.min(1, famS + 0.15 * clamp(got / (0.5 * cap(w)), 0.2, 1) * learnF); } else { famS *= 0.6; if (famS < 0.25) { fam = c; famS = 0.3; } } } gut = Math.min(1, gut + ate / cap(w)); p.ing[i] += got; p.stats.fed += got;
+          if (got > 0) dg.ate++; else if (!canEat) dg.flt++; else if (!(env.feed[c] > FOOD_MIN)) dg.nofood++; else if (w < dk) dg.big++; else dg.nobud++;
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
-        }
+        } else dg.full++;
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
         const pot = adgRef(w) * GROWTH_CAL * spG * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
