@@ -6,9 +6,13 @@ const S = require('../../public/shrimp.js');
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function zq(p) { const t = Math.sqrt(-2 * Math.log(p < 0.5 ? p : 1 - p)), z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t); return p < 0.5 ? -z : z; }
 const NS = 3, STAGE0 = [0.82, 0.12, 0.06];
+// รอบการกิน (ชม.) ตามขนาดกุ้ง (เจ้าของกำหนด 2026-12-14): <1 ก.=4 • 1–3=3 • 3–5=2.5 • 5–10=2 • ≥10=1.5 ; อัตรากิน R = 1/รอบ × ตัวคูณความหนาแน่น
+function tauOf(w) { return w < 1 ? 4 : w < 3 ? 3 : w < 5 ? 2.5 : w < 10 ? 2 : 1.5; }
+// ตัวคูณความหนาแน่น: ยิ่งมี Biomass ต่อไร่สูง ยิ่งกินเร็ว (แย่งกัน) — ค่าเริ่มต้น: crowd = (กก./ไร่)/300 ; ตัวคูณ = clamp(0.5+0.5·crowd, 0.6, 1.8) → 300 กก./ไร่ = 1.0 (รอเจ้าของยืนยันตัวเลข)
+function densF(crowd) { return Math.max(0.6, Math.min(1.8, 0.5 + 0.5 * crowd)); }
 function create(o) {
   const g = o.grid, N = g.N, K = o.K || 3, G = o.G || 6, L = N * K * NS * G, cen = new Float64Array(G).map((_, j) => j / (G - 1));
-  const P = { grid: g, N, K, G, NS, cen, strain: o.strain || 'cpf', R: o.R || 2, cnt: new Float64Array(L), mG: new Float64Array(L), mR: new Float64Array(L), mE: new Float64Array(L), w: new Float64Array(N * K).fill(o.w0), gene: [], stats: { fed: 0, gain: 0, stocked: o.n, dead: 0, deadEaten: 0, deadNat: 0 }, scentS: new Float64Array(N), scDir: new Float32Array(N), scV: new Float32Array(N), t: 0 };
+  const P = { grid: g, N, K, G, NS, cen, strain: o.strain || 'cpf', R: o.R || 0, cnt: new Float64Array(L), mG: new Float64Array(L), mR: new Float64Array(L), mE: new Float64Array(L), w: new Float64Array(N * K).fill(o.w0), gene: [], stats: { fed: 0, gain: 0, stocked: o.n, dead: 0, deadEaten: 0, deadNat: 0 }, scentS: new Float64Array(N), scDir: new Float32Array(N), scV: new Float32Array(N), t: 0 };
   for (let k = 0; k < K; k++) P.gene.push(clamp(Math.exp(0.12 * zq((k + 0.5) / K)), 0.6, 1.6));
   let nm = 0; for (let c = 0; c < N; c++) if (g.mask[c]) nm++;
   for (let c = 0; c < N; c++) if (g.mask[c]) for (let k = 0; k < K; k++) for (let s = 0; s < NS; s++) { const m = o.n / nm / K * STAGE0[s], b = idx(P, c, k, s, 0); P.cnt[b] += m; P.mG[b] += m * 0.5 * 0.025 * o.w0; }
@@ -19,8 +23,10 @@ function put(A, G, bv, m, gc, res, em) { const x = bv * (G - 1); let j, f; if (x
 function step(P, env, dt) {
   const g = P.grid, N = P.N, K = P.K, G = P.G, NS_ = P.NS, nx = g.nx, cen = P.cen, strain = P.strain, S0 = S.STRAINS[strain] || S.STRAINS.other, area = g.cs * g.cs;
   const dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = S.fTemp(T), q10 = Math.pow(2, (T - 28) / 10), spG = S0.gro / 100, spMolt = 100 / S0.mol, natK = (S0.nat == null ? 100 : S0.nat) / 100;
-  const hungryCut = clamp(S0.eat / 100, 0.05, 0.9), FM = 0.02, kd = 0.7 * q10, eDig = 1 - Math.exp(-kd * dth), eDec = Math.exp(-dtd), eRate = 1 - Math.exp(-P.R * dth), KCAN = +(env.kcan || 0.001), D = env.depth > 0.05 ? env.depth : 1.2;
+  const hungryCut = clamp(S0.eat / 100, 0.05, 0.9), FM = 0.02, kd = 0.7 * q10, eDig = 1 - Math.exp(-kd * dth), eDec = Math.exp(-dtd), KCAN = +(env.kcan || 0.001), D = env.depth > 0.05 ? env.depth : 1.2;
   const fNH3 = env.nh3 <= 0.05 ? 1 : Math.exp(-(env.nh3 - 0.05) / 0.2), no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = env.no2 <= no2Tol ? 1 : Math.exp(-(env.no2 - no2Tol) / 5), fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6), fWater = fNH3 * fNO2 * fpH * Math.exp(-1.5 * (env.tox || 0));
+  let bio0 = 0, nm0 = 0; for (let c = 0; c < N; c++) { if (!g.mask[c]) continue; nm0++; for (let k = 0; k < K; k++) { let tt = 0; for (let s = 0; s < NS_; s++) for (let j = 0; j < G; j++) tt += P.cnt[idx(P, c, k, s, j)]; bio0 += tt * P.w[c * K + k]; } }
+  const crowdNow = env.crowd != null ? env.crowd : (bio0 / 1000) / Math.max(0.05, nm0 * area / 1600) / 300, dF = densF(crowdNow), rateOf = (w) => 1 - Math.exp(-(P.R > 0 ? P.R : 1 / tauOf(w)) * dF * dth);   // P.R เป็นค่าบังคับ (ทดสอบ) ; ค่าปกติ = 1/รอบการกินตามขนาดกุ้ง × ตัวคูณความหนาแน่น
   const feed = env.feed, A = { c: new Float64Array(G), g: new Float64Array(G), r: new Float64Array(G), e: new Float64Array(G) }; let fedStep = 0, gainStep = 0;
   const fDOof = (c) => { const doL = env.doL ? env.doL[c] : 6.5; return doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5; };
   const natEff = (env.nat || 0) * natK, hasFood4 = (c) => { const cx = c % nx, cz = (c / nx) | 0; return feed[c] > FM || (cx > 0 && feed[c - 1] > FM) || (cx < nx - 1 && feed[c + 1] > FM) || (cz > 0 && feed[c - nx] > FM) || (cz < g.nz - 1 && feed[c + nx] > FM); };
@@ -45,9 +51,9 @@ function step(P, env, dt) {
   for (const [c, d, phi] of moves) { for (let k = 0; k < K; k++) { let nd = 0, ms = 0; for (let s = 0; s < NS_; s++) for (let j = 0; j < G; j++) nd += P.cnt[idx(P, d, k, s, j)]; for (let s = 0; s < 2; s++) for (let j = 0; j < G; j++) { if (cen[j] >= hungryCut) continue; const is = idx(P, c, k, s, j), id = idx(P, d, k, s, j), f = P.cnt[is] * phi; if (!(f > 0)) continue; const fg = P.mG[is] * phi, fr = P.mR[is] * phi, fe = P.mE[is] * phi; P.cnt[is] -= f; P.mG[is] -= fg; P.mR[is] -= fr; P.mE[is] -= fe; P.cnt[id] += f; P.mG[id] += fg; P.mR[id] += fr; P.mE[id] += fe; ms += f; } if (ms > 0) { const i1 = c * K + k, i2 = d * K + k; P.w[i2] = (P.w[i2] * nd + P.w[i1] * ms) / (nd + ms); } } }
   // d) กิน: ความต้องการ = งบวันที่เหลือ×(1−e^(−R·dt)) ; ก่อนลอก ×0.6 ; ตัวนิ่มไม่กิน -------------------
   for (let c = 0; c < N; c++) { if (!g.mask[c] || !(feed[c] > 0)) continue; const fDO = fDOof(c); let Dm = 0;
-    for (let k = 0; k < K; k++) { const w = P.w[c * K + k], Aeff = S.appetite(strain, w) * P.gene[k] * fT * fWater * fDO, rate = eRate * S.pelletFactor(w, env.dmm); for (let s = 0; s < 2; s++) { const sf = s === 1 ? 0.6 : 1, b = idx(P, c, k, s, 0); for (let j = 0; j < G; j++) { const m = P.cnt[b + j]; if (m > 0) Dm += m * Aeff * (1 - cen[j]) * rate * sf; } } }
+    for (let k = 0; k < K; k++) { const w = P.w[c * K + k], Aeff = S.appetite(strain, w) * P.gene[k] * fT * fWater * fDO, rate = rateOf(w) * S.pelletFactor(w, env.dmm); for (let s = 0; s < 2; s++) { const sf = s === 1 ? 0.6 : 1, b = idx(P, c, k, s, 0); for (let j = 0; j < G; j++) { const m = P.cnt[b + j]; if (m > 0) Dm += m * Aeff * (1 - cen[j]) * rate * sf; } } }
     if (!(Dm > 0)) continue; const scale = Math.min(1, feed[c] / Dm); let eatTot = 0;
-    for (let k = 0; k < K; k++) { const w = P.w[c * K + k], Aeff = S.appetite(strain, w) * P.gene[k] * fT * fWater * fDO, rate = eRate * S.pelletFactor(w, env.dmm);
+    for (let k = 0; k < K; k++) { const w = P.w[c * K + k], Aeff = S.appetite(strain, w) * P.gene[k] * fT * fWater * fDO, rate = rateOf(w) * S.pelletFactor(w, env.dmm);
       for (let s = 0; s < 2; s++) { const sf = s === 1 ? 0.6 : 1, b = idx(P, c, k, s, 0); A.c.fill(0); A.g.fill(0); A.r.fill(0); A.e.fill(0);
         for (let j = 0; j < G; j++) { const m = P.cnt[b + j]; if (!(m > 0)) continue; const gc = P.mG[b + j] / m, res = P.mR[b + j] / m, em = P.mE[b + j] / m, want = Aeff * (1 - cen[j]) * rate * sf, got = want * scale; eatTot += m * got; put(A, G, Math.min(1, cen[j] + (Aeff > 0 ? got / Aeff : 0)), m, gc + got, res, got > 1e-9 ? 0 : em); }
         for (let j = 0; j < G; j++) { P.cnt[b + j] = A.c[j]; P.mG[b + j] = A.g[j]; P.mR[b + j] = A.r[j]; P.mE[b + j] = A.e[j]; } } }
