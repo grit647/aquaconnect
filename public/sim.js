@@ -720,8 +720,7 @@
     if (state.pop || !state.popSaved || !window.Shrimp || state.water < 0.05) return !!state.pop; const g = popGrid(); if (!g) return false;
     state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(256, Math.ceil(state.pop.n / 1200))); /* ชิ้นละ ~1,200 ตัว (≈ 30 ms ต่อชิ้น) — เดิม 20,000 ตัว/ชิ้น ใช้ 300–600 ms ค้างเธรดหลักทำให้ภาพกระตุก */ state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
   }
-  const PL_TYPES = [['pl8', 'PL 8', 'plW8', 0.05], ['pl12', 'PL 12', 'plW12', 0.15], ['pl18', 'PL 18', 'plW18', 0.3], ['big', 'Big PL', 'plWBig', 0.5], ['super', 'Super PL', 'plWSuper', 1.2]];   // ชนิดลูกกุ้ง + น้ำหนักเริ่มเกม (ก.) ตั้งได้ที่หลังบ้าน (เจ้าของสั่ง 2026-12-14)
-  const plW = (id) => { const t = PL_TYPES.find((q) => q[0] === id) || PL_TYPES[1], v = Number(((window.__simFlags || {})[t[2]])); return v > 0 ? v : t[3]; };
+  const PL_TYPES = [['pl8', 'PL 8'], ['pl12', 'PL 12'], ['pl18', 'PL 18'], ['big', 'Big PL'], ['super', 'Super PL']];   // ชนิดลูกกุ้ง ; น้ำหนักเริ่มเกมอยู่หลังบ้านเท่านั้น ดึงจาก /api/sim/pl-weight ตอนเรียกรถ (เจ้าของสั่ง 2026-12-14 ไม่ให้เห็นค่าในหน้าเกม)
   function releaseShrimp(strain, n, spots, w0) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
@@ -851,11 +850,11 @@
   // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09): รถวิ่งเข้าฟาร์ม → ผู้เล่นเลือกจุดปล่อย → รถไปจอดที่คันบ่อ → แตะรถเปิดหน้าต่างปล่อย (รอบ 2: เพิ่มขั้นตอนปรับอุณหภูมิน้ำก่อนปล่อย) =====
   const TRUCK_MAX = 250000, PL_TRANSPORT_T = 24.5;   // รถ 1 คันบรรทุก ≤ 250,000 ตัว (เจ้าของกำหนด) ; อุณหภูมิถังขนส่ง ~24–25 °C (เจ้าของบอก)
   const trSync = () => { if (window.__pond3dCfg) { window.__pond3dCfg.trucks = (state.cfg && state.cfg.trucks) || []; window.__pond3dCfg.ritual = (state.cfg && state.cfg.ritual) || null; } };
-  function orderTrucks(strain, n, pl) {
+  function orderTrucks(strain, n, pl, w0) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); const nTrucks = Math.ceil(n / TRUCK_MAX), baseQ = Math.floor(n / nTrucks), remQ = n - baseQ * nTrucks, trs = []; for (let k = 0; k < nTrucks; k++) { const q = baseQ + (k < remQ ? 1 : 0);   /* แบ่งยอดเท่าๆ กันทุกคัน ไม่ใช่เต็ม 250,000 แล้วคันสุดท้ายเศษ (เจ้าของสั่ง 2026-12-10) */ trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
-    c.stockPlan = { strain, total: n, pl: pl || 'pl12', w0: plW(pl || 'pl12') }; gameEvent('stock', { species: c.species, strain, rai: c.rai, stock: n }); c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
+    c.stockPlan = { strain, total: n, pl: pl || 'pl12', w0 }; gameEvent('stock', { species: c.species, strain, rai: c.rai, stock: n }); c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
   }
   const trFind = (id) => ((state.cfg && state.cfg.trucks) || []).find((t) => t.id === id);
   function trNextWait() { return ((state.cfg && state.cfg.trucks) || []).find((t) => t.st === 'wait' && !t.spot); }
@@ -1002,7 +1001,7 @@
     const info = document.createElement('div'); info.className = 'muted tiny'; const upd = () => { const n = Number(inp.value) || 0; info.textContent = 'ความหนาแน่น ' + (n / (c.rai * 1600 * Math.max(0.3, state.water || c.level || 1.2))).toFixed(1) + ' ตัว/ลบ.ม. • ลูกกุ้งตัวเล็กกินได้เฉพาะเม็ดเล็ก (เบอร์ 01–02) เม็ดใหญ่เกินปากจะกินไม่ได้ • ช่วงแรกพึ่งอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน) — เตรียมน้ำให้พร้อมก่อนปล่อย';  }; inp.addEventListener('input', upd); upd();
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; const plan = c.stockPlan && c.trucks && c.trucks.length;
     const nTr = () => Math.max(1, Math.ceil((Number(inp.value) || 0) / TRUCK_MAX)); b.textContent = plan ? '🚚 รถกำลังดำเนินการ — เปิดฉากบ่อ' : '🚚 เรียกรถขนส่งลูกกุ้ง (' + nTr() + ' คัน)'; inp.addEventListener('input', () => { if (!plan) b.textContent = '🚚 เรียกรถขนส่งลูกกุ้ง (' + nTr() + ' คัน)'; });
-    b.disabled = !wet; b.addEventListener('click', () => { if (plan) { $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d(); return; } orderTrucks(sel.value, Number(inp.value), plSel.value); });
+    b.disabled = !wet; b.addEventListener('click', () => { if (plan) { $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d(); return; } b.disabled = true; fetch('/api/sim/pl-weight?id=' + encodeURIComponent(plSel.value), { cache: 'no-store' }).then((r) => r.json()).then((j) => { b.disabled = !wet; if (!(j && j.w > 0)) { toast('โหลดขนาดลูกกุ้งไม่ได้ ลองใหม่อีกครั้ง'); return; } orderTrucks(sel.value, Number(inp.value), plSel.value, j.w); }).catch(() => { b.disabled = !wet; toast('โหลดขนาดลูกกุ้งไม่ได้ ลองใหม่อีกครั้ง'); }); });
     const note = document.createElement('div'); note.className = 'muted tiny'; note.textContent = 'รถขนส่ง 1 คันบรรทุกลูกกุ้งได้ไม่เกิน ' + fmt(TRUCK_MAX) + ' ตัว — ถ้ามากกว่านั้นเพิ่มจำนวนรถ • แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อย แล้วแตะที่รถเพื่อปล่อย';
     wrap.append(lab1, labP, lab2, info, b, note); box.appendChild(wrap);
   }
