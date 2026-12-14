@@ -2,7 +2,7 @@
 const E=require('./pop_engine.js');const S=require('../../public/shrimp.js');
 const nx=50,nz=50,N=nx*nz,mask=new Uint8Array(N).fill(1);const grid={nx,nz,x0:-25,z0:-25,cs:1,N,mask};
 const w0=1.5,A=S.appetite('cpf',w0);const n=Math.round(10000/A);   // กุ้งที่ความอยากกินรวม = 10 กก./วัน
-const P=E.create({grid,n,w0,strain:'cpf',K:3,G:6});const feed=new Float32Array(N),doL=new Float32Array(N).fill(6.5);
+const P=E.create({grid,n,w0,strain:'cpf',K:3,G:6,R:+(process.env.R||1)});const feed=new Float32Array(N),doL=new Float32Array(N).fill(6.5);
 const spots=[[12,12],[38,12],[12,38],[38,38]],FR=5,disk=[];for(let dx=-FR;dx<=FR;dx++)for(let dz=-FR;dz<=FR;dz++)if(dx*dx+dz*dz<=FR*FR)disk.push([dx,dz]);
 console.log('กุ้ง',n,'ตัว หนัก',w0,'ก. ความอยากกิน',(A*n/1000).toFixed(1),'กก./วัน = ',(A/w0*100).toFixed(1)+'% ของตัว');
 const give=(kg)=>spots.forEach(([sx,sz])=>disk.forEach(([dx,dz])=>{feed[(sz+dz)*nx+sx+dx]+=kg*1000/4/disk.length;}));
