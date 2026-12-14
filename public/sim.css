@@ -1065,3 +1065,5 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #admStats .adm-card { padding: 5px 6px; min-width: 0; } #admStats .adm-card b { font-size: 1.25em; } #admStats .adm-card small { font-size: .78em; line-height: 1.15; display: block; overflow-wrap: anywhere; }
 #admStats .cat-card { box-sizing: border-box; overflow-x: hidden; }
 #admStats .adm-tb { table-layout: fixed; word-break: break-word; font-size: .85em; }
+#admStats .adm-body { padding-right: 18px; scrollbar-gutter: stable; box-sizing: border-box; }   /* เว้นที่ให้แถบเลื่อน ตัวหนังสือไม่ชิดขอบ */
+#admStats .adm-body > * { max-width: 100%; box-sizing: border-box; }
