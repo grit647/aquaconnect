@@ -112,7 +112,7 @@
     const scent = p.scent || (p.scent = new Float32Array(N)), scT = p.scentT || (p.scentT = new Float32Array(N)), scDir = p.scDir || (p.scDir = new Float32Array(N)), scV = p.scV || (p.scV = new Float32Array(N));
     if (slice === 0) {
       scent.set(env.feed);
-      for (let ps = 0; ps < 12; ps++) {
+      for (let ps = 0; ps < 60; ps++) {   // เกลี่ยกลิ่นอาหาร 60 รอบ (รัศมีรับกลิ่น ~18 ม. เดิม 12 รอบ ~8 ม.)
         for (let c = 0; c < N; c++) { if (!g.mask[c]) { scT[c] = 0; continue; } const cx = c % nx, cz = (c / nx) | 0, s0 = scent[c], l = cx > 0 && g.mask[c - 1] ? scent[c - 1] : s0, r = cx < nx - 1 && g.mask[c + 1] ? scent[c + 1] : s0, u = cz > 0 && g.mask[c - nx] ? scent[c - nx] : s0, d = cz < g.nz - 1 && g.mask[c + nx] ? scent[c + nx] : s0; scT[c] = 0.28 * s0 + 0.18 * (l + r + u + d); }
         scent.set(scT);
       }
@@ -149,7 +149,7 @@
           // (2) กลิ่นอาหารลอยไกล: ไล่ความเข้มกลิ่นใน 8 ทิศ (3) ที่หากินคุ้นเคยของตัวเอง (4) ไม่งั้นค้นหา
           if (fam >= 0 && cdF <= 1) famS = Math.max(0, famS - 0.5 * dtd);   // ไปที่หากินเดิมแล้วไม่เจออาหาร → ความเคยชินลดลง (ลดครึ่งใน ~1.4 วันถ้าไปซ้ำๆ)
           let pulled = false, sb = scDir[c] < 50 ? scDir[c] : null, sv = scV[c];
-          if (sb !== null && rnd(p) < (0.3 + 0.7 * rest) * (sv / (sv + 0.1)) * learnF * Math.min(1, crowd)) { hd = sb + (rnd(p) - 0.5) * 0.5; move = Math.min(move, g.cs * (1.5 + rest)); pulled = true; }
+          if (sb !== null && rnd(p) < 0.9 * (sv / (sv + 0.02))) { hd = sb + (rnd(p) - 0.5) * 0.3; move = Math.min(15, Math.max(g.cs * (1.5 + rest), 0.15 * dt)); pulled = true; }   // แก้ 2026-12-14 (เจ้าของแจ้ง "หิว 92% แต่ยอไม่หมด/ไส้ว่าง/โตช้า"): เดิมไล่กลิ่นได้เฉพาะกุ้ง ≥2.2 ก. (คูณ learnF) และขยับได้แค่ ~1.5 ช่อง/ก้าว (ก้าว = 30–120 นาทีเกม) → กุ้งเล็กหาอาหารไม่เจอ กินแค่ 1–2% ของที่ให้ ; ใหม่: กุ้งทุกขนาดไล่กลิ่นได้ ว่ายด้วยความเร็ว ~0.15 ม./วินาที (สูงสุด 15 ม./ก้าว)
           else if (fam >= 0 && famS > 0.12 && cdF > 1 && rnd(p) < Math.min(1, 0.35 + famS + 0.4 * rest)) { hd = Math.atan2(g.z0 + ((fam / nx) | 0) * g.cs - z, g.x0 + (fam % nx) * g.cs - x) + (rnd(p) - 0.5) * 0.3; move = Math.min(move, g.cs * (2 + rest)); pulled = true; }
           if (pulled) { /* ถูกดึงไปหาอาหาร/ที่หากินเดิม */ }
           else if (rnd(p) < Math.min(0.95, (0.15 + 0.5 * scar) * (1 - 0.5 * rest) * (S0.dig == null ? 1 : S0.dig / 50))) { dig = true; move *= 0.15; hd += (rnd(p) - 0.5) * 1.0; }   // คุ้ยพื้น: ขยับน้อย ได้อาหารธรรมชาติจากโคลน/ซากอินทรีย์ แต่ขุ่น+เสียพลังงาน
