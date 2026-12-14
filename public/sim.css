@@ -1051,3 +1051,6 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 #bioHeadX:empty { display: none; }
 .bio-more { margin-top: 6px; }
 .bio-more > summary { cursor: pointer; padding: 8px 4px; color: var(--cy, #22d3ee); font-weight: 600; }
+
+#wxModeBox .btn.on { outline: 2px solid #22d3ee; }
+#wxModeBox .btn.on::before { content: "✓ "; }

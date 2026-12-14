@@ -1007,11 +1007,9 @@
   }
   // อุณหภูมิน้ำ (เจ้าของสั่งเขียนใหม่ 2026-12-02): น้ำเก็บความร้อนได้ — ตามอุณหภูมิอากาศช้าๆ (ค่าเฉลี่ยน้ำ Tm ไล่ตาม อากาศ−2 ด้วยค่าคงที่เวลา ~30 ชม. → ถ้าอากาศเย็นลงจริง 2–3 วัน น้ำถึงค่อยเย็นลง)
   // + แกว่งรอบวันเล็กน้อย (30% ของส่วนต่างอากาศกับ Tm) และจำกัดให้ต่างจากค่าเฉลี่ยไม่เกิน ±3.5 °C → ช่วงรอบวันไม่เกิน 7 °C จากค่าสูงสุดของวัน
-  function wTc(c) { return c && c.waterT != null ? c.waterT : Bio.waterTemp(c && c.airT != null ? c.airT : 28.5); }
+  function wTc(c) { return c && c.waterT != null ? c.waterT : (c && c.airT != null ? c.airT : 28.5) - 1; }   // อุณหภูมิน้ำ = อากาศจริง −1 °C (เจ้าของสั่ง 2026-12-14 แทนสูตรน้ำเก็บความร้อนช้าๆ เดิม)
   function stepWaterT(c, airT, dt) {
-    if (c.waterTm == null || !(c.waterTm > -5)) c.waterTm = Bio.waterTemp(airT);
-    if (dt > 0) c.waterTm += (Bio.waterTemp(airT) - c.waterTm) * (1 - Math.exp(-dt / 3600 / 30));
-    c.waterT = Math.min(c.waterTm + 3.5, Math.max(c.waterTm - 3.5, c.waterTm + 0.3 * (Bio.waterTemp(airT) - c.waterTm)));
+    c.waterTm = airT - 1; c.waterT = airT - 1;   // เจ้าของสั่ง 2026-12-14: น้ำ = อากาศ −1 °C ตรง ๆ (ไม่มีความหน่วงเวลา)
   }
   // อุณหภูมิน้ำโหมดทดสอบ (สุ่มรายวัน อยู่ใน 28–34 °C): วัน d เริ่ม 06:00 → ขึ้นจาก min(d) ถึง max(d) ที่ชั่วโมงสูงสุด pk(d) (13–15 น.) แล้วลงไปหา min(d+1) ตอน 06:00 วันถัดไป (ต่อเนื่องไม่กระโดด)
   function fixedWaterT(seed, hrs) {
@@ -1020,6 +1018,12 @@
     const frac = ph < rise ? 0.5 - 0.5 * Math.cos(Math.PI * ph / rise) : 0.5 + 0.5 * Math.cos(Math.PI * (ph - rise) / (24 - rise));
     return ph < rise ? mn(di) + (mx(di) - mn(di)) * frac : mn(di + 1) + (mx(di) - mn(di + 1)) * frac;
   }
+  function openWxMode() {   // แตะชิปอากาศ → เลือกโหมดอุณหภูมิระหว่างเล่น (เจ้าของสั่ง 2026-12-14) เหมือนตอนตั้งค่าฟาร์ม
+    const c = state.cfg, box = $('wxModeBox'); if (!c || !box || window.__spectate) return; const cur = c.tempMode === 'fixed' ? 'fixed' : 'real';
+    [['real', 'wxmReal'], ['fixed', 'wxmFixed']].forEach((q) => { const b = $(q[1]); b.classList.toggle('on', q[0] === cur); b.onclick = () => { c.tempMode = q[0]; if (q[0] === 'real') { c.wxSynth = false; } box.hidden = true; log('🌤 เปลี่ยนโหมดอุณหภูมิเป็น ' + (q[0] === 'fixed' ? 'คงที่ 28–34 °C (จำลอง)' : 'เรียลไทม์ (อากาศจริงของจังหวัด)')); toast(q[0] === 'fixed' ? '🌤 โหมดอุณหภูมิ: จำลอง 28–34 °C' : '🌤 โหมดอุณหภูมิ: เรียลไทม์'); refreshSim(); }; });
+    box.hidden = false;
+  }
+  $('wxmClose').addEventListener('click', () => { $('wxModeBox').hidden = true; });
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
     const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
@@ -1199,7 +1203,7 @@
       if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
       if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 2';
       if (v.textContent !== String(t)) v.textContent = t; });
-    { const wc = $('chipWx'); if (wc && c.airT != null) { const tx = (c.province || '') + ' ' + c.airT.toFixed(0) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (wc.textContent !== tx) wc.textContent = tx; } }
+    { const wc = $('chipWx'); if (wc && c.airT != null) { const ch = wc.closest('.chip'); if (ch && !ch.dataset.wxk) { ch.dataset.wxk = '1'; ch.style.cursor = 'pointer'; ch.title = 'แตะเพื่อเลือกโหมดอุณหภูมิ (เรียลไทม์ / จำลอง)'; ch.addEventListener('click', openWxMode); } const tx = (c.province || '') + ' ' + c.airT.toFixed(0) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (wc.textContent !== tx) wc.textContent = tx; } }
   }
 
 
