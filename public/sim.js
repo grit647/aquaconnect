@@ -1493,8 +1493,9 @@
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
     $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); e.tankSet = e.tank; upd(); } });
     // ปุ่ม −/＋ (กดค้างเพื่อปรับต่อเนื่อง) — แถบเลื่อนกดตรงๆ ไม่ได้ (pointer-events:none ใน CSS)
+    qsa('.stp-chips').forEach((g) => { g.querySelectorAll('.chip-s').forEach((c) => c.addEventListener('click', () => { (window.__stpUser || (window.__stpUser = {}))[g.dataset.for] = Number(c.dataset.v); g.querySelectorAll('.chip-s').forEach((x) => x.classList.toggle('on', x === c)); })); });   // ชิปเลือกขั้น −/＋ (เจ้าของสั่ง 2026-12-14: ปุ่มเล็ก 1 5 10)
     qsa('[data-stp]').forEach((b) => { let t1 = 0, t2 = 0; const inp = $(b.dataset.stp), d = Number(b.dataset.d);
-      const go = () => { const st = Number(inp.step) || 1, mn = Number(inp.min), mx = Number(inp.max); let v = Math.round((Number(inp.value) + d * st) / st) * st; v = Math.max(mn, Math.min(mx, v)); if (v !== Number(inp.value)) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } };
+      const go = () => { const us = Number((window.__stpUser || {})[b.dataset.stp]) || 0, st = Number(inp.step) || 1, mn = Number(inp.min), mx = Number(inp.max); let v = us > 0 ? Number(inp.value) + d * us : Math.round((Number(inp.value) + d * st) / st) * st; v = Math.max(mn, Math.min(mx, v)); if (v !== Number(inp.value)) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } };   // us = ขั้นที่ผู้เล่นเลือกจากชิป 1/5/10 (ถ้ามี)
       const stop = () => { clearTimeout(t1); clearInterval(t2); };
       b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); stop(); go(); t1 = setTimeout(() => { t2 = setInterval(go, 110); }, 450); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach((n) => b.addEventListener(n, stop));

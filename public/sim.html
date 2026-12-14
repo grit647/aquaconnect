@@ -26,7 +26,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=90">
+<link rel="stylesheet" href="/sim.css?v=91">
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -395,7 +395,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <div class="eq-h"><div><b>🛢 ถังผสมปูน/สารเคมี</b><div class="muted" id="tkState"></div></div><button type="button" id="tkX" style="position:sticky;top:0;float:right;background:#27345c;color:#fff;border:0;border-radius:8px;width:30px;height:30px;font-size:18px">✕</button></div>
   <div class="tk-sec"><div class="tk-t">① ใส่วัสดุลงถัง</div>
     <select id="tkMat"></select>
-    <div class="efl">ปริมาณ <b id="tkAmtV"></b> กก.<div class="stp"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="-1">−</button><input type="range" id="tkAmt" min="1" max="200" step="1" value="20"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="1">＋</button></div></div>
+    <div class="efl">ปริมาณ <b id="tkAmtV"></b> กก.<div class="stp"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="-1">−</button><input type="range" id="tkAmt" min="1" max="200" step="1" value="20"><button type="button" class="btn small ghost" data-stp="tkAmt" data-d="1">＋</button></div><div class="stp-chips" data-for="tkAmt"><span class="muted tiny">ปรับครั้งละ</span><button type="button" class="chip-s on" data-v="1">1</button><button type="button" class="chip-s" data-v="5">5</button><button type="button" class="chip-s" data-v="10">10</button><span class="muted tiny">กก.</span></div></div>
     <div class="row"><button class="btn" id="tkAdd" type="button">➕ ใส่ลงถัง</button></div>
     <div class="tk-list" id="tkSolids"></div>
   </div>
@@ -838,6 +838,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=164"></script>
+<script src="/sim.js?v=165"></script>
 </body>
 </html>
