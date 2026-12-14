@@ -1963,13 +1963,17 @@
   $('alAdd').addEventListener('click', () => { const box = $('alList'), em = box.querySelector('.al-empty'); if (em) em.remove(); const n = alNow(), t = ((Math.floor(n.sec / 3600) + 1) % 24); box.appendChild(alRow({ time: String(t).padStart(2, '0') + ':00', type: 'feed', note: '', daily: true })); });   // ไม่โฟกัสช่องข้อความอัตโนมัติ — คีย์บอร์ดมือถือจะเด้งทันที (เจ้าของสั่ง 2026-12-03) ให้แตะช่องเองเมื่อจะพิมพ์
   $('alSave').addEventListener('click', () => closeAlBox(true)); $('alClose').addEventListener('click', () => closeAlBox(false)); $('alBox').addEventListener('click', (e) => { if (e.target === $('alBox')) closeAlBox(false); });
   let lastT = performance.now();
-  setInterval(() => {
+  // วัดเวลาที่ลูปเกม (250 ms) ใช้ต่อก้าว แยกตามความเร็ว — ไว้ไล่อาการ "ภาพสะดุดตอนกดเร่งเวลา" (เจ้าของแจ้ง 2026-12-14) : window.__tickStat() ดูในคอนโซล / ส่งไปกับรายงาน perf (scene.tick)
+  const TK = {}; window.__tickStat = () => { const o = {}; Object.keys(TK).forEach((k) => { const a = TK[k].slice().sort((x, y) => x - y); o['x' + k] = { n: a.length, p50: Math.round(a[Math.floor(a.length * 0.5)] * 10) / 10, p95: Math.round(a[Math.floor(a.length * 0.95)] * 10) / 10, max: Math.round(a[a.length - 1] * 10) / 10, over50: a.filter((v) => v > 50).length }; }); return o; };
+  const tkRec = (sp, ms) => { const a = TK[sp] || (TK[sp] = []); a.push(ms); if (a.length > 240) a.shift(); };
+  function simLoop() {
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
     const dt = dtReal * state.speed; state.simSec += dt;
     if (window.__spectate) { truckTick(dt); pumpTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     truckTick(dt); alarmCheck(); pumpTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); riskTick(); refreshSim(); if (window.__p3Tick) window.__p3Tick(dt);
-  }, 250);
+  }
+  setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====
   const SAVE_KEY = 'simSave1', FORM_IDS = ['fName', 'fSpecies', 'fSystem', 'fSalinity', 'fSize', 'fStock', 'fLevel', 'fProvince', 'fMode'];
@@ -2027,7 +2031,7 @@
       if (!perfOk() || performance.now() - T0 < 45000 && !final) return; const now = Date.now(); if (!final && now - sendT < 240000) return; sendT = now;
       const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null, cn = navigator.connection || {}, apiOut = {}; Object.keys(api).slice(0, 12).forEach((k) => { if (api[k].length) apiOut[k] = { n: api[k].length, p50: pc(api[k], 50), p95: pc(api[k], 95), max: Math.max.apply(null, api[k]) }; });
       let q = ''; try { q = localStorage.getItem('p3q') || 'auto'; } catch (e) { /* ข้าม */ }
-      let scene = null; try { scene = window.__p3Stats ? window.__p3Stats() : null; if (scene && window.__spectate) scene.spec = true; } catch (e) { scene = null; }   // ของในฉาก 3 มิติตอนนี้ (spec = กำลังเข้าชมฟาร์มคนอื่น)
+      let scene = null; try { scene = window.__p3Stats ? window.__p3Stats() : null; if (scene && window.__spectate) scene.spec = true; if (scene && window.__tickStat) scene.tick = window.__tickStat(); } catch (e) { scene = null; }   // ของในฉาก 3 มิติตอนนี้ (spec = กำลังเข้าชมฟาร์มคนอื่น)
       const body = { sid: SID, dev: { mob: !!((window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android/i.test(navigator.userAgent)), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, dpr: window.devicePixelRatio || 1, sw: screen.width, sh: screen.height, conn: cn.effectiveType || '', rtt: cn.rtt || null, q }, load: { dcl: nav ? Math.round(nav.domContentLoadedEventEnd) : null, load: nav && nav.loadEventEnd ? Math.round(nav.loadEventEnd) : null }, fps: { all: fpsAll.slice(-20), p3d: fps3d.slice(-20) }, api: apiOut, visit: visitEv.splice(0), sess: Math.round((performance.now() - T0) / 6000) / 10, heap: (performance.memory && performance.memory.usedJSHeapSize) ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, scene };   // sess=นาทีที่เปิดหน้านี้ heap=MB หน่วยความจำ JS (เฉพาะ Chrome/Android) scene=สถิติฉาก 3 มิติ
       try { _fetch('/api/game/perf', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {}); sent++; } catch (e) { /* ข้าม */ }
     }
