@@ -728,7 +728,7 @@
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
     w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.wlog = []; const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
-    log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
+    if (p.isPop) log('🧪 ใช้เครื่องยนต์กุ้งแบบใหม่ (ค่าคาดหมาย) ในรอบนี้'); log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   // กุ้งกินอาหารธรรมชาติ → หักออกจากแหล่งอาหารในบ่อจริง (เจ้าของสั่ง 2026-12-07 "ก"): สัดส่วนเหมือนที่ใช้คิดความอุดมสมบูรณ์ (nat): แพลงก์ตอนพืช 50% • แพลงก์ตอนสัตว์ (โรติเฟอร์/โคพีพอด) 30% • สัตว์หน้าดิน 20%
   // mgC = คาร์บอนของเหยื่อที่ชิ้นกุ้งนี้กินในช่วงเวลานี้ (มก.C) • เหยื่อที่เหลือน้อยหักได้ไม่เกิน 90% ของที่มีต่อก้าว (กันศูนย์พอดี) • กุ้งตัวใหญ่ล่าเหยื่อเล็กได้น้อยลง (nfSize ใน shrimp.js) แรงล่าจึงลด → โรติเฟอร์/แพลงก์ตอนเพิ่มจำนวนได้ตามธรรมชาติ
@@ -775,7 +775,7 @@
     // ปุ่มสุ่มชั่ง/สุ่มตรวจ อยู่แถวเดียวกับหัวแผง "🦐 กุ้ง" (เจ้าของสั่ง 2026-12-14) ; สร้างครั้งเดียวต่อการเปิดแผง (แผงรีเฟรชทุกไม่กี่วินาที ไม่สร้างปุ่มใหม่ทับ)
     { const hx = $('bioHeadX'); if (hx && !hx.firstChild) { const mk = (txt, ttl, fn) => { const q = document.createElement('button'); q.type = 'button'; q.className = 'btn small'; q.textContent = txt; q.title = ttl; q.addEventListener('click', fn); hx.appendChild(q); }; mk('🎣 สุ่มชั่ง', 'สุ่มชั่งกุ้ง (เหวี่ยงแห 100 ตัว)', () => weighShrimp($('bioRows'))); mk('🎯 สุ่มตรวจ', 'สุ่มตรวจตามจุด (วงกลม 1.5 ม.)', startSample); } }
     if (state.weigh) weighDraw(box, state.weigh);
-    $('bioTitle').textContent = '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
+    $('bioTitle').textContent = pop.isPop ? '🦐 กุ้ง • เครื่องยนต์ใหม่ (ทดลอง)' : '🦐 กุ้ง'; const sm = Shrimp.summary(pop), st = pop.stats, days = Math.max(0, (state.simSec - (pop.t0 || 0)) / 86400);
     $('bioNote').textContent = '';   /* ซ่อนข้อความอธิบายใต้หัวแผงกุ้ง (เจ้าของสั่ง 2026-12-11) */
     row('กุ้งที่ยังมีชีวิต', fmt(sm.alive) + ' / ' + fmt(st.stocked) + ' ตัว', sm.survival, 'อัตรารอด ' + (sm.survival * 100).toFixed(1) + '% • ตาย ' + fmt(st.dead) + ' ตัว');
     { const lr = box.lastChild; if (lr) { lr.style.cursor = 'pointer'; lr.title = 'แตะดูกราฟจำนวนกุ้งที่ยังมีชีวิต ย้อนหลัง 24 ชม. (ดูว่าตายตอนไหน)'; lr.addEventListener('click', () => { if (window.openParamChart) window.openParamChart('alive'); }); } }
