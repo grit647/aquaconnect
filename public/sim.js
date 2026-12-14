@@ -279,9 +279,9 @@
     const t = 6 * 3600 + state.simSec, d = Math.floor(t / 86400), s = t % 86400;
     return { hhmm: String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0'), day: d };
   }
-  function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone')); }
+  function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone' && !t.rel)); }   // ห้ามเร่งเวลาเฉพาะช่วงรถขนส่งยังไม่ปล่อย/ยังไม่จ่ายค่ารถ — จ่ายค่ารถคันนั้นแล้ว (rel) ถือว่าจบ เร่งเวลาได้ตามปกติเมื่อครบทุกคัน (เจ้าของสั่ง 2026-12-14)
   function setSpeed(n) {
-    if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เร่งเวลาไม่ได้ — ปล่อยกุ้งต้องตีน้ำ (เปิดเครื่องตีน้ำไว้ด้วยครับ)'); }
+    if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เล่นได้แค่ ×1 ก่อน (ปล่อยกุ้งต้องตีน้ำ เปิดเครื่องตีน้ำไว้ด้วยครับ) — จ่ายค่ารถครบแล้วเร่งเวลาได้ตามปกติ'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
     if (state.started && !window.__spectate) toast(n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
@@ -1848,6 +1848,7 @@
   $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
   $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });
   function refreshSim() {
+    { const b1 = document.querySelector('.sp[data-sp="1"]'); if (b1) b1.classList.toggle('setup-blink', !window.__spectate && truckBusy()); }   // รถขนส่งลูกกุ้งอยู่ในฟาร์ม (ยังไม่จ่ายค่ารถ) → ปุ่ม ▶ ×1 กระพริบให้รู้ว่าเล่นได้แค่ ×1
     autoBtnUpd();
     feedMenuSubUpd();
     if (!state.cfg) return;
