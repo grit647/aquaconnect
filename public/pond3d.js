@@ -535,8 +535,8 @@
     for (let s = 0; s < ns; s++) {
       nxt.set(F.feed);
       for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
-        const n = j * nx + i, m = F.feed[n]; if (m <= 0 || !mask[n]) continue;
-        const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); if (sp <= uc) continue;
+        const n = j * nx + i, m = F.feed[n]; if (!(m > 0) || !mask[n]) continue;   // !(m>0) กัน NaN (NaN <= 0 เป็นเท็จ เดิมหลุดเข้าไปคำนวณต่อ)
+        const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); if (!(sp > uc)) continue;   // กระแสก้นบ่อเป็น NaN → ไม่ขยับเม็ด (เดิมพ่น NaN ใส่ช่องข้างเคียง)
         const vp = 0.5 * (sp - uc), fx = vp * (bx / sp) * h / cs, fz = vp * (bz / sp) * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), tx = n + (fx > 0 ? 1 : -1), tz = n + (fz > 0 ? nx : -nx);
         const mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz;
       }
@@ -556,7 +556,7 @@
     const { nx, nz, cs, mask } = F, nxt = F.tmpF || (F.tmpF = new Float32Array(F.N)), ns = Math.min(10, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, fx = wu * h / cs, fz = wv * h / cs, ax = Math.min(0.45, Math.abs(fx)), az = Math.min(0.45, Math.abs(fz)), dx = fx > 0 ? 1 : -1, dz = fz > 0 ? nx : -nx;
     for (let s = 0; s < ns; s++) {
       nxt.set(F.feed);
-      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i, m = F.feed[n]; if (m <= 1e-4 || !mask[n]) continue; const tx = n + dx, tz = n + dz, mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz; }
+      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = j * nx + i, m = F.feed[n]; if (!(m > 1e-4) || !mask[n]) continue; const tx = n + dx, tz = n + dz, mx = mask[tx] ? m * ax : 0, mz = mask[tz] ? m * az : 0; nxt[n] -= mx + mz; nxt[tx] += mx; nxt[tz] += mz; }
       F.feed.set(nxt);
     }
   }

@@ -74,6 +74,7 @@
   function stepSlice(p, env, dt, slice, nSlices) {
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = fTemp(T), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95), natK = (S00.nat == null ? 100 : S00.nat) / 100;   // natK = ความสามารถกินอาหารธรรมชาติของสายพันธุ์ (% ตั้งที่หลังบ้าน; 100 = เดิม; สายพันธุ์ที่ฝึกให้กินอาหารสำเร็จกินน้อยลง)   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
+    { const fd = env.feed; let bad = 0; for (let c = 0; c < fd.length; c++) { if (!(fd[c] >= 0) || fd[c] === Infinity) { fd[c] = 0; bad++; } } if (bad) { p.nanFeed = (p.nanFeed || 0) + bad; root.__shrimpNaN = (root.__shrimpNaN || 0) + bad; } if (!Number.isFinite(p.stats.fed)) p.stats.fed = 0; if (!Number.isFinite(p.stats.gain)) p.stats.gain = 0; }   // ป้องกัน NaN ในช่องอาหารบนพื้น (ช่องเดียวที่เป็น NaN ทำให้ความหิว/อาหารที่กินสะสมเป็น NaN ทั้งประชากร — เจ้าของแจ้ง 2026-12-14) : ล้างเป็น 0 + นับไว้
     p.lastNat = env.nat;   // อาหารธรรมชาติล่าสุด (แสดงในแผงกุ้งให้ตรวจสอบ)
     const kT28 = Math.exp(0.05 * (T - 28)), kY = 1 - Math.exp(-dth / 0.25);   // ค่าคงที่ต่อรอบ (ไม่คำนวณซ้ำรายตัว)
     const D = env.depth > 0.05 ? env.depth : 1.2, night = env.hour != null && (env.hour >= 18 || env.hour < 6);   // ความลึกน้ำ (ม.) • กลางคืนกุ้งขึ้นมาอยู่กลางน้ำมากขึ้น
@@ -121,7 +122,7 @@
     // ----- รอบที่ 2: พฤติกรรมรายตัว (หนีตาย ➔ ลอกคราบ ➔ หาอาหาร ➔ พักผ่อน) แล้วคิดอัตรารอด -----
     const S0 = STRAINS[p.strain] || STRAINS.other, spG = S0.gro / 100, spSens = S0.sen / 100, spMolt = 100 / S0.mol, Dm = Math.max(0.05, D * S0.hab / 100);   // Dm = เพดานความสูงที่สายพันธุ์นี้อาศัยได้ (ม.) — สายพันธุ์ที่อยู่พื้นขึ้นกินเม็ดลอย/ขึ้นผิวน้ำไม่ได้ และอัดแน่นต่อ ลบ.ม. ในชั้นล่าง   // สายพันธุ์โตเร็ว (%สูง): ลอกคราบถี่ขึ้น • ไวต่อสภาพแวดล้อม/ต้องการความสมบูรณ์มากกว่า (พลังชีวิตลดเร็วกว่าเมื่อน้ำ/อาหารไม่ดี)
     for (let i = slice; i < p.n; i += nSlices) {
-      if (!p.ok[i]) continue; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
+      if (!p.ok[i]) continue; if (!(p.gut[i] >= 0)) p.gut[i] = 0.5; if (!(p.ing[i] >= 0)) p.ing[i] = 0; const c = cells[i]; let w = p.w[i], gut = p.gut[i], hp = p.hp[i], st = p.st[i], x = p.x[i], z = p.z[i], hd = p.hd[i]; const doL = env.doL[c];
       const fDO = doL >= 5 ? 1 : doL <= 1.5 ? 0.05 : 0.05 + 0.95 * (doL - 1.5) / 3.5;
       let stress = 0, stressB = 0;
       let fam = p.fam[i], famS = p.famS[i], rest = p.rest[i]; famS *= famDec; if (famS < 0.02) { fam = -1; famS = 0; }
