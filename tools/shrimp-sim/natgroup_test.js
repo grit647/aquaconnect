@@ -1,0 +1,7 @@
+// อาหารธรรมชาติแยกกลุ่ม: ขนาดกุ้งกำหนดกลุ่มที่จับกินได้ + สัตว์โต 1.4 เท่าของที่กิน
+const Shrimp=require('../../public/shrimp.js');global.ShrimpPop=require('../../public/shrimp_pop.js');
+const nx=24,nz=24,N=nx*nz,mask=new Uint8Array(N).fill(1),grid={nx,nz,x0:-24,z0:-24,cs:2,N,mask};
+function run(w0,by){const p=Shrimp.create({n:100000,strain:'cpf',w0,seed:5,grid,popEngine:true});const env={grid,doL:new Float32Array(N).fill(6.5),feed:new Float32Array(N),feedOld:new Float32Array(N),refuge:new Float32Array(N).fill(0.2),T:30,sal:5,pH:7.8,nh3:0.02,no2:0.1,tan:0.3,tox:0,nat:1,natAvail:1e9,natAvailBy:by,dmm:1,protein:0.38,risk:0,depth:1.2,ca:150e3,mg:200e3,alk:150e3,hour:12,digCell:new Float32Array(N)};
+ for(let h=0;h<48;h++)for(let q=0;q<2;q++)Shrimp.stepSlice(p,env,1800,0,1);const sm=Shrimp.summary(p),nb=p.stats.natBy||{};return `w ${w0}→${sm.mean.toFixed(3)} กินธรรมชาติ ${(p.stats.natEaten/1000).toFixed(2)} กก. โต ${((sm.mean-w0)*sm.alive/1000).toFixed(2)} กก. | แยก phy ${(nb.phy/1000).toFixed(2)} zoo ${(nb.zoo/1000).toFixed(2)} ben ${(nb.ben/1000).toFixed(2)} det ${(nb.det/1000).toFixed(2)}`;}
+const mixes={พืชอย่างเดียว:{phy:1,cop:0,rot:0,ben:0,det:0},โรติเฟอร์:{phy:0,cop:0,rot:1,ben:0,det:0},โคพีพอด:{phy:0,cop:1,rot:0,ben:0,det:0},หนอนแดง:{phy:0,cop:0,rot:0,ben:1,det:0},ซาก:{phy:0,cop:0,rot:0,ben:0,det:1}};
+for(const w0 of [0.02,0.3,2,8]){console.log('--- กุ้ง',w0,'ก.');for(const k in mixes)console.log(' ',k.padEnd(8),run(w0,mixes[k]));}

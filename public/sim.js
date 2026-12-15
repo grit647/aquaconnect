@@ -738,7 +738,7 @@
   // สัดส่วนจับกินได้/วัน (ค่าประมาณ รอปรับ): แพลงก์ตอนพืช 5% (กุ้งกินทางอ้อมผ่านฟล็อก) • แพลงก์ตอนสัตว์ 50% • สัตว์หน้าดิน 50% • ซากอินทรีย์ก้นบ่อ 3%
   const NAT_CAP = { phy: 0.05, zoo: 0.5, ben: 0.5, det: 0.03 }, BEN_MGC = { poly: 5, mol: 8, chi: 1.2 };
   function natStocksGC(b, VL, area) { let phy = 0, zoo = 0, ben = 0; for (const k in b.phy) phy += b.phy[k] * VL / 1000; for (const k in b.zoo) zoo += b.zoo[k] * VL / 1000; for (const k in b.ben) ben += b.ben[k] * (BEN_MGC[k] || 1) * area / 1000; return { phy, zoo, ben, det: Math.max(0, (b.bot && b.bot.org) || 0) * area }; }   // ก.C
-  function natAvailable(b, VL, area) { const s = natStocksGC(b, VL, area), by = {}; let tot = 0; for (const k in NAT_CAP) { by[k] = s[k] * NAT_CAP[k] / PREY_C; tot += by[k]; } return { tot, by }; }   // กรัมอาหารเทียบเท่า/วัน
+  function natAvailable(b, VL, area) { const s = natStocksGC(b, VL, area), by = {}; let tot = 0; for (const k in NAT_CAP) { by[k] = s[k] * NAT_CAP[k] / PREY_C; tot += by[k]; } { const zc = (b.zoo && b.zoo.cop) || 0, zr = (b.zoo && b.zoo.rot) || 0; by.cop = zc + zr > 0 ? by.zoo * zc / (zc + zr) : by.zoo * 0.5; by.rot = by.zoo - by.cop; } return { tot, by }; }   // กรัมอาหารเทียบเท่า/วัน
   function natDeplete(b, by, VL, area) {   // หักอาหารธรรมชาติที่กุ้งกินจริงออกจากถัง (กรัมอาหารเทียบเท่า → ก.C)
     if (!b || !by) return; const gC = (g) => g * PREY_C, st = natStocksGC(b, VL, area);
     const sc = (have, take) => (have > 1e-9 ? Math.max(0, 1 - Math.min(take, 0.95 * have) / have) : 1);
