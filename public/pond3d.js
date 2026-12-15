@@ -1151,14 +1151,14 @@
         const x = fx * L, z = fz * WD, t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 16), mkMat(new THREE.MeshLambertMaterial({ color: 0xfbbf24 })));
         t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
-      const N = 6000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
+      const N = (navigator.hardwareConcurrency || 4) <= 4 ? 2500 : 6000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
       while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
-        const dm = shrimpMat(new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), w / 2, w, 'z'); S.dimMats.push(dm); const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h, 12, 2).rotateX(-Math.PI / 2), dm, Math.max(1, ids.length)); const act = addAnim(mesh, Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids, act }); };
+        const dm = shrimpMat(new THREE.MeshBasicMaterial({ map: img(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), w / 2, w, 'z'); S.dimMats.push(dm); const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(w, h, 8, 1).rotateX(-Math.PI / 2), dm, Math.max(1, ids.length)); const act = addAnim(mesh, Math.max(1, ids.length)); group.add(mesh); S.decalSets.push({ mesh, ids, act }); };
       const all = Array.from({ length: N }, (_, i) => i);
-      { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512, 12, 2), m2 = shrimpMat(new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), 0.31, 0.62, 'y');
+      { const g2 = new THREE.PlaneGeometry(0.62, 0.62 * 413 / 512, 8, 1), m2 = shrimpMat(new THREE.MeshBasicMaterial({ map: img('shrimp-side.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }), 0.31, 0.62, 'y');
         S.dimMats.push(m2); S.explSet = new THREE.InstancedMesh(g2, m2, N); S.explAct = addAnim(S.explSet, N); S.explSet.visible = false; group.add(S.explSet); }
       if (cfg.species === 'mix') { mk('vannamei', all.filter((i) => i % 3 !== 0)); mk('prawn', all.filter((i) => i % 3 === 0)); }
       else mk(cfg.species === 'blacktiger' ? 'blacktiger' : 'vannamei', all);
