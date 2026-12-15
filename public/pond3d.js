@@ -1347,6 +1347,7 @@
       }
       // จุดแตะเลือกอุปกรณ์ให้พอดีตัวเครื่อง (เจ้าของสั่ง 2026-12-02: ยอที่วางในวงเครื่องหว่านต้องแตะโดนยอ ไม่ใช่ไปเปิดตั้งค่าเครื่องหว่าน)
       const hh = v[1] * v[2], pr = e.type === 'tray' ? 1.7 : e.type === 'feeder' ? 3.2 : Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, e.type === 'feeder' ? gy + 3.0 : e.type === 'tray' ? yw + 0.3 : gy + hh / 2, e.z); pick.userData.eqId = e.id; pick.userData.kind = e.type; wg.add(pick); S.picks.push(pick);
+      if (e.type === 'sludgepump' || e.type === 'subpump' || e.type === 'pump_e' || e.type === 'pump_d') { const br = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })); br.rotation.x = -Math.PI / 2; br.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); br.renderOrder = 18; br.userData = { id: e.id, always: false, blink: true }; S.selObjs.push(br); wg.add(br); }   /* อุปกรณ์เล็ก (ปั๊ม/ปั๊มดูดเลน): วงกลมกระพริบเมื่อเลือก (เจ้าของสั่ง 2026-12-15) */
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
       const mk = (a2, b2) => {
@@ -1774,7 +1775,7 @@
       g2.fillStyle = '#27345c'; g2.fillRect(10, 30, W - 20, 12); g2.fillStyle = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444'; g2.fillRect(10, 30, (W - 20) * fr, 12);
       g2.fillStyle = '#e8eefc'; g2.font = 'bold 20px sans-serif'; g2.textAlign = 'center'; g2.fillText('อาหาร ' + lv.toFixed(lv < 10 ? 1 : 0) + ' กก.', W / 2, 24); b.tx.needsUpdate = true;
     });
-    { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; }); }
+    { const se = (window.__pond3dCfg || {}).selEq || null; (S.selObjs || []).forEach((o) => { o.visible = o.userData.always || o.userData.id === se; if (o.userData.blink && o.visible) { const bl = 0.5 + 0.5 * Math.sin(performance.now() / 160); o.material.opacity = 0.15 + 0.85 * bl; o.scale.setScalar(1 + 0.25 * bl); } }); }
     fsFrame(dtRun);
     if (window.__p3FlowMode === 'floor') floorOnlyApply();
     { const dtp = dtRun;
