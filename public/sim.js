@@ -1716,7 +1716,7 @@
         if (state.water > 0.05 && k.kw) state.cost.kwh += (e.type === 'aerator' ? aerKwOf(e) : k.kw) * dt / 3600; return;
       }
       if (!e.link || !e.link.ok) { stop('ท่อไม่ครบ/ตำแหน่งไม่ถูก'); return; }
-      const s0 = LV[e.src || k.fixedSrc || 'canal'], d0 = LV[e.dst]; if (!s0 || !d0) { stop('ยังไม่ได้เลือกแหล่งน้ำ'); return; }
+      const s0 = LV[e.src || k.fixedSrc || 'canal'], d0 = e.dst === 'waste' ? { get: () => c.wasteLevel, set: (v) => { c.wasteLevel = Math.min(2.5, v); }, area: 3900, min: 0, max: Infinity } : LV[e.dst];   /* บ่อน้ำทิ้งรับน้ำได้ไม่จำกัด ไม่มีเต็ม (เจ้าของสั่ง 2026-12-15) — ระดับน้ำที่แสดงหยุดที่ 2.5 ม. */ if (!s0 || !d0) { stop('ยังไม่ได้เลือกแหล่งน้ำ'); return; }
       const qs = k.q / 3600; let vol = qs * dt, why = '';
       if (!s0.inf) { const av = Math.max(0, (s0.get() - s0.min) * s0.area); if (vol >= av) { vol = av; why = 'น้ำต้นทางเหลือน้อยจนสูบต่อไม่ได้'; } }
       if (!d0.inf) { const rm = Math.max(0, (d0.max - d0.get()) * d0.area); if (vol >= rm) { vol = rm; why = 'น้ำปลายทางเต็มแล้ว'; } }
