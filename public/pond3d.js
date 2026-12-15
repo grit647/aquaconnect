@@ -1863,7 +1863,7 @@
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
   // ===== สัญลักษณ์โหมดจัดการบ่อ (DOM ซ้อนบนฉาก ฉายพิกัด 3 มิติ→จอทุกเฟรม) =====
   const PMK = {};
-  function pmPts() { const F = FS; if (!F) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx, F.res.cz] : null, culture: [0, 0] }; }
+  function pmPts() { const F = FS; if (!F) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx + F.res.a * 0.8, F.res.cz + F.res.b * 0.8] : null, culture: [A() * 0.8, B() * 0.8] }; }   /* มุมล่างขวาของแต่ละบ่อ */
   function pmUpdate(cam) {
     const host = document.getElementById('pond3d'); if (!host || !R || !R.renderer) return; const pts = pmPts(), cv = R.renderer.domElement, rc = cv.getBoundingClientRect(), v = new THREE.Vector3(), cur = (window.__pondMode || 'culture'), hide = document.body.classList.contains('side-open') || document.body.classList.contains('popup-open') || document.body.classList.contains('bio-menu-open');
     ['canal', 'reservoir', 'culture'].forEach((k) => {

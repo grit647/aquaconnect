@@ -1112,6 +1112,6 @@ input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-
 .p3auto-empty { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 8px; white-space: nowrap; background: rgba(8,14,30,.88); color: #ffd24a; border: 1px solid #ffd24a; border-radius: 8px; padding: 1px 6px; font-size: .55em; font-weight: 800; pointer-events: none; }
 
 /* สัญลักษณ์โหมดจัดการบ่อ */
-.p3mk { position: fixed; width: 64px; height: 40px; transform: translate(-50%, -50%); background: url(/sim-assets/pond_mode_ring.png) center/contain no-repeat; border: 0; padding: 0; cursor: pointer; z-index: 6; opacity: .75; filter: drop-shadow(0 0 6px rgba(34, 211, 238, .8)); animation: p3mkPulse 2.4s ease-in-out infinite; }
-.p3mk.on { opacity: 1; width: 78px; height: 48px; filter: drop-shadow(0 0 10px #ffd24a); }
+.p3mk { all: unset; position: fixed; width: 26px; height: 16px; transform: translate(-50%, -50%); background: url(/sim-assets/pond_mode_ring.png) center/contain no-repeat; border: 0; padding: 0; cursor: pointer; z-index: 6; opacity: .75; filter: drop-shadow(0 0 6px rgba(34, 211, 238, .8)); animation: p3mkPulse 2.4s ease-in-out infinite; }
+.p3mk.on { opacity: 1; width: 31px; height: 19px; filter: drop-shadow(0 0 10px #ffd24a); }
 @keyframes p3mkPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.12); } }
