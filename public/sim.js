@@ -73,7 +73,13 @@
   }
   // ===== โหมดจัดการบ่อ (เจ้าของสั่ง 2026-12-15): กดสัญลักษณ์วงแหวนที่บ่อในฉาก 3 มิติ → เข้าโหมดบ่อนั้น (รอบ 1: ป้ายโหมด + เลือกบ่อ; รอบถัดไปจะผูกอุปกรณ์/ต้นทุนกับโหมด) =====
   window.__pondMode = 'culture';
-  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; selectPond(k); document.body.dataset.pmode = k; const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); const b = $('pmBadge'); if (b) b.textContent = '🧭 โหมดจัดการ: ' + nm; };
+  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; selectPond(k); document.body.dataset.pmode = k; const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); try { renderCatalog(); } catch (e) { /* ข้าม */ } };
+  window.__openPondPick = () => {   // หน้าต่างเลือกบ่อที่จะจัดการ
+    let o = document.getElementById('pmPick'); if (o) o.remove(); o = document.createElement('div'); o.id = 'pmPick'; o.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
+    const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:1px solid #2b3a63;border-radius:14px;padding:16px;min-width:260px;max-width:88vw;color:#e8eefc'; const h = document.createElement('div'); h.textContent = '🧭 เลือกบ่อที่จะจัดการ'; h.style.cssText = 'font-weight:800;margin-bottom:10px'; box.appendChild(h);
+    [['canal', '① คลอง (แหล่งน้ำธรรมชาติ)'], ['reservoir', '② บ่อพัก'], ['culture', '③ บ่อเลี้ยง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (window.__pondMode === k ? ' on' : ''); b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = (window.__pondMode === k ? '✓ ' : '') + lb; b.addEventListener('click', () => { o.remove(); window.__setPondMode(k); }); box.appendChild(b); });
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.textContent = 'ปิด'; x.style.marginTop = '6px'; x.addEventListener('click', () => o.remove()); box.appendChild(x); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); document.body.appendChild(o);
+  };
   qsa('.pond', $('pondTabs')).forEach((b) => b.addEventListener('click', () => selectPond(b.dataset.pond)));
   qsa('.node', $('scene')).forEach((g) => g.addEventListener('click', () => { selectPond(g.dataset.pond); if (g.dataset.pond === 'culture' && window.__openPond3d) window.__openPond3d(); }));
 
@@ -2342,9 +2348,10 @@
   }
   function renderCatalog() {
     const tabs = $('catTabs'); tabs.textContent = '';
-    Object.keys(CATS).forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
+    const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
+    Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
+    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel) && (!resMode || it.add === 'aerator')).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);

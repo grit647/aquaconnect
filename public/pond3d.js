@@ -1864,14 +1864,12 @@
   // ===== สัญลักษณ์โหมดจัดการบ่อ (DOM ซ้อนบนฉาก ฉายพิกัด 3 มิติ→จอทุกเฟรม) =====
   const PMK = {};
   function pmPts() { const F = FS; if (!F) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx + F.res.a * 0.8, F.res.cz + F.res.b * 0.8] : null, culture: [A() * 0.8, B() * 0.8] }; }   /* มุมล่างขวาของแต่ละบ่อ */
-  function pmUpdate(cam) {
+  function pmUpdate(cam) {   // สัญลักษณ์เดียว ย้ายไปอยู่มุมล่างขวาของบ่อที่กำลังจัดการ; กด = เปิดหน้าต่างเลือกบ่อ
     const host = document.getElementById('pond3d'); if (!host || !R || !R.renderer) return; const pts = pmPts(), cv = R.renderer.domElement, rc = cv.getBoundingClientRect(), v = new THREE.Vector3(), cur = (window.__pondMode || 'culture'), hide = document.body.classList.contains('side-open') || document.body.classList.contains('popup-open') || document.body.classList.contains('bio-menu-open');
-    ['canal', 'reservoir', 'culture'].forEach((k) => {
-      let el = PMK[k]; if (!el) { el = PMK[k] = document.createElement('button'); el.type = 'button'; el.className = 'p3mk'; el.title = 'กดเพื่อเข้าโหมดจัดการบ่อนี้'; el.addEventListener('click', (e) => { e.stopPropagation(); if (window.__setPondMode) window.__setPondMode(k); }); host.appendChild(el); }
-      const p = pts && pts[k]; if (!p || hide) { el.style.display = 'none'; return; }
-      v.set(p[0], 1.5, p[1]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = 'none'; return; }
-      el.style.display = ''; el.style.left = (rc.left + (v.x * 0.5 + 0.5) * rc.width) + 'px'; el.style.top = (rc.top + (-v.y * 0.5 + 0.5) * rc.height) + 'px'; el.classList.toggle('on', cur === k);
-    });
+    let el = PMK.main; if (!el) { el = PMK.main = document.createElement('button'); el.type = 'button'; el.className = 'p3mk on'; el.title = 'กดเพื่อเลือกบ่อที่จะจัดการ'; el.addEventListener('click', (e) => { e.stopPropagation(); if (window.__openPondPick) window.__openPondPick(); }); host.appendChild(el); }
+    const p = pts && pts[cur]; if (!p || hide) { el.style.display = 'none'; return; }
+    v.set(p[0], 1.5, p[1]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.left = (rc.left + (v.x * 0.5 + 0.5) * rc.width) + 'px'; el.style.top = (rc.top + (-v.y * 0.5 + 0.5) * rc.height) + 'px';
   }
   function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; const fl2 = document.getElementById('floorLeg'); if (fl2) fl2.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
