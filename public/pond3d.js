@@ -877,6 +877,14 @@
       const ph = (time * 1.6 + p.fo) % 10, fr = Math.min(5, Math.floor(ph < 5 ? ph * 1.2 : (10 - ph) * 1.2));   // ไล่เฟรมไป-กลับ 0→5→0
       p.t.offset.x = fr / 6; p.sp.position.set(p.x, ys + 0.03 + p.w * 0.07, p.z); p.sp.material.opacity = p.a; p.sp.visible = true; }
   }
+  // ระดับรายละเอียด (LOD) เครื่องตีน้ำ: มุมมองเฉียงวาดโมเดล 3 มิติของทุกเครื่อง (ล้อใบ+ฐาน+ใบพัด ~19 ชิ้นต่อเครื่อง) — เครื่องเจ้าของมี 88 เครื่อง = ~2,000 คำสั่งวาด/เฟรม (รายงาน perf: render ~70 ms) →
+  // เครื่องที่ไกลกว่า LOD_R จากกล้องใช้ภาพแบนแทน (1 ชิ้น) ใกล้กว่าใช้โมเดลเหมือนเดิม ; โหมดอื่น (มองตรงบน/สำรวจ) ไม่เปลี่ยน
+  const LOD_R = 38;
+  function updateAerLod() {
+    const L = S.aerLod; if (!L || !L.length || !R || !R.camera) return; const on = mode === 'top' && S.wprim && S.wprim.visible, cp = R.camera.position, R2 = LOD_R * LOD_R;
+    if (S.wlod) S.wlod.visible = !!on;
+    for (let i = 0; i < L.length; i++) { const o = L[i]; if (!on) { o.g.visible = true; o.ld.visible = false; continue; } const dx = cp.x - o.x, dz = cp.z - o.z, dy = cp.y - (S.cfg ? -MAXD + (S.cfg.water || 1) : 0), far = dx * dx + dz * dz + dy * dy > R2; o.g.visible = !far; o.ld.visible = far; }
+  }
   function shrimpSlots(pop, time, dt, cam) {
     const N = S.sp.length, local = mode === 'explore' || (cam.position.y - floorY(cam.position.x, cam.position.z)) < 14;
     if (!S._shSelT || time - S._shSelT > 0.8) {   // เลือกกุ้งที่จะวาดใหม่: ใกล้กล้อง (ความหนาแน่นจริง รัศมีตามจำนวนช่อง) หรือสุ่มกระจายทั้งบ่อ (มองจากสูง)
@@ -1186,7 +1194,7 @@
       const wat = new THREE.Shape(); prof.forEach(([x, y], i) => (i ? wat.lineTo(x, y) : wat.moveTo(x, y))); wat.lineTo(-A() * nw, yw); wat.lineTo(A() * nw, yw); wat.closePath();
       const wm = new THREE.Mesh(new THREE.ShapeGeometry(wat), new THREE.MeshBasicMaterial({ color: 0x2a8fc8, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); wm.position.z = 0.02; wm.visible = false; wg.add(wm); S.waterCut = wm;
       // เครื่องตีน้ำ
-      const wprim = new THREE.Group(), wdec = new THREE.Group(); wg.add(wprim, wdec); S.wprim = wprim; S.wdec = wdec;
+      const wprim = new THREE.Group(), wdec = new THREE.Group(), wlod = new THREE.Group(); wg.add(wprim, wdec, wlod); S.wprim = wprim; S.wdec = wdec; S.wlod = wlod; S.aerLod = [];
       const lim = 0.8 * Math.min(1, nw);
       let eqs = cfg.equip;
       if (!eqs) eqs = [];   // เจ้าของสั่ง (2026-12-09): เริ่มเกมใหม่บ่อต้องว่าง — เดิมวางเครื่องตีน้ำให้เองตามขนาดบ่อเมื่อยังไม่มี cfg.equip
@@ -1252,6 +1260,7 @@
         { const mm = mkMat(new THREE.MeshLambertMaterial({ color: 0xd9dde3 })), sm = mkMat(new THREE.MeshLambertMaterial({ color: 0xc5ccd6 })), mb = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.55), mm); mb.position.set(0.1, 0.45, 0); g.add(mb);
           [0.5, -0.5].forEach((zz) => { const br = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.09), sm); br.position.set(0, 0.32, zz); g.add(br); }); }
         wprim.add(g);
+        { const ld = decal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x, yw + 0.12, z, rot, wlod); ld.visible = false; S.aerLod.push({ g, ld, x, z }); }   // ภาพแบนแทนโมเดล 3 มิติเมื่ออยู่ไกลกล้อง (ลดจำนวนคำสั่งวาด)
         if (e.on) { wh.userData.eq = e; S.wheels.push(wh); if (window.PondFX) addFx(PondFX.createBubbles({ count: 70, center: { x, z }, radius: 1.3, floorY: Math.max(floorY(x, z) + 0.05, yw - 1.1), surfaceY: yw, size: 0.1 }), wg); }
         shadowDecal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x - 0.4, yw + 0.1, z - 0.3, rot, wdec, 0.3); decal('eq-aerator.png', 3.0, 3.0 * 278 / 512, x, yw + 0.12, z, rot, wdec);
         if (e.on) { const sp = makeSpray(x + hx * 1.1, yw + 0.2, z + hz * 1.1, hx, hz); S.sprays.push(sp); wg.add(sp.pts); }
@@ -1817,7 +1826,7 @@
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); updateFloatPellets(time); }
-    updateScum(time, dtRun);
+    updateScum(time, dtRun); updateAerLod();
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
         set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
@@ -1882,6 +1891,8 @@
   // ความละเอียดภาพ 3 มิติ (เจ้าของสั่ง 2026-12-07): เลือกที่หน้าโปรไฟล์ (sim.js) — auto = ปรับเองตามความแรงเครื่อง • full = ความละเอียดเต็มของจอ ไม่ลดเอง • smooth = 0.6 เท่าคงที่
   // ค่าที่เก็บ (localStorage p3q) ใช้ชื่อเดิม: auto / sharp (= Full) / smooth
   // สถิติฉาก 3 มิติสำหรับรายงานประสิทธิภาพ (หลังบ้านเมนู 8): ใช้ดูว่า FPS ตกเพราะของในฉากสะสมเพิ่ม (รั่ว) หรือเพราะมือถือร้อน — calls/tris = ของเฟรมล่าสุด, geoms/texs = ทรัพยากรที่ค้างในการ์ดจอ, objs = จำนวนวัตถุในฉาก
+  window.__p3Scene = () => (S && S.scene) || null;
+  window.__p3Lod = () => ({ n: S && S.aerLod ? S.aerLod.length : 0, near: S && S.aerLod ? S.aerLod.filter((o) => o.g.visible).length : 0, cam: R && R.camera ? [R.camera.position.x, R.camera.position.y, R.camera.position.z].map((v) => Math.round(v)) : null, mode: String(mode || ''), wprimVis: !!(S && S.wprim && S.wprim.visible) });   // ดีบัก: เข้าถึงฉาก 3 มิติจากคอนโซล/เครื่องมือทดสอบ
   window.__p3Stats = () => { try { if (!R || !S || !S.scene) return null; const i = R.renderer.info; let objs = 0; S.scene.traverse(() => { objs++; }); let mesh = 0, inst = 0, instN = 0, spr = 0, pts = 0, lines = 0, vis = 0; S.scene.traverseVisible((o) => { vis++; if (o.isInstancedMesh) { inst++; instN += o.count || 0; } else if (o.isMesh) mesh++; else if (o.isSprite) spr++; else if (o.isPoints) pts++; else if (o.isLine) lines++; });   // นับเฉพาะที่ visible (ไม่รวมที่ถูกซ่อน)
     const kc = {}, gc = {}; S.scene.traverseVisible((o) => { if (!o.isMesh || o.isInstancedMesh) return; const g = o.geometry, mt = Array.isArray(o.material) ? o.material[0] : o.material, pa = g && g.parameters ? Object.keys(g.parameters).slice(0, 3).map((k) => { const x = g.parameters[k]; return typeof x === 'number' ? Math.round(x * 100) / 100 : ''; }).join('/') : '', k = (g ? g.type : '?') + ' ' + ((g && g.attributes && g.attributes.position) ? g.attributes.position.count : 0) + 'v ' + pa + ' ' + (mt ? mt.type.replace('Material', '') : '?') + (mt && mt.transparent ? ' T' : '') + (o.userData && o.userData.farm ? ' farm' : ''); kc[k] = (kc[k] || 0) + 1; let a = o, d = 0; while (a.parent && a.parent !== S.scene && d < 6) { a = a.parent; d++; } const gk = (a.parent === S.scene ? S.scene.children.indexOf(a) : -1) + ':' + (a.type || '') + ':' + (a.name || '') + ':' + (a.children ? a.children.length : 0); gc[gk] = (gc[gk] || 0) + 1; });   // สำรวจชนิดชิ้นที่ visible (ไว้ไล่หาตัวการที่ทำให้จำนวนชิ้นบวมตามเวลาเล่น) : topK = ชนิดเรขาคณิต+วัสดุ , topG = กลุ่มบนสุดของฉากที่มีชิ้นเยอะสุด
     const top = (m) => Object.keys(m).sort((x, y) => m[y] - m[x]).slice(0, 6).map((k) => m[k] + ' x ' + k);
