@@ -693,7 +693,7 @@
     if (F.sig !== sg) { F.sig = sg; F.depth = cfg.water; F.nw = waterN(-MAXD + cfg.water); fsMask(F.nw); fsForces(cfg, F.nw); }
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
-    if (F.hasForce || en > 1e-8) { const ns = Math.min(8, Math.max(1, Math.ceil(dtG / 12))), dts = dtG / ns; for (let s = 0; s < ns; s++) fsStep(dts); }
+    if (F.hasForce || en > 1e-8) { const ns = Math.min(2, Math.max(1, Math.ceil(dtG / 12))), dts = Math.min(12, dtG / ns); for (let s = 0; s < ns; s++) fsStep(dts); }   /* ลดจาก ≤8 สเต็ป/รอบ เหลือ ≤2 (ขนาดสเต็ป ≤12 วิ เท่าเดิม) — รายงาน perf พบ p3Tick กิน ~45–55 ms/รอบที่ ×600 (เจ้าของแจ้งสะดุดที่ ×60/×600) ; กระแสน้ำเข้าสู่สมดุลภายในไม่กี่นาทีเกม จึงไม่เสียพฤติกรรม */
     if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG);
     fsBottomStep(dtG); fsPlumeStep(dtG);
     if (!F.mudInit || F.simT - (F.tWt || 0) > 600) { F.tWt = F.simT; fsWeights(); }

@@ -266,7 +266,9 @@ router.post('/status', rl('status', 80), async (req, res) => {
 });
 // รายงานประสิทธิภาพจากเครื่องผู้เล่น (FPS/เวลาโหลด/อุปกรณ์แบบหยาบ/เวลาตอบ API) — เฉพาะผู้เล่นที่ล็อกอิน ไม่นับแอดมิน
 router.post('/perf', rl('perf', 40), async (req, res) => {
-  try { const t = requirePlayer(req, res); if (!t) return; await require('../perfStats').recordClient(t.pid, req.body); res.json({ ok: true }); }
+  try { let t = readPlayer(req), pid = t && t.pid; if (!t) {   // แอดมิน/เจ้าของ (เล่นผ่านบัญชีแอดมิน ไม่มีโปรไฟล์ผู้เล่น) ก็ส่งรายงานประสิทธิภาพของเครื่องตัวเองได้ (2026-12-15 ไล่ปัญหาสะดุด) — บันทึกเป็น player_id ว่าง
+      const au = require('../auth').getUserFromReq(req); const ar = au ? await query("SELECT is_admin FROM users WHERE id = $1 AND status = 'active'", [au.id]) : null; if (!ar || !ar.rows[0] || !ar.rows[0].is_admin) { res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); return; } pid = null; }
+    await require('../perfStats').recordClient(pid, req.body); res.json({ ok: true }); }
   catch (err) { console.error('POST /api/game/perf error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
