@@ -497,13 +497,14 @@
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05 || !(grams > 0)) return 0; geomEnsure(cfg); const F = fsEnsure();
     const nw = waterN(-MAXD + cfg.water), yw = -MAXD + cfg.water, vt = c.feedVt > 0 ? c.feedVt : pelletVt(c.feedD || 1.3, !!c.feedPellet, c.sal || 0), kd = 0.7 / (1 + 0.6 * cfg.water), fl = !!c.floatFeed, wu = (c.windU || 0) * 0.03, wv = (c.windV || 0) * 0.03, N = 90, cnt = new Map(), pts = [], off = Math.random(); let tot = 0;
     for (let i = 0; i < N; i++) {
-      const r = rad * Math.sqrt((i + 0.5) / N), a = hd + (((i * 0.6180339 + off) % 1) - 0.5) * Math.PI; let x1 = x + r * Math.cos(a), z1 = z + r * Math.sin(a); if (nrm(x1, z1) >= 0.97 * nw) continue;
+      const r = rad * Math.sqrt((i + 0.5) / N), a = hd + (((i * 0.6180339 + off) % 1) - 0.5) * Math.PI; let x1 = x + r * Math.cos(a), z1 = z + r * Math.sin(a); if (nrm(x1, z1) >= 0.97 * nw) { for (let q = 0; q < 60 && nrm(x1, z1) >= 0.97 * nw; q++) { x1 *= 0.96; z1 *= 0.96; } if (nrm(x1, z1) >= 0.97 * nw) continue; }   /* เจ้าของสั่ง 2026-12-15: อาหารที่ให้ต้องลงน้ำทั้งหมด ไม่มี % ตกบนคันตายตัว — เม็ดที่ถูกเหวี่ยงเลยขอบถูกดึงเข้ามาที่ผิวน้ำริมขอบ */
       let fallen = 0, h = Math.max(0.05, yw - floorY(x1, z1));
       for (let it = 0; it < 4000 && fallen < h && !fl; it++) {
         const dt = 0.05, gi = (x1 - F.x0) / F.cs, gj = (z1 - F.z0) / F.cs, us = fsBil(F.u, gi, gj), vs = fsBil(F.v, gi, gj), ub = -kd * us + fsBil(F.bfx, gi, gj), vb = -kd * vs + fsBil(F.bfz, gi, gj), s2 = Math.min(1, fallen / h);
         x1 += (us * (1 - s2) + ub * s2 + wu * (1 - s2) * (1 - s2)) * dt; z1 += (vs * (1 - s2) + vb * s2 + wv * (1 - s2) * (1 - s2)) * dt; fallen += vt * dt; h = Math.max(0.05, yw - floorY(x1, z1));
       }
-      const ci = Math.round((x1 - F.x0) / F.cs), cj = Math.round((z1 - F.z0) / F.cs); if (ci < 1 || cj < 1 || ci >= F.nx - 1 || cj >= F.nz - 1) continue;
+      let ci = Math.max(1, Math.min(F.nx - 2, Math.round((x1 - F.x0) / F.cs))), cj = Math.max(1, Math.min(F.nz - 2, Math.round((z1 - F.z0) / F.cs)));
+      if (!F.mask[cj * F.nx + ci]) { let ok = false; for (let rr = 1; rr <= 4 && !ok; rr++) for (let di = -rr; di <= rr && !ok; di++) for (let dj = -rr; dj <= rr && !ok; dj++) { const a2 = ci + di, b2 = cj + dj; if (a2 >= 1 && b2 >= 1 && a2 < F.nx - 1 && b2 < F.nz - 1 && F.mask[b2 * F.nx + a2]) { ci = a2; cj = b2; ok = true; } } if (!ok) continue; }
       pts.push([x1, z1]); const k2 = cj * F.nx + ci; cnt.set(k2, (cnt.get(k2) || 0) + 1); tot++;
     }
     if (!tot) return 0; const fr = tot / N; cnt.forEach((v, k2) => { F.feed[k2] += grams * v / N; F.fT[k2] = Infinity; F.fTTL[k2] = 300; });   // เรือ/มือ: แสดงตลอดที่หว่าน และอีก 5 นาทีหลังหว่านเสร็จ (__p3FeedFinish) F.feedTotal += grams * fr;
