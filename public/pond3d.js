@@ -1684,6 +1684,12 @@
 
   function fitDist() { const asp = R.camera.aspect || 2, k = 0.933; return Math.max((L + 36) / (k * asp), (WD + 36) / k) * 0.92; }
   window.__p3Dbg = () => S; window.__p3FSDbg = () => FS;   // (ทดสอบ)
+  window.__p3FocusPond = (key) => {   // โหมดจัดการบ่อ: ย้ายกล้องไปมองบ่อที่เลือก
+    const F2 = FS; if (!F2 || !orb) return; let tx = 0, tz = 0, dist = orb.d0;
+    if (key === 'reservoir' && F2.res) { tx = F2.res.cx; tz = F2.res.cz; dist = Math.max(F2.res.a, F2.res.b) * 3.4 + 20; }
+    else if (key === 'canal' && F2.canalPts && F2.canalPts.length) { const p = F2.canalPts[Math.floor(F2.canalPts.length * 0.5)]; tx = p.x; tz = p.z; dist = 170; }
+    orb.preset = null; orb.set = true; orb.tx = tx; orb.tz = tz; orb.dist = dist; orb.pol = Math.PI / 4; orb.az = 0;
+  };
   window.__p3Cam = (tx, tz, dist, pol) => { orb.tx = tx; orb.tz = tz; if (dist) orb.dist = dist; if (pol) orb.pol = pol; orb.set = true; };   // (ทดสอบ) ย้ายกล้องไปที่จุดที่ต้องการ
   function placeOrbit() {
     const c = R.camera, sp = Math.sin(orb.pol), ty = -1.2; c.up.set(0, 1, 0);
