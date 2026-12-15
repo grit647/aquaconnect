@@ -1119,3 +1119,6 @@ input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-
 body[data-pmode="reservoir"] .p3pan, body[data-pmode="canal"] .p3pan,
 body[data-pmode="reservoir"] .p3auto, body[data-pmode="canal"] .p3auto,
 body[data-pmode="reservoir"] .stage-badge, body[data-pmode="canal"] .stage-badge { display: none !important; }
+/* โหมดบ่อพัก/คลอง: ซ่อนกลุ่มปุ่มมุมซ้ายบน (จัดการ / อายุกุ้ง / มองรอบบ่อ) — เจ้าของสั่ง 2026-12-15 */
+body[data-pmode="reservoir"] .edge-lgroup, body[data-pmode="canal"] .edge-lgroup,
+body[data-pmode="reservoir"] .p3-modes, body[data-pmode="canal"] .p3-modes { display: none !important; }
