@@ -272,14 +272,15 @@
       { label: 'ท่อ 8 นิ้ว • มอเตอร์ 10 HP', hp: 10, q: 380, kw: 8.5 },
     ],
   };
-  const PNAME = { reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' };
+  const PNAME = { reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', resout: 'ระบายบ่อพักลงคลอง' };   // resout = โรงสูบมุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง (เจ้าของสั่ง 2026-12-15)
+  const RES_DRAIN_TO = 0.05;   // ระบายบ่อพักลงถึงระดับนี้ (ม.) = ทิ้งเกือบทั้งหมด
   const SRC_MIN = 0.8;                       // ระดับน้ำต่ำสุดที่ยังสูบจากบ่อพักได้ (ม.) — เจ้าของสั่ง 80 ซม. (2026-12-10) กันลืมปิดเครื่องแล้วบ่อแห้ง
   Object.assign(state, { pumps: { reservoir: null, culture: null }, simSec: 0, cost: { fuelL: 0, kwh: 0 }, pumpSel: { mode: 'engine', idx: 0 }, pumpPond: null });
   const aRes = () => state.cfg.reservoir.rai * 1600;
-  const pondArea = (k) => (k === 'reservoir' ? aRes() : state.cfg.rai * 1600);
-  const pondLevel = (k) => (k === 'reservoir' ? state.cfg.reservoir.level : state.water);
-  const setLevel = (k, v) => { if (k === 'reservoir') state.cfg.reservoir.level = v; else state.water = v; };
-  const pondTarget = (k) => (k === 'reservoir' ? 3.0 : state.cfg.level);
+  const pondArea = (k) => (k === 'reservoir' || k === 'resout' ? aRes() : state.cfg.rai * 1600);
+  const pondLevel = (k) => (k === 'reservoir' || k === 'resout' ? state.cfg.reservoir.level : state.water);
+  const setLevel = (k, v) => { if (k === 'reservoir' || k === 'resout') state.cfg.reservoir.level = v; else state.water = v; };
+  const pondTarget = (k) => (k === 'resout' ? RES_DRAIN_TO : k === 'reservoir' ? 3.0 : state.cfg.level);
   const eqOf = (m, i) => PUMPS[m][i];
   const hourCost = (eq) => (eq.lph ? eq.lph * PRICE.diesel : eq.kw * PRICE.kwh);
   const fmtDur = (h) => { const m = Math.round(h * 60); return m >= 60 ? Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที' : m + ' นาที'; };
@@ -302,8 +303,8 @@
   function renderPump() {
     const k = state.pumpPond; if (!k) return;
     const run = state.pumps[k], lv = pondLevel(k), tg = pondTarget(k), ar = pondArea(k);
-    $('pumpTitle').textContent = '🚰 สูบน้ำเข้า ' + PNAME[k];
-    $('pumpInfo').textContent = (k === 'reservoir' ? 'สูบจาก ① คลอง' : 'สูบจาก ② บ่อพัก (น้ำในบ่อพักจะลดลงตามที่สูบ)') + ' • ระดับน้ำตอนนี้ ' + lv.toFixed(2) + ' ม. → เป้าหมาย ' + tg.toFixed(1) + ' ม. • พื้นที่ ' + fmt(ar) + ' ตร.ม.';
+    $('pumpTitle').textContent = k === 'resout' ? '🚰 ระบายน้ำบ่อพัก → ลงคลอง' : '🚰 สูบน้ำเข้า ' + PNAME[k];
+    $('pumpInfo').textContent = (k === 'resout' ? 'สูบน้ำจาก ② บ่อพักทิ้งลงคลอง (ใช้ล้างน้ำเสียก่อนรับน้ำคลองใหม่) ถึงระดับ ' + RES_DRAIN_TO + ' ม.' : k === 'reservoir' ? 'สูบจาก ① คลอง' : 'สูบจาก ② บ่อพัก (น้ำในบ่อพักจะลดลงตามที่สูบ)') + ' • ระดับน้ำตอนนี้ ' + lv.toFixed(2) + ' ม. → เป้าหมาย ' + tg.toFixed(1) + ' ม. • พื้นที่ ' + fmt(ar) + ' ตร.ม.';
     $('pumpModes').hidden = !!run; $('pumpList').hidden = !!run;
     qsa('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === state.pumpSel.mode));
     const go = $('pumpGo');
@@ -320,6 +321,7 @@
     let est = need <= 0 ? 'ระดับน้ำถึงเป้าหมายแล้ว ไม่ต้องสูบเพิ่ม' : 'ต้องเติม ' + fmt(Math.round(need)) + ' ลบ.ม. → ใช้เวลาประมาณ ' + fmtDur(need / eq.q) + ' (เวลาเกมแบบเรียลไทม์) • ต้นทุนประมาณ ' + baht(need / eq.q * hourCost(eq));
     let can = need > 0;
     if (k === 'culture') { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (avail < need) { est += ' • ⚠️ น้ำในบ่อพักมีให้ใช้ ~' + fmt(Math.round(avail)) + ' ลบ.ม. ไม่พอ ต้องสูบเข้าบ่อพักเพิ่มก่อน'; } if (avail <= 0) can = false; }
+    if (k === 'resout') { const nd = Math.max(0, (lv - tg) * ar); est = nd <= 0 ? 'บ่อพักแห้งแล้ว ไม่ต้องระบายเพิ่ม' : 'ต้องระบาย ' + fmt(Math.round(nd)) + ' ลบ.ม. → ใช้เวลาประมาณ ' + fmtDur(nd / eq.q) + ' (เวลาในเกม) • ค่าใช้จ่ายประมาณ ' + baht(nd / eq.q * hourCost(eq)); can = nd > 0; }
     $('pumpEst').textContent = est; go.textContent = '▶ เริ่มสูบ'; go.disabled = !can;
   }
   function updatePumpStatus() {
@@ -342,8 +344,15 @@
     if (state.pumpPond === k && !$('pumpBox').hidden) renderPump(); refreshSim();
   }
   function pumpTick(dt) {
-    ['reservoir', 'culture'].forEach((k) => {
+    ['reservoir', 'culture', 'resout'].forEach((k) => {
       const p = state.pumps[k]; if (!p) return;
+      if (k === 'resout') {   // ระบายบ่อพักลงคลอง: ลดระดับบ่อพักจนถึงเป้าหมาย ไม่ผสมน้ำเข้าคลอง; ต้นทุนเป็นของบ่อพัก
+        const eq = eqOf(p.mode, p.idx), qs = eq.q / 3600, ar = aRes(); let vol = qs * dt, why = ''; const room = Math.max(0, (state.cfg.reservoir.level - RES_DRAIN_TO) * ar);
+        if (vol >= room) { vol = room; why = 'บ่อพักแห้งแล้ว (ถึงระดับเป้าหมาย)'; }
+        state.cfg.reservoir.level -= vol / ar; const sec = vol / qs, R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 });
+        if (eq.lph) { state.cost.fuelL += eq.lph * sec / 3600; R.fuelL += eq.lph * sec / 3600; } else { state.cost.kwh += eq.kw * sec / 3600; R.kwh += eq.kw * sec / 3600; }
+        p.vol += vol; p.sec += sec; if (why) stopPump(k, why); return;
+      }
       const eq = eqOf(p.mode, p.idx), qs = eq.q / 3600, ar = pondArea(k); let vol = qs * dt, why = '';
       const room = Math.max(0, (pondTarget(k) - pondLevel(k)) * ar);
       if (vol >= room) { vol = room; why = 'ถึงระดับเป้าหมายแล้ว'; }
@@ -1616,6 +1625,7 @@
     const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
     if (id === '__pumpC') { openPump('reservoir'); return; }   // โรงสูบน้ำริมคลอง → สูบคลองเข้าบ่อพัก
+    if (id === '__pumpO') { openPump('resout'); return; }   // โรงสูบมุมซ้ายบนบ่อพัก → ระบายบ่อพักลงคลอง
     if (id === '__pumpR') { openPump('culture'); return; }   // โรงสูบน้ำมุมบ่อพัก → สูบบ่อพักเข้าบ่อเลี้ยง
     if (id === '__tank' || id === '__relC') { openTank(); return; }
     if (id === '__ptank' || id === '__relM') { openPTank(); return; }
@@ -1930,7 +1940,7 @@
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     { const lv = state.water || 0; $('stageFill').style.width = Math.min(100, lv / 3 * 100) + '%'; $('stageTick').style.left = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%'; $('stageBarTxt').textContent = 'ระดับน้ำ ' + lv.toFixed(3) + ' / 3.0 ม.'; }
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
-    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { oldFeed: !!(state.pop && state.pop.isPop), scum: (window.__simFlags && window.__simFlags.plankScum && state.cfg && state.cfg.scum) || 0, trucks: (state.cfg && state.cfg.trucks) || [], windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, alertLv: riskRes ? riskRes.lv : 0, moltSoft: (() => { const now = Date.now(); if (!window.__moltMs || now - window.__moltMs.t > 4000) { let v = 0; try { if (state.pop && window.Shrimp) v = Shrimp.summary(state.pop).soft || 0; } catch (e) { /* ข้าม */ } window.__moltMs = { t: now, v }; } return window.__moltMs.v; })(), birdOK: birdPolicy(), birdHurt: hurtNow(), birdFlock: (state.cfg.bird && state.cfg.bird.flock != null) ? state.cfg.bird.flock : 20, birdP: window.__birdCatchP ? window.__birdCatchP() : null, aerPts: (state.cfg.equip || []).filter((e) => e.type === 'aerator' && e.on && e.pond !== 'reservoir').map((e) => ({ x: e.x, z: e.z })), waterTemp: (() => { try { return wTc(state.cfg); } catch (e) { return null; } })(), midge: (() => { const n = state.cfg.bio && state.cfg.bio.ben ? state.cfg.bio.ben.chi : 0; return n > 0 ? Math.min(1, n / 4000) : 0; })(), equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
+    if (window.__pond3dCfg) Object.assign(window.__pond3dCfg, { oldFeed: !!(state.pop && state.pop.isPop), scum: (window.__simFlags && window.__simFlags.plankScum && state.cfg && state.cfg.scum) || 0, trucks: (state.cfg && state.cfg.trucks) || [], windU: (state.cfg.wind && state.cfg.wind.u) || 0, windV: (state.cfg.wind && state.cfg.wind.v) || 0, floatFeed: feedIsFloat(), feedVt: (() => { const f = state.cfg.feed, o = f && FEED_SINK[f.size]; return o && !o.float && o.vt > 0 ? o.vt / 100 : 0; })(), boat: state.cfg.boat || null, sludge: state.cfg.sludge, water: state.water, pumping: !!state.pumps.culture, shrimp: state.stocked ? state.cfg.stock : 0, species: state.cfg.species, tankView: tankView(), ptankView: ptankView(), rel: state.cfg.rel, wqBase: state.cfg.wq, bacBase: (state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0, bactF: 1 + (((state.cfg.wq && state.cfg.wq.mic && state.cfg.wq.mic.bacillus) || 0) / 1000), feedPPG: feedSz().ppg, feedD: feedSz().d, feedPellet: feedSz().pellet, sal: state.cfg.salinity, simSec: state.simSec, speed: state.speed, alertLv: riskRes ? riskRes.lv : 0, moltSoft: (() => { const now = Date.now(); if (!window.__moltMs || now - window.__moltMs.t > 4000) { let v = 0; try { if (state.pop && window.Shrimp) v = Shrimp.summary(state.pop).soft || 0; } catch (e) { /* ข้าม */ } window.__moltMs = { t: now, v }; } return window.__moltMs.v; })(), birdOK: birdPolicy(), birdHurt: hurtNow(), birdFlock: (state.cfg.bird && state.cfg.bird.flock != null) ? state.cfg.bird.flock : 20, birdP: window.__birdCatchP ? window.__birdCatchP() : null, aerPts: (state.cfg.equip || []).filter((e) => e.type === 'aerator' && e.on && e.pond !== 'reservoir').map((e) => ({ x: e.x, z: e.z })), waterTemp: (() => { try { return wTc(state.cfg); } catch (e) { return null; } })(), midge: (() => { const n = state.cfg.bio && state.cfg.bio.ben ? state.cfg.bio.ben.chi : 0; return n > 0 ? Math.min(1, n / 4000) : 0; })(), equip: state.cfg.equip, resRai: state.cfg.reservoir.rai, resLevel: state.cfg.reservoir.level, pumpingRes: !!state.pumps.reservoir, pumpingOut: !!state.pumps.resout, draining: state.cfg.equip.some((q) => q.on && q.type === 'subpump'), wasteLevel: state.cfg.wasteLevel == null ? 0.6 : state.cfg.wasteLevel, hour: ((6 + state.simSec / 3600) % 24 + 24) % 24 });
     const isRes = window.__pondMode === 'reservoir', R0 = state.cost.res || { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 };   // โหมดบ่อพัก: ต้นทุนแยก 4 รายการ (เจ้าของสั่ง 2026-12-15)
     { const pn = $('p-cost'); if (pn && pn._res !== isRes) { pn._res = isRes; const keep = [pn.firstElementChild, $('costElec').parentNode, $('costFuel').parentNode, $('costMat').parentNode, $('costMic').parentNode, $('costTotal').parentNode]; Array.from(pn.children).forEach((ch) => { ch.style.display = (isRes && keep.indexOf(ch) < 0) ? 'none' : ''; }); } }
     const cKwh = isRes ? R0.kwh : state.cost.kwh - R0.kwh, cFuelL = isRes ? R0.fuelL : state.cost.fuelL - R0.fuelL, cMat = isRes ? (R0.matBaht || 0) : (state.cost.matBaht || 0) - (R0.matBaht || 0), cMic = isRes ? (R0.micBaht || 0) : (state.cost.micBaht || 0) - (R0.micBaht || 0);
@@ -2331,7 +2341,6 @@
     { cat: 'air', add: 'aerator', model: 'spiron', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ใช้ในเกมแล้ว — กำลังไฟ 2.2 kW เป็นค่าประมาณ (รอข้อมูลจริง) • ออกซิเจนเติมตามกำลังไฟ', on: true },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
-    { cat: 'pump', add: 'pump_rc', resOnly: true, img: 'eq-pump-electric.png', name: 'ปั๊มระบายบ่อพักลงคลอง', d: 'วางมุมบ่อพักที่ติดคลอง สูบน้ำบ่อพักทิ้งลงคลอง (ใช้ไฟฟ้า) — ล้างน้ำบ่อพักก่อนรับน้ำคลองใหม่', s: pumpSpec(PUMPS.electric), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
     { cat: 'pump', add: 'subpump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ส่งน้ำไปบ่อน้ำทิ้ง', on: true },
     { cat: 'pump', add: 'sludgepump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ลดตะกอนก้นบ่อ', on: true },
