@@ -623,6 +623,12 @@
         const dk = 0.03 * Math.pow(fs.d, 3), n = riskW.ws.length; if (n) { let small = 0; riskW.ws.forEach((x) => { if (x < dk) small++; }); const fr = small / n;
           const msg = 'อาหารเบอร์ ' + fs.k + ' (เม็ด ' + fs.d + ' มม.) ใหญ่เกินปากกุ้ง — กุ้งต้องหนักอย่างน้อย ' + dk.toFixed(2) + ' ก. แต่เฉลี่ย ' + riskW.mean.toFixed(2) + ' ก. (' + Math.round(fr * 100) + '% ของกุ้งกินได้น้อยมาก)';
           if (fr >= 0.6) add(2, msg); else if (fr >= 0.2) add(1, msg); } } }
+    { const rw = c.rwq, rb = c.rbio, L = c.reservoir && c.reservoir.level; if (rw && rb && L > 0.05) {   // บ่อพักก็เตือนด้วย (เจ้าของสั่ง 2026-12-15) — เกณฑ์/เวลาแก้ไขเหมือนบ่อเลี้ยง แต่เตือนสูงสุดระดับเหลือง (ยังไม่มีกุ้งในบ่อพัก)
+        const rpH = wqPH(rw.alk, rw.ct, rw.sal), rv = Bio.view(rb, { T, pH: rpH, sal: rw.sal, depth: L }), P = 'บ่อพัก — ', ra = rw.alk * 50000;
+        if (grace('r_do', rv.do < 3, 6)) add(1, P + 'ออกซิเจนต่ำ DO ' + rv.do.toFixed(1) + ' มก./ล.');
+        if (grace('r_tan', (rv.tan || 0) >= 1.5, 72)) add(1, P + 'แอมโมเนียรวม TAN ' + rv.tan.toFixed(2) + ' มก./ล.');
+        if (grace('r_ph', rpH < 7.3 || rpH > 8.9, 24)) add(1, P + 'pH นอกช่วงเหมาะ ' + rpH.toFixed(2));
+        if (grace('r_alk', ra < 80, 36)) add(1, P + 'อัลคาไลน์ต่ำกว่า 80 มก./ล. (ตอนนี้ ' + ra.toFixed(0) + ')'); } }
     let lv = 0; R.forEach((r) => { if (r[0] > lv) lv = r[0]; }); return { lv, R };
   }
   function riskRender() {
@@ -631,7 +637,7 @@
     b.hidden = false; b.className = 'p3alert lv' + r.lv; b.textContent = r.lv === 0 ? '✓' : '!';
     const box = $('p3AlertBox'); if (box.hidden) return; box.textContent = '';
     const t = document.createElement('div'); t.className = 'al-t'; t.textContent = r.lv === 2 ? '🔴 อันตราย — เสี่ยงกุ้งตายยกบ่อ' : r.lv === 1 ? '🟡 เฝ้าระวัง' : '🟢 ปกติ ไม่พบความเสี่ยง'; box.appendChild(t);
-    const PR = (t) => (/^ออกซิเจน/.test(t) ? 0 : /^แอมโมเนีย/.test(t) ? 1 : /^ไนไตรท์/.test(t) ? 2 : /^pH/.test(t) ? 3 : /^อัลคาไลน์/.test(t) ? 4 : 5);   /* เรียงตามความเร็วในการแก้: DO(เปิดเครื่องตีน้ำ) → TAN → ไนไตรท์ → pH → อัลคาไลน์ → อื่นๆ (เจ้าของสั่ง 2026-12-15) */
+    const PR = (t0) => { const t = t0.replace(/^บ่อพัก — /, ''); return (/^ออกซิเจน/.test(t) ? 0 : /^แอมโมเนีย/.test(t) ? 1 : /^ไนไตรท์/.test(t) ? 2 : /^pH/.test(t) ? 3 : /^อัลคาไลน์/.test(t) ? 4   : 5); };   /* เรียงตามความเร็วในการแก้: DO(เปิดเครื่องตีน้ำ) → TAN → ไนไตรท์ → pH → อัลคาไลน์ → อื่นๆ (เจ้าของสั่ง 2026-12-15) */
     r.R.sort((x, y) => PR(x[1]) - PR(y[1]) || y[0] - x[0]).forEach((q) => { const d = document.createElement('div'); d.className = 'al-r' + q[0]; d.textContent = '• ' + q[1]; box.appendChild(d); });
   }
   function riskTick(force) {
