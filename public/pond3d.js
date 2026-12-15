@@ -604,7 +604,7 @@
         if (oldOn) { F.feedOld[n] += df; const dO = F.feedOld[n] * (1 - Math.exp(-h / tauF)); F.feedOld[n] -= dO; F.pB[n] += dO + flux * h; } else F.pB[n] += df + flux * h;   /* อาหารที่เน่า → "อาหารเปลี่ยนสภาพ" (feedOld) ก่อน ค่อยกลายเป็นของเสีย pB — กุ้ง (เครื่องยนต์ใหม่) ยังเก็บกินได้ */
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
-        F.decomp = (F.decomp || 0) + bk * 0.5 + kg;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
+        F.decomp = (F.decomp || 0) + bk * 0.4 + kg * 0.6;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
       }
       move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); if (oldOn) move(F.feedOld, vxs, vzs);
       // ตะกอนปูนที่พื้น (CaCO₃/Mg(OH)₂) ละลายช้ามากเมื่อ pH ปกติ (~60 วัน) แต่ละลายเร็วเมื่อ pH ในเซลล์นั้นต่ำ (ตรงที่กรดไหลผ่าน) — Ca/CO₂/ด่างที่ได้กลับลงน้ำในเซลล์เดียวกัน (กรัมตะกอน ÷ 100.09 = โมล) ค่าคงที่เป็นค่าประมาณ (เจ้าของสั่ง 2026-12-03)
