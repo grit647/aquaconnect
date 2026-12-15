@@ -612,7 +612,7 @@
       const tierOf = (eq) => (eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0), TT = ['', 'ลอกคราบแข็งช้าลง 30% • กินลด 10%', 'ตัวที่กำลังลอกคราบตาย • กินลด 20%', 'กินลด 30% • พลังชีวิตลด 10%/วัน', 'กินลด 50%'];
       if (at) { const ta = tierOf(tan), tn = tierOf(1.5 * (vw.no2 || 0) / at.tol); if (ta > 0) add(ta >= 2 ? 2 : 1, 'แอมโมเนียรวม TAN ' + tan.toFixed(2) + ' มก./ล. (ระดับ ' + ta + ') — ' + TT[ta]); if (tn > 0) add(tn >= 2 ? 2 : 1, 'ไนไตรท์ ' + (vw.no2 || 0).toFixed(2) + ' มก./ล. เกินที่ทนได้ ' + at.tol.toFixed(1) + ' (ระดับ ' + tn + ') — ' + TT[tn]); } }
     if (pH < 7 || pH > 9.3) add(2, 'pH อันตราย ' + pH.toFixed(2)); else if (pH < 7.3 || pH > 8.9) add(1, 'pH นอกช่วงเหมาะ ' + pH.toFixed(2));
-    if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C'); else if (T > 33 || T < 18) add(1, 'อุณหภูมิน้ำ ' + T.toFixed(1) + ' °C เริ่มผิดปกติ');
+    if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C');   /* เลิกเตือนสีเหลือง "อุณหภูมิเริ่มผิดปกติ" (33–35 / 14–18 °C) — เจ้าของสั่ง 2026-12-15 ; เตือนแดงเฉพาะร้อน/เย็นจัด */
     if (tox > 0.3) add(2, 'สารเคมีตกค้างพิษสูง (ดัชนี ' + tox.toFixed(2) + ')'); else if (tox > 0.05) add(1, 'มีสารเคมีตกค้าง (ดัชนี ' + tox.toFixed(2) + ')');
     if (pop.mass && pop.mass.s != null && state.simSec - pop.mass.s < 6 * 3600) add(2, 'เพิ่งเกิดกุ้งตายหมู่ ' + Math.round(pop.mass.dead).toLocaleString('th-TH') + ' ตัว/ชม. (' + pop.mass.at + ')');
     { const fs = feedSz(), now = Date.now(); if (fs && fs.d > 0 && window.Shrimp) {
