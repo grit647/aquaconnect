@@ -580,9 +580,9 @@
   // การเคลื่อนที่: อนุภาคละเอียดถูกกระแสก้นบ่อพา (เมื่อเร็ว > 3 ซม./วินาที ตามข้อมูลวัดจริงที่ตะกอนตกเมื่อกระแส < 3 ซม./วินาที) และไหลลงตามความลาดของพื้น (~1 ซม./วินาที) → ไปกองในหลุมกลางบ่อ/จุดกระแสนิ่ง
   const ORG_UC = 0.03;
   function fsBottomStep(dt) {
-    const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(12, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
+    const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(3, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
     const wcc = window.__pond3dCfg || {}, wsx = (wcc.windU || 0) * 0.03, wsz = (wcc.windV || 0) * 0.03;
-    const velAt = (n) => { const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } return [vx, vz, sp]; };
+    let _vx = 0, _vz = 0, _sp = 0; const velAt = (n) => { const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } _vx = vx; _vz = vz; _sp = sp; };   /* ไม่สร้างอาร์เรย์ใหม่ต่อเซลล์ (เดิมสร้างทุกเซลล์ทุกสเต็ป กิน GC) ; จำกัดสเต็ปย่อย ≤3 (เดิม ≤12) */
     const move = (arr, vxs, vzs) => {
       tmp.set(arr);
       for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
@@ -597,7 +597,7 @@
     for (let s = 0; s < ns; s++) {
       for (let n = 0; n < N; n++) {
         if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
-        const [vx, vz, sp] = velAt(n); vxs[n] = vx; vzs[n] = vz; spd[n] = sp;
+        velAt(n); const sp = _sp; vxs[n] = _vx; vzs[n] = _vz; spd[n] = sp;
         const fBn = Math.min(6, 1 + (bacB + F.pMic[n] / VcmL) / 1000), an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fBn;
         const df = F.feed[n] * (1 - Math.exp(-h / ((floatM ? (F.edgeC[n] ? 1.5 : 3) : 6) * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
@@ -693,9 +693,8 @@
     if (F.sig !== sg) { F.sig = sg; F.depth = cfg.water; F.nw = waterN(-MAXD + cfg.water); fsMask(F.nw); fsForces(cfg, F.nw); }
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
-    if (F.hasForce || en > 1e-8) { const ns = Math.min(2, Math.max(1, Math.ceil(dtG / 12))), dts = Math.min(12, dtG / ns); for (let s = 0; s < ns; s++) fsStep(dts); }   /* ลดจาก ≤8 สเต็ป/รอบ เหลือ ≤2 (ขนาดสเต็ป ≤12 วิ เท่าเดิม) — รายงาน perf พบ p3Tick กิน ~45–55 ms/รอบที่ ×600 (เจ้าของแจ้งสะดุดที่ ×60/×600) ; กระแสน้ำเข้าสู่สมดุลภายในไม่กี่นาทีเกม จึงไม่เสียพฤติกรรม */
-    if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG);
-    fsBottomStep(dtG); fsPlumeStep(dtG);
+    if (F.hasForce || en > 1e-8) { const _a0 = performance.now(), ns = Math.min(2, Math.max(1, Math.ceil(dtG / 12))), dts = Math.min(12, dtG / ns); for (let s = 0; s < ns; s++) fsStep(dts); p3t('fs.step', performance.now() - _a0); }   /* ลดจาก ≤8 สเต็ป/รอบ เหลือ ≤2 (ขนาดสเต็ป ≤12 วิ เท่าเดิม) — รายงาน perf พบ p3Tick กิน ~45–55 ms/รอบที่ ×600 (เจ้าของแจ้งสะดุดที่ ×60/×600) ; กระแสน้ำเข้าสู่สมดุลภายในไม่กี่นาทีเกม จึงไม่เสียพฤติกรรม */
+    { const _b0 = performance.now(); if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG); const _b1 = performance.now(); fsBottomStep(dtG); const _b2 = performance.now(); fsPlumeStep(dtG); const _b3 = performance.now(); p3t('fs.feed', _b1 - _b0); p3t('fs.bottom', _b2 - _b1); p3t('fs.plume', _b3 - _b2); }
     if (!F.mudInit || F.simT - (F.tWt || 0) > 600) { F.tWt = F.simT; fsWeights(); }
     if (F.mudInit) { const am = 0.4 * dtG / 86400; for (let n = 0; n < F.N; n++) if (F.mask[n]) F.mud[n] = Math.min(300, F.mud[n] + am * F.w[n]); }   // เลนสะสมใหม่เรื่อยๆ ตามกระแสน้ำ/การตีน้ำ (ที่ไหนกระแสอ่อน/รวมตัว สะสมมากกว่า)
     // เลนไหลรวมตามกระแสน้ำ (อนุรักษ์มวล): ย้ายเลนจากเซลล์ที่เกินรูปแบบสมดุล (w × เลนเฉลี่ย) ไปเซลล์ที่ขาด — หลุมที่ปั๊มดูดเลนเว้นไว้จึงถูกเติมคืนเอง ช้า/เร็วตามกระแสก้นบ่อ (กระแสแรงพาเลนมารวมเร็วกว่า)
@@ -1215,7 +1214,8 @@
         const wheel = (pz, dia, th, nb, c) => { const w = makePaddleWheel(e.blade, dia, th); w.position.set(0.3, 0.42, pz); g.add(w); spinners.push(w); };   // แบบใบตามที่ผู้เล่นเลือก (e.blade: 'orange' | 'black')
         const drum = (pz, len) => { const d = new THREE.Group(); d.position.set(0.3, 0.42, pz); d.userData.axis = 'z'; const core = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, len, 12), matOf(DARK)); core.rotation.x = Math.PI / 2; d.add(core); for (let r = 0; r < 6; r++) for (let a2 = 0; a2 < 8; a2++) { const ang = a2 * Math.PI / 4 + (r % 2) * Math.PI / 8, p = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 6), matOf(0x30353d)); p.position.set(Math.cos(ang) * 0.38, Math.sin(ang) * 0.38, (r - 2.5) * (len / 6)); p.rotation.z = ang - Math.PI / 2; d.add(p); } g.add(d); spinners.push(d); };
         // ภาพจากด้านบน (Gemini) วางบนผิวน้ำ — แกนภาพ: ขวา = ทิศพ่นน้ำ (+x), ล่าง = ตามแนวเพลา (+z) ; ขนาด/ตำแหน่งตามของจริง (ม.) ; ภาพหัวแท่น/ช่วงแขน/สไปล่อนต่อกันตามเพลา
-        const dc = (name, w, h, lz) => { const px = x + qx * lz, pz = z + qz * lz; shadowDecal(name, w, h, px - 0.2, yw + 0.1, pz - 0.15, rot, wdec, 0.2); decal(name, w, h, px, yw + 0.12, pz, rot, wdec); };
+        const lodG = new THREE.Group(); lodG.visible = false; wlod.add(lodG);   // ภาพแบนสำหรับ LOD ไกลกล้อง (ดู updateAerLod)
+        const dc = (name, w, h, lz) => { const px = x + qx * lz, pz = z + qz * lz; shadowDecal(name, w, h, px - 0.2, yw + 0.1, pz - 0.15, rot, wdec, 0.2); decal(name, w, h, px, yw + 0.12, pz, rot, wdec); decal(name, w, h, px, yw + 0.12, pz, rot, lodG); };
         const zc = [0];   // จุดแตะเลือก (ตามความยาวเครื่อง)
         let midZ = 0;
         if (m === 'paddle4') {
@@ -1238,7 +1238,7 @@
           [0.58, 2.28, 3.98].forEach((pz) => { [-0.27, 0.27].forEach((o) => realFloat(g, 0.3, pz + o, 0, true)); box(0.4, 0.3, 0.3, BLUE, 0.3, 0.28, pz); });
           drum(1.41, 1.0); drum(3.11, 1.0); zc.push(1.7, 3.4); midZ = 2.0;
         }
-        wprim.add(g);   // โมเดล 3 มิติโชว์เฉพาะโหมดสำรวจใต้น้ำ (wprim) ; มุมมองปกติโชว์ภาพแบนใน wdec
+        wprim.add(g); S.aerLod.push({ g, ld: lodG, x, z });   // โมเดล 3 มิติโชว์เฉพาะโหมดสำรวจใต้น้ำ (wprim) ; มุมมองปกติโชว์ภาพแบนใน wdec
         const ems = aerEmitters(e);
         if (e.on) {
           g.children.filter((c) => c.userData && c.userData.axis).forEach((w) => { w.userData.eq = e; S.wheels.push(w); });
