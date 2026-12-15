@@ -613,7 +613,7 @@
     { const tan = vw.tan || 0, at = window.Shrimp && Shrimp.ammTier ? Shrimp.ammTier(tan, vw.no2, bk.sal) : null;   // เกณฑ์ใหม่ตามกฎเจ้าของ 2026-12-15 (แอมโมเนียรวม TAN + ไนไตรท์ทนได้ = ความเค็ม÷2) แทน NH₃/ไนไตรท์เกณฑ์เดิม
       const tierOf = (eq) => (eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0), TT = ['', 'ลอกคราบแข็งช้าลง 30% • กินลด 10%', 'ตัวที่กำลังลอกคราบตาย • กินลด 20%', 'กินลด 30% • พลังชีวิตลด 10%/วัน', 'กินลด 50%'];
       if (at) { const ta = tierOf(tan), tn = tierOf(1.5 * (vw.no2 || 0) / at.tol); if (grace('tan', ta > 0, 72)) add(ta >= 2 ? 2 : 1, 'แอมโมเนียรวม TAN ' + tan.toFixed(2) + ' มก./ล. (ระดับ ' + ta + ') — ' + TT[ta]); if (tn > 0) add(tn >= 2 ? 2 : 1, 'ไนไตรท์ ' + (vw.no2 || 0).toFixed(2) + ' มก./ล. เกินที่ทนได้ ' + at.tol.toFixed(1) + ' (ระดับ ' + tn + ') — ' + TT[tn]); } }
-    if (pH < 7 || pH > 9.3) add(2, 'pH อันตราย ' + pH.toFixed(2)); else if (pH < 7.3 || pH > 8.9) add(1, 'pH นอกช่วงเหมาะ ' + pH.toFixed(2));
+    if (!grace('ph', pH < 7.3 || pH > 8.9, 24)) { /* pH: ให้เวลาแก้ 24 ชม.เกมก่อนขึ้นเตือน */ } else if (pH < 7 || pH > 9.3) add(2, 'pH อันตราย ' + pH.toFixed(2)); else if (pH < 7.3 || pH > 8.9) add(1, 'pH นอกช่วงเหมาะ ' + pH.toFixed(2));
     { const alkMg = bk.alk * 50000; if (grace('alk', alkMg < 80, 36)) add(1, 'อัลคาไลน์ต่ำกว่า 80 มก./ล. (ตอนนี้ ' + alkMg.toFixed(0) + ') — น้ำบัฟเฟอร์น้อย pH แกว่งง่าย ควรเสริมด่าง (เบกกิ้งโซดา/ปูนมาร์ล/โดโลไมท์)'); }   /* เจ้าของสั่ง 2026-12-15 */
     if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C');   /* เลิกเตือนสีเหลือง "อุณหภูมิเริ่มผิดปกติ" (33–35 / 14–18 °C) — เจ้าของสั่ง 2026-12-15 ; เตือนแดงเฉพาะร้อน/เย็นจัด */
     if (tox > 0.3) add(2, 'สารเคมีตกค้างพิษสูง (ดัชนี ' + tox.toFixed(2) + ')'); else if (tox > 0.05) add(1, 'มีสารเคมีตกค้าง (ดัชนี ' + tox.toFixed(2) + ')');
@@ -631,7 +631,8 @@
     b.hidden = false; b.className = 'p3alert lv' + r.lv; b.textContent = r.lv === 0 ? '✓' : '!';
     const box = $('p3AlertBox'); if (box.hidden) return; box.textContent = '';
     const t = document.createElement('div'); t.className = 'al-t'; t.textContent = r.lv === 2 ? '🔴 อันตราย — เสี่ยงกุ้งตายยกบ่อ' : r.lv === 1 ? '🟡 เฝ้าระวัง' : '🟢 ปกติ ไม่พบความเสี่ยง'; box.appendChild(t);
-    r.R.sort((x, y) => y[0] - x[0]).forEach((q) => { const d = document.createElement('div'); d.className = 'al-r' + q[0]; d.textContent = '• ' + q[1]; box.appendChild(d); });
+    const PR = (t) => (/^ออกซิเจน/.test(t) ? 0 : /^แอมโมเนีย/.test(t) ? 1 : /^ไนไตรท์/.test(t) ? 2 : /^pH/.test(t) ? 3 : /^อัลคาไลน์/.test(t) ? 4 : 5);   /* เรียงตามความเร็วในการแก้: DO(เปิดเครื่องตีน้ำ) → TAN → ไนไตรท์ → pH → อัลคาไลน์ → อื่นๆ (เจ้าของสั่ง 2026-12-15) */
+    r.R.sort((x, y) => PR(x[1]) - PR(y[1]) || y[0] - x[0]).forEach((q) => { const d = document.createElement('div'); d.className = 'al-r' + q[0]; d.textContent = '• ' + q[1]; box.appendChild(d); });
   }
   function riskTick(force) {
     const now = Date.now(); if (!force && now - riskLast < 1000) return; riskLast = now; riskRes = riskEval();
