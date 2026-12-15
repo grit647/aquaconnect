@@ -1692,8 +1692,9 @@
     } else { c.up.set(0, 1, 0); c.rotation.order = 'YXZ'; }
   }
 
+  const P3T = window.__p3Prof = {}, p3t = (k, ms) => { const o = P3T[k] || (P3T[k] = { n: 0, sum: 0, max: 0, over30: 0 }); o.n++; o.sum += ms; if (ms > o.max) o.max = ms; if (ms > 30) o.over30++; }; let _pf0 = 0;   // วัดเวลา CPU ต่อเฟรม: ก่อนส่งภาพ (pre) / ส่งคำสั่งวาด (render) — ดูด้วย __perfTop() ในคอนโซล
   function frame(t) {
-    if (!open) return; raf = requestAnimationFrame(frame);
+    if (!open) return; raf = requestAnimationFrame(frame); _pf0 = performance.now();
     const _gap = frameT ? t - frameT : 0; frameT = t;
     // ปรับความละเอียดภาพอัตโนมัติ (2026-12-07): ภาพค้างที่เจอส่วนใหญ่เป็นการรอการ์ดจอวาด (วาดฝั่งโค้ดเร็ว แต่เฟรมห่าง 130–400 ms) → ถ้าเฉลี่ยเฟรมห่างเกิน ~45 ms ต่อเนื่อง ลดความละเอียดลงทีละ 20% (ต่ำสุด 0.5×) ภาพหยาบลงนิดแต่ลื่นขึ้น และจำค่าไว้ใช้ครั้งหน้า
     if (_gap > 0 && _gap < 2000 && document.visibilityState === 'visible') adaptEma = adaptEma ? adaptEma * 0.92 + Math.min(_gap, 400) * 0.08 : _gap;
@@ -1834,7 +1835,7 @@
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
     }
-    R.renderer.render(S.scene, c);
+    { const _r0 = performance.now(); p3t('pre', _r0 - _pf0); R.renderer.render(S.scene, c); p3t('render', performance.now() - _r0); }
     if (SCP.on) { try { scopePass(c); } catch (e) { window.__p3Err = e && (e.stack || String(e)); } }   // วงเลนส์กล้องเล็ง
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
