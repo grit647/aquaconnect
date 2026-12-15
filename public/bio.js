@@ -116,7 +116,7 @@
       const nt = isOn('nitrify') ? MOD.nitrify.step(s, { h, T, pH, sal, z, Pt }, U) : OFF.nitrify(), oxA = nt.oxA, oxN = nt.oxN, nitO2 = nt.nitO2; dAob = nt.dAob; dNob = nt.dNob; dTan += nt.dTan; dNo2 += nt.dNo2; dNo3 += nt.dNo3; dAlk += nt.dAlk; extraCt += nt.extraCt; dDet += nt.dDet; F('nit1', oxA); F('nit2', oxN);   // ไนตริฟิเคชัน (โมดูล nitrify)
       const dn = isOn('sediment') ? MOD.denitrify.step(s, { h, z, fT2 }, U) : OFF.denitrify(); dNo3 += dn.dNo3; dNo2 += dn.dNo2; dBot += dn.dBot; dTan += dn.dTan; dAlk += dn.dAlk; extraCt += dn.extraCt; F('denit', dn.denN); nOutT += dn.denN * h;   // ดีไนตริฟิเคชัน (โมดูล denitrify)
       if (isOn('vibrio')) MOD.vibrio.step(s, { h, sal, T, bacillus: c.bacillus }, U);   // วิบริโอ (โมดูล vibrio)
-      let benTan = 0; const bn = isOn('benthos') ? MOD.benthos.step(s, { h, z, sal, pH, hour: c.hour, aerKw: c.aerKw, floorOrgGm2: c.floorOrgGm2 }, U) : OFF.benthos(), benResp = bn.benResp, benFeed = bn.benFeed, benGC = bn.benGC; cExtT += bn.cExt;   // สัตว์หน้าดิน (โมดูล benthos)
+      let benTan = 0; const bn = isOn('benthos') ? MOD.benthos.step(s, { h, z, sal, pH, hour: c.hour, aerKw: c.aerKw, floorOrgGm2: c.floorOrgGm2, area: c.area, kgRai: c.shrimpKgRai }, U) : OFF.benthos(), benResp = bn.benResp, benFeed = bn.benFeed, benGC = bn.benGC; cExtT += bn.cExt;   // สัตว์หน้าดิน (โมดูล benthos)
       // ----- ซากอินทรีย์ตกตะกอนลงก้นบ่อ + สารเคมี/ปูนช็อกจำ 3 วัน + ตะกอนดินขุ่นตกตะกอน -----
       benTan = benResp / O2C / 8 + benGC * (1 / 8 - 1 / 5);
       F('benResp', benResp / O2C / z); const st = MOD.sediment.settle(s, { z, botIn, benResp, benGC }, U); F('settle', st.settle); dDet -= st.settle; dBot += st.dBot;   // สัตว์หน้าดินกินตะกอน = หายใจ + โตเป็นชีวมวล (ตายคืนตะกอน)
