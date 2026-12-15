@@ -1659,7 +1659,8 @@
     if (typeof id === 'string' && id.indexOf('__slp:') === 0) id = id.slice(6);   // แตะวงจุดดูดเลน → เปิดการ์ดของปั๊มดูดเลนตัวนั้น
     if (id != null && window.__pondMode && window.__pondMode !== 'culture') {   // โหมดบ่อพัก/คลอง: ทำกิจกรรมของบ่อเลี้ยงไม่ได้ (เหมือนเยี่ยมฟาร์ม) — เปิดได้เฉพาะของบ่อพัก (เจ้าของสั่ง 2026-12-15)
       const eq0 = (state.cfg && state.cfg.equip || []).find((q) => q.id === id), ok = id === '__pumpC' || id === '__pumpO' || id === '__tankR' || id === '__ptankR' || id === '__relRC' || id === '__relRM' || (eq0 && eq0.pond === 'reservoir');
-      if (!ok) { toast('🧭 โหมด' + (window.__pondMode === 'reservoir' ? 'บ่อพัก' : 'คลอง') + ' — ทำกิจกรรมของบ่อเลี้ยงไม่ได้ (กดวงแหวนแล้วเลือก ③ บ่อเลี้ยงก่อน)'); return; }
+      const ok2 = window.__pondMode === 'canal' ? id === '__pumpC' : ok;   // โหมดคลอง = เหมือนเยี่ยมฟาร์ม: กดของบ่อพัก/บ่อเลี้ยงไม่ได้ เหลือแค่โรงสูบริมคลอง
+      if (!ok2) { toast('🧭 โหมด' + (window.__pondMode === 'reservoir' ? 'บ่อพัก' : 'คลอง') + ' — ทำกิจกรรมของบ่อเลี้ยงไม่ได้ (กดวงแหวนแล้วเลือก ③ บ่อเลี้ยงก่อน)'); return; }
     }
     const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');

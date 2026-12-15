@@ -1133,3 +1133,5 @@ body[data-pmode="reservoir"] .tab[data-tab="shrimp"], body[data-pmode="canal"] .
 .p3pm span { display: block; margin-top: 2px; font-size: .72em; font-weight: 800; line-height: 1.15; color: #ffd24a; background: rgba(8, 14, 30, .82); border: 1px solid #ffd24a; border-radius: 8px; padding: 1px 3px; }
 @keyframes p3pmBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(1.12); } }
 body.side-open .p3pm, body.popup-open .p3pm, body.bio-menu-open .p3pm { display: none !important; }
+/* โหมดคลอง: ไม่มีอุปกรณ์ ซ่อนปุ่มคลัง */
+body[data-pmode="canal"] #catBtn { display: none !important; }
