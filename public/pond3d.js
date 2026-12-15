@@ -249,7 +249,7 @@
   function fsEnsure() {
     if (FS) return FS;
     const nwMax = 1.45, A0 = A() * nwMax, B0 = B() * nwMax, cs = 2, nx = Math.ceil(2 * A0 / cs) + 2, nz = Math.ceil(2 * B0 / cs) + 2, N = nx * nz, mk = () => new Float32Array(N);
-    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), pLm: mk(), pW: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), fT: mk(), fTTL: mk(), mud: mk(), mudInit: false, gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
+    const _c0 = getCfg(); FS = { gk: _c0.rai + '|' + _c0.resRai, nx, nz, cs, x0: -A0, z0: -B0, N, mask: new Uint8Array(N), u: mk(), v: mk(), a: mk(), b: mk(), p: mk(), dv: mk(), avg: mk(), bfx: mk(), bfz: mk(), fx: mk(), fz: mk(), w: mk(), last: null, nw: 1, depth: 1, view: null, hasForce: false, tW: 0, tO: 0, feed: mk(), feedOld: mk(), pLm: mk(), pW: mk(), pCa: mk(), pMg: mk(), pAlk: mk(), pCt: mk(), pSal: mk(), pMic: mk(), plumeAny: false, pB: mk(), pK: mk(), pG: mk(), fT: mk(), fTTL: mk(), mud: mk(), mudInit: false, gdx: mk(), gdz: mk(), feedTotal: 0, simT: 0, feedW: {} };
     if (window.__p3Pending) applyPending();
     FS.atW = (x, z) => { const i = Math.round((x - FS.x0) / FS.cs), j = Math.round((z - FS.z0) / FS.cs); return i < 0 || j < 0 || i >= FS.nx || j >= FS.nz ? 0 : FS.w[j * FS.nx + i]; };
     return FS;
@@ -569,7 +569,7 @@
     const F = FS; if (!F || !(frVol > 0)) return 0; const R = 4, cs = F.cs, rc = Math.ceil(2 * R / cs), i0 = Math.round((0 - F.x0) / cs), j0 = Math.round((0 - F.z0) / cs); let lost = 0;
     for (let j = j0 - rc; j <= j0 + rc; j++) for (let i = i0 - rc; i <= i0 + rc; i++) {
       if (i < 0 || j < 0 || i >= F.nx || j >= F.nz) continue; const n = j * F.nx + i; if (!F.mask[n]) continue; const d2 = (Math.pow(F.x0 + i * cs, 2) + Math.pow(F.z0 + j * cs, 2)) / (R * R); if (d2 > 4) continue;
-      const k = Math.min(0.95, 3 * frVol * Math.exp(-d2)); if (!(k > 0)) continue; lost += F.feed[n] * k; F.feed[n] *= (1 - k); F.pB[n] *= (1 - k); F.pK[n] *= (1 - k); F.pG[n] *= (1 - k);
+      const k = Math.min(0.95, 3 * frVol * Math.exp(-d2)); if (!(k > 0)) continue; lost += F.feed[n] * k; F.feed[n] *= (1 - k); F.feedOld[n] *= (1 - k); F.pB[n] *= (1 - k); F.pK[n] *= (1 - k); F.pG[n] *= (1 - k);
     }
     return lost;
   };
@@ -592,7 +592,7 @@
       }
       arr.set(tmp);
     };
-    const floatM = !!(window.__pond3dCfg || {}).floatFeed; if (!F.edgeC) { F.edgeC = new Uint8Array(N); for (let n = 0; n < N; n++) if (mask[n]) { const cx = n % nx; F.edgeC[n] = (cx === 0 || cx === nx - 1 || n < nx || n >= N - nx || !mask[n - 1] || !mask[n + 1] || !mask[n - nx] || !mask[n + nx]) ? 1 : 0; } }   // เม็ดลอยเปียกน้ำเปื่อยยุ่ย/เน่า: τ 3 ชม. (กองที่ขอบ 1.5 ชม.) เทียบเม็ดจมที่พื้น 6 ชม.
+    const floatM = !!(window.__pond3dCfg || {}).floatFeed, oldOn = !!(window.__pond3dCfg || {}).oldFeed; if (!F.edgeC) { F.edgeC = new Uint8Array(N); for (let n = 0; n < N; n++) if (mask[n]) { const cx = n % nx; F.edgeC[n] = (cx === 0 || cx === nx - 1 || n < nx || n >= N - nx || !mask[n - 1] || !mask[n + 1] || !mask[n - nx] || !mask[n + nx]) ? 1 : 0; } }   // เม็ดลอยเปียกน้ำเปื่อยยุ่ย/เน่า: τ 3 ชม. (กองที่ขอบ 1.5 ชม.) เทียบเม็ดจมที่พื้น 6 ชม.
     const bacB = (window.__pond3dCfg || {}).bacBase || 0, VcmL = F.cs * F.cs * Math.max(0.1, F.depth) * 1e6;   // จุลินทรีย์ย่อยสลายในบ่อ เร่งการเปลี่ยนสี น้ำตาล→ดำ→เทา
     const vxs = F.tvx || (F.tvx = new Float32Array(N)), vzs = F.tvz || (F.tvz = new Float32Array(N)), spd = F.tsp || (F.tsp = new Float32Array(N));
     for (let s = 0; s < ns; s++) {
@@ -600,12 +600,13 @@
         if (!mask[n]) { vxs[n] = 0; vzs[n] = 0; continue; }
         velAt(n); const sp = _sp; vxs[n] = _vx; vzs[n] = _vz; spd[n] = sp;
         const fBn = Math.min(6, 1 + (bacB + F.pMic[n] / VcmL) / 1000), an = (0.4 + 1.6 * Math.exp(-Math.pow(sp / 0.03, 2))) * fBn;
-        const df = F.feed[n] * (1 - Math.exp(-h / ((floatM ? (F.edgeC[n] ? 1.5 : 3) : 6) * 3600))); F.feed[n] -= df; F.pB[n] += df + flux * h;
+        const tauF = ((floatM ? (F.edgeC[n] ? 1.5 : 3) : 6) * 3600), df = F.feed[n] * (1 - Math.exp(-h / tauF)); F.feed[n] -= df;
+        if (oldOn) { F.feedOld[n] += df; const dO = F.feedOld[n] * (1 - Math.exp(-h / tauF)); F.feedOld[n] -= dO; F.pB[n] += dO + flux * h; } else F.pB[n] += df + flux * h;   /* อาหารที่เน่า → "อาหารเปลี่ยนสภาพ" (feedOld) ก่อน ค่อยกลายเป็นของเสีย pB — กุ้ง (เครื่องยนต์ใหม่) ยังเก็บกินได้ */
         const bk = F.pB[n] * (1 - Math.exp(-h * an / (2 * 86400))); F.pB[n] -= bk; F.pK[n] += bk;
         const kg = F.pK[n] * (1 - Math.exp(-h * fBn / (7 * 86400))); F.pK[n] -= kg; F.pG[n] += kg;
         F.decomp = (F.decomp || 0) + bk * 0.5 + kg;   // กรัมอินทรีย์วัตถุที่ถูกย่อยสลาย (ใช้ออกซิเจน ปล่อยแอมโมเนีย) ให้แกนชีวภาพนำไปใช้
       }
-      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs);
+      move(F.pB, vxs, vzs); move(F.pK, vxs, vzs); move(F.pG, vxs, vzs); move(F.pW, vxs, vzs); if (oldOn) move(F.feedOld, vxs, vzs);
       // ตะกอนปูนที่พื้น (CaCO₃/Mg(OH)₂) ละลายช้ามากเมื่อ pH ปกติ (~60 วัน) แต่ละลายเร็วเมื่อ pH ในเซลล์นั้นต่ำ (ตรงที่กรดไหลผ่าน) — Ca/CO₂/ด่างที่ได้กลับลงน้ำในเซลล์เดียวกัน (กรัมตะกอน ÷ 100.09 = โมล) ค่าคงที่เป็นค่าประมาณ (เจ้าของสั่ง 2026-12-03)
       { const wb = (window.__pond3dCfg || {}).wqBase, Vc = F.cs * F.cs * Math.max(0.1, F.depth) * 1000, kb = h / (60 * 86400);
         for (let n = 0; n < N; n++) { const wgt = F.pW[n]; if (!(wgt > 1e-6) || !F.mask[n]) continue; let k = kb;
@@ -620,7 +621,7 @@
     for (let n = 0; n < F.N; n++) { if (!F.mask[n]) continue; const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs; let v = bulkDO; for (let k = 0; k < aer.length; k++) { const d2 = ((x - aer[k].x) * (x - aer[k].x) + (z - aer[k].z) * (z - aer[k].z)) / 100; if (d2 < 4) v += 2.2 * (aer[k].w == null ? 1 : aer[k].w) * Math.exp(-d2); } if (F.mudInit) v -= 1.3 * Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 2.5)); doL[n] = Math.max(0.1, v); }
     const ref = F.refuge || (F.refuge = new Float32Array(F.N)), nw = F.nw || 1;   // "ที่หลบ" ของตัวนิ่ม (เจ้าของกำหนด 2026-12-14): กลางบ่อ + แนวเลน + จุดที่น้ำเคลื่อนตัวช้า → 0..1 (ใช้ลดความเสี่ยงถูกกินกันเอง 50% และเป็นจุดที่กุ้งก่อนลอกคราบไปรอ)
     for (let n = 0; n < F.N; n++) { if (!F.mask[n]) { ref[n] = 0; continue; } const x = F.x0 + (n % F.nx) * F.cs, z = F.z0 + ((n / F.nx) | 0) * F.cs, slow = F.avg ? Math.max(0, Math.min(1, 1 - F.avg[n] / 0.01)) : 0, sl = F.mudInit ? Math.max(0, Math.min(1, (F.mud[n] / Math.max(1, mm) - 1) / 1.5)) : 0, mid = Math.max(0, Math.min(1, 1 - nrm(x, z) / (0.97 * nw))); ref[n] = Math.max(0, Math.min(1, 0.5 * slow + 0.35 * sl + 0.15 * mid)); }
-    return { doL, feed: F.feed, refuge: ref };
+    return { doL, feed: F.feed, feedOld: F.feedOld, refuge: ref };
   };
   window.__p3AddOrganic = (cell, g) => { if (FS && cell >= 0 && cell < FS.N) FS.pB[cell] += g; };   // ซากกุ้ง/ของเสียตกที่เซลล์นั้น (กรัมน้ำหนักแห้ง)
   // ===== สุ่มตรวจตามจุด: แตะผิวน้ำเพื่อวางวงกลมสุ่ม (กว้าง 1.5 ม.) =====
