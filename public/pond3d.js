@@ -861,6 +861,22 @@
       for (let q = 0; q < cnt && k < 6000; q++) { const h1 = Math.sin(n * 12.9898 + q * 78.233) * 43758.5453, h2 = Math.sin(n * 39.346 + q * 11.135) * 24634.6345, jx = (h1 - Math.floor(h1) - 0.5) * F.cs, jz = (h2 - Math.floor(h2) - 0.5) * F.cs; pos[k * 3] = F.x0 + (n % F.nx) * F.cs + jx; pos[k * 3 + 1] = ys + (0.012 + 0.5 * waveHs(Math.hypot(c.windU || 0, c.windV || 0))) * Math.sin(time * 2 + q + n); pos[k * 3 + 2] = F.z0 + Math.floor(n / F.nx) * F.cs + jz; k++; } }
     P.geometry.setDrawRange(0, k); P.geometry.attributes.position.needsUpdate = true;
   }
+  // ===== คราบแพลงก์ตอนตายลอยที่ผิวน้ำ (เจ้าของสั่ง 2026-12-15): ปริมาณมาจาก cfg.scum (มก.C/ล. สะสมจากแพลงก์ตอนที่ตาย/ล่ม สลายช้า ~1.5 วัน) → จำนวนก้อนคราบน้ำตาล (ภาพมุม 45° ทำเป็นสไปรต์หันหน้าเข้ากล้อง ไล่เฟรมไป-กลับ)
+  // เคลื่อนที่ตามลม (≈3% ของความเร็วลม) + กระแสน้ำในบ่อ ถ้าชนขอบบ่อจะไถลตามขอบแล้วนิ่ง = กองสะสมที่มุมอับ/ท้ายลม
+  function updateScum(time, dt) {
+    const c = window.__pond3dCfg || {}, F = FS, sc = c.scum || 0, cover = Math.max(0, Math.min(1, (sc - 0.004) / 0.08)), target = F && S.scene && (c.water || 0) > 0.05 ? Math.round(cover * 36) : 0; let G = S.scum;
+    if (!G) { if (target <= 0) return; G = S.scum = { list: [], base: null, ready: false, t: time }; G.base = loadAsset('scum-brown.png', () => { G.ready = true; }); G.base.userData.keep = true; }
+    if (!G.ready || !S.scene) return; dt = Math.min(0.5, Math.max(0, dt || 0)); const ys = -MAXD + (c.water || 1), U = Math.hypot(c.windU || 0, c.windV || 0), wk = 0.03;
+    while (G.list.length < target) { const t = G.base.clone(); t.needsUpdate = true; t.repeat.set(1 / 6, 1); t.offset.set(0, 0); const w = 5 + 4 * Math.random(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0 })); sp.scale.set(w, w * 137 / 192, 1); sp.renderOrder = 26; sp.visible = false; S.scene.add(sp); G.list.push({ sp, t, w, x: 0, z: 0, fo: Math.random() * 10, on: false, a: 0 }); }
+    for (let i = 0; i < G.list.length; i++) { const p = G.list[i], want = i < target;
+      if (want && !p.on) { p.on = true; let n = 0; for (let tr = 0; tr < 40; tr++) { const q = (Math.random() * F.N) | 0; if (F.mask[q]) { n = q; break; } } p.x = F.x0 + (n % F.nx) * F.cs + (Math.random() - 0.5) * F.cs; p.z = F.z0 + ((n / F.nx) | 0) * F.cs + (Math.random() - 0.5) * F.cs; }
+      p.a += ((want ? 0.95 : 0) - p.a) * Math.min(1, dt * 0.8); if (!want && p.a < 0.02) { p.on = false; p.sp.visible = false; continue; } if (!p.on) continue;
+      const ix = Math.round((p.x - F.x0) / F.cs), jz = Math.round((p.z - F.z0) / F.cs), n0 = Math.max(0, Math.min(F.nz - 1, jz)) * F.nx + Math.max(0, Math.min(F.nx - 1, ix)), fu = F.u ? F.u[n0] || 0 : 0, fv = F.v ? F.v[n0] || 0 : 0;
+      const vx = (c.windU || 0) * wk + fu + 0.01 * Math.sin(time * 0.3 + i), vz = (c.windV || 0) * wk + fv + 0.01 * Math.cos(time * 0.27 + i * 1.7), nx2 = p.x + vx * dt, nz2 = p.z + vz * dt, okAt = (x, z) => { const a = Math.round((x - F.x0) / F.cs), b = Math.round((z - F.z0) / F.cs); return a >= 0 && a < F.nx && b >= 0 && b < F.nz && F.mask[b * F.nx + a] === 1; };
+      if (okAt(nx2, nz2)) { p.x = nx2; p.z = nz2; } else if (okAt(nx2, p.z)) p.x = nx2; else if (okAt(p.x, nz2)) p.z = nz2;   // ชนขอบ: ไถลตามขอบ/นิ่ง = สะสมที่มุม
+      const ph = (time * 1.6 + p.fo) % 10, fr = Math.min(5, Math.floor(ph < 5 ? ph * 1.2 : (10 - ph) * 1.2));   // ไล่เฟรมไป-กลับ 0→5→0
+      p.t.offset.x = fr / 6; p.sp.position.set(p.x, ys + 0.03 + p.w * 0.07, p.z); p.sp.material.opacity = p.a; p.sp.visible = true; }
+  }
   function shrimpSlots(pop, time, dt, cam) {
     const N = S.sp.length, local = mode === 'explore' || (cam.position.y - floorY(cam.position.x, cam.position.z)) < 14;
     if (!S._shSelT || time - S._shSelT > 0.8) {   // เลือกกุ้งที่จะวาดใหม่: ใกล้กล้อง (ความหนาแน่นจริง รัศมีตามจำนวนช่อง) หรือสุ่มกระจายทั้งบ่อ (มองจากสูง)
@@ -1800,6 +1816,7 @@
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); updateFloatPellets(time); }
+    updateScum(time, dtRun);
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
         set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
