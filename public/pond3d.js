@@ -1304,10 +1304,11 @@
         const gr = new THREE.Sprite(gearMat()); gr.scale.set(q.big ? 1.1 : 1.0, q.big ? 1.1 : 1.0, 1); gr.position.set(q.x, gy + (q.big ? 11.0 : 8.4), bz); gr.renderOrder = 41; gr.visible = false; wg.add(gr);
         if (q.big) { S.tankLblR = { c: cvs, tx, last: '' }; S.tankGearR = gr; } else { S.ptankLblR = { c: cvs, tx, last: '' }; S.ptankGearR = gr; }
         // จุดปล่อยลงบ่อพัก (วงฟ้า = ปูน/สารเคมี • วงส้ม = จุลินทรีย์) + ท่อจากถังไปจุดปล่อย (ท่อมีแถบน้ำวิ่งตอนเปิดวาล์ว) — ตำแหน่งคงที่หน้าถัง
-        if ((cfg.resLevel || 0) > 0.05) { const ywR = -MAXD + cfg.resLevel, r = { x: q.x, z: F.res.cz + F.res.b * 0.6 }, col = q.big ? 0x3ab8ff : 0xff8a1f, solid = !q.big;
+        if ((cfg.resLevel || 0) > 0.05) { const ywR = -MAXD + cfg.resLevel, r = (cfg.relR && (q.big ? cfg.relR.chem : cfg.relR.mic)) || { x: q.x, z: F.res.cz + F.res.b * 0.6 }, col = q.big ? 0x3ab8ff : 0xff8a1f, solid = !q.big;
           const g2 = new THREE.Group(), mt = (o) => new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: o });
           const ring = new THREE.Mesh(new THREE.RingGeometry(solid ? 1.0 : 1.15, solid ? 1.25 : 1.65, 40), mt(0.95)); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 22; g2.add(ring);
           const dot = new THREE.Mesh(new THREE.CircleGeometry(solid ? 0.8 : 0.3, 24), mt(0.95)); dot.rotation.x = -Math.PI / 2; dot.position.y = 0.01; dot.renderOrder = 22; g2.add(dot); g2.position.set(r.x, ywR + 0.4, r.z); wg.add(g2);
+          { const pk2 = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pk2.position.set(r.x, ywR + 0.4, r.z); pk2.userData.eqId = q.big ? '__relRC' : '__relRM'; wg.add(pk2); S.picks.push(pk2); }   // แตะ/ลากจุดปล่อยได้เหมือนบ่อเลี้ยง
           const trd = q.big ? 2.3 : 1.15, pa = new THREE.Vector3(q.x, gy + (q.big ? 1.55 : 1.0), bz - trd), pb = new THREE.Vector3(r.x, ywR + 0.55, r.z); wg.add(flowPipe(pa, pb, 0.07, q.big ? 'relR:C' : 'relR:M', q.big ? new THREE.Vector3(0.3, 0.8, 1.0) : new THREE.Vector3(1.0, 0.6, 0.2)));
           const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); cone.position.copy(pa.clone().add(pb).multiplyScalar(0.5)); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
           const lc = document.createElement('canvas'); lc.width = 190; lc.height = 50; { const g3 = lc.getContext('2d'); g3.fillStyle = 'rgba(11,15,30,.55)'; g3.fillRect(2, 2, 186, 46); g3.strokeStyle = q.big ? '#3ab8ff' : '#ff8a1f'; g3.lineWidth = 3; g3.strokeRect(2, 2, 186, 46); g3.fillStyle = '#fff'; g3.font = 'bold 26px sans-serif'; g3.textAlign = 'center'; g3.fillText(q.big ? 'ลงปูน' : 'ลงจุลินทรีย์', 95, 34); }
@@ -2182,7 +2183,7 @@
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
     tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && !!GROUND_T[me.type];
-    const inRes = me && me.pond === 'reservoir', yw = ground ? 0.4 : (inRes ? -MAXD + (S.cfg.resLevel || 0) : -MAXD + S.cfg.water), pt = new THREE.Vector3();
+    const inRes = (me && me.pond === 'reservoir') || moveId === '__relRC' || moveId === '__relRM', yw = ground ? 0.4 : (inRes ? -MAXD + (S.cfg.resLevel || 0) : -MAXD + S.cfg.water), pt = new THREE.Vector3();
     if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
     let x = pt.x, z = pt.z;
     if (ground) { x = Math.max(F.x0 + 6, Math.min(F.x1 - 6, x)); z = Math.max(F.z0 + 6, Math.min(F.z1 - 6, z)); }
