@@ -1913,7 +1913,6 @@
   function pmUpdate(cam) {   // สัญลักษณ์เดียว ย้ายไปอยู่มุมล่างขวาของบ่อที่กำลังจัดการ; กด = เปิดหน้าต่างเลือกบ่อ
     const host = document.getElementById('pond3d'); if (!host || !R || !R.renderer) return; const pts = pmPts(), cv = R.renderer.domElement, rc = cv.getBoundingClientRect(), v = new THREE.Vector3(), cur = (window.__pondMode || 'culture'), hide = document.body.classList.contains('side-open') || document.body.classList.contains('popup-open') || document.body.classList.contains('bio-menu-open');
     if (!pmUpdate._f) { pmUpdate._f = 1; if (cur !== 'culture' && window.__p3FocusPond) window.__p3FocusPond(cur); }   // เปิดเกมใหม่ในโหมดบ่อพัก → กล้องไปที่บ่อนั้น
-    return;   // วงแหวนย้ายไปเป็นไอคอน HUD (#p3PondMode ใต้ไอคอนแจ้งเตือน) แล้ว — ไม่วาดลอยในฉาก
     let el = PMK.main; if (!el) { el = PMK.main = document.createElement('button'); el.type = 'button'; el.className = 'p3mk on'; el.title = 'กดเพื่อเลือกบ่อที่จะจัดการ'; el.addEventListener('click', (e) => { e.stopPropagation(); if (window.__openPondPick) window.__openPondPick(); }); host.appendChild(el); }
     const p = pts && pts[cur]; if (!p || hide) { el.style.display = 'none'; return; }
     v.set(p[0], 1.5, p[1]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = 'none'; return; }
