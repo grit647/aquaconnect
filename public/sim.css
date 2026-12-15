@@ -1116,9 +1116,13 @@ input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-
 .p3mk.on { opacity: 1; width: 31px; height: 19px; filter: drop-shadow(0 0 10px #ffd24a); }
 @keyframes p3mkPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.12); } }
 /* โหมดจัดการบ่อ: บ่อพัก/คลอง ซ่อนปุ่มและป้ายที่เป็นของบ่อเลี้ยง (เจ้าของสั่ง 2026-12-15) */
-body[data-pmode="reservoir"] .p3pan, body[data-pmode="canal"] .p3pan,
 body[data-pmode="reservoir"] .p3auto, body[data-pmode="canal"] .p3auto,
 body[data-pmode="reservoir"] .stage-badge, body[data-pmode="canal"] .stage-badge { display: none !important; }
 /* โหมดบ่อพัก/คลอง: ซ่อนกลุ่มปุ่มมุมซ้ายบน (จัดการ / อายุกุ้ง / มองรอบบ่อ) — เจ้าของสั่ง 2026-12-15 */
 body[data-pmode="reservoir"] .edge-lgroup, body[data-pmode="canal"] .edge-lgroup,
 body[data-pmode="reservoir"] .p3-modes, body[data-pmode="canal"] .p3-modes { display: none !important; }
+/* โหมดบ่อพัก/คลอง: เก็บปุ่มมือ ✋ ไว้ (เลื่อนดูทั้งฟาร์ม) ; ล่างขวาซ่อนหมดเหลือแค่ "คลัง" (เจ้าของสั่ง 2026-12-15) */
+body[data-pmode="reservoir"] #hungerChip, body[data-pmode="canal"] #hungerChip,
+body[data-pmode="reservoir"] #p3Flow, body[data-pmode="canal"] #p3Flow,
+body[data-pmode="reservoir"] #bioBtn, body[data-pmode="canal"] #bioBtn,
+body[data-pmode="reservoir"] #birdAlert, body[data-pmode="canal"] #birdAlert { display: none !important; }
