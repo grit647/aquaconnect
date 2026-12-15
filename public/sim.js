@@ -741,7 +741,7 @@
     { const mgPer = { poly: 5, mol: 8, chi: 1.2 }; let have = 0; for (const k in b.ben) have += b.ben[k] * (mgPer[k] || 1) * area; const t = take(have, mgC * 0.2, 0.5 * area); if (t > 0 && have > 0) { const f = 1 - t / have; for (const k in b.ben) b.ben[k] = Math.max(0, b.ben[k] * f); } }
   }
   function shrimpTick(dt) {
-    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) return; const pop = state.pop; if (!pop) return; window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
+    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) { hungerChipUpd(null); return; } const pop = state.pop; if (!pop) { hungerChipUpd(null); return; } window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
     if (state.water < 0.05 || !c.bio) return;
     if (!(dt > 0) && !(state.speed > 0)) return; if (dt > 0) (c.equip || []).forEach((e) => { if (e.type === 'tray' && e.pel > 0) e.pel *= Math.exp(-dt / 21600); });   // เม็ดในยอเปื่อยยุ่ยตามเวลา (τ 6 ชม. เหมือนอาหารบนพื้น)
     const nS = pop.slices, now = state.simSec; let ran = 0; const _bt0 = performance.now();
@@ -768,6 +768,11 @@
     }
     { const fl = pop.fedLog || (pop.fedLog = []), lt = fl[fl.length - 1]; if (!lt || state.simSec - lt[0] >= 600) { fl.push([state.simSec, pop.stats.fed, state.cost.feedKg || 0, Object.assign({}, pop.diag)]); while (fl.length > 2 && state.simSec - fl[0][0] > 36 * 3600) fl.shift(); } }   // บันทึกอาหารเม็ดที่กุ้งกินสะสมทุก 10 นาทีเกม ไว้คำนวณ "กินจริงต่อวัน" ย้อนหลัง (ไม่เซฟลงไฟล์)
     window.__shrimpPop = pop;   // pond3d เลือกกุ้งที่จะวาดเองจากประชากรจริง
+    hungerChipUpd(pop);
+  }
+  function hungerChipUpd(pop) {   // แถบความหิวเล็กเหนือปุ่ม "สิ่งมีชีวิตในน้ำ" (เจ้าของสั่ง 2026-12-15) — คำนวณทุก ~4 วิจริง กันหนัก
+    const ch = $('hungerChip'); if (!ch) return; const now = performance.now(); if (pop && pop._hcT && now - pop._hcT < 4000) return; if (!pop || !(pop.alive > 0)) { ch.hidden = true; return; } pop._hcT = now;
+    const h = Math.max(0, Math.min(1, Shrimp.summary(pop).hungry || 0)); ch.hidden = false; $('hungerFill').style.width = Math.round(h * 100) + '%'; $('hungerPct').textContent = Math.round(h * 100) + '%';
   }
   function shrimpPanel(box) {
     const c = state.cfg, pop = state.pop; let alt = false, tgt = box; const row = (n, v, f, t) => { tgt.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
