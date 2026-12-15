@@ -73,7 +73,7 @@
   }
   // ===== โหมดจัดการบ่อ (เจ้าของสั่ง 2026-12-15): กดสัญลักษณ์วงแหวนที่บ่อในฉาก 3 มิติ → เข้าโหมดบ่อนั้น (รอบ 1: ป้ายโหมด + เลือกบ่อ; รอบถัดไปจะผูกอุปกรณ์/ต้นทุนกับโหมด) =====
   window.__pondMode = 'culture';
-  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; if (state.cfg) state.cfg.pondMode = k; { const tc = $('tankCard'), pc = $('ptankCard'); if (tc) tc.hidden = true; if (pc) pc.hidden = true; } selectPond(k); document.body.dataset.pmode = k; try { if (window.__p3FocusPond) window.__p3FocusPond(k); } catch (e) { /* ข้าม */ } const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); try { renderCatalog(); } catch (e) { /* ข้าม */ } if (k !== 'culture') { const sh = document.querySelector('.tab[data-tab="shrimp"]'); if (sh && sh.classList.contains('on')) { const wt = document.querySelector('.tab[data-tab="water"]'); if (wt) wt.click(); } } };
+  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; if (state.cfg) state.cfg.pondMode = k; { const tc = $('tankCard'), pc = $('ptankCard'), ec = $('eqCard'); if (tc) tc.hidden = true; if (pc) pc.hidden = true; if (ec && !ec.hidden) { ec.hidden = true; try { eqSel = null; selPush(); } catch (e) { /* ข้าม */ } } } selectPond(k); document.body.dataset.pmode = k; try { if (window.__p3FocusPond) window.__p3FocusPond(k); } catch (e) { /* ข้าม */ } const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); try { renderCatalog(); } catch (e) { /* ข้าม */ } if (k !== 'culture') { const sh = document.querySelector('.tab[data-tab="shrimp"]'); if (sh && sh.classList.contains('on')) { const wt = document.querySelector('.tab[data-tab="water"]'); if (wt) wt.click(); } } };
   window.__openPondPick = () => {   // หน้าต่างเลือกบ่อที่จะจัดการ
     let o = document.getElementById('pmPick'); if (o) o.remove(); o = document.createElement('div'); o.id = 'pmPick'; o.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
     const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:1px solid #2b3a63;border-radius:14px;padding:16px;min-width:260px;max-width:88vw;color:#e8eefc'; const h = document.createElement('div'); h.textContent = '🧭 เลือกบ่อที่จะจัดการ'; h.style.cssText = 'font-weight:800;margin-bottom:10px'; box.appendChild(h);
@@ -1651,6 +1651,10 @@
   let eqPrev = null;
   function showEqCard(id) {
     if (typeof id === 'string' && id.indexOf('__slp:') === 0) id = id.slice(6);   // แตะวงจุดดูดเลน → เปิดการ์ดของปั๊มดูดเลนตัวนั้น
+    if (id != null && window.__pondMode && window.__pondMode !== 'culture') {   // โหมดบ่อพัก/คลอง: ทำกิจกรรมของบ่อเลี้ยงไม่ได้ (เหมือนเยี่ยมฟาร์ม) — เปิดได้เฉพาะของบ่อพัก (เจ้าของสั่ง 2026-12-15)
+      const eq0 = (state.cfg && state.cfg.equip || []).find((q) => q.id === id), ok = id === '__pumpC' || id === '__pumpO' || id === '__tankR' || id === '__ptankR' || (eq0 && eq0.pond === 'reservoir');
+      if (!ok) { toast('🧭 โหมด' + (window.__pondMode === 'reservoir' ? 'บ่อพัก' : 'คลอง') + ' — ทำกิจกรรมของบ่อเลี้ยงไม่ได้ (กดวงแหวนแล้วเลือก ③ บ่อเลี้ยงก่อน)'); return; }
+    }
     const wasOpen = !$('eqCard').hidden; const _prev = eqSel;
     if (id != null && !($('eqCard').hidden === false && eqSel === id)) eqTab('set');
     if (id === '__pumpC') { openPump('reservoir'); return; }   // โรงสูบน้ำริมคลอง → สูบคลองเข้าบ่อพัก
