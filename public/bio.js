@@ -8,7 +8,7 @@
   const q10 = (T, T0, q) => Math.pow(q || 2, (T - T0) / 10);
   const O2C = 2.67;   // มก.O₂ ต่อ มก.C ที่ถูกออกซิไดซ์/สร้างขึ้น (32/12)
   // ---------- โมดูลย่อย (ไฟล์แยกใน public/bio-mods/ — เบราว์เซอร์โหลดผ่าน <script> ก่อน bio.js, Node ผ่าน require) ----------
-  const MOD = (typeof module !== 'undefined' && module.exports) ? { sediment: require('./bio-mods/sediment.js'), chemicals: require('./bio-mods/chemicals.js'), optics: require('./bio-mods/optics.js'), nitrify: require('./bio-mods/nitrify.js'), additives: require('./bio-mods/additives.js'), denitrify: require('./bio-mods/denitrify.js'), vibrio: require('./bio-mods/vibrio.js'), benthos: require('./bio-mods/benthos.js'), core: require('./bio-mods/core.js'), phyto: require('./bio-mods/phyto.js'), zoo: require('./bio-mods/zoo.js'), floc: require('./bio-mods/floc.js') } : root.BioMod;
+  const MOD = (typeof module !== 'undefined' && module.exports) ? { sediment: require('./bio-mods/sediment.js'), chemicals: require('./bio-mods/chemicals.js'), optics: require('./bio-mods/optics.js'), nitrify: require('./bio-mods/nitrify.js'), additives: require('./bio-mods/additives.js'), denitrify: require('./bio-mods/denitrify.js'), vibrio: require('./bio-mods/vibrio.js'), benthos: require('./bio-mods/benthos.js'), core: require('./bio-mods/core.js'), phyto: require('./bio-mods/phyto.js'), zoo: require('./bio-mods/zoo.js'), floc: require('./bio-mods/floc.js'), recycle: require('./bio-mods/recycle.js') } : root.BioMod;
   const PART = (typeof module !== 'undefined' && module.exports) ? { weather: require('./bio-parts/weather.js'), brucite: require('./bio-parts/brucite.js'), display: require('./bio-parts/display.js') } : root.BioPart;   // ส่วนที่ไม่ใช่โมดูลชีวภาพ (อากาศ, brucite)
 
   // ---------- ตัวช่วยฟิสิกส์/เคมี ----------
@@ -34,6 +34,7 @@
       do: sat * (0.6 + 0.35 * r()), tan: 0.05 + 0.25 * r(), no2: 0.004 + 0.03 * r(), no3: 0.2 + 0.8 * r(), po4: 0.01 + 0.06 * r(), det: 0.3 + 1.2 * r(), turb: 5 + 40 * r(),
       phy: { dia: 0.1 + 0.5 * r(), grn: 0.2 + 0.8 * r(), cya: 0.05 + 0.6 * r(), din: 0.005 + 0.05 * r() },
       zoo: { cop: sal > 3 ? 0.01 + 0.04 * r() : 0.002, rot: 0.02 + 0.1 * r() },
+      rc: MOD.recycle.fresh(),   // ธนาคารเมล็ดพันธุ์แพลงก์ตอนพืช + ไข่พักซูแพลงก์ตอน (โมดูล recycle)
       urea: 0, sug: 0, cit: 0, bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
       larv: { poly: sal > 5 ? 0.5 + 3 * r() : 0, mol: sal > 8 ? 0.5 + 4 * r() : 0 },
       chem: { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
@@ -101,9 +102,11 @@
       // ----- แพลงก์ตอนสัตว์ (โมดูล zoo): อัตรากิน + โต/ตาย (ต้องมาก่อน เพราะแพลงก์ตอนพืชถูกกิน และแบคทีเรียฟล็อกถูกกิน) -----
       const zy = isOn('zoo') ? MOD.zoo.step(s, { h, sal, fT2, Pt, F }, U) : OFF.zoo(s), zo = zy.zo, grazeBw = zy.grazeBw, dZoo = zy.dZoo; dDet += zy.dDet; dTan += zy.dTan; respL += zy.respL; rZoo += zy.respL;
       // ----- แพลงก์ตอนพืช (โมดูล phyto) -----
-      const py = isOn('phyto') ? MOD.phyto.step(s, { h, z, T, pH, Iavg, fNraw, fP, fT2, Pt, din, zo, lim, F, ZOO }, U) : OFF.phyto(s), dPhy = py.dPhy, botIn = py.botIn; photoL += py.photoL; respL += py.respL; rPhy += py.rPhy; nFixT += py.nFix; dTan += py.dTan; dNo2 += py.dNo2; dNo3 += py.dNo3; dPo4 += py.dPo4; dDet += py.dDet; dAlk += py.dAlk;
+      const py = isOn('phyto') ? MOD.phyto.step(s, { h, z, T, pH, Iavg, fNraw, fP, fT2, Pt, din, zo, lim, F, ZOO }, U) : OFF.phyto(s), dPhy = py.dPhy; let botIn = py.botIn;
+      // ----- วงจรชีวิตแพลงก์ตอน (โมดูล recycle): เมล็ดพันธุ์งอกคืน/ไข่พักฟัก + ส่วนที่จมเป็นระยะพักไม่ลงตะกอนอินทรีย์ + คืนฟอสฟอรัสคู่ไนโตรเจน -----
+      const rcOn = isOn('recycle'); if (rcOn) { const zq = {}; for (const k in zo) zq[k] = { prod: 0.3 * s.zoo[k] * zo[k].ingA, sf: zo[k].sf }; const rq = MOD.recycle.step(s, { h, z, fT2, wind: c.wind, aerKw: c.aerKw, act: Math.min(1, (c.shrimpO2 || 0) / 0.05), sinkBy: py.sinkBy || {}, zoo: zq }, U); for (const k in rq.dPhy) dPhy[k] += rq.dPhy[k]; for (const k in rq.dZoo) dZoo[k] += rq.dZoo[k]; botIn -= rq.seedForm; dPo4 += (zy.dTan + 0) / MOD.recycle.NP; } photoL += py.photoL; respL += py.respL; rPhy += py.rPhy; nFixT += py.nFix; dTan += py.dTan; dNo2 += py.dNo2; dNo3 += py.dNo3; dPo4 += py.dPo4; dDet += py.dDet; dAlk += py.dAlk;
       // ----- แบคทีเรียแบบฟล็อกในน้ำ (โมดูล floc) -----
-      const fl = MOD.floc.step(s, { h, T, pH, sal, Pt, bacillus: c.bacillus, grazeBw, F, off: !isOn('floc') }, U), boost = fl.boost, envW = fl.envW, dBw0 = fl.dBw; let dBw, dAob, dNob; dBw = dBw0; dDet += fl.dDet; respL += fl.resp; rBw += fl.resp; dTan += fl.dTan; dPo4 += fl.dPo4;
+      const fl = MOD.floc.step(s, { h, T, pH, sal, Pt, bacillus: c.bacillus, grazeBw, F, off: !isOn('floc') }, U), boost = fl.boost, envW = fl.envW, dBw0 = fl.dBw; let dBw, dAob, dNob; dBw = dBw0; if (rcOn) dPo4 += fl.dTan / MOD.recycle.NP; dDet += fl.dDet; respL += fl.resp; rBw += fl.resp; dTan += fl.dTan; dPo4 += fl.dPo4;
       // ----- วัสดุที่ใส่ลงบ่อจากถังผสม: ยูเรีย (ย่อยเป็นแอมโมเนียด้วยแบคทีเรีย ได้ด่าง+CO₂) • น้ำตาล/กากน้ำตาล (แบคทีเรียกินเร็ว ใช้ O₂ ดูดแอมโมเนียไปสร้างเซลล์ = ฟล็อก) • กรดมะนาว (ลดด่างทันที แล้วจุลินทรีย์ย่อยคืนด่างเป็นวัน) -----
       const ad = isOn('additives') ? MOD.additives.step(s, { h, envW, boost }, U) : OFF.additives(); dTan += ad.dTan; dAlk += ad.dAlk; dBw += ad.dBw; dNo3 += ad.dNo3; respL += ad.resp; rBw += ad.resp;
       let extraO2 = ad.extraO2, extraCt = ad.extraCt;   // วัสดุจากถังผสม (โมดูล additives)
@@ -121,7 +124,7 @@
       if (isOn('optics')) MOD.optics.step(s, { h, z, wind: c.wind, mud: c.mud }, U);   // ความขุ่น (ตกตะกอน/คลื่นฟุ้ง) + สีน้ำเทียมจาง (โมดูล optics)
       MOD.sediment.apply(s, dBot, dBb, h);
       // ----- ถังกลาง + งบออกซิเจน (โมดูล core): รับการไหลสะสมจากทุกโมดูล → เติมจากกุ้ง/พื้นบ่อ/ย่อยสลาย → แบ่งออกซิเจน → อัปเดตถังทุกใบ → ฆ่าตามส่วนที่ขาดออกซิเจน -----
-      const cr = MOD.core.step(s, { h, z, sat, VL, pH, T, c, F, d: { dTan, dNo2, dNo3, dPo4, dDet }, dcO2, dcTan, dcPo4, botTan, benTan, botResp, benResp, nitO2, extraO2, rZoo, rPhy, rBw, photoL, dPhy, dZoo, dBw, dAob, dNob }, U), aer = cr.aer, shO2 = cr.shO2, dem = cr.dem, giv = cr.giv, dfc = cr.dfc; dAlk += cr.dAlkAdd;
+      const cr = MOD.core.step(s, { h, z, sat, VL, pH, T, c, F, d: { dTan, dNo2, dNo3, dPo4, dDet }, dcO2, dcTan, dcPo4, pRegen: rcOn ? 1 / MOD.recycle.NP : 0, botTan, benTan, botResp, benResp, nitO2, extraO2, rZoo, rPhy, rBw, photoL, dPhy, dZoo, dBw, dAob, dNob }, U), aer = cr.aer, shO2 = cr.shO2, dem = cr.dem, giv = cr.giv, dfc = cr.dfc; dAlk += cr.dAlkAdd;
       defAcc[0] += dfc[0] * h; defAcc[1] += dfc[1] * h; defAcc[2] += dfc[2] * h; defAcc[3] += dfc[3] * h; hAcc += h;
       // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)
       sumDCt += (respL + benResp / z + botResp / z + dcO2 + shO2 - photoL - (dem[1] - giv[1] + dem[2] - giv[2] + dem[3] - giv[3] - nitO2 * dfc[3] + (dem[0] - giv[0]) * (shO2 + dcO2) / Math.max(1e-12, dem[0]))) / 32000 * h + extraCt * h; sumDAlk += dAlk / 1000 * h; aerO2 += aer * h; photoO2 += photoL * h; respO2 += (giv[0] + giv[1] + giv[2] + giv[3]) * h;
@@ -145,6 +148,7 @@
     { id: 'core', name: 'ถังกลางของน้ำ (ออกซิเจน แอมโมเนีย ไนไตรท์ ไนเตรต ฟอสเฟต ซากอินทรีย์) + ตัวแปรระบบ', pools: ['do', 'tan', 'no2', 'no3', 'po4', 'det', 'rs', 'lastPH', 'tAcc'], where: 'bio-mods/core.js (ถังกลาง + งบออกซิเจน) • ตัวกลาง step() ใน bio.js', settings: [] },
     { optional: true, id: 'phyto', name: 'แพลงก์ตอนพืช 4 กลุ่ม (ไดอะตอม เขียว ไซยาโน ไดโนฯ)', pools: ['phy'], where: 'bio-mods/phyto.js', settings: [] },
     { optional: true, id: 'zoo', name: 'แพลงก์ตอนสัตว์ (โคพีพอด โรติเฟอร์)', pools: ['zoo'], where: 'bio-mods/zoo.js', settings: [] },
+    { optional: true, id: 'recycle', name: 'วงจรชีวิตแพลงก์ตอน (เมล็ดพันธุ์/ไข่พักในตะกอน) + คืนฟอสฟอรัสคู่ไนโตรเจน', pools: ['rc'], where: 'bio-mods/recycle.js', settings: [] },
     { optional: true, id: 'floc', name: 'แบคทีเรียฟล็อกในน้ำ', pools: ['bw'], where: 'bio-mods/floc.js', settings: [] },
     { optional: true, id: 'nitrify', name: 'ไนตริไฟเออร์ (AOB, NOB)', pools: ['aob', 'nob'], where: 'bio-mods/nitrify.js', settings: [] },
     { optional: true, id: 'vibrio', name: 'วิบริโอ/เชื้อก่อโรคและเชื้อแย่งที่', pools: ['vib', 'ems'], where: 'bio-mods/vibrio.js', settings: [] },

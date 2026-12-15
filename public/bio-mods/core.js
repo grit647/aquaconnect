@@ -12,7 +12,7 @@
     const Uw = c.wind || 0, kLh = Math.max(0.03, (0.728 * Math.sqrt(Uw) - 0.317 * Uw + 0.0372 * Uw * Uw) / 24);
     const reaer = kLh / z * (sat - s.do), aer = c.aerKw > 0 ? c.aerKw * 1.0 * 1e6 / VL * (1 - Math.min(1, s.do / sat)) : 0;   // เครื่องตีน้ำ ~1.0 กก.O₂/kWh (ภาคสนาม) ลดลงเมื่อ DO ใกล้อิ่มตัว
     const shO2 = c.shrimpO2 || 0;   // กุ้ง (หายใจ+ย่อยอาหาร) มก./ล./ชม.
-    dTan += e.botTan / z + e.benTan / z + e.dcTan; dPo4 += e.dcPo4; dAlkAdd += e.dcTan / 14; dTan += c.shrimpTan || 0; dDet += c.shrimpDet || 0; dPo4 += c.shrimpPo4 || 0;   // แอมโมเนีย/ขี้กุ้ง/ฟอสเฟตที่กุ้งขับ
+    dTan += e.botTan / z + e.benTan / z + e.dcTan; dPo4 += e.dcPo4 + (e.pRegen || 0) * (e.botTan + e.benTan) / z; dAlkAdd += e.dcTan / 14; dTan += c.shrimpTan || 0; dDet += c.shrimpDet || 0; dPo4 += c.shrimpPo4 || 0;   // แอมโมเนีย/ขี้กุ้ง/ฟอสเฟตที่กุ้งขับ
     F('minTan', dTan + 0 - (c.shrimpTan || 0) + 0); const vol = 0.03 * nh3Frac(pH, T) / z * s.tan; F('vol', vol); dTan -= vol; dAlkAdd -= vol / 14;   // แอมโมเนียระเหยเป็น NH₃ (มากเมื่อ pH สูง)
     for (const k in s.phy) s.phy[k] = Math.max(1e-6, s.phy[k] + e.dPhy[k] * h); for (const k in s.zoo) s.zoo[k] = Math.max(1e-6, s.zoo[k] + e.dZoo[k] * h);
     s.bw = Math.max(1e-4, s.bw + e.dBw * h); s.aob = Math.max(1e-5, s.aob + e.dAob * h); s.nob = Math.max(1e-5, s.nob + e.dNob * h);
