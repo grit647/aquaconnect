@@ -1294,6 +1294,13 @@
         wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022)); S.guideA.pump.push({ x: q.x, y: gy + hh * 0.55, z: q.z });
         const pk = new THREE.Mesh(new THREE.SphereGeometry(4.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
         const gg = new THREE.Sprite(gearMat()); gg.scale.set(1.2, 1.2, 1); gg.position.set(q.x, gy + hh + 1.4, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
+    { const bx = F.res.cx, bz = F.res.cz + F.res.b + 9;   // ถังบ่อพัก: ถังลงปูน (ใหญ่) + ถังลงจุลินทรีย์ (เล็ก) กลางบ่อพักด้านล่าง
+      [{ id: '__tankR', x: bx - 7, big: true }, { id: '__ptankR', x: bx + 7, big: false }].forEach((q) => { const gy = Math.max(0, groundY(q.x, bz)), w = q.big ? 5.0 : 2.5, hh = w * 502 / 482;
+        decal('eq-tank.png', w, hh, q.x, gy + (q.big ? 2.63 : 1.23), bz, 0, S.decalsTall); shadowDecal('eq-tank.png', w, hh, q.x - (q.big ? 1.4 : 0.7), gy, bz - (q.big ? 1.1 : 0.55), 0, S.decals, 0.32);
+        const pk = new THREE.Mesh(new THREE.SphereGeometry(q.big ? 4.4 : 2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + (q.big ? 2.2 : 1.6), bz); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
+        const cvs = document.createElement('canvas'); cvs.width = 320; cvs.height = q.big ? 178 : 118; const tx = new THREE.CanvasTexture(cvs), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(7.4, q.big ? 4.12 : 2.73, 1); sp.position.set(q.x, gy + (q.big ? 8.4 : 6.0), bz); sp.renderOrder = 40; wg.add(sp);
+        const gr = new THREE.Sprite(gearMat()); gr.scale.set(q.big ? 1.1 : 1.0, q.big ? 1.1 : 1.0, 1); gr.position.set(q.x, gy + (q.big ? 11.0 : 8.4), bz); gr.renderOrder = 41; gr.visible = false; wg.add(gr);
+        if (q.big) { S.tankLblR = { c: cvs, tx, last: '' }; S.tankGearR = gr; } else { S.ptankLblR = { c: cvs, tx, last: '' }; S.ptankGearR = gr; } }); }
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1); S.guideA.tank.push({ x: tx0, y: 3.2, z: 0, s: 3.4 }); S.guideA.tankP.push({ x: tx0, y: 2.4, z: 7, s: 1.9 });   /* วงเล็กพอดีขอบถังแต่ละใบ (เจ้าของสั่ง 2026-12-11) */
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
@@ -1782,6 +1789,17 @@
       const tv = (window.__pond3dCfg || {}).tankView, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status || tv.solid > 0.05));
       drawLbl(S.tankLbl, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'วัสดุยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
       if (S.tankGear) S.tankGear.visible = !!(tv && tv.pump);
+    }
+    // ป้ายถังของบ่อพัก (ถังลงปูน/ถังลงจุลินทรีย์)
+    if (S.ptankLblR) {   // ป้ายถังหมักจุลินทรีย์ + ฟันเฟืองเมื่อปั๊ม/ลมทำงาน
+      const pv = (window.__pond3dCfg || {}).ptankViewR, on = !!(pv && (pv.vol > 1 || pv.pump || pv.aer || pv.n > 0)), run = !!(pv && (pv.pump || pv.aer));
+      drawLbl(S.ptankLblR, on ? [(pv.status || 'ว่าง') + (pv.valve ? ' 🚰' : ''), 'เชื้อ ' + (pv.n >= 1 ? fmtE(pv.n) : '0') + ' /มล.  น้ำตาล ' + pv.sugar.toFixed(1) + ' ก./ล.'] : [], on && /⚠/.test(pv.status || ''), on ? { frac: pv.vol / 300, text: 'น้ำ ' + Math.round(pv.vol) + ' / 300 ล.' } : null);
+      if (S.ptankGearR) S.ptankGearR.visible = run;
+    }
+    if (S.tankLblR) {   // ป้ายถังผสมปูน/สารเคมี + ฟันเฟืองเมื่อปั๊มทำงาน (กันลืมปิดปั๊ม)
+      const tv = (window.__pond3dCfg || {}).tankViewR, on = !!(tv && (tv.vol > 1 || tv.pump || tv.status || tv.solid > 0.05));
+      drawLbl(S.tankLblR, on ? [(tv.status || 'ว่าง') + (tv.valve ? ' 🚰' : ''), 'วัสดุยังไม่ละลาย ' + tv.solid.toFixed(1) + ' กก. • ละลายแล้ว ' + tv.diss.toFixed(1), tv.ph ? 'pH ' + tv.ph.toFixed(2) + '   ด่าง ' + Math.round(tv.alk).toLocaleString('en-US') : 'ยังไม่มีน้ำในถัง', tv.ph ? 'Ca ' + Math.round(tv.ca) + '  Mg ' + Math.round(tv.mg) + '  เค็ม ' + tv.sal.toFixed(1) : 'น้ำ ' + Math.round(tv.vol) + '/5000 ล.'] : [], on && /⚠/.test(tv.status || ''), on ? { frac: tv.vol / 5000, text: 'น้ำ ' + Math.round(tv.vol).toLocaleString('en-US') + ' / 5,000 ล.' } : null, on ? { frac: tv.solid / 100, color: '#d8cfae', text: 'ตะกอนปูน ' + tv.solid.toFixed(1) + ' / 100 กก.' } : null);
+      if (S.tankGearR) S.tankGearR.visible = !!(tv && tv.pump);
     }
     syncGuide();
     { const pc = window.__pond3dCfg || {}; if (S.pumpGearC) S.pumpGearC.visible = !!pc.pumpingRes; if (S.pumpGearR) S.pumpGearR.visible = !!pc.pumping; if (S.pumpGearO) S.pumpGearO.visible = !!pc.pumpingOut; }   // ฟันเฟืองโรงสูบน้ำหมุนตอนสูบ (หมุนโดยรายการ S.gears)

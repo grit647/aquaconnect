@@ -1127,3 +1127,5 @@ body[data-pmode="reservoir"] #p3Flow, body[data-pmode="canal"] #p3Flow,
 body[data-pmode="reservoir"] #bioBtn, body[data-pmode="canal"] #bioBtn,
 body[data-pmode="reservoir"] #birdAlert, body[data-pmode="canal"] #birdAlert { display: none !important; }
 body[data-pmode="reservoir"] .tab[data-tab="shrimp"], body[data-pmode="canal"] .tab[data-tab="shrimp"] { display: none !important; }
+/* โหมดบ่อพัก: ถังบ่อพักปล่อยผสมทั้งบ่อ ไม่มีจุดปล่อยในฉาก → ซ่อนปุ่มย้ายจุดปล่อย */
+body[data-pmode="reservoir"] #tkRel, body[data-pmode="reservoir"] #pkRel { display: none !important; }
