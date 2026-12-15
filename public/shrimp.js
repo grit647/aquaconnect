@@ -81,6 +81,13 @@
     tan = Number(tan) || 0; no2 = Number(no2) || 0; sal = Number(sal) || 0; const tol = Math.max(2, sal / 2), eq = Math.max(tan, 1.5 * no2 / tol), t = eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0;
     return { tier: t, eat: [1, 0.9, 0.8, 0.7, 0.5][t], soft: t >= 1 ? 1.3 : 1, moltDeath: t >= 2, hpDay: t >= 3 ? 0.1 : 0, eq, tol };
   }
+  // ประสิทธิภาพแปลงอาหารเป็นน้ำหนัก (กรัมโต ต่อ กรัมอาหารที่กิน) — เจ้าของสั่ง 2026-12-15: อุดมคติ 1:1 และที่ต่ำกว่า 1 ต้อง "เกิดเอง" จากสภาพจริงของกุ้งตัวนั้น ไม่ใช่เลขที่เรากำหนด
+  // ปัจจัย: โปรตีนอาหารเทียบที่ไซส์นั้นต้องการ • ความเครียด • พลังชีวิต • ความแออัด (กก./ตร.ม.) • อุณหภูมินอกช่วงเหมาะ • เม็ดเก่า/ตะกอนเกาะ ; ค่าสัมประสิทธิ์เป็นค่าประมาณเริ่มต้น (ปรับได้)
+  function convEff(w, env, str, hp, bioM2) {
+    const req = w < 1 ? 0.40 : w < 5 ? 0.38 : w < 15 ? 0.35 : 0.32, pr = Number(env.protein) || 0.38, qP = pr >= req ? 1 : clamp(1 - 1.2 * (req - pr) / req, 0.5, 1);
+    const qS = 1 - 0.3 * clamp(str || 0, 0, 1), qH = 0.7 + 0.3 * clamp(hp == null ? 1 : hp, 0, 1), qD = 1 - 0.1 * clamp(((bioM2 || 0) - 0.8) / 1.2, 0, 1), qT = 0.9 + 0.1 * fTemp(env.T), qF = 1 - 0.1 * clamp(env.fouling || 0, 0, 1);
+    return clamp(qP * qS * qH * qD * qT * qF, 0.4, 1);
+  }
   function stepSlice(p, env, dt, slice, nSlices) {
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = fTemp(T), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95), natK = (S00.nat == null ? 100 : S00.nat) / 100;   // natK = ความสามารถกินอาหารธรรมชาติของสายพันธุ์ (% ตั้งที่หลังบ้าน; 100 = เดิม; สายพันธุ์ที่ฝึกให้กินอาหารสำเร็จกินน้อยลง)   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
@@ -116,6 +123,7 @@
     for (let c = 0; c < N; c++) { if (!g.mask[c]) { scarL[c] = 0; continue; } const cx = c % nx, cz = (c / nx) | 0; let Fl = 0, Dl = 0; for (let dz = -1; dz <= 1; dz++) { const z2 = cz + dz; if (z2 < 0 || z2 >= g.nz) continue; for (let dx = -1; dx <= 1; dx++) { const x2 = cx + dx; if (x2 < 0 || x2 >= nx) continue; const nc = z2 * nx + x2; Fl += env.feed[nc]; Dl += cellD[nc]; } } scarL[c] = Dl > 0 ? clamp(1 - Fl / Dl, 0, 1) : 0; }
     // ความหนาแน่นของผลผลิต (เจ้าของสั่ง 2026-12-02): ผลผลิตต่อไร่ ≥ 300 กก. กุ้งยิ่งมารวมกันกินที่เครื่องหว่านมาก — crowd = (กก./ไร่) ÷ 300 (0.2–1.6) • กุ้งต้องโต ≥ ~2.5 ก. ถึงจะเรียนรู้พฤติกรรมเข้ากินเครื่องหว่าน (learnF) และยิ่งโตยิ่งแย่งกัน จนลอยผิวน้ำรอกิน
     let bioG = 0, nMask = 0; for (let c = 0; c < N; c++) { bioG += cellW[c]; if (g.mask[c]) nMask++; }
+    const bioM2 = (bioG * (nSlices || 1) / 1000) / Math.max(100, nMask * area); let epsSum = 0, epsN = 0;   // กก. กุ้ง/ตร.ม. (ทั้งบ่อ) ใช้ลดประสิทธิภาพเมื่อแออัด
     const crowd = env.crowd != null ? env.crowd : clamp(bioG / 1000 / Math.max(0.05, nMask * area / 1600) / 300, 0.2, 1.6);
     const foundSlow = 1 - 0.8 * Math.sqrt(Math.min(1, crowd)), crowdCmp = Math.min(1.6, crowd), rivalK = 0.7 * (0.6 + 0.4 * crowdCmp);
     let digN = 0, roamN = 0, digW = 0;   // digW = Σ √น้ำหนักกุ้งที่กำลังคุ้ยพื้น (ขยายเป็นทั้งประชากร) — กุ้งยิ่งแน่น/ยิ่งตัวใหญ่ ยิ่งคุ้ยแรง
@@ -212,13 +220,14 @@
           if (got > 0) dg.ate++; else if (!canEat) dg.flt++; else if (!(env.feed[c] > FOOD_MIN)) dg.nofood++; else if (pelletFactor(w, env.dmm) < 0.95) dg.big++; else dg.nobud++;
           out.fed += got; out.tan += got * 1000 * env.protein * 0.16 * 0.45; out.det += got * 0.15; out.o2 += got * 0.25 * 1000;   // ขับถ่ายแอมโมเนีย ~45% ของไนโตรเจนในอาหาร • ขี้กุ้ง 15% • ใช้ O₂ 0.25 ก./ก.อาหาร
         } else dg.full++;
+        const eps = convEff(w, env, p.str[i], hp, bioM2); epsSum += eps; epsN++;   // ประสิทธิภาพแปลงอาหารของกุ้งตัวนี้ ณ ตอนนี้
         // โตสูงสุดตามเส้นอ้างอิง × พันธุกรรม × สภาพน้ำ แต่ไม่เกินพลังงานจากอาหารที่กินจริง (ประสิทธิภาพ 0.8 กรัมต่อกรัมอาหาร)
         const pot = adgRef(w) * GROWTH_CAL * spG * p.gene[i] * fT * fWater * fDO * dtd;   // ศักยภาพการโตของสายพันธุ์ = เส้นอ้างอิง × % เทียบ feed (สายพันธุ์โตเร็วกินมากกว่า) — แต่ยังไม่เกินที่กินจริง ถ้าให้อาหารไม่พอ กุ้งโตเร็วจะโตไม่ถึง
         // อาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน/ซากอินทรีย์) เติมส่วนที่อาหารเม็ดไม่พอ — สำคัญมากกับกุ้งเล็ก (ลูกกุ้งโตเร็วกว่าอาหารเม็ดที่ให้หลายเท่า) ลดความสำคัญเมื่อกุ้งใหญ่; ขึ้นกับความอุดมสมบูรณ์ของบ่อ env.nat (0..1)
-        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / FCE - digst - p.res[i] / FCE) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize * natK : 0;
+        const nfSize = w < 1 ? 1 : w < 10 ? 1 - 0.7 * (w - 1) / 9 : 0.3 * Math.sqrt(10 / w); nat = env.nat > 0 ? Math.max(0, pot / eps - digst - p.res[i] / eps) * Math.min(1, env.nat * (dig ? 1.3 : 1)) * nfSize * natK : 0;
         if (nat > 0) { out.natG += nat; out.tan += nat * 1000 * NAT_N * 0.45; out.det += nat * 0.15; out.o2 += nat * 0.25 * 1000; }   // ของเสียจากอาหารธรรมชาติ แบบเดียวกับอาหารเม็ด (แอมโมเนียขับ 45% ของ N • ขี้ 15% • O₂ 0.25 ก./ก.) — N ของเหยื่อ = C ÷ C:N 5.7
         // คุ้ยพื้น/ล่องว่ายเสียพลังงานเล็กน้อย (โตลดลง 3%/6%)
-        const avail = p.res[i] + (digst + nat) * FCE, use = Math.min(pot, avail); p.res[i] = Math.min(avail - use, 3 * adgRef(w) * GROWTH_CAL * spG);   // อาหารที่ย่อยแล้วเกินศักยภาพต่อก้าวเก็บไว้โตต่อ (เพดาน ~3 วันของศักยภาพ) — โตสม่ำเสมอตามที่กินจริง ไม่เป็นช่วงๆ ตามมื้อ
+        const avail = p.res[i] + (digst + nat) * eps, use = Math.min(pot, avail); p.res[i] = Math.min(avail - use, 3 * adgRef(w) * GROWTH_CAL * spG);   // อาหารที่ย่อยแล้วเกินศักยภาพต่อก้าวเก็บไว้โตต่อ (เพดาน ~3 วันของศักยภาพ) — โตสม่ำเสมอตามที่กินจริง ไม่เป็นช่วงๆ ตามมื้อ
         gain = use * (dig ? 0.97 : roam ? 0.94 : 1); if (dig) { digN += nSlices; const dwt = nSlices * Math.sqrt(Math.max(0.05, w)); digW += dwt; if (env.digCell) env.digCell[c] += dwt; } if (roam) roamN += nSlices; if (gain > 0) { w += gain; p.stats.gain += gain; p.stats.nat = (p.stats.nat || 0) + nat; }
         if (ate === 0 && gut < 0.05 && avail < 0.05 * pot && !(env.nat >= 0.02)) starving = true;   // อดอาหารจริง = ไม่มีอาหารเม็ด + ไม่มีพลังงานสำรอง (res) + ไม่มีอาหารธรรมชาติในบ่อ (เดิมเช็คแค่ nat===0 → กุ้งที่มีพลังงานสำรองจากมื้อก่อนถูกนับว่าอดอาหารและตายใน ~3 วัน)
       }
@@ -245,6 +254,7 @@
       else p.hp[i] = hp;
     }
     if (nSlices > 1) { out.o2 *= nSlices; out.tan *= nSlices; out.det *= nSlices; out.molts *= nSlices; }   // ขยายเป็นทั้งประชากร (fed/dead นับจริงแล้ว)
+    p.lastEps = epsN ? epsSum / epsN : (p.lastEps || 1);
     out.alive = p.alive; out.dig = digN; out.digW = digW; out.roam = roamN; return out;
   }
 
@@ -280,7 +290,7 @@
   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
   // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
   function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
-    const Shrimp = { ammTier, pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+    const Shrimp = { convEff, ammTier, pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   // เครื่องยนต์ "ค่าคาดหมาย" (shrimp_pop.js) — ใช้เมื่อสร้างประชากรด้วย o.popEngine=true ; ประชากรแบบนั้นมี p.isPop และทุกฟังก์ชันด้านล่างส่งต่อไปให้เอง
   const PE = () => root.ShrimpPop || (typeof require === 'function' && typeof module !== 'undefined' ? require('./shrimp_pop.js') : null);
   const _create = create, _step = stepSlice, _sum = summary, _insp = inspect, _sw = sampleWeigh, _rs = renderSample, _save = save, _load = load;
