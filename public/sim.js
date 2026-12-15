@@ -606,7 +606,7 @@
   function riskEval() {
     const c = state.cfg, pop = state.pop; if (!c || !window.Bio || !c.bio || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
     const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water }), R = [];
-    const rs = c.riskSince || (c.riskSince = {}), grace = (k, bad, hrs) => { if (!bad) { delete rs[k]; return false; } if (rs[k] == null) rs[k] = state.simSec; return state.simSec - rs[k] >= hrs * 3600; };   /* เก็บใน cfg → ติดไปกับเซฟ รีโหลดหน้าไม่รีเซ็ตตัวนับ */
+    const grace = (k, bad, hrs) => bad && state.simSec >= hrs * 3600;   /* เวลาแก้ไขนับจากเริ่มเกม (เจ้าของสั่ง 2026-12-15 "นับแต่เริ่ม") — พ้นช่วงแรกแล้วค่าผิดเมื่อไหร่ก็เตือนทันที */
     const add = (lv, t) => { R.push([lv, t]); }, no2Tol = bk.sal < 5 ? 0.4 : 2.0, tox = vw.tox || 0;
     const doGo = grace('do', vw.do < 3, 6);   /* DO ต่ำ: ให้เวลาแก้ 6 ชม. เกมก่อนขึ้นเตือน */
     if (!doGo) { /* ยังอยู่ในเวลาแก้ไข */ } else if (vw.do < 2) add(2, 'ออกซิเจนต่ำมาก DO ' + vw.do.toFixed(1) + ' มก./ล.'); else if (vw.do < 3) add(1, 'ออกซิเจนค่อนข้างต่ำ DO ' + vw.do.toFixed(1) + ' มก./ล.');
