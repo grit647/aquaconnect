@@ -74,6 +74,13 @@
   // ---------- 1 ชุด (slice) ของประชากร ----------
   // env = { grid:{nx,nz,x0,z0,cs,N,mask}, doL (ออกซิเจนรายเซลล์), feed (กรัม/เซลล์ — แก้ไขตรงนี้เมื่อกุ้งกิน), T, sal, pH, nh3, no2, ca, mg, alk, protein (0.38), nat (อาหารธรรมชาติ), risk (โรค ต่อวัน) }
   // dt = วินาทีเกมนับจากรอบก่อนของชุดนี้ • คืนมวลที่ใช้/ปล่อย (o2, tan มก. • det, fed กรัม) — o2/tan/det ขยายเป็นทั้งประชากรแล้ว
+  // กฎผลของแอมโมเนีย/ไนไตรท์ (เจ้าของสั่ง 2026-12-15) — ใช้ร่วมกันทั้ง 2 เครื่องยนต์
+  // แอมโมเนียรวม (TAN มก./ล. ตามค่าในแผงน้ำ): ≥1.5 → ลอกคราบแข็งช้าลง 30% + กินลด 10% • ≥2 → กุ้งที่กำลังลอกคราบ(ตัวนิ่ม)ตาย + กินลด 20% • ≥3 → + กินลด 30% + พลังชีวิตลด 10%/วัน • ≥4 → กินลด 50%
+  // ไนไตรท์: ทนได้ = ความเค็ม÷2 (ความเค็ม 5 → 2.5 ; ความเค็ม 0 → 2) เกินนี้เริ่มส่งผลแบบเดียวกับแอมโมเนีย — ผมสมมติให้ระดับเทียบเท่า = 1.5×(ไนไตรท์÷ทนได้) แล้วใช้ตารางเดียวกัน (เริ่มระดับ 1 ที่ทนได้พอดี) ; ใช้ค่าสูงกว่าระหว่างแอมโมเนียกับไนไตรท์
+  function ammTier(tan, no2, sal) {
+    tan = Number(tan) || 0; no2 = Number(no2) || 0; sal = Number(sal) || 0; const tol = Math.max(2, sal / 2), eq = Math.max(tan, 1.5 * no2 / tol), t = eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0;
+    return { tier: t, eat: [1, 0.9, 0.8, 0.7, 0.5][t], soft: t >= 1 ? 1.3 : 1, moltDeath: t >= 2, hpDay: t >= 3 ? 0.1 : 0, eq, tol };
+  }
   function stepSlice(p, env, dt, slice, nSlices) {
     const g = env.grid, nx = g.nx, N = g.N, dth = dt / 3600, dtd = dt / 86400, T = env.T, fT = fTemp(T), q10 = Math.pow(2, (T - 28) / 10), area = g.cs * g.cs;
     const S00 = STRAINS[p.strain] || STRAINS.other, gTh = clamp(1 - S00.eat / 100, 0.1, 0.95), natK = (S00.nat == null ? 100 : S00.nat) / 100;   // natK = ความสามารถกินอาหารธรรมชาติของสายพันธุ์ (% ตั้งที่หลังบ้าน; 100 = เดิม; สายพันธุ์ที่ฝึกให้กินอาหารสำเร็จกินน้อยลง)   // gTh = ลำไส้ต้องต่ำกว่านี้ถึงจะเริ่มกิน (พฤติกรรมการกินของสายพันธุ์)
@@ -86,7 +93,7 @@
     p.lastEnv = { fMin: clamp(Math.min(env.ca / (30 + 4 * env.sal), env.mg / (25 + 30 * env.sal)), 0, 1), fWater: 0, T: env.T, pH: env.pH, nh3: env.nh3, no2: env.no2 };
     // ความเค็มไม่มีผลต่อการกิน/การโตโดยตรง (เจ้าของสั่ง 2026-12-02): ความเค็มต่ำ → กุ้งลอกคราบต้องการแร่ธาตุ Ca/Mg/ด่างที่เหมาะสม ผู้เลี้ยงจัดการเอง ผลอยู่ที่เปลือก/การลอกคราบ (fMin ด้านล่าง) ไม่ใช่ตัวคูณการกิน
     const fSal = 1;
-    const fNH3 = env.nh3 <= 0.05 ? 1 : Math.exp(-(env.nh3 - 0.05) / 0.2), no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = env.no2 <= no2Tol ? 1 : Math.exp(-(env.no2 - no2Tol) / 5);
+    const AT = ammTier(env.tan, env.no2, env.sal), fNH3 = AT.eat, no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = 1; p.lastAmm = AT;   // ผลแอมโมเนีย/ไนไตรท์ ตามกฎเจ้าของ (แทนสูตรเดิม) — AT.eat คูณการกิน/โต
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
     const tox = env.tox || 0, fTox = Math.exp(-1.5 * tox);   // สารเคมีตกค้าง (ดัชนีพิษ 1.0 = LC50-96ชม.): กินน้อยลง/โตช้าลง และเครียดสะสมจนตาย
     const fWater = fNH3 * fNO2 * fpH * fSal * fTox, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
@@ -140,7 +147,7 @@
       // ออกซิเจนต่ำ (เจ้าของสั่งทบทวน 2026-12-01): พลังชีวิตลดต่อชั่วโมง rDO = 0.4·exp(−DO/0.45) (ค่าประมาณจากเวลาตายของกุ้งขาวที่ DO ต่ำ ไม่ใช่ตารางจริง): DO 2 ≈ 0.005/ชม. (อยู่ได้ ~8 วัน) • 1.5 ≈ 0.014 (3 วัน) • 1.0 ≈ 0.043 (~1 วัน) • 0.5 ≈ 0.13 (~8 ชม.) • 0 ≈ 0.4 (~2.5 ชม.) • ≥ 3.5 ไม่มีผล
       // อุณหภูมิสูงใช้ออกซิเจนมากขึ้น ทนต่ำได้น้อยลง (×e^(0.05·(T−28))) • ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ตายทยอยไม่พร้อมกัน • DO ที่ไม่ต่ำ (>3) เซลล์นี้กุ้งหนีไปเซลล์ที่ DO สูงกว่าได้ (ดูข้อ 1)
       const rDO = doL < 3.5 ? 0.4 * Math.exp(-doL / 0.45) * kT28 : 0, lossDO = rDO > 0 ? rDO * dth * spSens / Math.pow(Math.max(0.6, p.gene[i]), 1.5) : 0;
-      if (env.nh3 > 0.1) stressB += (env.nh3 - 0.1) * 1; if (env.no2 > no2Tol * 4) stressB += (env.no2 - no2Tol * 4) / 20; if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T > 35) stress += Math.min(2, (T - 27.5) / 8 - 0.7); else if (T < 14) stress += Math.min(2, (14 - T) / 10);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
+      if (env.pH < 7 || env.pH > 9.3) stressB += 0.5; if (T > 35) stress += Math.min(2, (T - 27.5) / 8 - 0.7); else if (T < 14) stress += Math.min(2, (14 - T) / 10);   // เครียดเรื้อรัง (น้ำเสีย) ตายเป็นวัน
       if (tox > 0.02) stress += 0.04 * Math.pow(tox, 1.5) / Math.max(0.6, p.gene[i]);   // ตัวที่อ่อนแอ (gene ต่ำ) ตายก่อน → ได้การตายแบบ LC50 ที่ค่อยเป็นค่อยไป
       // === 1) หนีตาย: ออกซิเจนต่ำ → ว่ายไปเซลล์ที่ออกซิเจนสูงกว่า; ไม่งั้นหาอาหาร/พัก ===
       let move = Math.min(5 * (1 + rest), 0.05 * dt * (0.4 + 0.6 * fDO) * (1 + rest)), dig = false, roam = false; if (st === 2) move *= 0.1;
@@ -190,7 +197,7 @@
       // อาหารสมบูรณ์ (กินได้เท่าความต้องการกิน) → รอบลอกคราบสั้นลงได้ถึง ×0.6 (กุ้งเล็กลอกได้ ~วันละครั้ง) • อดอาหาร/ไม่สมบูรณ์ → ยืดออกถึง ×1.3 • สายพันธุ์โตเร็วลอกถี่กว่า
       const apN = appetite(p.strain, w) * p.gene[i], satN = apN > 0 ? clamp(p.ing[i] / apN, 0, 1) : 1;   // กินได้พอแค่ไหนใน ~1 วันล่าสุด
       const cycleH = molt_days(w) * 24 * (1.3 - 0.7 * satN) * spMolt;
-      if (st === 2) { p.pend[i] -= dth; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
+      if (st === 2) { p.pend[i] -= dth / AT.soft; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
       else { p.moltT[i] -= dth * q10 * (0.5 + 0.5 * fWater * fDO); if (p.moltT[i] <= 0) { out.molts++; st = 2; p.pend[i] = clamp(0.06 * cycleH * (0.7 + 0.6 * rnd(p)), 0.5, 12); const fail = (1 - fMin) * 0.25 + (fDO < 0.5 ? 0.1 : 0) + (env.alk < 40 ? 0.05 : 0); if (rnd(p) < fail) hp -= 0.35; p.ant[i] = Math.min(1, p.ant[i] + 0.7); p.gill[i] *= 0.15; } else if (p.moltT[i] <= 0.12 * cycleH) st = 1; else st = 0; }   // ลอกคราบ = เปลี่ยนเปลือก: หนวดงอกใหม่ เหงือกสะอาดขึ้น
       // === 3) หาอาหาร + การโต ===
       let ate = 0, gain = 0, nat = 0, starving = false; dg.n++; if (st === 2) dg.soft++;
@@ -224,12 +231,13 @@
         p.ant[i] = Math.max(0, p.ant[i] - dth * 0.004 * (cellN[c] / (area * D) / 25) * (gut < 0.3 ? 1.8 : 1)); p.gill[i] = Math.min(1, p.gill[i] + dth * 0.006 * (env.fouling || 0) * (1 + 1.5 * p.str[i])); }
       out.o2 += 0.25 * Math.pow(w, 0.8) * q10 * dth * (st === 2 ? 1.8 : st === 1 ? 1.3 : 1);   // หายใจ มก.O₂ (∝ น้ำหนัก^0.8) • (2026-12-07) ก่อนลอก/ตอนลอกคราบใช้ O₂ เพิ่ม (งานวิจัย: หายใจสูงสุดช่วงลอก; ฟาร์มว่า ~2 เท่า) — ตัวคูณ ×1.3/×1.8 เป็นค่าประมาณ (เดิมตัวนิ่ม ×0.7 ซึ่งขัดกับงานวิจัย)
       // === 4) อัตรารอด: พลังชีวิตลดตามความเครียด; ตัวนิ่มถูกกิน; อดตาย; ลอกคราบแร่ธาตุไม่พอ; โรค; ตายธรรมชาติ ===
-      if (starving) stressB += 1.0; const lossOth = (stress * 0.25 + stressB * 0.01) * spSens * dth; hp -= lossOth + lossDO; if (stress <= 0.05 && stressB <= 0.05 && rDO < 0.002 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
+      if (starving) stressB += 1.0; const lossOth = (stress * 0.25 + stressB * 0.01) * spSens * dth; hp -= lossOth + lossDO + AT.hpDay * dtd; if (stress <= 0.05 && stressB <= 0.05 && rDO < 0.002 && AT.hpDay === 0 && hp < 1) hp = Math.min(1, hp + 0.03 * dtd);
       let die = hp <= 0, cause = starving && hp <= 0 ? 'starve' : lossDO > lossOth ? 'do' : 'water';   // สาเหตุ = ตัวที่ลดพลังชีวิตมากกว่าในชั่วโมงนั้น
       // กินกันเอง: ลูกกุ้งเล็ก (<~0.05–1.5 ก.) แทบไม่กินกันเอง (ตัวเท่ากัน + อาหารธรรมชาติพอ) โตขึ้น/ไซส์แตก/ขาดอาหารยิ่งกิน
       if (!die && st === 2) { const pd = cellP[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] / (area * D / 3), lam = KCAN * (pd / 75) * clamp((w - 0.05) / 1.5, 0, 1) * (1 - 0.5 * (env.refuge ? env.refuge[c] : 0));   // เสี่ยงตามจำนวน "นักล่า" (หิวจัด+หาอาหารอื่นไม่ได้) ในช่อง ไม่ใช่ความแออัดเฉย ๆ ; ที่หลบลดความเสี่ยง 50%
           if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
+      if (!die && st === 2 && AT.moltDeath && rnd(p) < 1 - Math.exp(-0.5 * dth)) { die = true; cause = 'water'; }   // แอมโมเนีย/ไนไตรท์สูง (ระดับ ≥2): ตัวที่กำลังลอกคราบตาย
       if (!die && env.risk > 0 && rnd(p) < 1 - Math.exp(-env.risk * dtd)) { die = true; cause = 'disease'; }
       if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) { die = true; cause = 'nat'; }   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน
       if (die) { p.ok[i] = 0; p.alive--; out.dead++; const s = p.stats; s.dead++; if (cause === 'eaten') s.deadEaten++; else if (cause === 'starve') s.deadStarve++; else if (cause === 'molt') s.deadMolt++; else if (cause === 'disease') s.deadDisease++; else if (cause === 'nat') s.deadNat = (s.deadNat || 0) + 1; else if (cause === 'do') s.deadDO++; else s.deadWater++;
@@ -272,7 +280,7 @@
   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
   // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
   function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
-    const Shrimp = { pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+    const Shrimp = { ammTier, pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   // เครื่องยนต์ "ค่าคาดหมาย" (shrimp_pop.js) — ใช้เมื่อสร้างประชากรด้วย o.popEngine=true ; ประชากรแบบนั้นมี p.isPop และทุกฟังก์ชันด้านล่างส่งต่อไปให้เอง
   const PE = () => root.ShrimpPop || (typeof require === 'function' && typeof module !== 'undefined' ? require('./shrimp_pop.js') : null);
   const _create = create, _step = stepSlice, _sum = summary, _insp = inspect, _sw = sampleWeigh, _rs = renderSample, _save = save, _load = load;
