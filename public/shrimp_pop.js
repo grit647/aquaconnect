@@ -122,7 +122,7 @@ function wrapPop(P, stocked, o) {
   syncPop(pop); return pop;
 }
 function syncPop(pop) {   // อัปเดตจำนวนรอด + สถิติ + กุ้งตัวอย่างสำหรับวาด 3D (ตัวแทนจากการกระจาย ไม่ย้อนกลับเข้าโมเดล)
-  const P = pop.eng, T = tally(P), K = P.K, g = P.grid, st = pop.stats, es = P.stats; pop._t = T; pop.alive = T.alive;
+  const P = pop.eng, T = tally(P), K = P.K, g = P.grid, st = pop.stats, es = P.stats; pop._t = T; pop.alive = Math.round(T.alive);
   st.fed = es.fed; st.gain = es.gain; st.dead = es.dead; st.deadEaten = es.deadEaten || 0; st.deadNat = es.deadNat || 0; st.deadDO = es.deadDO || 0; st.deadWater = es.deadWater || 0; st.deadDisease = es.deadDisease || 0;
   const R = Math.min(RMAX, Math.max(0, Math.round(T.alive))); if (R !== pop.ra || !pop.x) { pop.ra = R; pop.n = R; pop.x = new Float32Array(R); pop.z = new Float32Array(R); pop.w = new Float32Array(R); pop.gut = new Float32Array(R); pop.hd = new Float32Array(R); pop.y = new Float32Array(R); pop.st = new Uint8Array(R); pop.ok = new Uint8Array(R).fill(1); pop.slotOf = null; pop.stamp = null; }
   if (!R) return; const rng = mulberry((pop.rs + (pop.cursor | 0)) >>> 0), stride = T.alive / R; let acc = 0, ci = 0, next = stride * 0.5, cs = g.cs;
@@ -145,7 +145,7 @@ function popSummary(pop) {
   const P = pop.eng, T = pop._t || tally(P), K = P.K; let n = 0, s = 0, s2 = 0, want = 0, hp = 0; const strain = P.strain;
   for (let c = 0; c < P.N; c++) for (let k = 0; k < K; k++) { const m = T.cn[c * K + k]; if (!(m > 0)) continue; const w = P.w[c * K + k]; n += m; s += m * w; s2 += m * w * w; want += m * S.appetite(strain, w) * P.gene[k]; hp += m * P.hp[c * K + k]; }
   const mean = n ? s / n : 0, sd = n ? Math.sqrt(Math.max(0, s2 / n - mean * mean) + (WCV * mean) * (WCV * mean)) : 0;
-  return { alive: n, mean, sd, cv: mean > 0 ? sd / mean : 0, biomassKg: s / 1000, hungry: T.hungry, gutEmpty: T.hungry, wantKg: want / 1000, wantPct: s > 0 ? want / s : 0, soft: T.soft, pre: T.pre, hp: n ? hp / n : 0, survival: pop.stats.stocked ? n / pop.stats.stocked : 0 };
+  return { alive: Math.round(n), mean, sd, cv: mean > 0 ? sd / mean : 0, biomassKg: s / 1000, hungry: T.hungry, gutEmpty: T.hungry, wantKg: want / 1000, wantPct: s > 0 ? want / s : 0, soft: T.soft, pre: T.pre, hp: n ? hp / n : 0, survival: pop.stats.stocked ? n / pop.stats.stocked : 0 };
 }
 function popSampleWeigh(pop, k, seed) {
   const P = pop.eng, T = pop._t || tally(P), K = P.K, out = [], rng = mulberry(seed || 7); if (!(T.alive > 0)) return out; const tot = T.alive;
