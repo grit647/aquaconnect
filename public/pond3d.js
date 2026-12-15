@@ -1185,7 +1185,7 @@
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null;
-    const wg = new THREE.Group(), yw = -MAXD + cfg.water, has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
+    let yw = -MAXD + cfg.water; const wg = new THREE.Group(), has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -1252,8 +1252,10 @@
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(0.75, 0.75, 1); lamp.userData.icon = true; lamp.renderOrder = 45; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         zc.forEach((q) => { const pick = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x + qx * q, yw + 0.8, z + qz * q); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick); });
       };
-      eqs.forEach((e) => {
-        if (e.type !== 'aerator') return; const x = e.x, z = e.z; if (nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
+      eqs.forEach((e0) => {   // เครื่องตีน้ำของบ่อพัก (e.pond==='reservoir') วาดที่ระดับน้ำบ่อพัก: สลับ yw ชั่วคราวระหว่างสร้างเครื่องนี้
+        if (e0.type !== 'aerator') return; const rv0 = e0.pond === 'reservoir', ySave = yw; if (rv0) { if (!((cfg.resLevel || 0) > 0.05)) return; yw = -MAXD + cfg.resLevel; }
+        try { ((e) => {
+        const x = e.x, z = e.z; if (!rv0 && nrm(x, z) > Math.max(lim, 0.92 * Math.min(1, nw))) return;
         const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot);
         const g = new THREE.Group(); g.position.set(x, yw + 0.05, z); g.rotation.y = rot;
         if (e.model && e.model !== 'paddle') { buildNewAer(e, g, x, z, rot, hx, hz); return; }
@@ -1271,6 +1273,7 @@
         // ไฟสถานะ (เขียว = ติด, เทา = ดับ) + จุดสำหรับแตะ
         const lamp = new THREE.Sprite(lampMat(e.on)); lamp.scale.set(0.75, 0.75, 1); lamp.userData.icon = true; lamp.renderOrder = 45; lamp.position.set(x, yw + 2.2, z); wg.add(lamp);
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
+      })(e0); } finally { yw = ySave; }
       });
       // ตะกอนลอย
       const cnt = 600, pa = new Float32Array(cnt * 3); let k = 0;
