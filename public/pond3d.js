@@ -580,7 +580,7 @@
   // การเคลื่อนที่: อนุภาคละเอียดถูกกระแสก้นบ่อพา (เมื่อเร็ว > 3 ซม./วินาที ตามข้อมูลวัดจริงที่ตะกอนตกเมื่อกระแส < 3 ซม./วินาที) และไหลลงตามความลาดของพื้น (~1 ซม./วินาที) → ไปกองในหลุมกลางบ่อ/จุดกระแสนิ่ง
   const ORG_UC = 0.03;
   function fsBottomStep(dt) {
-    const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(3, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
+    const F = FS, { nx, nz, N, cs, mask } = F, kd = fsKd(), area = cs * cs, flux = 0.5 * area / 86400, ns = Math.min(2, Math.max(1, Math.ceil(dt / 6))), h = dt / ns, tmp = F.tmpP || (F.tmpP = new Float32Array(N));
     const wcc = window.__pond3dCfg || {}, wsx = (wcc.windU || 0) * 0.03, wsz = (wcc.windV || 0) * 0.03;
     let _vx = 0, _vz = 0, _sp = 0; const velAt = (n) => { const bx = -kd * (F.u[n] + wsx) + F.bfx[n], bz = -kd * (F.v[n] + wsz) + F.bfz[n], sp = Math.hypot(bx, bz); let vx = F.gdx[n], vz = F.gdz[n]; if (sp > ORG_UC) { const q = 0.8 * (sp - ORG_UC) / sp; vx += bx * q; vz += bz * q; } _vx = vx; _vz = vz; _sp = sp; };   /* ไม่สร้างอาร์เรย์ใหม่ต่อเซลล์ (เดิมสร้างทุกเซลล์ทุกสเต็ป กิน GC) ; จำกัดสเต็ปย่อย ≤3 (เดิม ≤12) */
     const move = (arr, vxs, vzs) => {
@@ -694,7 +694,7 @@
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
     let en = 0; for (let n = 0; n < F.N; n++) en += F.u[n] * F.u[n] + F.v[n] * F.v[n];
     if (F.hasForce || en > 1e-8) { const _a0 = performance.now(), ns = Math.min(2, Math.max(1, Math.ceil(dtG / 12))), dts = Math.min(12, dtG / ns); for (let s = 0; s < ns; s++) fsStep(dts); p3t('fs.step', performance.now() - _a0); }   /* ลดจาก ≤8 สเต็ป/รอบ เหลือ ≤2 (ขนาดสเต็ป ≤12 วิ เท่าเดิม) — รายงาน perf พบ p3Tick กิน ~45–55 ms/รอบที่ ×600 (เจ้าของแจ้งสะดุดที่ ×60/×600) ; กระแสน้ำเข้าสู่สมดุลภายในไม่กี่นาทีเกม จึงไม่เสียพฤติกรรม */
-    { const _b0 = performance.now(); if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG); const _b1 = performance.now(); fsBottomStep(dtG); const _b2 = performance.now(); fsPlumeStep(dtG); const _b3 = performance.now(); p3t('fs.feed', _b1 - _b0); p3t('fs.bottom', _b2 - _b1); p3t('fs.plume', _b3 - _b2); }
+    { const _b0 = performance.now(); if ((window.__pond3dCfg || {}).floatFeed) fsFloatDrift(dtG); else fsMoveFeed(dtG); const _b1 = performance.now(); F.bAcc = (F.bAcc || 0) + dtG; if (F.bAcc >= 6) { fsBottomStep(F.bAcc); F.bAcc = 0; } const _b2 = performance.now(); fsPlumeStep(dtG); const _b3 = performance.now(); p3t('fs.feed', _b1 - _b0); p3t('fs.bottom', _b2 - _b1); p3t('fs.plume', _b3 - _b2); }
     if (!F.mudInit || F.simT - (F.tWt || 0) > 600) { F.tWt = F.simT; fsWeights(); }
     if (F.mudInit) { const am = 0.4 * dtG / 86400; for (let n = 0; n < F.N; n++) if (F.mask[n]) F.mud[n] = Math.min(300, F.mud[n] + am * F.w[n]); }   // เลนสะสมใหม่เรื่อยๆ ตามกระแสน้ำ/การตีน้ำ (ที่ไหนกระแสอ่อน/รวมตัว สะสมมากกว่า)
     // เลนไหลรวมตามกระแสน้ำ (อนุรักษ์มวล): ย้ายเลนจากเซลล์ที่เกินรูปแบบสมดุล (w × เลนเฉลี่ย) ไปเซลล์ที่ขาด — หลุมที่ปั๊มดูดเลนเว้นไว้จึงถูกเติมคืนเอง ช้า/เร็วตามกระแสก้นบ่อ (กระแสแรงพาเลนมารวมเร็วกว่า)
