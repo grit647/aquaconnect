@@ -71,6 +71,9 @@
     qsa('.node', $('scene')).forEach((g) => g.classList.toggle('on', g.dataset.pond === key));
     $('pondName').textContent = PONDS[key];
   }
+  // ===== โหมดจัดการบ่อ (เจ้าของสั่ง 2026-12-15): กดสัญลักษณ์วงแหวนที่บ่อในฉาก 3 มิติ → เข้าโหมดบ่อนั้น (รอบ 1: ป้ายโหมด + เลือกบ่อ; รอบถัดไปจะผูกอุปกรณ์/ต้นทุนกับโหมด) =====
+  window.__pondMode = 'culture';
+  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; selectPond(k); document.body.dataset.pmode = k; const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); const b = $('pmBadge'); if (b) b.textContent = '🧭 โหมดจัดการ: ' + nm; };
   qsa('.pond', $('pondTabs')).forEach((b) => b.addEventListener('click', () => selectPond(b.dataset.pond)));
   qsa('.node', $('scene')).forEach((g) => g.addEventListener('click', () => { selectPond(g.dataset.pond); if (g.dataset.pond === 'culture' && window.__openPond3d) window.__openPond3d(); }));
 
