@@ -1879,8 +1879,9 @@
   const panBtn = $('p3Pan'); if (panBtn) panBtn.addEventListener('click', () => { panMode = !panMode; panBtn.classList.toggle('on', panMode); });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   const clampDist = () => { orb.dist = Math.max(zoomMin(), Math.min(Math.max(orb.d0 * 2.2, 650), orb.dist)); };
+  { const endDrag = () => document.body.classList.remove('p3drag'); window.addEventListener('pointerup', endDrag, true); window.addEventListener('pointercancel', endDrag, true); window.addEventListener('blur', endDrag); }   // ระหว่างลากหมุนกล้อง: ปิดการลากคลุมข้อความ + ให้แถบข้อความโปร่งต่อเมาส์ (เจ้าของแจ้ง 2026-12-15 ลากแล้วติดแถบข้อความ)
   cv.addEventListener('pointerdown', (e) => {
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
+    document.body.classList.add('p3drag'); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId);
     if (mode === 'explore') walkT = setTimeout(() => { keys.f = 1; }, 350);
   });
   // แตะ (ไม่ลาก) ที่อุปกรณ์ → แจ้งหน้าเกมให้เปิดการ์ดสั่งงาน
