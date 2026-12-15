@@ -602,17 +602,19 @@
     const sn = paramSnapshot(pk); if (!sn) return null; const r = { p: pk }; ['ph', 'alk', 'temp', 'ca', 'mg', 'sal', 'tan', 'no2', 'secchi', 'do'].forEach((k) => { r[k] = Math.round(sn[k] * 1000) / 1000; }); return r;
   }
   // ===== ไอคอนเตือนความเสี่ยงกุ้งตายยกบ่อ (เขียว/เหลือง/แดงกระพริบ) — เกณฑ์ผูกกับโมเดลกุ้ง: เหลือง = เริ่มกระทบการกิน/เครียด, แดง = ระดับที่ทำให้ตายจริงหรือเพิ่งตายหมู่ (ค่าประมาณของผู้พัฒนา)
-  let riskLast = 0, riskKey = '', riskRes = null, riskW = null;
+  let riskLast = 0, riskKey = '', riskRes = null, riskW = null, riskSince = {};   // riskSince[คีย์] = เวลาเกม (วินาที) ที่เริ่มผิดปกติ — ให้เวลาแก้ไขก่อนขึ้นเตือน (เจ้าของสั่ง 2026-12-15: อัลคาไลน์ 36 ชม. • DO 6 ชม.)
   function riskEval() {
     const c = state.cfg, pop = state.pop; if (!c || !window.Bio || !c.bio || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
     const bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water }), R = [];
+    const grace = (k, bad, hrs) => { if (!bad) { delete riskSince[k]; return false; } if (riskSince[k] == null) riskSince[k] = state.simSec; return state.simSec - riskSince[k] >= hrs * 3600; };
     const add = (lv, t) => { R.push([lv, t]); }, no2Tol = bk.sal < 5 ? 0.4 : 2.0, tox = vw.tox || 0;
-    if (vw.do < 2) add(2, 'ออกซิเจนต่ำมาก DO ' + vw.do.toFixed(1) + ' มก./ล.'); else if (vw.do < 4) add(1, 'ออกซิเจนค่อนข้างต่ำ DO ' + vw.do.toFixed(1) + ' มก./ล.');
+    const doGo = grace('do', vw.do < 4, 6);   /* DO ต่ำ: ให้เวลาแก้ 6 ชม. เกมก่อนขึ้นเตือน */
+    if (!doGo) { /* ยังอยู่ในเวลาแก้ไข */ } else if (vw.do < 2) add(2, 'ออกซิเจนต่ำมาก DO ' + vw.do.toFixed(1) + ' มก./ล.'); else if (vw.do < 4) add(1, 'ออกซิเจนค่อนข้างต่ำ DO ' + vw.do.toFixed(1) + ' มก./ล.');
     { const tan = vw.tan || 0, at = window.Shrimp && Shrimp.ammTier ? Shrimp.ammTier(tan, vw.no2, bk.sal) : null;   // เกณฑ์ใหม่ตามกฎเจ้าของ 2026-12-15 (แอมโมเนียรวม TAN + ไนไตรท์ทนได้ = ความเค็ม÷2) แทน NH₃/ไนไตรท์เกณฑ์เดิม
       const tierOf = (eq) => (eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0), TT = ['', 'ลอกคราบแข็งช้าลง 30% • กินลด 10%', 'ตัวที่กำลังลอกคราบตาย • กินลด 20%', 'กินลด 30% • พลังชีวิตลด 10%/วัน', 'กินลด 50%'];
       if (at) { const ta = tierOf(tan), tn = tierOf(1.5 * (vw.no2 || 0) / at.tol); if (ta > 0) add(ta >= 2 ? 2 : 1, 'แอมโมเนียรวม TAN ' + tan.toFixed(2) + ' มก./ล. (ระดับ ' + ta + ') — ' + TT[ta]); if (tn > 0) add(tn >= 2 ? 2 : 1, 'ไนไตรท์ ' + (vw.no2 || 0).toFixed(2) + ' มก./ล. เกินที่ทนได้ ' + at.tol.toFixed(1) + ' (ระดับ ' + tn + ') — ' + TT[tn]); } }
     if (pH < 7 || pH > 9.3) add(2, 'pH อันตราย ' + pH.toFixed(2)); else if (pH < 7.3 || pH > 8.9) add(1, 'pH นอกช่วงเหมาะ ' + pH.toFixed(2));
-    { const alkMg = bk.alk * 50000; if (alkMg < 80) add(1, 'อัลคาไลน์ต่ำกว่า 80 มก./ล. (ตอนนี้ ' + alkMg.toFixed(0) + ') — น้ำบัฟเฟอร์น้อย pH แกว่งง่าย ควรเสริมด่าง (เบกกิ้งโซดา/ปูนมาร์ล/โดโลไมท์)'); }   /* เจ้าของสั่ง 2026-12-15 */
+    { const alkMg = bk.alk * 50000; if (grace('alk', alkMg < 80, 36)) add(1, 'อัลคาไลน์ต่ำกว่า 80 มก./ล. (ตอนนี้ ' + alkMg.toFixed(0) + ') — น้ำบัฟเฟอร์น้อย pH แกว่งง่าย ควรเสริมด่าง (เบกกิ้งโซดา/ปูนมาร์ล/โดโลไมท์)'); }   /* เจ้าของสั่ง 2026-12-15 */
     if (T > 35 || T < 14) add(2, 'น้ำ' + (T > 35 ? 'ร้อน' : 'เย็น') + 'จัด ' + T.toFixed(1) + ' °C');   /* เลิกเตือนสีเหลือง "อุณหภูมิเริ่มผิดปกติ" (33–35 / 14–18 °C) — เจ้าของสั่ง 2026-12-15 ; เตือนแดงเฉพาะร้อน/เย็นจัด */
     if (tox > 0.3) add(2, 'สารเคมีตกค้างพิษสูง (ดัชนี ' + tox.toFixed(2) + ')'); else if (tox > 0.05) add(1, 'มีสารเคมีตกค้าง (ดัชนี ' + tox.toFixed(2) + ')');
     if (pop.mass && pop.mass.s != null && state.simSec - pop.mass.s < 6 * 3600) add(2, 'เพิ่งเกิดกุ้งตายหมู่ ' + Math.round(pop.mass.dead).toLocaleString('th-TH') + ' ตัว/ชม. (' + pop.mass.at + ')');
