@@ -1054,7 +1054,10 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 @keyframes birdBlink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 #scopeOv.fire-left .sc-fire { right: auto; left: 11%; }
 
-#bioHeadX { display: flex; gap: 6px; flex: 1; margin-left: 6px; flex-wrap: wrap; }
+/* ปุ่มสุ่มชั่ง/สุ่มตรวจ: อยู่แถวใหม่ใต้หัวข้อ เรียงข้างกัน (ไม่ซ้อนแนวตั้งข้างปุ่มปิด) */
+.cat-head:has(#bioHeadX:not(:empty)) { flex-wrap: wrap; }
+#bioHeadX { display: flex; gap: 8px; order: 3; flex: 1 0 100%; margin: 4px 0 0; flex-wrap: nowrap; }
+#bioHeadX .btn { flex: 1 1 0; white-space: nowrap; }
 #bioHeadX:empty { display: none; }
 .bio-more { margin-top: 6px; }
 .bio-more > summary { cursor: pointer; padding: 8px 4px; color: var(--cy, #22d3ee); font-weight: 600; }
