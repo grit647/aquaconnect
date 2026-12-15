@@ -1685,7 +1685,7 @@
   function fitDist() { const asp = R.camera.aspect || 2, k = 0.933; return Math.max((L + 36) / (k * asp), (WD + 36) / k) * 0.92; }
   window.__p3Dbg = () => S; window.__p3FSDbg = () => FS;   // (ทดสอบ)
   window.__p3FocusPond = (key) => {   // โหมดจัดการบ่อ: ย้ายกล้องไปมองบ่อที่เลือก
-    const F2 = FS; if (!F2 || !orb) return; let tx = 0, tz = 0, dist = orb.d0;
+    const F2 = F; if (!F2 || !F2.res || !orb) return; let tx = 0, tz = 0, dist = orb.d0;
     if (key === 'reservoir' && F2.res) { tx = F2.res.cx; tz = F2.res.cz; dist = Math.max(F2.res.a, F2.res.b) * 3.4 + 20; }
     else if (key === 'canal' && F2.canalPts && F2.canalPts.length) { const p = F2.canalPts[Math.floor(F2.canalPts.length * 0.5)]; tx = p.x; tz = p.z; dist = 170; }
     orb.preset = null; orb.set = true; orb.tx = tx; orb.tz = tz; orb.dist = dist; orb.pol = Math.PI / 4; orb.az = 0;
@@ -1869,7 +1869,7 @@
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
   // ===== สัญลักษณ์โหมดจัดการบ่อ (DOM ซ้อนบนฉาก ฉายพิกัด 3 มิติ→จอทุกเฟรม) =====
   const PMK = {};
-  function pmPts() { const F = FS; if (!F) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx + F.res.a * 0.8, F.res.cz + F.res.b * 0.8] : null, culture: [A() * 0.8, B() * 0.8] }; }   /* มุมล่างขวาของแต่ละบ่อ */
+  function pmPts() { if (!F || !F.res) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx + F.res.a * 0.8, F.res.cz + F.res.b * 0.8] : null, culture: [A() * 0.8, B() * 0.8] }; }   /* มุมล่างขวาของแต่ละบ่อ */
   function pmUpdate(cam) {   // สัญลักษณ์เดียว ย้ายไปอยู่มุมล่างขวาของบ่อที่กำลังจัดการ; กด = เปิดหน้าต่างเลือกบ่อ
     const host = document.getElementById('pond3d'); if (!host || !R || !R.renderer) return; const pts = pmPts(), cv = R.renderer.domElement, rc = cv.getBoundingClientRect(), v = new THREE.Vector3(), cur = (window.__pondMode || 'culture'), hide = document.body.classList.contains('side-open') || document.body.classList.contains('popup-open') || document.body.classList.contains('bio-menu-open');
     let el = PMK.main; if (!el) { el = PMK.main = document.createElement('button'); el.type = 'button'; el.className = 'p3mk on'; el.title = 'กดเพื่อเลือกบ่อที่จะจัดการ'; el.addEventListener('click', (e) => { e.stopPropagation(); if (window.__openPondPick) window.__openPondPick(); }); host.appendChild(el); }
