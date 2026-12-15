@@ -110,6 +110,7 @@
     items.forEach((b) => b.addEventListener('click', () => apply(b.dataset.fm)));
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.bio-wrap')) menu.hidden = true; }, true);
   })();
+  window.__p3ResSpot = () => (F && F.res ? { cx: F.res.cx, cz: F.res.cz, a: F.res.a, b: F.res.b } : null);   // ตำแหน่ง/ขนาดบ่อพัก (วางเครื่องตีน้ำบ่อพัก)
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   // ท่อน้ำเข้า/ออกของบ่อเลี้ยง (เจ้าของสั่ง 2026-12-02): น้ำเติมไหลเข้าที่ปลายท่อริมขอบบ่อ (pd) ไม่ใช่ผสมทั้งบ่อทันที; น้ำที่สูบออกพาก้อนสารออกตามสัดส่วน
   window.__p3PumpPorts = (e) => { if (!S) return null; const g = linkGeom(e); return g && g.ok ? { ps: g.ps || null, pd: g.pd || null } : null; };
@@ -1318,8 +1319,8 @@
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
     (cfg.equip || []).forEach((e) => {
       const v = eqv(e); if (!v) return;
-      const ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (UNDER_T[e.type] ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : yw + 0.05);
-      if (!ground && !has) return;
+      const rvE = e.pond === 'reservoir', ywE = rvE ? -MAXD + (cfg.resLevel || 0) : yw, ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (UNDER_T[e.type] ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : ywE + 0.05);
+      if (!ground && !(rvE ? (cfg.resLevel || 0) > 0.05 : has)) return;
       if (fl) { const tm = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: 0x20262e })); tm.rotation.x = Math.PI / 2; tm.position.set(e.x, gy + 0.05, e.z); wg.add(tm); }
       wg.add(pumpSprite(v[0], e.x, fl ? gy : gy, e.z, v[1], v[2]));
       if (LAMP_T[e.type]) {
@@ -2141,10 +2142,11 @@
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
     tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && !!GROUND_T[me.type];
-    const yw = ground ? 0.4 : -MAXD + S.cfg.water, pt = new THREE.Vector3();
+    const inRes = me && me.pond === 'reservoir', yw = ground ? 0.4 : (inRes ? -MAXD + (S.cfg.resLevel || 0) : -MAXD + S.cfg.water), pt = new THREE.Vector3();
     if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
     let x = pt.x, z = pt.z;
     if (ground) { x = Math.max(F.x0 + 6, Math.min(F.x1 - 6, x)); z = Math.max(F.z0 + 6, Math.min(F.z1 - 6, z)); }
+    else if (inRes && F.res) { const n = F.res.n(x, z), lim = 0.86 * Math.min(1, waterNb(F.res, yw)); if (n > lim) { x = F.res.cx + (x - F.res.cx) * lim / n; z = F.res.cz + (z - F.res.cz) * lim / n; } }
     else { const n = nrm(x, z), lim = 0.86 * Math.min(1, waterN(yw)); if (n > lim) { x *= lim / n; z *= lim / n; } }
     if (window.__onEquipMove) window.__onEquipMove(moveId, x, z);
     // ลากแล้วภาพไม่หน่วง (เจ้าของแจ้ง 2026-12-10): วงนำทางขยับตามนิ้วทุกเฟรมทันที ส่วนฉากน้ำที่สร้างใหม่ทั้งฉาก (หนัก) สร้างใหม่แค่ ~7 ครั้ง/วินาที และสร้างครบอีกครั้งตอนปล่อย

@@ -1126,3 +1126,4 @@ body[data-pmode="reservoir"] #hungerChip, body[data-pmode="canal"] #hungerChip,
 body[data-pmode="reservoir"] #p3Flow, body[data-pmode="canal"] #p3Flow,
 body[data-pmode="reservoir"] #bioBtn, body[data-pmode="canal"] #bioBtn,
 body[data-pmode="reservoir"] #birdAlert, body[data-pmode="canal"] #birdAlert { display: none !important; }
+body[data-pmode="reservoir"] .tab[data-tab="shrimp"], body[data-pmode="canal"] .tab[data-tab="shrimp"] { display: none !important; }
