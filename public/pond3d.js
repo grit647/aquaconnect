@@ -1916,7 +1916,7 @@
     let el = PMK.main; if (!el) { el = PMK.main = document.createElement('button'); el.type = 'button'; el.className = 'p3mk on'; el.title = 'กดเพื่อเลือกบ่อที่จะจัดการ'; el.addEventListener('click', (e) => { e.stopPropagation(); if (window.__openPondPick) window.__openPondPick(); }); host.appendChild(el); }
     const p = pts && pts[cur]; if (!p || hide) { el.style.display = 'none'; return; }
     v.set(p[0], 1.5, p[1]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = 'none'; return; }
-    el.style.display = ''; el.style.left = (rc.left + (v.x * 0.5 + 0.5) * rc.width) + 'px'; el.style.top = (rc.top + (-v.y * 0.5 + 0.5) * rc.height) + 'px';
+    el.style.display = ''; el.style.left = (cv.offsetLeft + (v.x * 0.5 + 0.5) * cv.clientWidth) + 'px'; el.style.top = (cv.offsetTop + (-v.y * 0.5 + 0.5) * cv.clientHeight) + 'px';   /* พิกัดภายในกล่อง (ไม่ใช้พิกัดหน้าจอ) → ใช้ได้ตอนมือถือหมุนฉาก #stage 90° */
   }
   function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; const fl2 = document.getElementById('floorLeg'); if (fl2) fl2.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
