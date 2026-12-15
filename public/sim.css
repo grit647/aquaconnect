@@ -1081,3 +1081,7 @@ body.scoped #pond3d > *:not(#pond3dCanvas) { visibility: hidden !important; }
 /* ระหว่างลากกล้องในฉาก 3 มิติ: ห้ามลากคลุมข้อความ + แถบข้อความที่ไม่ใช่ปุ่มโปร่งต่อเมาส์ (กันลากแล้วติด) */
 body.p3drag, body.p3drag * { -webkit-user-select: none !important; user-select: none !important; }
 body.p3drag .p3alert-box, body.p3drag .scene-note, body.p3drag .stage-badge, body.p3drag .hunger-chip, body.p3drag #playBanner .pb-pill { pointer-events: none !important; }
+
+/* กันลากแล้วเผลอคลุมข้อความ (เจ้าของแจ้ง 2026-12-15: ลากภาพ 3 มิติแล้วข้อความบนจอถูกคลุมสีฟ้า + ขึ้นเมนูคัดลอก) — ทั้งหน้าเกมไม่ให้เลือกข้อความ ยกเว้นช่องพิมพ์ */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], .allow-select { -webkit-user-select: text; user-select: text; }

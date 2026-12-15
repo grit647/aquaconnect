@@ -2490,3 +2490,6 @@ Log Render หลัง deploy (22:03) ยังขึ้น `[group-ai]`/`[remi
 - แก้: LOD `updateAerLod()` (pond3d.js) — มุมมองเฉียง (mode top + wprim visible) เครื่องที่ไกลกล้อง > `LOD_R`=38 ม. ซ่อนโมเดล 3 มิติ แล้วโชว์ภาพแบน `eq-aerator.png` (1 ชิ้น/เครื่อง) แทน (`S.wlod`, `S.aerLod`) ; ใกล้กล้อง/โหมดอื่น (สำรวจ มองตรงบน) เหมือนเดิม ; ใช้กับเครื่องตีน้ำรุ่นปกติ (paddle) — รุ่นใหม่ (`buildNewAer`) ยังไม่ทำ
 - ผลทดสอบในเครื่องผม (Chrome, 40 เครื่อง, กล้องไกล ~75 ม.): **2,308 → 258 draw calls**, render เฉลี่ย ~7 ms/เฟรม ; เครื่องมือดีบัก: `window.__p3Scene()`, `window.__p3Lod()` (จำนวนเครื่อง/ใกล้/กล้อง)
 - วิธีทดสอบโดยไม่แตะฐานข้อมูลจริง: เปิด /sim ในเบราว์เซอร์ → override `window.fetch` ให้ POST/PUT ตอบ `{ok:true}` ก่อนกด "เริ่มเกม" → เปิดบ่อเลี้ยง 3 มิติ → ตั้ง `window.__pond3dCfg.equip` แล้ว `__p3Refresh()`
+
+### ต่อ 315 (2026-12-15) — ไม่ให้คลุมข้อความตอนลากภาพ
+- เจ้าของแจ้งซ้ำ: ลากเลื่อนภาพแล้วข้อความ HUD ทั้งหน้าถูกคลุมสีฟ้า + ขึ้นเมนูคัดลอกของ Edge (แก้ `p3drag` ใน ต่อ 304 ไม่พอ เพราะการเลือกเริ่มตอน mousedown) → `body { user-select: none }` ทั้ง sim.css ยกเว้น input/textarea/select/contenteditable/`.allow-select`
