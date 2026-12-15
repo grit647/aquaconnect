@@ -360,6 +360,7 @@
     aerator: { name: 'เครื่องตีน้ำใบพัด', img: 'eq-aerator.png', kw: 2.2, water: true, max: 10, dir: true, note: 'ตีผิวน้ำเติมออกซิเจน • กินไฟ ~2.2 kW (3 แรงม้า) ที่ 100 รอบ/นาที (เริ่มต้น 60 รอบ) — เลือกรอบได้ 60–120 (รอบสูง = ไฟ/ออกซิเจน/แรงดันน้ำมากขึ้น) คิดเข้าต้นทุนค่าไฟตอนเปิด' },
     subpump: { name: 'ปั๊มแช่สูบน้ำออก', img: 'eq-pump-drain.png', kw: 1.1, q: 60, water: true, max: 4, pump: true, fixedSrc: 'culture', note: 'ต้องจมอยู่ในน้ำถึงจะทำงาน • สูบน้ำจากบ่อเลี้ยงออก ~60 ลบ.ม./ชม. • กินไฟ 1.1 kW' },
     pump_e: { name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 4, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~50 ลบ.ม./ชม. • 2.6 kW' },
+    pump_rc: { name: 'ปั๊มระบายบ่อพักลงคลอง', img: 'eq-pump-electric.png', kw: 2.6, q: 50, max: 2, pump: true, ground: true, fixedSrc: 'reservoir', fixedDst: 'canal', note: 'วางบนคันบ่อพัก มุมที่ติดคลอง สูบน้ำบ่อพักทิ้งลงคลอง ใช้ไฟฟ้า • ใช้ล้างน้ำบ่อพักที่เสียก่อนรับน้ำคลองใหม่' },
     pump_d: { name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', img: 'eq-pump-engine.png', lph: 20, q: 340, max: 3, pump: true, ground: true, note: 'วางบนคันบ่อ/ริมคลอง ต้องต่อท่อดูด (ไม่เกิน 12 ม.จากแหล่งน้ำ) และท่อส่งให้ครบ • ~340 ลบ.ม./ชม. • น้ำมัน ~20 ล./ชม.' }
   };
   Object.assign(EQ_KINDS, {
@@ -1624,7 +1625,7 @@
     const fm = e.type === 'feeder' ? FEEDER_MODELS[e.model] : null; assetImg($('eqImg'), (am && am.img ? am.img : fm ? fm.img : k.img)); $('eqName').textContent = (am ? am.name : fm ? fm.name : k.name) + ' #' + idx;
     $('eqState').textContent = e.on ? '🟢 กำลังทำงาน' : '⚪ ปิดอยู่'; $('eqNote').textContent = k.feeder ? k.note.replace('75', String(feederTankMax(e))) : k.note;
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
-    const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump; lk.hidden = !nl;
+    const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump || !!k.fixedDst; lk.hidden = !nl;
     $('eqSuck').hidden = !k.sludge; $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
     if (k.sludge) { const sx = e.sx != null ? e.sx : e.x, sz = e.sz != null ? e.sz : e.z, dn = window.__p3SludgeAt ? window.__p3SludgeAt(sx, sz) : 1; $('eqNote').textContent = k.note + ' • ดูดเฉพาะรอบ "จุดดูด" รัศมี 50 ซม. (วงที่วางในบ่อ — ย้ายได้ที่แท็บ "ย้าย") ไม่ได้ดูดทั้งบ่อ • เลนที่จุดดูดตอนนี้หนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ยทั้งบ่อ' + (dn < 0.3 ? ' — เลนตรงจุดดูดหมดแล้ว (ดูดได้แต่น้ำใส) ย้ายจุดไปที่ใหม่ หรือรอให้กระแสน้ำพาเลน/ปูนพื้นบ่อมารวมใหม่' : '') + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '%'; }
     if (nl && !k.pump) {
@@ -1633,7 +1634,7 @@
       lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ วางอยู่ในน้ำ — หว่านอาหารรอบตัวเครื่อง' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
     }
     if (k.pump) {
-      e.src = e.src || k.fixedSrc || 'canal'; e.dst = e.dst || (k.fixedSrc ? 'waste' : 'reservoir');
+      e.src = e.src || k.fixedSrc || 'canal'; e.dst = k.fixedDst || e.dst || (k.fixedSrc ? 'waste' : 'reservoir');
       $('eqSrcL').style.display = k.fixedSrc ? 'none' : ''; $('eqSrc').value = e.src; $('eqDst').value = e.dst;
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจท่อ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad'); lk.textContent = e.link.ok ? '✅ ต่อท่อครบ — น้ำไหล ' + SRCN[e.src] + ' ➜ ' + SRCN[e.dst] : '⚠️ ' + e.link.reason;
@@ -1725,7 +1726,7 @@
     if (toRes && !(c.reservoir.level > 0.05)) { toast('บ่อพักยังไม่มีน้ำ — สูบน้ำเข้าบ่อพักก่อน แล้วค่อยวาง' + k.name); return; }
     if (c.equip.filter((q) => q.type === type && (q.pond === 'reservoir') === toRes).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (!toRes && k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
-    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); const rs0 = toRes && window.__p3ResSpot ? window.__p3ResSpot() : null, rn = c.equip.filter((q) => q.pond === 'reservoir').length; c.equip.push({ id, type, pond: toRes ? 'reservoir' : undefined, on: false, x: rs0 ? rs0.cx + ((rn % 5) - 2) * 6 : k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: rs0 ? rs0.cz + (Math.floor(rn / 5) % 3 - 1) * 6 : k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวาง' + (toRes ? 'ในบ่อพัก' : 'ในฟาร์ม'));
+    const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); const rcs = type === 'pump_rc' && window.__p3ResCanalSpot ? window.__p3ResCanalSpot() : null, rs0 = toRes && window.__p3ResSpot ? window.__p3ResSpot() : null, rn = c.equip.filter((q) => q.pond === 'reservoir').length; c.equip.push({ id, type, pond: toRes ? 'reservoir' : undefined, on: false, src: type === 'pump_rc' ? 'reservoir' : undefined, dst: type === 'pump_rc' ? 'canal' : undefined, x: rcs ? rcs.x : rs0 ? rs0.cx + ((rn % 5) - 2) * 6 : k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: rcs ? rcs.z : rs0 ? rs0.cz + (Math.floor(rn / 5) % 3 - 1) * 6 : k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวาง' + (toRes ? 'ในบ่อพัก' : 'ในฟาร์ม'));
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); if (c.equip.find((q) => q.id === id && q.pond === 'reservoir') && window.__p3FocusPond) { window.__p3FocusPond('reservoir'); if (window.__p3Cam) { const sp = window.__p3ResSpot && window.__p3ResSpot(); if (sp) window.__p3Cam(sp.cx, sp.cz, Math.max(sp.a, sp.b) * 2.2 + 20); } } startMove(id); }, 400);   /* วางเครื่องในบ่อพักแล้วกล้องต้องอยู่ที่บ่อพัก (เดิมเด้งกลับบ่อเลี้ยง) */
   }
 
@@ -2330,6 +2331,7 @@
     { cat: 'air', add: 'aerator', model: 'spiron', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ใช้ในเกมแล้ว — กำลังไฟ 2.2 kW เป็นค่าประมาณ (รอข้อมูลจริง) • ออกซิเจนเติมตามกำลังไฟ', on: true },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
+    { cat: 'pump', add: 'pump_rc', resOnly: true, img: 'eq-pump-electric.png', name: 'ปั๊มระบายบ่อพักลงคลอง', d: 'วางมุมบ่อพักที่ติดคลอง สูบน้ำบ่อพักทิ้งลงคลอง (ใช้ไฟฟ้า) — ล้างน้ำบ่อพักก่อนรับน้ำคลองใหม่', s: pumpSpec(PUMPS.electric), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
     { cat: 'pump', add: 'subpump', img: 'eq-pump-drain.png', name: 'ปั๊มแช่สูบน้ำออก', d: 'สูบน้ำออกจากบ่อ ระบายน้ำทิ้ง', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ส่งน้ำไปบ่อน้ำทิ้ง', on: true },
     { cat: 'pump', add: 'sludgepump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ลดตะกอนก้นบ่อ', on: true },
@@ -2354,10 +2356,10 @@
   }
   function renderCatalog() {
     const tabs = $('catTabs'); tabs.textContent = '';
-    const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
-    Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
+    const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air' && catSel !== 'pump') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
+    Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air' || k === 'pump').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel) && (!resMode || it.add === 'aerator')).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
+    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);

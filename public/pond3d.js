@@ -50,11 +50,11 @@
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
-  const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
+  const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], pump_rc: ['eq-pump-electric.png', 5, 512 / 440], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
   EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 1.8, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805]; EQV.feederFloat = ['eq-feeder-float.png', 3.0, 0.936];
   const eqv = (e) => (e.type === 'feeder' && e.model === 'float') ? EQV.feederFloat : EQV[e.type];   // เครื่องหว่านอาหารลอยน้ำใช้ภาพคนละใบกับเครื่องเดิม
   const UNDER_T = { tray: 1, subpump: 1, sludgepump: 1 },   // ของใต้น้ำ: วางที่ก้นบ่อ (เจ้าของสั่ง 2026-12-09: แยก ลอยน้ำ / ใต้น้ำ / บนคันบ่อ ให้สมจริง ไม่ให้ลอยบนผิวน้ำ)
-    GROUND_T = { pump_e: 1, pump_d: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, subpump: 1, blower: 1, sludgepump: 1 };
+    GROUND_T = { pump_e: 1, pump_d: 1, pump_rc: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, pump_rc: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -111,6 +111,12 @@
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('.bio-wrap')) menu.hidden = true; }, true);
   })();
   window.__p3ResSpot = () => (F && F.res ? { cx: F.res.cx, cz: F.res.cz, a: F.res.a, b: F.res.b } : null);   // ตำแหน่ง/ขนาดบ่อพัก (วางเครื่องตีน้ำบ่อพัก)
+  window.__p3ResCanalSpot = () => {   // มุมบ่อพักที่ติดคลองที่สุด (วางปั๊มระบายลงคลอง) — ออกจากกลางบ่อไปทางมุมนั้นจนพ้นขอบน้ำเล็กน้อย
+    if (!F || !F.res || !F.canalPts || !F.canalPts.length) return null; const r = F.res; let best = null, bd = 1e9;
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => { const x = r.cx + sx * r.a, z = r.cz + sz * r.b; let m = 1e9; F.canalPts.forEach((q) => { const d = Math.hypot(q.x - x, q.z - z); if (d < m) m = d; }); if (m < bd) { bd = m; best = [sx, sz]; } });
+    for (let k = 0.5; k <= 1.6; k += 0.01) { const x = r.cx + best[0] * r.a * k, z = r.cz + best[1] * r.b * k; if (r.n(x, z) >= 1.06) return { x, z }; }
+    return { x: r.cx + best[0] * r.a * 1.2, z: r.cz + best[1] * r.b * 1.2 };
+  };
   window.__p3Link = (e) => { const g = linkGeom(e); return { ok: g.ok, reason: g.reason || '' }; };
   // ท่อน้ำเข้า/ออกของบ่อเลี้ยง (เจ้าของสั่ง 2026-12-02): น้ำเติมไหลเข้าที่ปลายท่อริมขอบบ่อ (pd) ไม่ใช่ผสมทั้งบ่อทันที; น้ำที่สูบออกพาก้อนสารออกตามสัดส่วน
   window.__p3PumpPorts = (e) => { if (!S) return null; const g = linkGeom(e); return g && g.ok ? { ps: g.ps || null, pd: g.pd || null } : null; };
@@ -1351,7 +1357,7 @@
       }
       // จุดแตะเลือกอุปกรณ์ให้พอดีตัวเครื่อง (เจ้าของสั่ง 2026-12-02: ยอที่วางในวงเครื่องหว่านต้องแตะโดนยอ ไม่ใช่ไปเปิดตั้งค่าเครื่องหว่าน)
       const hh = v[1] * v[2], pr = e.type === 'tray' ? 1.7 : e.type === 'feeder' ? 3.2 : Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, e.type === 'feeder' ? gy + 3.0 : e.type === 'tray' ? yw + 0.3 : gy + hh / 2, e.z); pick.userData.eqId = e.id; pick.userData.kind = e.type; wg.add(pick); S.picks.push(pick);
-      if (e.type === 'sludgepump' || e.type === 'subpump' || e.type === 'pump_e' || e.type === 'pump_d' || e.type === 'tray') { const br = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })); br.rotation.x = -Math.PI / 2; br.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); br.renderOrder = 18; br.userData = { id: e.id, always: false, blink: true }; S.selObjs.push(br); wg.add(br); }   /* อุปกรณ์เล็ก (ปั๊ม/ปั๊มดูดเลน): วงกลมกระพริบเมื่อเลือก (เจ้าของสั่ง 2026-12-15) */
+      if (e.type === 'sludgepump' || e.type === 'subpump' || e.type === 'pump_e' || e.type === 'pump_d' || e.type === 'pump_rc' || e.type === 'tray') { const br = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })); br.rotation.x = -Math.PI / 2; br.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); br.renderOrder = 18; br.userData = { id: e.id, always: false, blink: true }; S.selObjs.push(br); wg.add(br); }   /* อุปกรณ์เล็ก (ปั๊ม/ปั๊มดูดเลน): วงกลมกระพริบเมื่อเลือก (เจ้าของสั่ง 2026-12-15) */
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
       const mk = (a2, b2) => {
