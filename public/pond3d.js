@@ -2130,7 +2130,7 @@
     if (window.__p3RitualPick) { ritualFromTap(); return; }
     if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
-    { const bt = birdTapAt(e); if (bt) { if (window.__onBirdTap) window.__onBirdTap(bt.x, bt.z); return; } }   // แตะที่ตัวนก → ป๊อปอัปไล่นก
+    // (เจ้าของสั่ง 2026-12-15) ตัดการแตะที่ตัวนกกาน้ำ — แตะอุปกรณ์แล้วไปติดไล่นก ; ไล่นกใช้ปุ่ม "ไล่นก" ที่กะพริบด้านล่างจอแทน (ฟังก์ชัน birdTapAt ยังอยู่ ไม่ถูกเรียกจากการแตะ)
     const hits = tapRay.intersectObjects(S.picks, false); let hit = hits[0]; const th = hits.find((q) => q.object.userData.kind === 'tray'); if (th) hit = th;   // ยอมีลำดับก่อน (วางอยู่ในวงเครื่องหว่าน/ใกล้เครื่องอื่นได้)
     if (window.__onEquipTap) window.__onEquipTap(hit ? hit.object.userData.eqId : null);
   }
