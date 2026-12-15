@@ -772,7 +772,8 @@
   }
   function hungerChipUpd(pop) {   // แถบความหิวเล็กเหนือปุ่ม "สิ่งมีชีวิตในน้ำ" (เจ้าของสั่ง 2026-12-15) — คำนวณทุก ~4 วิจริง กันหนัก
     const ch = $('hungerChip'); if (!ch) return; const now = performance.now(); if (pop && pop._hcT && now - pop._hcT < 4000) return; if (!pop || !(pop.alive > 0)) { ch.hidden = true; return; } pop._hcT = now;
-    const h = Math.max(0, Math.min(1, Shrimp.summary(pop).hungry || 0)); ch.hidden = false; $('hungerFill').style.width = Math.round(h * 100) + '%'; $('hungerPct').textContent = Math.round(h * 100) + '%';
+    let h; if (pop.isPop) h = Shrimp.summary(pop).hungry || 0; else { const n = pop.n | 0, step = Math.max(1, Math.floor(n / 2500)); let sat = 0, m = 0; for (let i = 0; i < n; i += step) { if (!pop.ok[i]) continue; const ap = Shrimp.appetite(pop.strain, pop.w[i]) * pop.gene[i]; sat += ap > 0 ? Math.min(1, pop.ing[i] / ap) : 1; m++; } h = m ? 1 - sat / m : 0; }   /* เครื่องยนต์รายตัว: สุ่มตัวอย่าง ≤2,500 ตัว (เดิมวนทุกตัวผ่าน summary → เครื่องช้าสะดุดทุก 4 วิ) */
+    h = Math.max(0, Math.min(1, h)); ch.hidden = false; $('hungerFill').style.width = Math.round(h * 100) + '%'; $('hungerPct').textContent = Math.round(h * 100) + '%';
   }
   function shrimpPanel(box) {
     const c = state.cfg, pop = state.pop; let alt = false, tgt = box; const row = (n, v, f, t) => { tgt.appendChild(bioRow(n, v, f, alt, t)); alt = !alt; };
