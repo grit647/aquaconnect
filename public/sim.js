@@ -1740,7 +1740,7 @@
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
           let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
           e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); elemAddFeed(g / 1000 * (e.land == null ? 1 : e.land)); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
-          if (out || e.tank <= 0.001) stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); return;
+          if (out || e.tank <= 0.001) { e.emptyAt = hmS(((6 * 3600 + state.simSec) / 3600) % 24); stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); } return;
         }
         if (state.water > 0.05 && k.kw) state.cost.kwh += (e.type === 'aerator' ? aerKwOf(e) : k.kw) * dt / 3600; return;
       }
@@ -1803,21 +1803,17 @@
     });
   }
   // เวลาอาหารหมดถัง (ออโต้): คืนเวลาเร็วสุด "HH:MM" เฉพาะเครื่องที่ถังจะหมดภายในช่วงเวลาที่ตั้งไว้ — ถ้าไม่หมดในช่วงนั้นคืน '' (เจ้าของสั่ง 2026-12-15)
-  function feedEmptyHM() {
-    const c = state.cfg, g = c && c.feedAuto; if (!g || g.mode !== 'auto' || !g.showEmpty || !c.equip) return '';
-    const hh = ((6 * 3600 + state.simSec) / 3600) % 24, sz = feedSz(); let best = null;
-    c.equip.forEach((e) => { if (e.type !== 'feeder' || !(e.tank > 0.001)) return; feederDefaults(e); const a = devAuto(e), s = hmH(a.start), p = hmH(a.stop), fl = feederFlow(e, sz); if (!(fl > 0)) return;
-      const rate = fl * e.cast / (e.cast + e.rest) * 3.6; if (!(rate > 0)) return;   // กก./ชม. (เวลาในเกม)
-      let b0; if (e.on) b0 = Math.max(hh, s); else if (hh < s) b0 = s; else return;   // เลยช่วงเวลาของวันนี้แล้ว → ไม่แสดง
-      const t = b0 + e.tank / rate; if (t <= p && (best == null || t < best)) best = t; });
-    return best == null ? '' : hmS(Math.min(best, 23.99));
+  function feedEmptyHM() {   // ไม่คำนวณล่วงหน้าแล้ว — บันทึกเวลาจริงตอนถังหมด (e.emptyAt) แล้วค่อยโชว์ ; เติมอาหารแล้วป้ายหาย
+    const c = state.cfg, g = c && c.feedAuto; if (!g || g.mode !== 'auto' || !g.showEmpty || !c.equip) return ''; let best = '';
+    c.equip.forEach((e) => { if (e.type !== 'feeder') return; if (e.emptyAt && e.tank > 0.001) { delete e.emptyAt; return; } if (e.emptyAt && e.tank <= 0.001 && (!best || e.emptyAt < best)) best = e.emptyAt; });
+    return best;
   }
   function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; { const F = window.__simFlags || {}, has = !!(state.cfg && (state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0)); b.style.display = (F.showAutoBtn && has) ? '' : 'none'; }   /* ปุ่ม Auto: โชว์เมื่อหลังบ้านเปิด + มีเครื่องหว่านอาหารในบ่อแล้วเท่านั้น (เจ้าของสั่ง 2026-12-13) */ const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; let em = b.querySelector('.p3auto-empty'); const nw = performance.now(); if (!autoBtnUpd._t || nw - autoBtnUpd._t > 1500 || autoBtnUpd._on !== on) { autoBtnUpd._t = nw; autoBtnUpd._on = on; autoBtnUpd._hm = on ? feedEmptyHM() : ''; } const hm = autoBtnUpd._hm;   /* คำนวณทุก ~1.5 วินาที ไม่ทุกเฟรม กันสะดุด */ if (hm) { if (!em) { em = document.createElement('span'); em.className = 'p3auto-empty'; b.appendChild(em); } const tx = '🍤หมด ' + hm; if (em.textContent !== tx) em.textContent = tx; } else if (em) em.remove(); }
   function renderAutoBox() {
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
     [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลาของแต่ละเครื่อง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
       b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoBtnUpd(); if (k === 'auto') autoFeedTick(); renderAutoBox(); }); m.appendChild(b); });
-    { const row = document.createElement('label'); row.className = 'tiny'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin:8px 0 2px;cursor:pointer'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!a.showEmpty; cb.addEventListener('change', () => { a.showEmpty = cb.checked; autoBtnUpd(); }); row.appendChild(cb); row.appendChild(document.createTextNode('แสดงเวลาอาหารหมดถังบนไอคอน 🕒 (เฉพาะเมื่ออาหารจะหมดก่อนเวลาปิด)')); m.parentNode.insertBefore(row, $('autoList')); const old = m.parentNode.querySelectorAll('label.al-empty'); old.forEach((x) => x.remove()); row.classList.add('al-empty'); }
+    { const row = document.createElement('label'); row.className = 'tiny'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin:8px 0 2px;cursor:pointer'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!a.showEmpty; cb.addEventListener('change', () => { a.showEmpty = cb.checked; autoBtnUpd(); }); row.appendChild(cb); row.appendChild(document.createTextNode('แสดงเวลาอาหารหมดถังบนไอคอน 🕒 (ขึ้นเมื่ออาหารหมดถังจริง)')); m.parentNode.insertBefore(row, $('autoList')); const old = m.parentNode.querySelectorAll('label.al-empty'); old.forEach((x) => x.remove()); row.classList.add('al-empty'); }
     const list = $('autoList'); list.textContent = ''; const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => AUTO_TYPES.indexOf(e.type) >= 0);
     fe.forEach((e) => { const d = document.createElement('div'); d.className = 'al-dev'; const x = devAuto(e); d.textContent = '• ' + EQ_KINDS[e.type].name + ' ' + e.id + ' — เปิด ' + x.start + ' ปิด ' + x.stop + ' น. • ' + (e.on ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่') + (e.type === 'feeder' ? ' • อาหารในถัง ' + (e.tank || 0).toFixed(1) + ' กก.' : ''); list.appendChild(d); });
     const n = document.createElement('div'); n.className = 'muted'; n.style.marginTop = '6px';
