@@ -450,9 +450,13 @@
     const Aa = exact ? std.alk / 50000 : A, pHa = exact ? 8.0 : pH, Ha = Math.pow(10, -pHa), da = Ha * Ha + k.K1 * Ha + k.K1 * k.K2, a1b = k.K1 * Ha / da, a2b = k.K1 * k.K2 / da;
     return { ca: std.ca * j() / 40078, mg: std.mg * j() / 24305, alk: Aa, ct: Aa / (a1b + 2 * a2b), sal: exact ? sal : sal * (0.9 + 0.2 * bioRnd(c)), k: std.k * (exact ? 1 : 0.9 + 0.2 * bioRnd(c)), mic: {} };
   }
+  // น้ำธรรมชาติ (คลอง): ออกซิเจนละลายราว 3 มก./ล. + แพลงก์ตอนพืชรวม ≈ 2.7 (ใส ~60 ซม.) — ค่าที่โมเดลน้ำลงตัวที่ DO เฉลี่ย ≈ 3 (คำนวณย้อนกลับ 2026-12-16 ตามคำสั่งเจ้าของ); jit = สุ่มรายวัน ±10%
+  const NAT_PHY = 2.7, NAT_DO = 3.0;
+  function natCanal(w, jit) { if (!w || !w.phy) return; let t = 0; Object.keys(w.phy).forEach((k) => { t += w.phy[k]; }); const f = t > 1e-9 ? NAT_PHY * jit / t : 1; Object.keys(w.phy).forEach((k) => { w.phy[k] *= f; }); w.do = NAT_DO * jit; }
   function bioInit(c) {
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
+    natCanal(c.cbio, 1);   // คลอง: DO ~3 + แพลงก์ตอน ~2.7
     Bio.setSecchi(c.rbio, 50);   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
     c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
@@ -1114,7 +1118,7 @@
     if (!(dt > 0)) return;
     if (c.rwq && c.rwq.mic && c.rwq.mic.nitrify > 0 && c.rbio) { const m = c.rwq.mic.nitrify / BIO_CELL_PER_MGC; c.rbio.aob += m * 0.5; c.rbio.nob += m * 0.5; c.rwq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์ในบ่อพัก
     if (c.wq && c.wq.mic && c.wq.mic.nitrify > 0) { const m = c.wq.mic.nitrify / BIO_CELL_PER_MGC; c.bio.aob += m * 0.5; c.bio.nob += m * 0.5; c.wq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์เพิ่มเชื้อในบ่อ
-    const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
+    const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); natCanal(fresh, 0.9 + 0.2 * bioRnd(c)); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
     let rem = dt, first = true;
     while (rem > 1e-6) {
       const d = Math.min(rem, 21600); rem -= d;
