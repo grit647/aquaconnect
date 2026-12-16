@@ -451,8 +451,8 @@
     return { ca: std.ca * j() / 40078, mg: std.mg * j() / 24305, alk: Aa, ct: Aa / (a1b + 2 * a2b), sal: exact ? sal : sal * (0.9 + 0.2 * bioRnd(c)), k: std.k * (exact ? 1 : 0.9 + 0.2 * bioRnd(c)), mic: {} };
   }
   // น้ำธรรมชาติ (คลอง): ออกซิเจนละลายราว 3 มก./ล. + แพลงก์ตอนพืชรวม ≈ 2.7 (ใส ~60 ซม.) — ค่าที่โมเดลน้ำลงตัวที่ DO เฉลี่ย ≈ 3 (คำนวณย้อนกลับ 2026-12-16 ตามคำสั่งเจ้าของ); jit = สุ่มรายวัน ±10%
-  const NAT_PHY = 2.7, NAT_DO = 3.0;
-  function natCanal(w, jit) { if (!w || !w.phy) return; let t = 0; Object.keys(w.phy).forEach((k) => { t += w.phy[k]; }); const f = t > 1e-9 ? NAT_PHY * jit / t : 1; Object.keys(w.phy).forEach((k) => { w.phy[k] *= f; }); w.do = NAT_DO * jit; }
+  const NAT_PHY = 2.7, NAT_DO = 3.0, NAT_TAN = 0.07;   // TAN น้ำธรรมชาติ ~0.07 มก./ล. (เดิมสุ่ม 0.05–0.30 ทำให้บ่อเริ่มด้วย TAN สูง — จากบัญชี TAN 2026-12-16, เจ้าของเลือกข้อ ก)
+  function natCanal(w, jit) { if (!w || !w.phy) return; let t = 0; Object.keys(w.phy).forEach((k) => { t += w.phy[k]; }); const f = t > 1e-9 ? NAT_PHY * jit / t : 1; Object.keys(w.phy).forEach((k) => { w.phy[k] *= f; }); w.do = NAT_DO * jit; w.tan = NAT_TAN * jit; }
   function bioInit(c) {
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
