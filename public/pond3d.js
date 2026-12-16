@@ -1368,6 +1368,7 @@
         const rr = Number(e.rad || 5), rg = new THREE.Mesh(new THREE.RingGeometry(rr - 0.12, rr, 72), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthTest: false })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); rg.renderOrder = 18; rg.userData = { id: e.id, always: false }; S.selObjs.push(rg); wg.add(rg);
         if (e.on) { const fs = makeFeedCast(e, gy + v[1] * v[2] * 0.7, Math.max(gy, yw) + 0.25, rr); S.feeds.push(fs); wg.add(fs.pts); }
       }
+      if (e.type === 'tray') { const fp = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); fp.position.set(e.x + 1.65, yw + 1.6, e.z); fp.userData.eqId = e.id; fp.userData.kind = 'tray'; wg.add(fp); S.picks.push(fp); }   // แตะที่ธง/เสาก็เลือกยอได้ (นิ้วบนมือถือ)
       if (e.type === 'tray') {   // เสาธงเล็กๆ ที่ยอ พร้อมเลขยอกำกับ (ขนาดจริง: เสาสูง ~1.5 ม. ธงเล็ก)
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 6), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 })); pole.position.set(e.x + 0.55, yw + 1.4, e.z); wg.add(pole);   // ขยายเสา/ธงให้เห็นชัดบนมือถือ (เจ้าของสั่ง 2026-12-02)
         { const rg = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28), new THREE.MeshBasicMaterial({ color: 0xff3b4a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })); rg.rotation.x = -Math.PI / 2; rg.position.set(e.x, yw + 0.07, e.z); wg.add(rg); }   // วงแดงบอกตำแหน่งยอจริง (ถาดอยู่กลางวง ธงอยู่ข้างๆ)
@@ -1375,7 +1376,7 @@
         const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), depthTest: false, transparent: true })); fl.scale.set(2.2, 1.65, 1); fl.position.set(e.x + 0.55 + 1.1, yw + 2.45, e.z); fl.renderOrder = 22; wg.add(fl);
       }
       // จุดแตะเลือกอุปกรณ์ให้พอดีตัวเครื่อง (เจ้าของสั่ง 2026-12-02: ยอที่วางในวงเครื่องหว่านต้องแตะโดนยอ ไม่ใช่ไปเปิดตั้งค่าเครื่องหว่าน)
-      const hh = v[1] * v[2], pr = e.type === 'tray' ? 1.7 : e.type === 'feeder' ? 3.2 : Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, e.type === 'feeder' ? gy + 3.0 : e.type === 'tray' ? yw + 0.3 : gy + hh / 2, e.z); pick.userData.eqId = e.id; pick.userData.kind = e.type; wg.add(pick); S.picks.push(pick);
+      const hh = v[1] * v[2], pr = e.type === 'tray' ? 2.6 : e.type === 'feeder' ? 3.2 : Math.max(3, hh / 2 + 0.8, v[1] / 2 + 0.8), pick = new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(e.x, e.type === 'feeder' ? gy + 3.0 : e.type === 'tray' ? yw + 0.3 : gy + hh / 2, e.z); pick.userData.eqId = e.id; pick.userData.kind = e.type; wg.add(pick); S.picks.push(pick);
       if (e.type === 'sludgepump' || e.type === 'subpump' || e.type === 'pump_e' || e.type === 'pump_d' || e.type === 'pump_rc' || e.type === 'tray') { const br = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })); br.rotation.x = -Math.PI / 2; br.position.set(e.x, Math.max(gy, yw) + 0.5, e.z); br.renderOrder = 18; br.userData = { id: e.id, always: false, blink: true }; S.selObjs.push(br); wg.add(br); }   /* อุปกรณ์เล็ก (ปั๊ม/ปั๊มดูดเลน): วงกลมกระพริบเมื่อเลือก (เจ้าของสั่ง 2026-12-15) */
       const gm = linkGeom(e); if (!gm.ok || !gm.pd || e.type === 'feeder') return;
       const air = e.type === 'blower', tint = air ? new THREE.Vector3(1, 1, 1) : null;
@@ -2197,7 +2198,7 @@
   cv.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   function tryTap(e) {
     if (window.__p3NoTap) return; if (!tapStart || !S || !S.picks) return;
-    if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 8 || performance.now() - tapStart.t > 500) return;
+    { const tch = e.pointerType === 'touch'; if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > (tch ? 18 : 8) || performance.now() - tapStart.t > (tch ? 900 : 500)) return; }   // นิ้วบนมือถือขยับ/แตะนานกว่าเมาส์ → ผ่อนเกณฑ์ 'แตะ' (เจ้าของแจ้ง 2026-12-16: แตะยอไม่ค่อยติด)
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     if (window.__p3RitualPick) { ritualFromTap(); return; }
