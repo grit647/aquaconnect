@@ -1135,3 +1135,4 @@ body[data-pmode="reservoir"] .tab[data-tab="shrimp"], body[data-pmode="canal"] .
 body.side-open .p3pm, body.popup-open .p3pm, body.bio-menu-open .p3pm { display: none !important; }
 /* โหมดคลอง: ไม่มีอุปกรณ์ ซ่อนปุ่มคลัง */
 body[data-pmode="canal"] #catBtn { display: none !important; }
+.stage-badge small { white-space: pre-line; }
