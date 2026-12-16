@@ -124,6 +124,7 @@
       if (isOn('optics')) MOD.optics.step(s, { h, z, wind: c.wind, mud: c.mud }, U);   // ความขุ่น (ตกตะกอน/คลื่นฟุ้ง) + สีน้ำเทียมจาง (โมดูล optics)
       MOD.sediment.apply(s, dBot, dBb, h);
       // ----- ถังกลาง + งบออกซิเจน (โมดูล core): รับการไหลสะสมจากทุกโมดูล → เติมจากกุ้ง/พื้นบ่อ/ย่อยสลาย → แบ่งออกซิเจน → อัปเดตถังทุกใบ → ฆ่าตามส่วนที่ขาดออกซิเจน -----
+      F('t_zoo', zy.dTan); F('t_phy', py.dTan); F('t_floc', fl.dTan); F('t_add', ad.dTan); F('t_nit', nt.dTan); F('t_den', dn.dTan); F('t_bot', botTan / z); F('t_ben', benTan / z); F('t_dc', dcTan); F('t_shr', c.shrimpTan || 0);   // บัญชีแอมโมเนีย (TAN) แยกแหล่ง มก./ล. — ใช้กับบอร์ดแอดมิน ไม่กระทบการคำนวณ
       const cr = MOD.core.step(s, { h, z, sat, VL, pH, T, c, F, d: { dTan, dNo2, dNo3, dPo4, dDet }, dcO2, dcTan, dcPo4, pRegen: rcOn ? 1 / MOD.recycle.NP : 0, botTan, benTan, botResp, benResp, nitO2, extraO2, rZoo, rPhy, rBw, photoL, dPhy, dZoo, dBw, dAob, dNob }, U), aer = cr.aer, shO2 = cr.shO2, dem = cr.dem, giv = cr.giv, dfc = cr.dfc; dAlk += cr.dAlkAdd;
       defAcc[0] += dfc[0] * h; defAcc[1] += dfc[1] * h; defAcc[2] += dfc[2] * h; defAcc[3] += dfc[3] * h; hAcc += h;
       // คาร์บอนอนินทรีย์: ใช้ O₂ 1 โมล ↔ ปล่อย CO₂ 1 โมล; สังเคราะห์แสง 1 โมล O₂ ↔ ดูด CO₂ 1 โมล (มก.O₂/32000 = โมล/ล.)

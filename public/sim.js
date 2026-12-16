@@ -462,11 +462,12 @@
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
   // % เทียบ feed ของสายพันธุ์ (std × %) ตั้งจากหลังบ้านแอดมิน — ดึงตอนเปิดเกม ถ้าดึงไม่ได้ใช้ค่าเริ่มต้นในโค้ด
+  function tanLed(c) { const dayN = Math.floor((6 * 3600 + state.simSec) / 86400); let l = c.tanLed; if (!l) l = c.tanLed = { day: dayN, today: {}, yest: {}, tot: {} }; if (l.day !== dayN) { l.yest = l.today; l.today = {}; l.day = dayN; } return l; }   // บัญชีแอมโมเนีย (กก.N) — เจ้าของสั่ง 2026-12-16 ให้ผู้สร้างเห็นความจริงของโมเดล
   function bioFlow(sk, dk, vol, port) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
     const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
     const dB = dk === 'culture' ? c.bio : c.rbio, dW = dk === 'culture' ? c.wq : c.rwq, area = dk === 'culture' ? c.rai * 1600 : aRes(), lvl = dk === 'culture' ? state.water : c.reservoir.level, Vd = Math.max(0, lvl * area - vol);
-    Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0);   // ชีวภาพ (DO สารอาหาร แพลงก์ตอน) ผสมทั้งบ่อ — โมเดลชีวภาพยังเป็นบ่อเดียวผสมเท่ากัน
+    const tan0 = dB.tan; Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0); if (dk === 'culture') { const led = tanLed(c), kg = (dB.tan - tan0) * (Vd + vol) * 1000 / 1e6; led.today['in_' + sk] = (led.today['in_' + sk] || 0) + kg; led.tot['in_' + sk] = (led.tot['in_' + sk] || 0) + kg; }   // TAN ที่เข้ามากับน้ำสูบเข้าบ่อเลี้ยง   // ชีวภาพ (DO สารอาหาร แพลงก์ตอน) ผสมทั้งบ่อ — โมเดลชีวภาพยังเป็นบ่อเดียวผสมเท่ากัน
     // ไอออนละลาย (Ca Mg ด่าง คาร์บอน ความเค็ม) ที่ต่างกันระหว่างน้ำเข้ากับน้ำในบ่อ: เข้าที่ปลายท่อเป็นก้อนน้ำ แล้วกระจายตามกระแส/การแพร่ (เจ้าของสั่ง 2026-12-02 — กฎ 3 ข้อ: สมจริง/ตามเวลาเกม/ไม่มีราคาเครื่องนอกจากค่าไฟ-น้ำมันที่คิดอยู่แล้ว)
     // ค่าเฉลี่ยทั้งบ่อ = (ค่าเดิม×ปริมาตรเดิม + ก้อนน้ำเข้า) ÷ ปริมาตรใหม่ จึงลดค่าฐานเป็น Vd/(Vd+vol) แล้วใส่ก้อนน้ำเข้าเต็มจำนวน
     if (dk === 'culture' && port && Vd > 1e-6 && window.__p3Inject) {
@@ -1130,6 +1131,7 @@
         if (!(performance.now() - (bioTick._kgT || -1e9) < 5000)) { bioTick._kgT = performance.now(); try { bioTick._kg = window.__shrimpPop && window.Shrimp ? (Shrimp.summary(window.__shrimpPop).biomassKg || 0) : 0; } catch (e) { bioTick._kg = 0; } }   // น้ำหนักกุ้งรวม (แคช 5 วิ) → กก./ไร่ ให้สัตว์หน้าดินใช้ (ผลผลิตสูง = หนอนแดงเกิดน้อย)
         const fs = bioTick._fs, area = c.rai * 1600, floorOrg = fs ? (fs.brownG + fs.pelletG + 0.3 * fs.blackG) / area : 0;
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpKgRai: (bioTick._kg || 0) / Math.max(0.1, c.rai), shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.065 * 3600 / VL : 0 }, d);
+        if (r.fx && d > 0) { const led = tanLed(c), kgf = VL / 1e6; for (const k in r.fx) if (/^t_|^vol$/.test(k)) { const v = r.fx[k] * kgf; led.today[k] = (led.today[k] || 0) + v; led.tot[k] = (led.tot[k] || 0) + v; } }   // บัญชี TAN สะสมเป็น กก.N (ต่อวัน/รวม)
         if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); { const dead = r.fx.phyDet || 0; c.scum = (c.scum || 0) * Math.exp(-d / 129600) + 0.3 * dead; }   /* คราบแพลงก์ตอนตายลอยผิวน้ำ: สะสม 30% ของที่ตาย สลาย ~1.5 วัน → ส่งให้ pond3d */ f.o2Def = r.o2Def; if (r.lim) f.lim = r.lim; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
         w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
         { const ct0 = w.ct; co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * aerCo2Mult(aerKw, area)); if (d > 0) { const f = c.cnFlow || (c.cnFlow = {}), v = (w.ct - ct0) * 12000 / (d / 3600); f.air = f.air == null ? v : f.air + (v - f.air) * 0.2; } }   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
@@ -1915,8 +1917,16 @@
     a.start = hmS(s); a.stop = hmS(p); delete e._aw; autoFeedTick(); eqAutoUI(e); }));
   // ---------- วัฏจักรคาร์บอน / ไนโตรเจน (แสดงผลอย่างเดียว) — ถังและลูกศรมาจากสถานะ/การไหลจริงของ Bio.step บ่อเลี้ยง ----------
   let cycTab = 'C';
+  function renderTanLedger(body, c) {   // บอร์ด 'บัญชีแอมโมเนีย' สำหรับแอดมิน/ผู้สร้างโมเดล
+    const l = tanLed(c), z = Math.max(0.1, state.water || 1), VL = (c.rai || 1) * 1600 * z * 1000, pool = c.bio.tan * VL / 1e6;
+    const src = [['t_shr', '🦐 กุ้งขับถ่าย (กินอาหารสด+ธรรมชาติ × โปรตีน × N × 45%)'], ['t_dc', '🍤 อาหารเหลือ/ขี้กุ้ง/ซากบนพื้น เน่า (decomp ฉาก 3 มิติ 6% N)'], ['t_bot', '🟤 แบคทีเรียก้นบ่อ ย่อยเลน'], ['t_ben', '🐛 สัตว์หน้าดิน'], ['t_floc', '🧫 แบคทีเรียฟล็อกในน้ำ ย่อยซาก (สุทธิ)'], ['t_zoo', '🦠 แพลงก์ตอนสัตว์ (ขับถ่าย)'], ['t_phy', '🌿 แพลงก์ตอนพืช (หายใจ+ตายเน่า − ดูดไปโต) สุทธิ'], ['t_add', '🧪 ยูเรีย/น้ำตาล/ปุ๋ยที่ใส่'], ['in_reservoir', '💧 มากับน้ำสูบจากบ่อพัก'], ['in_canal', '💧 มากับน้ำสูบจากคลอง'], ['t_nit', '⚗️ ไนตริฟิเคชัน (แอมโมเนีย→ไนไตรท์) [ลบ = หายไป]'], ['t_den', '⚗️ ดีไนตริฟิเคชัน [สุทธิ]'], ['vol', '☁️ ระเหยเป็น NH₃ [ลบ = หายไป]']];
+    const sg = (k, v) => (k === 'vol' ? -v : v), fm = (v) => (Math.abs(v) < 0.005 ? '0' : v.toFixed(Math.abs(v) < 1 ? 3 : 2)); let html = '<div class="muted tiny" style="margin-bottom:6px">เพื่อผู้สร้างโมเดล: กก.N ที่แต่ละแหล่งเพิ่ม/ลด TAN ในบ่อเลี้ยง (วันนี้ = ตั้งแต่ 00:00 เวลาเกม) • 1 มก./ล. ≈ ' + (VL / 1e6).toFixed(2) + ' กก.N ในบ่อตอนนี้</div><table class="tl" style="width:100%;border-collapse:collapse;font-size:.78em"><tr style="color:var(--muted)"><th align=left>แหล่ง</th><th>วันนี้</th><th>เมื่อวาน</th><th>รวม</th></tr>'; let sT = 0, sY = 0, sA = 0;
+    src.forEach(([k, nm]) => { const t = sg(k, l.today[k] || 0), y = sg(k, l.yest[k] || 0), a = sg(k, l.tot[k] || 0); sT += t; sY += y; sA += a; html += '<tr style="border-top:1px solid #2b3a63"><td>' + nm + '</td><td align=right style="color:' + (t >= 0 ? '#ff9a9a' : '#7fe3a0') + '">' + fm(t) + '</td><td align=right>' + fm(y) + '</td><td align=right>' + fm(a) + '</td></tr>'; });
+    html += '<tr style="border-top:2px solid #5a6a99;font-weight:800"><td>รวมสุทธิ (กก.N)</td><td align=right>' + fm(sT) + '</td><td align=right>' + fm(sY) + '</td><td align=right>' + fm(sA) + '</td></tr></table><div class="tiny" style="margin-top:6px">TAN ในน้ำตอนนี้ <b>' + c.bio.tan.toFixed(2) + ' มก./ล.</b> = <b>' + pool.toFixed(2) + ' กก.N</b> • สีแดง = เพิ่ม TAN, เขียว = ลด TAN • ตัวเลขนับตั้งแต่เปิดบัญชี (เกมเก่าเริ่มนับตอนอัปเดต); ส่วนต่างระหว่างรวมสุทธิกับ TAN ปัจจุบันมาจากเปลี่ยนน้ำ/เจือจาง/ก่อนเริ่มนับ</div>'; body.innerHTML = html;
+  }
   function renderCycle() {
     const c = state.cfg, body = $('cycBody'); if (!c || !c.bio || !c.wq || !window.Bio) { body.textContent = 'ยังไม่มีบ่อเลี้ยง'; return; }
+    if (cycTab === 'T') { renderTanLedger(body, c); $('cycNote').textContent = ''; return; }
     const b = c.bio, z = Math.max(0.1, state.water || 1), area = (c.rai || 1) * 1600, VL = area * z * 1000, f = c.cnFlow || {}, sh = c.shr || {};
     let Pt = 0; for (const k in b.phy) Pt += b.phy[k]; let Zt = 0; for (const k in b.zoo) Zt += b.zoo[k];
     let shKg = 0; try { if (window.__shrimpPop && window.Shrimp) shKg = Shrimp.summary(window.__shrimpPop).biomassKg || 0; } catch (e) { shKg = 0; }
@@ -2562,6 +2572,7 @@
       const inLine = /\sLine\//i.test(navigator.userAgent);   /* เปิดในแอป LINE = ผู้เล่น LINE เสมอ (ไม่ใช้ตัวตนแอดมิน/เลขา แม้เครื่องนี้เคยล็อกอินเลขา) — เจ้าของสั่ง 2026-12-10 */
       if (inLine) return;
       const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); const j = await r.json();
+      if (j && j.user && j.user.isAdmin) { window.__simAdminUi = true; document.body.classList.remove('hide-cyc'); }   /* แอดมินเห็นปุ่มวัฏจักร + บัญชี TAN เสมอ */
       const url = j && j.user && j.user.pictureUrl; if (j && j.user) window.__simSecretaryUser = true;   /* ผู้ใช้เลขาล็อกอินอยู่: ผู้เล่นเกมไม่ทับชื่อ/รูป */
       let gamePlayer = null; if (j && j.user && j.user.isAdmin) { try { gamePlayer = (await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json()).player; } catch (e) { /* ข้าม */ } }   /* ล็อกอิน LINE ของเกมอยู่แล้ว = ใช้ตัวตนผู้เล่น LINE ไม่ใช่แอดมิน */
       if (j && j.user && j.user.isAdmin && !gamePlayer) {   /* แอดมิน (เจ้าของ) เข้าเกมจากฝั่งเลขาบนคอม = ผู้เล่น "แอดมิน" 1 คนในเกม รูปเป็นโลโก้ (เจ้าของสั่ง 2026-12-10) */
@@ -2630,7 +2641,7 @@
   // ค่าเปิด/ปิดจากหลังบ้าน (แถบซูม / ปุ่ม Auto) + ปุ่ม 🔄 อัปเดตเวอร์ชัน: นับจำนวน deploy ใหม่ตั้งแต่เปิดหน้านี้ ; ครบ 3 ครั้งกระพริบ ; กด = บันทึกเกมแล้วโหลดใหม่
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
-    fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn)); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
+    fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     async function poll() {
       try { const j = await (await fetch('/api/sim/build', { cache: 'no-store' })).json(), s = Number(j && j.seq); if (!Number.isFinite(s)) return; if (base === null) { base = s; return; }
