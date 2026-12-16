@@ -1136,3 +1136,4 @@ body.side-open .p3pm, body.popup-open .p3pm, body.bio-menu-open .p3pm { display:
 /* โหมดคลอง: ไม่มีอุปกรณ์ ซ่อนปุ่มคลัง */
 body[data-pmode="canal"] #catBtn { display: none !important; }
 .stage-badge small { white-space: pre-line; }
+.stage-badge.s-grow small { font-size: 1.25em; font-weight: 800; color: #fff; }
