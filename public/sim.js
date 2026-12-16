@@ -1644,7 +1644,10 @@
   }
   $('trayBoxClose').addEventListener('click', () => { $('trayBox').hidden = true; if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqSel || null; });
   $('trayBox').addEventListener('click', (ev) => { if (ev.target === $('trayBox')) { $('trayBox').hidden = true; if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqSel || null; } });
-  setInterval(() => { if (!$('trayBox').hidden && state.cfg) { const cvs = $('trayBoxBody').querySelector('canvas'); if (!cvs || cvs.hidden) renderTrayBox(); } }, 3000);   // ตัวเลขเม็ดในยอบนปุ่มอัปเดตเอง (ไม่รีเฟรชตอนกำลังดูภาพยกยอ)
+  let trayTouchT = -1e9, trayDown = false;   // กำลังแตะในกล่องยอ → ห้ามสร้างปุ่มใหม่ (บนมือถือแตะแล้วปุ่มถูกแทนที่กลางทาง = กดไม่ติด; เจ้าของแจ้ง 2026-12-16)
+  ['pointerdown', 'touchstart'].forEach((ev) => $('trayBox').addEventListener(ev, () => { trayDown = true; trayTouchT = performance.now(); }, true));
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach((ev) => $('trayBox').addEventListener(ev, () => { trayDown = false; trayTouchT = performance.now(); }, true));
+  setInterval(() => { if (!$('trayBox').hidden && state.cfg && !trayDown && performance.now() - trayTouchT > 2500) { const cvs = $('trayBoxBody').querySelector('canvas'); if (!cvs || cvs.hidden) renderTrayBox(); } }, 3000);   // ตัวเลขเม็ดในยอบนปุ่มอัปเดตเอง (ไม่รีเฟรชตอนกำลังดูภาพยกยอ)
   function trayUI(e) {
     $('trayPic').hidden = true; $('trayClear').hidden = true; $('trayTxt').textContent = '';
     $('trayLift').onclick = () => {
