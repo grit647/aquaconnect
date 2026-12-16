@@ -457,7 +457,7 @@
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
     natCanal(c.cbio, 1);   // คลอง: DO ~3 + แพลงก์ตอน ~2.7
-    Bio.setSecchi(c.rbio, 50);   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
+    natCanal(c.rbio, 1);   // บ่อพักตอนเริ่มก็เป็นน้ำธรรมชาติแบบเดียวกัน (เจ้าของสั่ง 2026-12-16; เดิมตั้งความใส 50 ซม.)   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
     c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
@@ -1122,7 +1122,7 @@
     let rem = dt, first = true;
     while (rem > 1e-6) {
       const d = Math.min(rem, 21600); rem -= d;
-      { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, bacillus: (w.mic && w.mic.bacillus) || 0, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), aerKw: (c.equip || []).reduce((q, e) => q + (e.type === 'aerator' && e.on && e.pond === 'reservoir' ? aerKwOf(e) : 0), 0), decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Exchange(w, d, L, windKLd((c.wind && c.wind.sp) || 0)); } }
+      { const L = c.reservoir.level, w = c.rwq; if (L > 0.05 && w && c.rbio) { const r = Bio.step(c.rbio, { T, par, bacillus: (w.mic && w.mic.bacillus) || 0, sal: w.sal, pH: wqPH(w.alk, w.ct, w.sal), depth: L, area: aRes(), wind: (c.wind && c.wind.sp) || 0, aerKw: (c.equip || []).reduce((q, e) => q + (e.type === 'aerator' && e.on && e.pond === 'reservoir' ? aerKwOf(e) : 0), 0), decompG: 0, floorOrgGm2: 0, mud: 5, hour }, d); w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); co2Exchange(w, d, L, windKLd((c.wind && c.wind.sp) || 0)); } }
       if (state.water >= 0.05 && c.wq) {
         const bk = wqBulk(), w = c.wq; let aerKw = 0; (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on && e.pond !== 'reservoir') aerKw += aerKwOf(e); });
         const decompG = first && window.__p3TakeDecomp ? window.__p3TakeDecomp() : 0;
@@ -1458,12 +1458,12 @@
   }
   function resEnter() {
     const c = state.cfg; if (!c || !c.rwq || !c.rbio || !c.reservoir) return false; if (resDepth++ > 0) return true; resInit(c);
-    resSave = { tank: c.tank, ptank: c.ptank, wq: c.wq, bio: c.bio, rai: c.rai, water: state.water, inj: window.__p3Inject, plm: window.__p3PlumeMean, kwh: state.cost.kwh, fuel: state.cost.fuelL, mat: state.cost.matBaht || 0, mic: state.cost.micBaht || 0 };
-    c.tank = c.tankR; c.ptank = c.ptankR; c.wq = c.rwq; c.bio = c.rbio; c.rai = c.reservoir.rai; state.water = c.reservoir.level; window.__p3Inject = null; window.__p3PlumeMean = null; return true;
+    resSave = { tank: c.tank, ptank: c.ptank, wq: c.wq, bio: c.bio, rai: c.rai, water: state.water, inj: window.__p3Inject, plm: window.__p3PlumeMean, prc: window.__p3Precip, kwh: state.cost.kwh, fuel: state.cost.fuelL, mat: state.cost.matBaht || 0, mic: state.cost.micBaht || 0 };
+    c.tank = c.tankR; c.ptank = c.ptankR; c.wq = c.rwq; c.bio = c.rbio; c.rai = c.reservoir.rai; state.water = c.reservoir.level; window.__p3Inject = null; window.__p3PlumeMean = null; window.__p3Precip = null; return true;
   }
   function resLeave() {
     if (resDepth <= 0) { resDepth = 0; return; } if (--resDepth > 0) return; const c = state.cfg, v = resSave; resSave = null; if (!c || !v) return;
-    c.tankR = c.tank; c.ptankR = c.ptank; c.reservoir.level = state.water; c.tank = v.tank; c.ptank = v.ptank; c.wq = v.wq; c.bio = v.bio; c.rai = v.rai; state.water = v.water; window.__p3Inject = v.inj; window.__p3PlumeMean = v.plm;
+    c.tankR = c.tank; c.ptankR = c.ptank; c.reservoir.level = state.water; c.tank = v.tank; c.ptank = v.ptank; c.wq = v.wq; c.bio = v.bio; c.rai = v.rai; state.water = v.water; window.__p3Inject = v.inj; window.__p3PlumeMean = v.plm; window.__p3Precip = v.prc;
     const R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }); R.kwh += state.cost.kwh - v.kwh; R.fuelL += state.cost.fuelL - v.fuel; R.matBaht = (R.matBaht || 0) + (state.cost.matBaht || 0) - v.mat; R.micBaht = (R.micBaht || 0) + (state.cost.micBaht || 0) - v.mic;
   }
   function withRes(fn) { if (!resEnter()) return undefined; try { return fn(); } finally { resLeave(); } }
@@ -1473,7 +1473,7 @@
   ['tankCard', 'ptankCard', 'chemCfBox'].forEach((id) => { const el = $(id); if (!el) return; ['click', 'input', 'change'].forEach((ev) => {
     el.addEventListener(ev, (e) => { if (uiRes() && resEnter()) e._resIn = true; }, true);   // เข้าบริบทบ่อพักก่อนตัวจัดการเหตุการณ์ของปุ่ม/ช่องในการ์ด
     el.addEventListener(ev, (e) => { if (e._resIn) { e._resIn = false; resLeave(); } }, false); }); });
-  function resTick(dt) { const c = state.cfg; if (!c || !c.rwq || !c.rbio || !(c.reservoir && c.reservoir.level > 0)) return; if (!c.tankR && !c.ptankR) return; withRes(() => { tankTick(dt); ptankTick(dt); }); }
+  function resTick(dt) { const c = state.cfg; if (!c || !c.rwq || !c.rbio || !(c.reservoir && c.reservoir.level > 0)) return; withRes(() => { if (c.tankR) tankTick(dt); if (c.ptankR) ptankTick(dt); chemTick(dt); }); }   /* chemTick = เคมีบ่อพักเหมือนบ่อเลี้ยง (ตกตะกอน CaCO₃/Mg(OH)₂ เมื่อเกินค่าละลาย) */
   function resRel() {   // จุดปล่อยลงบ่อพัก (ปูน/จุลินทรีย์) — ย้ายได้ ค่าเริ่มต้นหน้าถัง
     const c = state.cfg, sp = window.__p3ResSpot ? window.__p3ResSpot() : null; if (!c.relR) c.relR = { chem: { x: sp ? sp.cx - 7 : 0, z: sp ? sp.cz + sp.b * 0.6 : 0 }, mic: { x: sp ? sp.cx + 7 : 0, z: sp ? sp.cz + sp.b * 0.6 : 0 } }; return c.relR;
   }
