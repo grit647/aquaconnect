@@ -1839,9 +1839,12 @@
     if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
     const mk = (css, html) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;z-index:70;touch-action:none;user-select:none;-webkit-user-select:none;' + css; if (html) e.innerHTML = html; host.appendChild(e); return e; };
     const btn = { style: {}, addEventListener() {} };   // (ไม่มีปุ่ม "ขับรถ" บนจอแล้ว — เจ้าของสั่ง: แตะที่ตัวรถเพื่อขึ้นรถ)
-    const out = mk('left:188px;bottom:150px;background:rgba(14,26,56,.92);color:#fff;border:2px solid #7fe3ff;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚪 ลงจากรถ');
-    const spd = mk('left:192px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
-    const base = mk('left:20px;bottom:120px;width:150px;height:150px;border-radius:50%;background:rgba(14,26,56,.55);border:3px solid rgba(255,180,84,.8);display:none;'), knob = document.createElement('div'); knob.style.cssText = 'position:absolute;left:43px;top:43px;width:64px;height:64px;border-radius:50%;background:rgba(255,180,84,.9);box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none'; base.appendChild(knob);
+    const out = mk('left:20px;bottom:150px;background:rgba(14,26,56,.92);color:#fff;border:2px solid #7fe3ff;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚪 ลงจากรถ');
+    const spd = mk('left:24px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
+    const base = mk('right:20px;bottom:110px;width:150px;height:150px;border-radius:50%;background:rgba(14,26,56,.55);border:3px solid rgba(255,180,84,.8);display:none;'), knob = document.createElement('div'); knob.style.cssText = 'position:absolute;left:43px;top:43px;width:64px;height:64px;border-radius:50%;background:rgba(255,180,84,.9);box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none'; base.appendChild(knob);
+    const brk = mk('right:34px;bottom:282px;width:124px;height:60px;border-radius:16px;background:rgba(160,30,40,.88);border:3px solid #ffd0d0;color:#fff;font:800 20px/54px sans-serif;text-align:center;display:none;', '🛑 เบรก');
+    { const stl = document.createElement('style'); stl.textContent = 'body.p3driving #p3Pan, body.p3driving #p3Cyc { display: none !important; }'; document.head.appendChild(stl); }   // โหมดขับรถ: ซ่อนปุ่มมือ(เลื่อนภาพ) กับปุ่มวัฏจักร ฝั่งขวา
+    { let bp = null; brk.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); bp = e.pointerId; brk.setPointerCapture(bp); DR.keys[' '] = 1; brk.style.filter = 'brightness(1.3)'; }); const bu = (e) => { if (e.pointerId !== bp) return; bp = null; delete DR.keys[' ']; brk.style.filter = ''; }; brk.addEventListener('pointerup', bu); brk.addEventListener('pointercancel', bu); }
     let pid = null; const setJ = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; } const L = Math.hypot(dx, dy), R0 = 60, k = L > R0 ? R0 / L : 1; dx *= k; dy *= k; DR.jx = dx / R0; DR.jy = -dy / R0; knob.style.left = (43 + dx) + 'px'; knob.style.top = (43 + dy) + 'px'; };
     base.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; base.setPointerCapture(pid); setJ(e); });
     base.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); setJ(e); } });
@@ -1853,7 +1856,7 @@
     const KM = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', Space: ' ' };
     window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = KM[e.code]; if (k) { DR.keys[k] = 1; e.preventDefault(); } if (e.code === 'Escape') driveExit(); });
     window.addEventListener('keyup', (e) => { const k = KM[e.code]; if (k) delete DR.keys[k]; });
-    return (DR.ui = { btn, out, spd, base });
+    return (DR.ui = { btn, out, spd, base, brk });
   }
   function driveEnter() {
     if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
@@ -1861,12 +1864,12 @@
   }
   function driveExit() {
     if (!DR.on) return; DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
-    if (pt) { pt.hold.position.set(pt.wx, groundY(pt.wx, pt.wz) - 0.03, pt.wz); pt.hold.rotation.set(0, pt.rot, 0); }   // จอดกลับที่เดิมหน้าโรงคัด
+    if (pt) { pt.wx = DR.x; pt.wz = DR.z; pt.rot = DR.psi; if (pt.label) pt.label.position.set(DR.x, groundY(DR.x, DR.z) + 4.2, DR.z); }   // ลงจากรถ = รถจอดอยู่ตรงที่ลง (เจ้าของสั่ง) ; ขึ้นครั้งหน้าเริ่มจากตรงนี้
     if (DR.cam0) { Object.assign(orb, DR.cam0); DR.cam0 = null; try { placeOrbit(); } catch (e) { /* ข้าม */ } }
   }
   function driveTick() {
     const ui = driveUi(); if (!ui || !S || !S.parkTruck) return; const can = !!(window.__driveOn === true && !window.__spectate);
-    if (S.parkTruck.label) S.parkTruck.label.visible = can && !DR.on; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none';
+    if (S.parkTruck.label) S.parkTruck.label.visible = can && !DR.on; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none'; ui.brk.style.display = DR.on ? '' : 'none';
     if (!DR.on) return; if (!can) { driveExit(); return; }
     const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
     const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
