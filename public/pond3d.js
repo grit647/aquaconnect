@@ -1910,7 +1910,11 @@
   document.getElementById('backBtn').addEventListener('click', (e) => { if (open) { e.preventDefault(); closePond(); } });
   // ===== สัญลักษณ์โหมดจัดการบ่อ (DOM ซ้อนบนฉาก ฉายพิกัด 3 มิติ→จอทุกเฟรม) =====
   const PMK = {};
-  function pmPts() { if (!F || !F.res) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null; return { canal: cp ? [cp.x, cp.z] : null, reservoir: F.res ? [F.res.cx + F.res.a * 0.8, F.res.cz + F.res.b * 0.8] : null, culture: [A() * 0.8, B() * 0.8] }; }   /* มุมล่างขวาของแต่ละบ่อ */
+  function pmPts() {   // ตำแหน่งสัญลักษณ์: "บนคันบ่อ" มุมล่างขวาของแต่ละบ่อ (นอกน้ำ ไม่ขวางอุปกรณ์)
+    if (!F || !F.res) return null; const cp = F.canalPts && F.canalPts.length ? F.canalPts[Math.floor(F.canalPts.length * 0.5)] : null;
+    const bank = (fn, cx, cz, a, b) => { for (let k = 0.7; k < 2; k += 0.01) { const x = cx + a * 0.8 * k, z = cz + b * 0.8 * k; if (fn(x, z) >= 1.12) return [x, z]; } return [cx + a * 1.3, cz + b * 1.3]; };
+    return { canal: cp ? [cp.x, cp.z] : null, reservoir: bank((x, z) => F.res.n(x, z), F.res.cx, F.res.cz, F.res.a, F.res.b), culture: bank((x, z) => nrm(x, z), 0, 0, A(), B()) };
+  }
   function pmUpdate(cam) {   // สัญลักษณ์เดียว ย้ายไปอยู่มุมล่างขวาของบ่อที่กำลังจัดการ; กด = เปิดหน้าต่างเลือกบ่อ
     const host = document.getElementById('pond3d'); if (!host || !R || !R.renderer) return; const pts = pmPts(), cv = R.renderer.domElement, rc = cv.getBoundingClientRect(), v = new THREE.Vector3(), cur = (window.__pondMode || 'culture'), hide = document.body.classList.contains('side-open') || document.body.classList.contains('popup-open') || document.body.classList.contains('bio-menu-open');
     if (!pmUpdate._f) { pmUpdate._f = 1; if (cur !== 'culture' && window.__p3FocusPond) window.__p3FocusPond(cur); }   // เปิดเกมใหม่ในโหมดบ่อพัก → กล้องไปที่บ่อนั้น
