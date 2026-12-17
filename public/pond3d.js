@@ -1843,7 +1843,7 @@
     const spd = mk('left:24px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
     const base = mk('right:20px;bottom:110px;width:150px;height:150px;border-radius:50%;background:rgba(14,26,56,.55);border:3px solid rgba(255,180,84,.8);display:none;'), knob = document.createElement('div'); knob.style.cssText = 'position:absolute;left:43px;top:43px;width:64px;height:64px;border-radius:50%;background:rgba(255,180,84,.9);box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none'; base.appendChild(knob);
     const brk = mk('right:34px;bottom:282px;width:124px;height:60px;border-radius:16px;background:rgba(160,30,40,.88);border:3px solid #ffd0d0;color:#fff;font:800 20px/54px sans-serif;text-align:center;display:none;', '🛑 เบรก');
-    { const stl = document.createElement('style'); stl.textContent = 'body.p3driving #p3Pan, body.p3driving #p3Cyc, body.p3driving #stageBadge { display: none !important; }'; document.head.appendChild(stl); }   // โหมดขับรถ: ซ่อนปุ่มมือ(เลื่อนภาพ) ปุ่มวัฏจักร และการ์ดสถานะกุ้ง "กำลังเลี้ยง" (ซ้อนกับปุ่มเบรกบนมือถือ) ฝั่งขวา
+    { const stl = document.createElement('style'); stl.textContent = 'body.p3driving #p3Pan, body.p3driving #p3Cyc, body.p3driving #stageBadge { display: none !important; } @keyframes p3spblink { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,180,84,0); filter: none; } 50% { box-shadow: 0 0 14px 4px rgba(255,180,84,.95); filter: brightness(1.5); } } body.p3driving .sp[data-sp="1"] { animation: p3spblink 1s infinite; }'; document.head.appendChild(stl); }   // โหมดขับรถ: ซ่อนปุ่มมือ(เลื่อนภาพ) ปุ่มวัฏจักร และการ์ดสถานะกุ้ง "กำลังเลี้ยง" (ซ้อนกับปุ่มเบรกบนมือถือ) ฝั่งขวา
     { let bp = null; brk.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); bp = e.pointerId; brk.setPointerCapture(bp); DR.keys[' '] = 1; brk.style.filter = 'brightness(1.3)'; }); const bu = (e) => { if (e.pointerId !== bp) return; bp = null; delete DR.keys[' ']; brk.style.filter = ''; }; brk.addEventListener('pointerup', bu); brk.addEventListener('pointercancel', bu); }
     let pid = null; const setJ = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; } const L = Math.hypot(dx, dy), R0 = 60, k = L > R0 ? R0 / L : 1; dx *= k; dy *= k; DR.jx = dx / R0; DR.jy = -dy / R0; knob.style.left = (43 + dx) + 'px'; knob.style.top = (43 + dy) + 'px'; };
     base.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; base.setPointerCapture(pid); setJ(e); });
@@ -1859,11 +1859,11 @@
     return (DR.ui = { btn, out, spd, base, brk });
   }
   function driveEnter() {
-    if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; try { const sp = window.__simSpeed; DR.prevSpeed = sp ? sp.get() : 0; if (sp && DR.prevSpeed > 1) sp.set(1, '🚗 โหมดขับรถ: ล็อกความเร็วเกมเป็น ×1 (กันภาพกระตุก)'); } catch (e) { DR.prevSpeed = 0; } DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
+    if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; try { const sp = window.__simSpeed; if (sp && sp.get() !== 1) sp.set(1, '🚗 โหมดขับรถ: ล็อกความเร็วเกมเป็น ×1 (กันภาพกระตุก) — เวลาเกมนับต่อ'); } catch (e) { /* ข้าม */ } DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
     DR.cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az, preset: orb.preset, set: orb.set }; orb.preset = null; orb.set = true; document.body.classList.add('p3driving');
   }
   function driveExit() {
-    if (!DR.on) return; try { const sp = window.__simSpeed; if (sp && DR.prevSpeed > 1 && sp.get() === 1) sp.set(DR.prevSpeed, '⏩ กลับเป็นความเร็วเกม ×' + DR.prevSpeed); } catch (e) { /* ข้าม */ } DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
+    if (!DR.on) return; DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
     if (pt) { pt.wx = DR.x; pt.wz = DR.z; pt.rot = DR.psi; if (pt.label) pt.label.position.set(DR.x, groundY(DR.x, DR.z) + 4.2, DR.z); }   // ลงจากรถ = รถจอดอยู่ตรงที่ลง (เจ้าของสั่ง) ; ขึ้นครั้งหน้าเริ่มจากตรงนี้
     if (DR.cam0) { Object.assign(orb, DR.cam0); DR.cam0 = null; try { placeOrbit(); } catch (e) { /* ข้าม */ } }
   }
