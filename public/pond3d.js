@@ -13,9 +13,18 @@
   const nrm = (x, z) => Math.pow(Math.pow(Math.abs(x) / A(), P) + Math.pow(Math.abs(z) / B(), P), 1 / P);   // n = 1 คือขอบบ่อ
   const REF = () => Math.sqrt(A() * B());
   const sstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-  const floorY = (x, z) => -MAXD + 0.6 * Math.min(1, nrm(x, z));      // ก้นบ่อ: ลึก 3.0 ตรงกลาง ตื้นขึ้นเป็น 2.4 ที่ขอบ
+  // ก้นบ่อรูปแบบใหม่ (เจ้าของสั่ง 2026-12-17): พื้น "ลาดเอียง" ต่างกัน 60 ซม. เข้าหา **หลุมจับกุ้ง** (เลือกมุมได้ ค่าเริ่มต้น มุมขวาบน) + **หลุมกลางบ่อ** Ø3 ม. ลึก 30 ซม. (ก้นแบน ผนังลาด) + หลุมจับ Ø4.5 ม. ลึก 40 ซม.
+  // ริมบ่อ (n→1) กลับมาที่ −2.4 เสมอ เพื่อต่อกับลาดคันเดิม/ขอบน้ำ (waterN) • มุมมองเกม: ขวา = +x, ล่าง = +z (ขวาบน = +x,−z)
+  const PIT_MAP = { tr: [1, -1], tl: [-1, -1], br: [1, 1], bl: [-1, 1] }, PIT = { sx: 1, sz: -1, k: 'tr' };
+  function setPit(k) { const m = PIT_MAP[k] || PIT_MAP.tr; PIT.sx = m[0]; PIT.sz = m[1]; PIT.k = PIT_MAP[k] ? k : 'tr'; }
+  const pitShape = (r, rf, rt) => (r <= rf ? 1 : r >= rt ? 0 : 1 - sstep((r - rf) / (rt - rf)));   // หลุมก้นแบน ผนังลาดนุ่ม (รัศมีก้น rf, รัศมีปาก rt)
+  const pitCtr = () => [PIT.sx * A() * 0.72, PIT.sz * B() * 0.72];
+  const floorY = (x, z) => {
+    const n = nrm(x, z), s = PIT.sx * x / A() + PIT.sz * z / B(), t = Math.max(0, Math.min(1, (1.45 - s) / 2.9)), w = sstep((1 - n) / 0.18), hc = pitCtr();
+    return -2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5) - 0.40 * pitShape(Math.hypot(x - hc[0], z - hc[1]), 1.2, 2.25);
+  };
   function terrainY(x, z) {
-    const n = nrm(x, z); if (n <= 1) return -MAXD + 0.6 * n;
+    const n = nrm(x, z); if (n <= 1) return floorY(x, z);
     const d = (n - 1) * REF();
     if (d < RAMP) return -2.4 + 2.8 * sstep(d / RAMP);               // ลาดคันด้านใน
     if (d < RAMP + TOP) return 0.4;                                  // หลังคัน (ทราย)
@@ -45,9 +54,9 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; return { sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
+  function getCfg() { const c = window.__pond3dCfg || {}; setPit(c.pitCorner); return { pitCorner: PIT.k, sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
   const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || ''].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
-  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai;
+  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai + '|' + c.pitCorner;
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
   const EQV = { pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], pump_rc: ['eq-pump-electric.png', 5, 512 / 440], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ

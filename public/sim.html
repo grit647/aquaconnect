@@ -237,6 +237,10 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <label>⑧ อุณหภูมิรอบวัน
         <select id="fTemp"><option value="real">1 เรียลไทม์ — ตามอากาศจริงของจังหวัด (แบบเดิม)</option><option value="fixed">2 คงที่ 28–34 °C — ทดสอบการโตในสภาพเหมาะสม</option></select>
       </label>
+      <label>หลุมจับกุ้ง (มุมของบ่อ)
+        <select id="fPit"><option value="tr" selected>มุมขวาบน (ค่าเริ่มต้น)</option><option value="tl">มุมซ้ายบน</option><option value="br">มุมขวาล่าง</option><option value="bl">มุมซ้ายล่าง</option></select>
+        <span class="muted tiny">พื้นบ่อลาดเอียง 60 ซม. เข้าหาหลุมจับ • มีหลุมกลางบ่อ Ø3 ม. สำหรับดูดเลน</span>
+      </label>
       <label>โหมด
         <select id="fMode"><option value="easy">ง่าย/ฝึก — เห็นค่าจริงเรียลไทม์</option><option value="hard">ยาก — ตรวจเอง มีความคลาดเคลื่อน/ดีเลย์ (เร็วๆ นี้)</option></select>
       </label>
@@ -838,11 +842,11 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio.js?v=5"></script>
 <script src="/shrimp.js?v=11"></script>
 <script src="/shrimp_pop.js?v=11"></script>
-<script src="/pond3d.js?v=183"></script>
+<script src="/pond3d.js?v=184"></script>
 <script src="/music.js?v=3"></script>
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=230"></script>
+<script src="/sim.js?v=231"></script>
 </body>
 </html>
