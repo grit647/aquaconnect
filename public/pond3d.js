@@ -1306,7 +1306,23 @@
         for (let d = 0.5; d <= Wp; d += 0.25) th = Math.max(th, Math.atan2(terrainY(hc[0] + ux * d, hc[1] + uz * d) + 0.35 - y0, d));
         th = Math.min(th, 0.95);
         const gp = new THREE.Group(); gp.position.set(hc[0], y0, hc[1]); gp.rotation.y = -Math.atan2(uz, ux);
-        const pg = new THREE.PlaneGeometry(Wp, Hp).translate(Wp / 2, 0.232 * Hp, 0), pl = new THREE.Mesh(pg, hmat); pl.rotation.z = th; pl.renderOrder = 6; gp.add(pl); S.primTall.add(gp); }
+        const pg = new THREE.PlaneGeometry(Wp, Hp).translate(Wp / 2, 0.232 * Hp, 0), pl = new THREE.Mesh(pg, hmat); pl.rotation.z = th; pl.renderOrder = 6; gp.add(pl);
+        // โมเดล 3 มิติ (โชว์เมื่อมองเฉียง/ตรงหัว-ท้าย ที่ภาพแบนมองไม่เห็น) — ภาพแบนโชว์เมื่อมองจากด้านข้าง, ทั้งคู่สลับกันด้วยความโปร่งตามมุมกล้อง
+        const ry = -Math.atan2(uz, ux), nx = Math.sin(ry), nz = Math.cos(ry), _wp = new THREE.Vector3(), mm3 = [];
+        const kView = (cam) => { pl.getWorldPosition(_wp); let dx = cam.position.x - _wp.x, dy = cam.position.y - _wp.y, dz = cam.position.z - _wp.z; const l = Math.hypot(dx, dy, dz) || 1, c = Math.abs((dx * nx + dz * nz) / l), t = Math.min(1, Math.max(0, (c - 0.45) / 0.3)); return t * t * (3 - 2 * t); };
+        pl.onBeforeRender = (r, sc, cam) => { hmat.opacity = kView(cam); };
+        const g3 = new THREE.Group(); g3.rotation.z = th; gp.add(g3);
+        const add3 = (geo, col, x, y, z, rz) => { const m = new THREE.MeshLambertMaterial({ color: col, transparent: true }), me = new THREE.Mesh(geo, mkMat(m)); me.position.set(x, y, z); if (rz) me.rotation.z = rz; me.onBeforeRender = (r, sc, cam) => { m.opacity = 1 - kView(cam); }; mm3.push(m); g3.add(me); return me; };
+        const cyl = (r, len, rad = 14) => new THREE.CylinderGeometry(r, r, len, rad);
+        add3(cyl(0.3, 5.3), 0x9aa3a8, 3.0, 0.02, 0, Math.PI / 2);          // ท่อสูบหลัก
+        add3(cyl(0.42, 0.9, 12), 0x7d878c, 0.45, 0, 0, Math.PI / 2);        // ตัวกรองปลายท่อ
+        add3(new THREE.BoxGeometry(4.2, 0.16, 1.0), 0x2f5fa8, 6.3, 0.45, 0);  // โครงรถพ่วงสีน้ำเงิน
+        add3(cyl(0.45, 1.3), 0x9aa3a8, 5.8, 0.15, 0.1, Math.PI / 2);        // ถังพักน้ำ
+        add3(new THREE.BoxGeometry(1.7, 1.0, 0.95), 0x2c3236, 7.0, 1.1, 0); // เครื่องยนต์
+        add3(new THREE.BoxGeometry(0.25, 1.25, 1.05), 0x15191b, 8.0, 1.15, 0); // หม้อน้ำ
+        add3(cyl(0.08, 1.0, 8), 0x8a8f92, 6.5, 2.0, 0);                    // ท่อไอเสีย
+        [-0.62, 0.62].forEach((zz) => add3(cyl(0.55, 0.25, 16), 0x1b1b1b, 5.0, -0.38, zz, 0).rotation.x = Math.PI / 2);   // ล้อ
+        S.primTall.add(gp); }
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a78c8, side: THREE.DoubleSide })); fl.position.set((hc[0] + e1x) / 2, y1 + 0.2, (hc[1] + e1z) / 2); fl.rotation.y = -Math.atan2(uz, ux); S.decalsTall.add(fl);   // มุมมองมองจากบนตรงๆ
       const fb = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3f6fc0, side: THREE.DoubleSide })); fb.position.set(e1x + ux * 0.9, y1 + 0.25, e1z + uz * 0.9); S.decalsTall.add(fb); }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
