@@ -1121,7 +1121,11 @@
           const tm = g2.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), along = Math.max(sz.x, sz.z), kk = (typeof window.__truckLen === 'number' ? window.__truckLen : 5.4) / along, hold = new THREE.Group();
           tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); hold.scale.setScalar(kk);
-          hold.position.set(wx, groundY(wx, wz) - 0.03, wz); hold.rotation.y = th + (typeof window.__truckRot === 'number' ? window.__truckRot : 0); hold.userData.farm = true; group.add(hold); S.parkTruck = { hold, wx, wz, rot: hold.rotation.y }; window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
+          hold.position.set(wx, groundY(wx, wz) - 0.03, wz); hold.rotation.y = th + (typeof window.__truckRot === 'number' ? window.__truckRot : 0); hold.userData.farm = true; group.add(hold);
+          const pickM = new THREE.Mesh(new THREE.BoxGeometry(8 / kk, 4 / kk, 5 / kk), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.3 / kk, 0); hold.add(pickM);   // กล่องแตะ (ใหญ่กว่าตัวรถให้นิ้วแตะง่าย)
+          const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚗 แตะเพื่อขับ', 256, 68); }
+          const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: false })); label.scale.set(5.2, 1.3, 1); label.position.set(wx, groundY(wx, wz) + 4.2, wz); label.renderOrder = 46; label.visible = false; group.add(label);
+          S.parkTruck = { hold, wx, wz, rot: hold.rotation.y, pick: pickM, label }; window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
         }, undefined, () => { /* ข้าม */ }); }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
 
@@ -1834,17 +1838,17 @@
   function driveUi() {
     if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
     const mk = (css, html) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;z-index:70;touch-action:none;user-select:none;-webkit-user-select:none;' + css; if (html) e.innerHTML = html; host.appendChild(e); return e; };
-    const btn = mk('right:12px;bottom:150px;background:rgba(14,26,56,.92);color:#ffe3b0;border:2px solid #ffb454;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚗 ขับรถ');
-    const out = mk('right:12px;bottom:150px;background:rgba(14,26,56,.92);color:#fff;border:2px solid #7fe3ff;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚪 ลงจากรถ');
-    const spd = mk('right:12px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
+    const btn = { style: {}, addEventListener() {} };   // (ไม่มีปุ่ม "ขับรถ" บนจอแล้ว — เจ้าของสั่ง: แตะที่ตัวรถเพื่อขึ้นรถ)
+    const out = mk('left:188px;bottom:150px;background:rgba(14,26,56,.92);color:#fff;border:2px solid #7fe3ff;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚪 ลงจากรถ');
+    const spd = mk('left:192px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
     const base = mk('left:20px;bottom:120px;width:150px;height:150px;border-radius:50%;background:rgba(14,26,56,.55);border:3px solid rgba(255,180,84,.8);display:none;'), knob = document.createElement('div'); knob.style.cssText = 'position:absolute;left:43px;top:43px;width:64px;height:64px;border-radius:50%;background:rgba(255,180,84,.9);box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none'; base.appendChild(knob);
     let pid = null; const setJ = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; } const L = Math.hypot(dx, dy), R0 = 60, k = L > R0 ? R0 / L : 1; dx *= k; dy *= k; DR.jx = dx / R0; DR.jy = -dy / R0; knob.style.left = (43 + dx) + 'px'; knob.style.top = (43 + dy) + 'px'; };
     base.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; base.setPointerCapture(pid); setJ(e); });
     base.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); setJ(e); } });
     const rel = (e) => { if (e.pointerId !== pid) return; pid = null; DR.jx = DR.jy = 0; knob.style.left = '43px'; knob.style.top = '43px'; };
     base.addEventListener('pointerup', rel); base.addEventListener('pointercancel', rel);
-    btn.addEventListener('click', (e) => { e.stopPropagation(); driveEnter(); }); out.addEventListener('click', (e) => { e.stopPropagation(); driveExit(); });
-    [btn, out].forEach((b) => b.addEventListener('pointerdown', (e) => e.stopPropagation()));
+    out.addEventListener('click', (e) => { e.stopPropagation(); driveExit(); });
+    out.addEventListener('pointerdown', (e) => e.stopPropagation());
     window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' '].indexOf(k) >= 0) { DR.keys[k] = 1; e.preventDefault(); } if (k === 'escape') driveExit(); });
     window.addEventListener('keyup', (e) => { delete DR.keys[e.key.toLowerCase()]; });
     return (DR.ui = { btn, out, spd, base });
@@ -1859,8 +1863,8 @@
     if (DR.cam0) { Object.assign(orb, DR.cam0); DR.cam0 = null; try { placeOrbit(); } catch (e) { /* ข้าม */ } }
   }
   function driveTick() {
-    const ui = driveUi(); if (!ui) return; const can = !!(S && S.parkTruck && window.__driveOn === true && !window.__spectate);
-    ui.btn.style.display = can && !DR.on ? '' : 'none'; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none';
+    const ui = driveUi(); if (!ui || !S || !S.parkTruck) return; const can = !!(window.__driveOn === true && !window.__spectate);
+    if (S.parkTruck.label) S.parkTruck.label.visible = can && !DR.on; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none';
     if (!DR.on) return; if (!can) { driveExit(); return; }
     const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
     const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
@@ -2369,6 +2373,7 @@
     { const tch = e.pointerType === 'touch'; if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > (tch ? 18 : 8) || performance.now() - tapStart.t > (tch ? 900 : 500)) return; }   // นิ้วบนมือถือขยับ/แตะนานกว่าเมาส์ → ผ่อนเกณฑ์ 'แตะ' (เจ้าของแจ้ง 2026-12-16: แตะยอไม่ค่อยติด)
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
+    if (!DR.on && window.__driveOn === true && !window.__spectate && S.parkTruck && S.parkTruck.pick && !window.__p3RitualPick && !window.__p3TruckPick) { if (tapRay.intersectObject(S.parkTruck.pick, false)[0]) { driveEnter(); return; } }   // แตะที่ตัวรถกระบะ = ขึ้นรถขับ (เจ้าของสั่ง 2026-12-17)
     if (window.__p3RitualPick) { ritualFromTap(); return; }
     if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
