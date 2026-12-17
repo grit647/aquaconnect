@@ -2683,7 +2683,16 @@
         const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3); } catch (e) { /* ข้าม */ }
     }
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-    chip.addEventListener('click', () => { try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); try { sessionStorage.setItem('simResume', '1'); } catch (e) { /* ข้าม */ } setTimeout(() => location.reload(), 600); });
+    chip.addEventListener('click', async () => {
+      try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); try { sessionStorage.setItem('simResume', '1'); } catch (e) { /* ข้าม */ }
+      // รีโหลดธรรมดาเช็คใหม่เฉพาะหน้า HTML — โค้ด/ภาพ/โมเดลที่ชื่อไฟล์เดิม (แคช 1 วัน) จะยังเป็นของเก่า (ต้อง Ctrl+F5) → ก่อนรีโหลดให้ไล่ "ถามเซิร์ฟเวอร์ใหม่" ทุกไฟล์ที่หน้านี้โหลดไว้ (ไฟล์ไม่เปลี่ยน = 304 ไม่โหลดซ้ำ) แล้วค่อยรีโหลด; รอไม่เกิน 8 วินาที
+      try {
+        const urls = Array.from(new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.indexOf(location.origin) === 0 && u.indexOf('/api/') < 0))).concat([location.href]);
+        const job = (async () => { for (let i = 0; i < urls.length; i += 8) await Promise.allSettled(urls.slice(i, i + 8).map((u) => fetch(u, { cache: 'no-cache' }).then((r) => r.arrayBuffer ? r.arrayBuffer() : null))); })();
+        await Promise.race([job, new Promise((r) => setTimeout(r, 8000))]);
+      } catch (e) { /* ข้าม */ }
+      location.reload();
+    });
   })();
   (function guide() {
     const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
