@@ -151,6 +151,12 @@
     const open = !el.classList.contains('open');
     el.classList.toggle('open', open);
     btn.innerHTML = open ? '<span class="ico">✕</span><span class="lb"> ปิด</span>' : (side === 'l' ? '<span class="ico">☰</span><span class="lb"> จัดการ</span>' : '<span class="ico">📊</span><span class="lb"> ค่า/ต้นทุน</span>');
+    if (side === 'r') edgeRUpd();
+  }
+  function edgeRUpd() {   // มีแจ้งเตือน → ปุ่ม ค่า/ต้นทุน กลายเป็น "⚠️ แจ้งเตือน" กระพริบ (เจ้าของสั่ง 2026-12-17)
+    const btn = $('edgeR'), el = document.querySelector('.right'); if (!btn || !el) return; const open = el.classList.contains('open'), ks = window.__alertKeys || {}, lv = Math.max(0, ...Object.keys(ks).map((k) => ks[k])), on = lv > 0 && !open;
+    btn.classList.toggle('alert-blink', on); btn.classList.toggle('alert-red', on && lv >= 2);
+    if (on) btn.innerHTML = '<span class="ico">⚠️</span><span class="lb"> แจ้งเตือน (' + Object.keys(ks).length + ')</span>'; else if (!open) btn.innerHTML = '<span class="ico">📊</span><span class="lb"> ค่า/ต้นทุน</span>';
   }
   $('edgeL').addEventListener('click', () => togglePanel('l'));
   $('edgeR').addEventListener('click', () => togglePanel('r'));
@@ -653,7 +659,9 @@
     // (เจ้าของสั่ง 2026-12-17: ตัดการเตือนของบ่อพักออก — เตือนเฉพาะบ่อเลี้ยง)
     let lv = 0; R.forEach((r) => { if (r[0] > lv) lv = r[0]; }); return { lv, R };
   }
+  const alertKeyOf = (t) => (/^ออกซิเจน/.test(t) ? 'do' : /^แอมโมเนีย/.test(t) ? 'tan' : /^ไนไตรท์/.test(t) ? 'no2' : /^pH/.test(t) ? 'ph' : /^อัลคาไลน์/.test(t) ? 'alk' : /^น้ำ(ร้อน|เย็น)/.test(t) ? 'temp' : /^(มี)?สารเคมี/.test(t) ? 'tox' : /^เพิ่งเกิดกุ้งตาย/.test(t) ? 'mass' : /^อาหารเบอร์/.test(t) ? 'feed' : 'other');
   function riskRender() {
+    { const ks = {}; ((riskRes && riskRes.R) || []).forEach((q) => { const k = alertKeyOf(q[1]); ks[k] = Math.max(ks[k] || 0, q[0]); }); window.__alertKeys = ks; try { edgeRUpd(); } catch (e) { /* ข้าม */ } }
     const b = $('p3Alert'); if (!b) return; const r = riskRes;
     if (!r) { b.hidden = true; $('p3AlertBox').hidden = true; return; }
     if (r.lv === 0) { b.hidden = true; $('p3AlertBox').hidden = true; return; }   // ปกติ = ไม่แสดงไอคอนเตือน (เจ้าของสั่ง 2026-12-17)
@@ -669,6 +677,34 @@
   }
   { const ab = $('p3Alert'); if (ab) ab.addEventListener('click', () => { const bx = $('p3AlertBox'); bx.hidden = !bx.hidden; riskTick(true); }); }
   window.__riskTick = riskTick;
+  // ===== ป๊อปอัปแจ้งเตือน (แตะช่องค่าที่กระพริบ): ค่าตอนนี้ + มาตรฐาน + ถ้าไม่แก้จะเกิดอะไร + วิธีแก้ + ปุ่ม รับทราบ (เจ้าของสั่ง 2026-12-17) =====
+  function alertInfo(key) {
+    const c = state.cfg, bk = wqBulk(), pH = wqPH(bk.alk, bk.ct, bk.sal), T = wTc(c), vw = Bio.view(c.bio, { T, pH, sal: bk.sal, depth: state.water }), sal = bk.sal;
+    const tanLim = sal < 5 ? 0.5 : sal <= 10 ? 1 : sal <= 15 ? 2 : 5, noLim = sal < 5 ? 0.3 : sal <= 10 ? 0.5 : sal <= 15 ? 2 : 5, tol = Math.max(2, sal / 2), fm = (n, d) => Number(n).toFixed(d);
+    const TIER = ['', 'ระดับ 1: ลอกคราบแข็งช้าลง 30% • กินลด 10%', 'ระดับ 2: ตัวที่กำลังลอกคราบตาย • กินลด 20%', 'ระดับ 3: กินลด 30% • พลังชีวิตลด 10%/วัน', 'ระดับ 4: กินลด 50% • กุ้งทรุดโทรมหนัก'];
+    const I = {
+      do: { n: 'ออกซิเจนละลายน้ำ (DO)', now: fm(vw.do, 1) + ' มก./ล.', std: ['ควรอยู่ตั้งแต่ 4 มก./ล. ขึ้นไป', 'เกมเตือนเหลืองเมื่อต่ำกว่า 3 • แดงเมื่อต่ำกว่า 2'], bad: ['ต่ำกว่า 3: กุ้งเครียด กินอาหารลดลง โตช้าลง', 'ต่ำกว่า 2: กุ้งลอยหัวริมบ่อ ตายหมู่ได้ภายในไม่กี่ชั่วโมง โดยเฉพาะช่วงเช้ามืด'], fix: ['เปิดเครื่องตีน้ำเพิ่ม/ย้ายให้ครอบคลุมจุดที่กุ้งอยู่', 'ลดหรืองดอาหารชั่วคราว', 'ถ่ายน้ำใหม่ที่ออกซิเจนสูงกว่า', 'หยุดใส่กากน้ำตาล/ปุ๋ยที่ทำให้แบคทีเรียแย่งออกซิเจน'] },
+      tan: { n: 'แอมโมเนียรวม (TAN)', now: fm(vw.tan, 2) + ' มก./ล.', std: ['ใบตรวจ CPF: ความเค็มตอนนี้ ' + fm(sal, 1) + ' ppt → ไม่ควรเกิน ' + tanLim + ' มก./ล. (เค็ม <5 ≤0.5 • 5–10 ≤1 • 11–15 ≤2 • >15 ≤5)', 'เกมเริ่มกระทบกุ้งเมื่อ TAN ถึง 1.5 มก./ล.'], bad: [TIER[1], TIER[2] + ' (เมื่อ ≥ 2)', TIER[3] + ' (เมื่อ ≥ 3)', 'pH สูงขึ้น แอมโมเนียยิ่งเป็นพิษ (สัดส่วน NH₃ เพิ่ม)'], fix: ['ลดหรืองดอาหาร 1–2 มื้อ', 'ตีน้ำเพิ่ม (ช่วยระเหย NH₃ และเติมออกซิเจนให้แบคทีเรียกำจัด)', 'ถ่ายน้ำบางส่วน', 'ใส่จุลินทรีย์ไนตริไฟเออร์ / กากน้ำตาล (ไบโอฟล็อก) ผ่านถังผสม'] },
+      no2: { n: 'ไนไตรท์ (NO₂)', now: fm(vw.no2, 3) + ' มก./ล.', std: ['ใบตรวจ CPF: เค็ม ' + fm(sal, 1) + ' ppt → ไม่ควรเกิน ' + noLim + ' มก./ล. (เค็ม <5 ≤0.3 • 5–10 ≤0.5 • 11–15 ≤2 • >15 ≤5)', 'เกม: ทนได้ ≈ ' + fm(tol, 1) + ' มก./ล. (ความเค็ม ÷ 2 ขั้นต่ำ 2)'], bad: ['ไนไตรท์เกินที่ทนได้ → กุ้งกินลด ลอกคราบแข็ง/ตาย ตามระดับ:', TIER[1], TIER[2], TIER[3]], fix: ['ถ่ายน้ำบางส่วน (ลดไนไตรท์ตรงๆ)', 'ตีน้ำเพิ่ม (ไนตริฟิเคชันต้องออกซิเจน)', 'ลดอาหาร', 'ใส่จุลินทรีย์ไนตริไฟเออร์ตัวที่ 2 / เพิ่มความเค็มตามที่กุ้งรับได้ (คลอไรด์ลดพิษไนไตรท์)'] },
+      ph: { n: 'pH', now: fm(pH, 2), std: ['ใบตรวจ CPF: 7.8 – 8.5', 'เกมเตือนเหลืองเมื่อออกนอก 7.3 – 8.9 • แดงเมื่อต่ำกว่า 7 หรือสูงกว่า 9.3'], bad: ['pH สูง: แอมโมเนียเป็นพิษมากขึ้น กุ้งเครียด ลอกคราบยาก', 'pH ต่ำ: กุ้งเครียด เปลือกนิ่ม กินลด', 'ถ้าเกินระดับแดง: ตายหมู่ได้'], fix: ['pH สูง: ถ่ายน้ำ ลดแสง/แพลงก์ตอน ใส่กากน้ำตาล/กรดมะนาวตามความเหมาะสม', 'pH ต่ำ: ใส่ปูนมาร์ล/โดโลไมท์/เบกกิ้งโซดา (เพิ่มอัลคาไลน์)', 'ตีน้ำช่วยปรับสมดุล CO₂'] },
+      alk: { n: 'อัลคาไลน์', now: Math.round(bk.alk * 50000) + ' มก./ล.', std: ['ใบตรวจ CPF: ไม่ต่ำกว่า 120 มก./ล.', 'เกมเตือนเหลืองเมื่อต่ำกว่า 80'], bad: ['pH แกว่งแรง (ตกหนักกลางคืน) กุ้งเครียด ลอกคราบยาก', 'น้ำบัฟเฟอร์น้อย ปูน/สารที่ใส่ทำให้ pH เปลี่ยนเร็ว'], fix: ['ใส่เบกกิ้งโซดา / ปูนมาร์ล / โดโลไมท์ ผ่านถังผสม', 'หลีกเลี่ยงกรดและสารที่กินด่างมาก'] },
+      temp: { n: 'อุณหภูมิน้ำ', now: fm(T, 1) + ' °C', std: ['ช่วงเหมาะ 28 – 31 °C', 'เกมเตือนแดงเมื่อสูงกว่า 35 หรือต่ำกว่า 14'], bad: ['ร้อนจัด: ออกซิเจนละลายน้อยลง กุ้งใช้ออกซิเจนมากขึ้น ตายหมู่ได้', 'เย็นจัด: กุ้งไม่กิน โตช้า'], fix: ['ร้อน: ตีน้ำเพิ่ม เติมน้ำเย็นกว่า ลดอาหาร', 'เย็น: ลดอาหาร รอแดด'] },
+      tox: { n: 'สารเคมีตกค้าง', now: 'มีตกค้างในน้ำ', std: ['ควรไม่มีสารเคมีพิษตกค้างก่อนปล่อยกุ้ง/ระหว่างเลี้ยง'], bad: ['กุ้งเครียด กินลด ตายได้ถ้าเข้มข้นสูง'], fix: ['รอให้สลาย / ตีน้ำ / ถ่ายน้ำ', 'หยุดใส่สารเคมีเพิ่ม'] },
+      mass: { n: 'กุ้งตายหมู่', now: 'เพิ่งเกิดเหตุ', std: ['ปกติควรไม่มีกุ้งตายเป็นจำนวนมาก'], bad: ['ซากกุ้งเน่า ทำให้แอมโมเนียและออกซิเจนแย่ลงต่อ'], fix: ['หาสาเหตุ (DO, แอมโมเนีย/ไนไตรท์, pH)', 'ดูดซากออก / ถ่ายน้ำ / ลดอาหาร'] },
+      feed: { n: 'ขนาดอาหารไม่เหมาะกับปากกุ้ง', now: '', std: ['เม็ดอาหารต้องเล็กพอให้กุ้งกินได้'], bad: ['กุ้งกินน้อย โตช้า อาหารเหลือเน่าทำให้น้ำเสีย'], fix: ['เปลี่ยนเบอร์อาหารให้เล็กลง'] }
+    };
+    return I[key] || { n: 'การแจ้งเตือน', now: '', std: [], bad: [], fix: [] };
+  }
+  function openAlertPopup(key) {
+    if (!state.cfg || !state.cfg.bio || !window.Bio) return; const I = alertInfo(key); let o = document.getElementById('alPop'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'alPop'; o.className = 'al-pop'; const box = document.createElement('div'); box.className = 'al-pop-box';
+    const h = document.createElement('div'); h.className = 'al-pop-h'; h.textContent = '⚠️ ' + I.n + (I.now ? ' — ตอนนี้ ' + I.now : ''); box.appendChild(h);
+    const sec = (t, arr, cls) => { if (!arr.length) return; const d = document.createElement('div'); d.className = 'al-pop-s ' + (cls || ''); const b = document.createElement('b'); b.textContent = t; d.appendChild(b); arr.forEach((x) => { const p = document.createElement('div'); p.textContent = '• ' + x; d.appendChild(p); }); box.appendChild(d); };
+    sec('📏 มาตรฐาน', I.std); sec('🔥 ถ้าไม่แก้ไข จะเกิดอะไร', I.bad, 'bad'); sec('🛠️ วิธีแก้ที่ทำได้ในเกม', I.fix, 'fix');
+    const nt = document.createElement('div'); nt.className = 'al-pop-n'; nt.textContent = 'ช่องค่านี้จะหยุดกระพริบเองเมื่อค่ากลับมาปกติ'; box.appendChild(nt);
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn al-pop-ok'; bt.textContent = '✓ รับทราบ'; bt.addEventListener('click', () => o.remove()); box.appendChild(bt); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
+  }
+  { const pb = $('params'); if (pb) pb.addEventListener('click', (e) => { const d = e.target.closest('.param'); if (d && (d.classList.contains('warn1') || d.classList.contains('warn2'))) openAlertPopup(d.dataset.key); }); }
   function jrTick() {
     const j = jr(); if (!j) return; const hrs = (6 * 3600 + state.simSec) / 3600; let g = 0;
     while (hrs >= j.next && g++ < 100) { const d = Math.floor(j.next / 24), slot = (j.next % 24) === 6 ? 'am' : 'pm'; (j.w[d] || (j.w[d] = {}))[slot] = jrSnap() || { p: null }; j.next += 12; }
@@ -1275,7 +1311,7 @@
     const pk = state.pond, isC = pk === 'culture', isR = pk === 'reservoir', wet = isC ? state.water > 0.05 : isR ? c.reservoir.level > 0.05 : true;
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
     let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = wTc(c); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
-    qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–';
+    qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–'; { const wl = isC ? ((window.__alertKeys || {})[k] || 0) : 0; d.classList.toggle('warn1', wl === 1); d.classList.toggle('warn2', wl >= 2); }
       if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.max(0, Math.round(w.alk * 50000)); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : wTc(c).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
