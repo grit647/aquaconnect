@@ -1849,8 +1849,10 @@
     base.addEventListener('pointerup', rel); base.addEventListener('pointercancel', rel);
     out.addEventListener('click', (e) => { e.stopPropagation(); driveExit(); });
     out.addEventListener('pointerdown', (e) => e.stopPropagation());
-    window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' '].indexOf(k) >= 0) { DR.keys[k] = 1; e.preventDefault(); } if (k === 'escape') driveExit(); });
-    window.addEventListener('keyup', (e) => { delete DR.keys[e.key.toLowerCase()]; });
+    // ปุ่มคีย์บอร์ด (ใช้ e.code → ใช้ได้แม้เปลี่ยนเป็นแป้นภาษาไทย): W/↑ เดินหน้า, S/↓ ถอย, A/← เลี้ยวซ้าย, D/→ เลี้ยวขวา, Space เบรก, Esc ลงรถ
+    const KM = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', Space: ' ' };
+    window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = KM[e.code]; if (k) { DR.keys[k] = 1; e.preventDefault(); } if (e.code === 'Escape') driveExit(); });
+    window.addEventListener('keyup', (e) => { const k = KM[e.code]; if (k) delete DR.keys[k]; });
     return (DR.ui = { btn, out, spd, base });
   }
   function driveEnter() {
@@ -1869,8 +1871,8 @@
     const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
     const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
     const MAXV = 14, ACC = 10;
-    if (t > 0.05) DR.v += ACC * t * dt; else if (t < -0.05) DR.v += ACC * 1.4 * t * dt; else DR.v *= Math.max(0, 1 - 2.2 * dt);
-    if (k[' ']) DR.v *= Math.max(0, 1 - 5 * dt);
+    if (k[' ']) { /* เบรก: ไม่เร่ง */ } else if (t > 0.05) DR.v += ACC * t * dt; else if (t < -0.05) DR.v += ACC * 1.4 * t * dt; else DR.v *= Math.max(0, 1 - 2.2 * dt);
+    if (k[' ']) DR.v *= Math.max(0, 1 - 6 * dt);
     DR.v = Math.max(-5, Math.min(MAXV, DR.v)); if (Math.abs(DR.v) < 0.05 && Math.abs(t) < 0.05) DR.v = 0;
     DR.psi -= st * 1.5 * Math.max(-1.2, Math.min(1.2, DR.v / 7)) * dt;
     const fx = -Math.cos(DR.psi), fz = Math.sin(DR.psi), nx = DR.x + fx * DR.v * dt, nz = DR.z + fz * DR.v * dt;
