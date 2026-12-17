@@ -1097,6 +1097,15 @@
         const alen = Math.hypot(e0.x - F.roadPts[bi].x, e0.z - F.roadPts[bi].z) || 1, u0 = -1.2 / alen, u1 = 1 + 1.8 / alen, acc = []; for (let i = 0; i <= 32; i++) { const u = u0 + (u1 - u0) * i / 32; acc.push({ x: F.roadPts[bi].x + (e0.x - F.roadPts[bi].x) * u, z: F.roadPts[bi].z + (e0.z - F.roadPts[bi].z) * u }); }
         const ringPts = []; for (let i = 0; i <= 160; i++) ringPts.push(trRingPt(TR.TH0 + (i / 160) * 2 * Math.PI));
         [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); }); }
+      // โรงคัดกุ้ง (เจ้าของสั่ง 2026-12-17): ริมถนนเข้าบ่อเลี้ยง ฝั่งขวา กึ่งกลางทางไปถนนใหญ่ หันหน้าไปทางถนนใหญ่ — โมเดล 3 มิติ sorting-shed.glb (Hunyuan3D) แสดงให้ทุกคนเห็นในมุมมองทั้งฟาร์ม
+      if (THREE.GLTFLoader) fetch('/sim-assets/sorting-shed.glb', { method: 'HEAD' }).then((rs) => { if (!rs.ok) return; new THREE.GLTFLoader().load('/sim-assets/sorting-shed.glb', (gl) => {
+        const e0 = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e0.x, p.z - e0.z); if (d < bd) { bd = d; bi = i; } });
+        const rp = F.roadPts[bi], ux = rp.x - e0.x, uz = rp.z - e0.z, len = Math.hypot(ux, uz) || 1, dx = ux / len, dz = uz / len, SW = (typeof window.__shedW === 'number' ? window.__shedW : 16), side = 1.8 + SW / 2 + 2.5;
+        const cx = e0.x + dx * len * 0.45 + dz * side, cz = e0.z + dz * len * 0.45 - dx * side;
+        const md = gl.scene; md.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
+        const bx = new THREE.Box3().setFromObject(md), sz = bx.getSize(new THREE.Vector3()), k = SW / Math.max(sz.x, sz.z), holder = new THREE.Group(); md.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); holder.add(md); holder.scale.setScalar(k);
+        holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
+        holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] }; }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
 
     // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
