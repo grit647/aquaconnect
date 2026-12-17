@@ -452,12 +452,12 @@
   }
   // น้ำธรรมชาติ (คลอง): ออกซิเจนละลายราว 3 มก./ล. + แพลงก์ตอนพืชรวม ≈ 2.7 (ใส ~60 ซม.) — ค่าที่โมเดลน้ำลงตัวที่ DO เฉลี่ย ≈ 3 (คำนวณย้อนกลับ 2026-12-16 ตามคำสั่งเจ้าของ); jit = สุ่มรายวัน ±10%
   const NAT_PHY = 2.7, NAT_DO = 3.0, NAT_TAN = 0.01, NAT_NO2 = 0.003;   // TAN น้ำธรรมชาติ ~0.07 มก./ล. (เดิมสุ่ม 0.05–0.30 ทำให้บ่อเริ่มด้วย TAN สูง — จากบัญชี TAN 2026-12-16, เจ้าของเลือกข้อ ก)
-  function natCanal(w, jit) { if (!w || !w.phy) return; let t = 0; Object.keys(w.phy).forEach((k) => { t += w.phy[k]; }); const f = t > 1e-9 ? NAT_PHY * jit / t : 1; Object.keys(w.phy).forEach((k) => { w.phy[k] *= f; }); w.do = NAT_DO * jit; w.tan = NAT_TAN * jit; w.no2 = NAT_NO2 * jit; }   /* ใบตรวจน้ำจริง CPF (บ่ออายุ 0 วัน): แอมโมเนีย 0 ไนไตรท์ 0 → น้ำธรรมชาติ/น้ำเติมเริ่มที่แทบศูนย์ (เจ้าของแจ้ง 2026-12-17) */
+  function natCanal(w, jit, r1, r2) { if (!w || !w.phy) return; let t = 0; Object.keys(w.phy).forEach((k) => { t += w.phy[k]; }); const f = t > 1e-9 ? NAT_PHY * jit / t : 1; Object.keys(w.phy).forEach((k) => { w.phy[k] *= f; }); w.do = NAT_DO * jit; w.tan = NAT_TAN * jit; w.no2 = (r1 != null && r1 >= 0.5) ? 0.03 + 0.57 * r2 * r2 : NAT_NO2 * jit; }   /* ไนไตรท์น้ำเริ่มต้น: ครึ่งหนึ่งของบ่อ ≈0 อีกครึ่งมี 0.03–0.6 (ใบตรวจจริง 14 บ่ออายุ 0 วัน: median 0.01, mean 0.10, max 0.6) */   /* ใบตรวจน้ำจริง CPF (บ่ออายุ 0 วัน): แอมโมเนีย 0 ไนไตรท์ 0 → น้ำธรรมชาติ/น้ำเติมเริ่มที่แทบศูนย์ (เจ้าของแจ้ง 2026-12-17) */
   function bioInit(c) {
     if (!window.Bio || !c || c.bio) return; if (!c.bseed) c.bseed = (Date.now() ^ 0x5bd1e995) >>> 0; const sal = Number(c.salinity) || 0;
     c.cbio = Bio.newWater(c.bseed + 1, { sal, T: 28 }); c.rbio = Bio.newWater(c.bseed + 2, { sal, T: 28 }); c.bio = Bio.newWater(c.bseed + 3, { sal, T: 28, botOrg: 0.1 * (c.sludge == null ? 15 : c.sludge) });
-    natCanal(c.cbio, 1);   // คลอง: DO ~3 + แพลงก์ตอน ~2.7
-    natCanal(c.rbio, 1);   // บ่อพักตอนเริ่มก็เป็นน้ำธรรมชาติแบบเดียวกัน (เจ้าของสั่ง 2026-12-16; เดิมตั้งความใส 50 ซม.)   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
+    natCanal(c.cbio, 1, bioRnd(c), bioRnd(c));   // คลอง: DO ~3 + แพลงก์ตอน ~2.7
+    natCanal(c.rbio, 1, bioRnd(c), bioRnd(c));   // บ่อพักตอนเริ่มก็เป็นน้ำธรรมชาติแบบเดียวกัน (เจ้าของสั่ง 2026-12-16; เดิมตั้งความใส 50 ซม.)   // บ่อพักเริ่มต้น: ความขุ่นใส 50 ซม. (เจ้าของกำหนด 2026-11-30) น้ำสีเขียวอมน้ำตาลอ่อนจากแพลงก์ตอน
     c.cwq = srcWq(c, sal); c.rwq = srcWq(c, sal, true);
   }
   function mixWq(dst, src, Vd, dv) { if (!dst || !src || !(dv > 0)) return; const w = Vd <= 1e-6 ? 1 : dv / (Vd + dv); ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((k) => { if (src[k] == null) return; if (dst[k] == null) dst[k] = src[k]; dst[k] += (src[k] - dst[k]) * w; }); }
@@ -1119,7 +1119,7 @@
     if (!(dt > 0)) return;
     if (c.rwq && c.rwq.mic && c.rwq.mic.nitrify > 0 && c.rbio) { const m = c.rwq.mic.nitrify / BIO_CELL_PER_MGC; c.rbio.aob += m * 0.5; c.rbio.nob += m * 0.5; c.rwq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์ในบ่อพัก
     if (c.wq && c.wq.mic && c.wq.mic.nitrify > 0) { const m = c.wq.mic.nitrify / BIO_CELL_PER_MGC; c.bio.aob += m * 0.5; c.bio.nob += m * 0.5; c.wq.mic.nitrify = 0; }   // หัวเชื้อไนตริไฟเออร์เพิ่มเชื้อในบ่อ
-    const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); natCanal(fresh, 0.9 + 0.2 * bioRnd(c)); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
+    const day = Math.floor(hrs / 24); if (c.cday !== day) { c.cday = day; if (c.cbio) { const fresh = Bio.newWater((c.bseed + 1000 + day * 7) >>> 0, { sal: Number(c.salinity) || 0, T }); natCanal(fresh, 0.9 + 0.2 * bioRnd(c), bioRnd(c), bioRnd(c)); Bio.mix(c.cbio, fresh, 1, 0.54, 0); const fw = srcWq(c, Number(c.salinity) || 0); mixWq(c.cwq, fw, 1, 0.54); } }   // น้ำในคลองเปลี่ยนไปทุกวัน (สุ่ม)
     let rem = dt, first = true;
     while (rem > 1e-6) {
       const d = Math.min(rem, 21600); rem -= d;

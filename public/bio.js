@@ -35,7 +35,7 @@
       phy: { dia: 0.1 + 0.5 * r(), grn: 0.2 + 0.8 * r(), cya: 0.05 + 0.6 * r(), din: 0.005 + 0.05 * r() },
       zoo: { cop: sal > 3 ? 0.01 + 0.04 * r() : 0.002, rot: 0.02 + 0.1 * r() },
       rc: MOD.recycle.fresh(),   // ธนาคารเมล็ดพันธุ์แพลงก์ตอนพืช + ไข่พักซูแพลงก์ตอน (โมดูล recycle)
-      urea: 0, sug: 0, cit: 0, bw: 0.05 + 0.2 * r(), aob: 0.002 + 0.01 * r(), nob: 0.002 + 0.01 * r(), vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
+      urea: 0, sug: 0, cit: 0, bw: 0.05 + 0.2 * r(), aob: (0.002 + 0.01 * r()) * 4, nob: (0.002 + 0.01 * r()) * 0.8, vib: sal > 3 ? 100 + 900 * r() : 5 * r(), ems: 0,
       larv: { poly: sal > 5 ? 0.5 + 3 * r() : 0, mol: sal > 8 ? 0.5 + 4 * r() : 0 },
       chem: { cl: 0, mn: 0, io: 0, bk: 0, hp: 0 }, ben: { poly: 0, mol: 0, chi: 0 }, bot: { org: o.botOrg == null ? 3 : o.botOrg, bb: 0.3 }, chemMem: 0, lastPH: 8, tAcc: 0
     };
