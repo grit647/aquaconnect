@@ -1335,6 +1335,16 @@
         bb(5, 'harvest-pump-obl2.png', 9.4, 9.4 * 305 / 640, 0.059, 0.659);     // เฉียงต่ำ (เห็นล้อ)
         bb(6, 'harvest-pump-a.png', 8.2 * 392 / 795, 8.2, 0.863, 0.941, -1);    // มองจากหน้าปลายกรอง เงยสูง (348°/49° และกลับด้าน 12°)
         bb(7, 'harvest-pump-b.png', 8.8, 8.8 * 518 / 640, 0.065, 0.937);        // เฉียงสูงมาก (53°/52° และ 307°)
+        // โมเดล 3 มิติจริงของเครื่องสูบ (ไฟล์ /sim-assets/harvest-pump.glb — ถ้ามีไฟล์ จะใช้แทนภาพแบนทุกมุม) : หาแกนท่อ = ด้านยาวสุดของกล่อง, ด้านเครื่องยนต์ = ปลายที่สูงกว่า, ปรับให้ปลายกรองอยู่จุดหมุน ความยาวรวม 8.5 ม.
+        if (THREE.GLTFLoader) fetch('/sim-assets/harvest-pump.glb', { method: 'HEAD' }).then((rs) => { if (!rs.ok) return; new THREE.GLTFLoader().load('/sim-assets/harvest-pump.glb', (gl) => {
+          const md = gl.scene, bx = new THREE.Box3().setFromObject(md), sz = bx.getSize(new THREE.Vector3()), alongZ = sz.z > sz.x;
+          const root = new THREE.Group(); root.add(md); if (alongZ) root.rotation.y = Math.PI / 2; root.updateMatrixWorld(true);   // ให้แกนยาวอยู่ตามแกน x
+          const b2 = new THREE.Box3().setFromObject(root), L = b2.max.x - b2.min.x, mid = (b2.min.x + b2.max.x) / 2; let hMin = 0, hMax = 0, nMin = 0, nMax = 0, ymn = 1e9, ymx = -1e9; const v = new THREE.Vector3();
+          root.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position) { const ps = o.geometry.attributes.position; for (let i = 0; i < ps.count; i += 3) { v.fromBufferAttribute(ps, i).applyMatrix4(o.matrixWorld); if (v.x < mid) { hMin += v.y; nMin++; } else { hMax += v.y; nMax++; } } if (o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xaaaaaa, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side }); S.dimMats.push(o.material); } } });
+          const engineRight = nMax && nMin ? hMax / nMax >= hMin / nMin : true; if (!engineRight) { root.rotation.y += Math.PI; root.updateMatrixWorld(true); }
+          const b3 = new THREE.Box3().setFromObject(root), k = 8.5 / (b3.max.x - b3.min.x), tipY = b3.min.y + (b3.max.y - b3.min.y) * 0.18; ymn = b3.min.y; ymx = b3.max.y;
+          const holder = new THREE.Group(); holder.scale.setScalar(k); holder.position.set(-b3.min.x * k, -tipY * k, -((b3.min.z + b3.max.z) / 2) * k); holder.add(root);
+          g3.children.slice().forEach((c) => { c.visible = false; }); gB.visible = false; g3.add(holder); window.__pumpGlbLoaded = true; }, undefined, () => { /* ไม่มีไฟล์/โหลดไม่ได้ → ใช้ชุดภาพเดิม */ }); }).catch(() => {});
         // โมเดลชั่วคราว (โชว์เฉพาะมุมที่ยังไม่มีภาพ): ท่อ + กล่องสีน้ำเงิน + เครื่องดำ
         { const tm = [0x9aa3a8, 0x3f6fc0, 0x1b1f22].map((c) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: true }); mkMat(m); return m; });
           const ph = (geo, mi, x, y, z) => { const me = new THREE.Mesh(geo, tm[mi]); me.position.set(x, y, z); me.onBeforeRender = (r, sc, cam) => { pick(cam); const o = SEL.i < 0 ? 1 : 0; tm[0].opacity = tm[1].opacity = tm[2].opacity = o; }; g3.add(me); };
