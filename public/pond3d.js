@@ -1313,17 +1313,25 @@
         const ry = -Math.atan2(uz, ux), nx = Math.sin(ry), nz = Math.cos(ry), _wp = new THREE.Vector3(), mm3 = [];
         const kView = (cam) => { pl.getWorldPosition(_wp); let dx = cam.position.x - _wp.x, dy = cam.position.y - _wp.y, dz = cam.position.z - _wp.z; const l = Math.hypot(dx, dy, dz) || 1, c = Math.abs((dx * nx + dz * nz) / l), t = Math.min(1, Math.max(0, (c - 0.45) / 0.3)); return t * t * (3 - 2 * t); };
         pl.onBeforeRender = (r, sc, cam) => { hmat.opacity = kView(cam); };
-        const g3 = new THREE.Group(); g3.rotation.z = th; g3.scale.setScalar(sc0); gp.add(g3);
-        const add3 = (geo, col, x, y, z, rz) => { const m = new THREE.MeshLambertMaterial({ color: col, transparent: true }), me = new THREE.Mesh(geo, mkMat(m)); me.position.set(x, y, z); if (rz) me.rotation.z = rz; me.onBeforeRender = (r, sc, cam) => { m.opacity = 1 - kView(cam); }; mm3.push(m); g3.add(me); return me; };
-        const cyl = (r, len, rad = 14) => new THREE.CylinderGeometry(r, r, len, rad);
-        add3(cyl(0.3, 5.3), 0x9aa3a8, 3.0, 0.02, 0, Math.PI / 2);          // ท่อสูบหลัก
-        add3(cyl(0.42, 0.9, 12), 0x7d878c, 0.45, 0, 0, Math.PI / 2);        // ตัวกรองปลายท่อ
-        add3(new THREE.BoxGeometry(4.2, 0.16, 1.0), 0x2f5fa8, 6.3, 0.45, 0);  // โครงรถพ่วงสีน้ำเงิน
-        add3(cyl(0.45, 1.3), 0x9aa3a8, 5.8, 0.15, 0.1, Math.PI / 2);        // ถังพักน้ำ
-        add3(new THREE.BoxGeometry(1.7, 1.0, 0.95), 0x2c3236, 7.0, 1.1, 0); // เครื่องยนต์
-        add3(new THREE.BoxGeometry(0.25, 1.25, 1.05), 0x15191b, 8.0, 1.15, 0); // หม้อน้ำ
-        add3(cyl(0.08, 1.0, 8), 0x8a8f92, 6.5, 2.0, 0);                    // ท่อไอเสีย
-        [-0.62, 0.62].forEach((zz) => add3(cyl(0.55, 0.25, 16), 0x1b1b1b, 5.0, -0.38, zz, 0).rotation.x = Math.PI / 2);   // ล้อ
+        const g3 = new THREE.Group(); g3.rotation.z = th; gp.add(g3);
+        // โมเดลเครื่องสูบ (เจ้าของส่งโค้ด createNagaPumpModel มา 2026-12-17 — ปรับให้ปลายกรองอยู่จุดหมุน (0,0), ไม่เอียงท่อซ้ำเพราะเอียงตามลาดคันอยู่แล้ว, ใช้วัสดุ Lambert + เฟดตามมุมกล้อง)
+        const L3 = 5.9, sc3 = Math.min(2, Math.max(0.7, (dc / Math.cos(th)) / L3)); g3.scale.setScalar(sc3);
+        const M = (col) => { const m = new THREE.MeshLambertMaterial({ color: col, transparent: true }); mkMat(m); mm3.push(m); return m; };
+        const mt = { st: M(0xc4ccd2), dk: M(0x2b2e33), bl: M(0x1d4e89), ye: M(0xd9a01c), en: M(0x4a5259), tr: M(0x1c1c1c), rm: M(0x6b7268) };
+        const put = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x + 3.45, y - 0.35, z); me.onBeforeRender = (r, sc, cam) => { const o = 1 - kView(cam); for (const k in mt) mt[k].opacity = o; }; g3.add(me); return me; };
+        const cy = (r1, r2, h, n, rz, rx) => { const g = new THREE.CylinderGeometry(r1, r2, h, n); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); return g; };
+        put(cy(0.16, 0.16, 5.2, 24, Math.PI / 2), mt.st, -0.6, 0.45, 0);        // ท่อหลัก
+        put(cy(0.035, 0.035, 4.4, 16, Math.PI / 2), mt.st, -0.3, 0.68, 0);      // เพลาขับ
+        put(cy(0.22, 0.2, 0.55, 20, Math.PI / 2), mt.dk, -3.45, 0.45, 0);       // ตะแกรงกรองปลายท่อ
+        put(new THREE.BoxGeometry(2.4, 0.14, 0.9), mt.bl, 0.3, 0.55, 0);        // โครงรถพ่วง
+        [-0.6, 1.3].forEach((xp) => put(new THREE.BoxGeometry(0.08, 0.55, 0.08), mt.bl, xp, 0.28, 0.38));   // ขาค้ำ
+        [-0.68, 0.68].forEach((zs) => { [-0.12, 0.12].forEach((o) => { put(cy(0.42, 0.42, 0.22, 28, 0, Math.PI / 2), mt.tr, 0, 0.42, zs + o); put(cy(0.22, 0.22, 0.23, 20, 0, Math.PI / 2), mt.rm, 0, 0.42, zs + o); }); put(new THREE.BoxGeometry(0.95, 0.06, 0.52), mt.st, 0, 0.92, zs); });   // ล้อคู่+บังโคลน
+        put(cy(0.2, 0.2, 0.85, 20, Math.PI / 2), mt.st, 0.95, 0.58, 0.58);       // ถังน้ำมัน
+        put(new THREE.BoxGeometry(1.5, 0.12, 0.75), mt.ye, 1.25, 0.85, 0);       // แท่นเหลือง
+        put(new THREE.BoxGeometry(0.95, 0.65, 0.55), mt.en, 1.2, 1.22, 0);       // เครื่องยนต์
+        put(cy(0.04, 0.04, 0.55, 12), mt.dk, 1.35, 1.75, 0.15);                 // ท่อไอเสีย
+        put(new THREE.BoxGeometry(0.18, 0.82, 0.72), mt.dk, 1.85, 1.3, 0);       // หม้อน้ำ
+        put(cy(0.15, 0.15, 0.55, 20, Math.PI / 2), mt.st, 1.85, 0.65, 0);        // ท่อออกน้ำ
         S.primTall.add(gp); }
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a78c8, side: THREE.DoubleSide })); fl.position.set((hc[0] + e1x) / 2, y1 + 0.2, (hc[1] + e1z) / 2); fl.rotation.y = -Math.atan2(uz, ux); S.decalsTall.add(fl);   // มุมมองมองจากบนตรงๆ
       const fb = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3f6fc0, side: THREE.DoubleSide })); fb.position.set(e1x + ux * 0.9, y1 + 0.25, e1z + uz * 0.9); S.decalsTall.add(fb); }
