@@ -1043,17 +1043,19 @@
   }
   // ค่าขนส่งลูกกุ้ง: ปล่อยเสร็จก่อนรถกลับ ขึ้นหน้าต่างให้กรอกค่าขนส่ง (หรือกด "ฟรีค่าขนส่ง") — จ่ายแยกคัน บันทึกเป็น "ค่าใช้จ่ายอื่นๆ" (เจ้าของสั่ง 2026-12-10)
   let feeId = null;
+  const plCap = () => { const sp = state.cfg && state.cfg.species; return sp === 'mix' ? 5 : 1; };   // เพดานราคาลูกพันธุ์ต่อตัว (บาท): กุ้งขาว/กุลาดำ ≤ 1 • มีก้ามกราม ≤ 5 (เจ้าของสั่ง 2026-12-17 กันกรอกผิด)
+  const plInfoText = () => { const c = state.cfg, pn = c && c.stockPlan; if (!pn) return ''; const st = window.Shrimp && Shrimp.STRAINS[pn.strain] ? Shrimp.STRAINS[pn.strain].name : String(pn.strain), spn = ({ vannamei: 'กุ้งขาว', blacktiger: 'กุ้งกุลาดำ', mix: 'กุ้งขาวผสมก้ามกราม' })[c.species] || '', plt = (PL_TYPES.find((q) => q[0] === pn.pl) || [0, String(pn.pl || '')])[1]; return '🧬 สายพันธุ์ ' + st + (spn ? ' • ' + spn : '') + ' • ขนาดลูกกุ้งที่ปล่อย ' + plt; };
   function showNextFee() {
     if (feeId) return; const c = state.cfg, tr = c && (c.trucks || []).find((q) => q.st === 'fee'); if (!tr) return;
     feeId = tr.id; $('truckBox').hidden = true; $('feeTitle').textContent = '🚚 ค่าขนส่ง — รถคันที่ ' + ((tr.q || 0) + 1) + ' จาก ' + c.trucks.length;
-    $('feeInfo').textContent = 'ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวเสร็จแล้ว กรอกค่าขนส่งของรถคันนี้ (บาท) หรือเลือก "ฟรีค่าขนส่ง" แล้วรถจะกลับ'; $('feeAmt').value = ''; $('feePl').value = c.plPrice != null ? String(c.plPrice) : ''; plSum(tr); $('feeBox').hidden = false;
+    $('feeInfo').textContent = 'ปล่อยลูกกุ้ง ' + fmt(tr.n) + ' ตัวเสร็จแล้ว กรอกค่าขนส่งของรถคันนี้ (บาท) หรือเลือก "ฟรีค่าขนส่ง" แล้วรถจะกลับ'; $('feeAmt').value = ''; $('feePl').value = c.plPrice != null ? String(c.plPrice) : ''; { const pi = $('feePlInfo'); if (pi) pi.textContent = plInfoText() + ' • ราคาลูกพันธุ์ต้องไม่เกิน ' + plCap() + ' บาท/ตัว'; } plSum(tr); $('feeBox').hidden = false;
   }
   // ค่าลูกพันธุ์ (ตัวละกี่บาท × จำนวนตัวของรถคันนี้) บังคับกรอกพร้อมค่าขนส่ง (เจ้าของสั่ง 2026-12-11) → หมวด "ค่าลูกพันธุ์" ในหน้าต้นทุน ; ราคาที่กรอกจำไว้เป็นค่าเริ่มต้นของรถคันถัดไป
   const plVal = () => { const s = String($('feePl').value || '').trim(); if (s === '') return null; const v = Number(s); return Number.isFinite(v) && v >= 0 ? v : null; };
   function plSum(tr) { const v = plVal(); $('feePlSum').textContent = v == null ? 'กรอกราคาลูกพันธุ์ต่อตัวก่อน (กรอก 0 ได้ถ้าได้ลูกพันธุ์ฟรี)' : 'ลูกพันธุ์ ' + fmt(tr.n) + ' ตัว × ' + v + ' บาท = ' + Math.round(v * tr.n).toLocaleString('en-US') + ' บาท'; }
   $('feePl').addEventListener('input', () => { const tr = trFind(feeId); if (tr) plSum(tr); });
   function finishTruck(tr, baht) {
-    const c = state.cfg; if (!c || !tr) return; const pl = plVal(); if (pl == null) { toast('กรอกราคาลูกพันธุ์ ตัวละกี่บาท ก่อนครับ (บังคับกรอก)'); $('feePl').focus(); return; } feeId = null; $('feeBox').hidden = true;
+    const c = state.cfg; if (!c || !tr) return; const pl = plVal(); if (pl == null) { toast('กรอกราคาลูกพันธุ์ ตัวละกี่บาท ก่อนครับ (บังคับกรอก)'); $('feePl').focus(); return; } if (pl > plCap()) { toast('ราคาลูกพันธุ์ต้องไม่เกิน ' + plCap() + ' บาท/ตัว (กรอกผิดหรือเปล่า?)'); $('feePl').focus(); return; } feeId = null; $('feeBox').hidden = true;
     { const plB = Math.round(pl * (tr.n || 0)); c.plPrice = pl; state.cost.plBaht = (state.cost.plBaht || 0) + plB; log('🦐 ค่าลูกพันธุ์รถคันที่ ' + ((tr.q || 0) + 1) + ': ' + fmt(tr.n) + ' ตัว × ' + pl + ' บาท = ' + plB.toLocaleString('en-US') + ' บาท'); }
     if (baht > 0) { state.cost.otherBaht = (state.cost.otherBaht || 0) + baht; log('🚚 ค่าขนส่งลูกกุ้งรถคันที่ ' + ((tr.q || 0) + 1) + ': ' + baht.toLocaleString('en-US') + ' บาท (ค่าใช้จ่ายอื่นๆ)'); } else log('🚚 รถคันที่ ' + ((tr.q || 0) + 1) + ': ฟรีค่าขนส่ง');
     { const lg = state.cost.plLog || (state.cost.plLog = []); lg.push({ q: (tr.q || 0) + 1, n: tr.n || 0, pl: pl, fee: baht > 0 ? baht : 0 }); }   // เก็บรายคันไว้ให้แก้ไขภายหลังได้ (หน้าต้นทุน → ลูกกุ้ง)
@@ -1078,7 +1080,7 @@
     boxes.forEach((b) => { if (b.dataset.legacy) { const v = num(b.querySelector('[data-k=total]')); if (v == null) bad = true; else dPl += Math.round(v) - Math.round(state.cost.plBaht || 0); return; }
       const e = lg[Number(b.dataset.i)], p = num(b.querySelector('[data-k=pl]')), f = num(b.querySelector('[data-k=fee]')); if (!e || p == null || f == null) { bad = true; return; }
       dPl += Math.round(p * e.n) - Math.round(e.pl * e.n); dFee += Math.round(f) - Math.round(e.fee || 0); upd.push([e, p, Math.round(f)]); });
-    if (bad) { toast('กรอกตัวเลขให้ครบทุกช่อง (0 ได้ ติดลบไม่ได้)'); return; }
+    if (bad) { toast('กรอกตัวเลขให้ครบทุกช่อง (0 ได้ ติดลบไม่ได้)'); return; } if (upd.some(([e, p]) => p > plCap())) { toast('ราคาลูกพันธุ์ต้องไม่เกิน ' + plCap() + ' บาท/ตัว'); return; }
     upd.forEach(([e, p, f]) => { e.pl = p; e.fee = f; if (state.cfg) state.cfg.plPrice = p; });
     state.cost.plBaht = Math.max(0, Math.round((state.cost.plBaht || 0) + dPl)); state.cost.otherBaht = Math.max(0, Math.round((state.cost.otherBaht || 0) + dFee));
     log('✏️ แก้ไขข้อมูลลูกกุ้ง: ค่าลูกพันธุ์ ' + (dPl >= 0 ? '+' : '') + dPl.toLocaleString('en-US') + ' บาท • ค่าขนส่ง ' + (dFee >= 0 ? '+' : '') + dFee.toLocaleString('en-US') + ' บาท'); $('plEditBox').hidden = true; try { saveGame(true); } catch (e) { /* ข้าม */ } try { refreshSim(); } catch (e) { /* ข้าม */ } toast('✅ แก้ไขข้อมูลลูกกุ้งแล้ว');
