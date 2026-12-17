@@ -70,7 +70,8 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 app.use(express.static(PUBLIC_DIR, { index: 'ai.html', setHeaders: (res, fp) => {
   const f = fp.split(path.sep).join('/');
   if (f.includes('/vendor/')) res.setHeader('Cache-Control', 'public, max-age=2592000');
-  else if (f.includes('/sim-assets/') || /\/(sim|pond3d|splash)\.(js|css)$/.test(f)) res.setHeader('Cache-Control', 'public, max-age=86400');
+  else if (/\.html$/.test(f) || /\.(js|css)$/.test(f) || /\/sim-assets\/harvest-pump/.test(f)) res.setHeader('Cache-Control', 'no-cache');   // เช็คกับเซิร์ฟเวอร์ทุกครั้ง (ไม่เปลี่ยน = 304 เร็วมาก) → รีเฟรชธรรมดา/ปุ่มอัปเดทได้ของใหม่ทันที ไม่ต้อง Ctrl+F5 (เจ้าของสั่ง 2026-12-17)
+  else if (f.includes('/sim-assets/')) res.setHeader('Cache-Control', 'public, max-age=86400');
 } }));
 app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 // หน้าโมเดลจำลองการเลี้ยงกุ้ง (แนวนอน แยกจากหน้าเลขา) — ต้นแบบหน้าจอ
