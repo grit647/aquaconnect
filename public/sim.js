@@ -2678,12 +2678,27 @@
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
+    // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
+    let pop = null, dismissedAt = 0;
+    function updPopup(n) {
+      const force = !!(window.__simFlags && window.__simFlags.forceUpdate);
+      if (n < 1 || window.__spectate || (!force && Date.now() - dismissedAt < 600000)) { if (pop) pop.style.display = 'none'; return; }
+      if (!pop) { pop = document.createElement('div'); pop.style.cssText = 'position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;background:rgba(5,10,25,.62)';
+        pop.innerHTML = '<div style="background:#101a33;border:1px solid #3a5aa8;border-radius:16px;padding:22px 24px;max-width:min(420px,86%);text-align:center;color:#e8eefc;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.5)"><div id="updT" style="font-size:20px;font-weight:800;margin-bottom:8px"></div><div id="updD" style="font-size:14px;opacity:.85;margin-bottom:16px;line-height:1.5"></div><div style="display:flex;gap:10px;justify-content:center"><button id="updGo" type="button" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:800;font-size:15px;cursor:pointer">🔄 อัปเดตเลย</button><button id="updLater" type="button" style="background:transparent;color:#9fb3e8;border:1px solid #3a5aa8;border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer">ไว้ทีหลัง</button></div></div>';
+        (document.getElementById('stage') || document.body).appendChild(pop);
+        pop.querySelector('#updGo').addEventListener('click', doUpdate); pop.querySelector('#updLater').addEventListener('click', () => { dismissedAt = Date.now(); pop.style.display = 'none'; }); }
+      pop.querySelector('#updT').textContent = force ? '🔄 ต้องอัปเดตก่อนเล่นต่อ' : '🔄 มีเวอร์ชันใหม่ของเกม';
+      pop.querySelector('#updD').textContent = force ? 'มีการแก้ไขสำคัญ กดอัปเดตเพื่อเล่นต่อ — เกมจะบันทึกให้อัตโนมัติก่อน' : 'กดอัปเดตเพื่อใช้ฟีเจอร์และการแก้ไขล่าสุด — เกมจะบันทึกให้อัตโนมัติก่อน';
+      pop.querySelector('#updLater').style.display = force ? 'none' : ''; pop.style.display = 'flex';
+    }
     async function poll() {
       try { const j = await (await fetch('/api/sim/build', { cache: 'no-store' })).json(), s = Number(j && j.seq); if (!Number.isFinite(s)) return; if (base === null) { base = s; return; }
-        const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3); } catch (e) { /* ข้าม */ }
+        const n = Math.max(0, s - base); chip.hidden = n < 1 || !!window.__spectate; num.textContent = String(n); chip.classList.toggle('blink', n >= 3);
+        try { const f = await (await fetch('/api/sim/flags', { cache: 'no-store' })).json(); if (f) window.__simFlags = Object.assign(window.__simFlags || {}, { forceUpdate: f.forceUpdate === true }); } catch (e) { /* ข้าม */ }
+        updPopup(n); } catch (e) { /* ข้าม */ }
     }
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-    chip.addEventListener('click', async () => {
+    async function doUpdate() {
       try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); try { sessionStorage.setItem('simResume', '1'); } catch (e) { /* ข้าม */ }
       // รีโหลดธรรมดาเช็คใหม่เฉพาะหน้า HTML — โค้ด/ภาพ/โมเดลที่ชื่อไฟล์เดิม (แคช 1 วัน) จะยังเป็นของเก่า (ต้อง Ctrl+F5) → ก่อนรีโหลดให้ไล่ "ถามเซิร์ฟเวอร์ใหม่" ทุกไฟล์ที่หน้านี้โหลดไว้ (ไฟล์ไม่เปลี่ยน = 304 ไม่โหลดซ้ำ) แล้วค่อยรีโหลด; รอไม่เกิน 8 วินาที
       try {
@@ -2692,7 +2707,8 @@
         await Promise.race([job, new Promise((r) => setTimeout(r, 8000))]);
       } catch (e) { /* ข้าม */ }
       location.reload();
-    });
+    }
+    chip.addEventListener('click', doUpdate);
   })();
   (function guide() {
     const DAY = 86400000, TTL_DAYS = 7; let flagOn = true, rec = null, last = '';
