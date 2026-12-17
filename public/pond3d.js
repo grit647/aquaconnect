@@ -1289,7 +1289,7 @@
     }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
-      const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: -B() * 0.78 + 5, gear: 'pumpGearR' }, { id: '__pumpO', x: F.res.cx - F.res.a * 0.72, z: F.res.cz - F.res.b - 9, gear: 'pumpGearO' }];   /* __pumpO = มุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง */
+      const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: 7, gear: 'pumpGearR' }, { id: '__pumpO', x: F.res.cx - F.res.a * 0.72, z: F.res.cz - F.res.b - 9, gear: 'pumpGearO' }];   /* __pumpO = มุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง ; __pumpR ย้ายมาแนวเดียวกับถังจุลินทรีย์ (z=7) ตรงข้ามถัง — เจ้าของสั่ง 2026-12-17 ให้เลือกอุปกรณ์/เติมน้ำโดยไม่ต้องเลื่อนจอ (บนมือถือเดิมถูกแผงซ้ายบนบัง) */
       spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 8.4, hh = sz * 1.022;
         wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022)); S.guideA.pump.push({ x: q.x, y: gy + hh * 0.55, z: q.z });
         const pk = new THREE.Mesh(new THREE.SphereGeometry(4.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
