@@ -1859,18 +1859,18 @@
     return (DR.ui = { btn, out, spd, base, brk });
   }
   function driveEnter() {
-    if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
+    if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; try { const sp = window.__simSpeed; DR.prevSpeed = sp ? sp.get() : 0; if (sp && DR.prevSpeed > 1) sp.set(1, '🚗 โหมดขับรถ: ล็อกความเร็วเกมเป็น ×1 (กันภาพกระตุก)'); } catch (e) { DR.prevSpeed = 0; } DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
     DR.cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az, preset: orb.preset, set: orb.set }; orb.preset = null; orb.set = true; document.body.classList.add('p3driving');
   }
   function driveExit() {
-    if (!DR.on) return; DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
+    if (!DR.on) return; try { const sp = window.__simSpeed; if (sp && DR.prevSpeed > 1 && sp.get() === 1) sp.set(DR.prevSpeed, '⏩ กลับเป็นความเร็วเกม ×' + DR.prevSpeed); } catch (e) { /* ข้าม */ } DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
     if (pt) { pt.wx = DR.x; pt.wz = DR.z; pt.rot = DR.psi; if (pt.label) pt.label.position.set(DR.x, groundY(DR.x, DR.z) + 4.2, DR.z); }   // ลงจากรถ = รถจอดอยู่ตรงที่ลง (เจ้าของสั่ง) ; ขึ้นครั้งหน้าเริ่มจากตรงนี้
     if (DR.cam0) { Object.assign(orb, DR.cam0); DR.cam0 = null; try { placeOrbit(); } catch (e) { /* ข้าม */ } }
   }
   function driveTick() {
     const ui = driveUi(); if (!ui || !S || !S.parkTruck) return; const can = !!(window.__driveOn === true && !window.__spectate);
     if (S.parkTruck.label) S.parkTruck.label.visible = can && !DR.on; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none'; ui.brk.style.display = DR.on ? '' : 'none';
-    if (!DR.on) return; if (!can) { driveExit(); return; }
+    if (!DR.on) return; if (!can) { driveExit(); return; } try { const sp = window.__simSpeed; if (sp && sp.get() > 1) sp.set(1); } catch (e) { /* ข้าม */ }
     const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
     const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
     const MAXV = 14, ACC = 10;
