@@ -2699,7 +2699,7 @@
     }
     // โหมดจับกุ้ง (เครื่องสูบ): เปิดให้แอดมิน + ผู้เล่นทดสอบ werty647 เสมอ ; คนอื่นต้องให้เจ้าของเปิดสวิตช์ "โหมดจับกุ้ง" ในหลังบ้าน (ปิด = ซ่อนเครื่องสูบ โชว์ป้ายหลุมจับ)
     const HM_TESTERS = ['werty647'];
-    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
+    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); window.__driveOn = !!(f.driveMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
     hmUpd(); setInterval(hmUpd, 3000); window.addEventListener('sim-player', hmUpd);
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     async function doUpdate() {

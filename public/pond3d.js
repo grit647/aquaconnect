@@ -1107,7 +1107,7 @@
         holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
         holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] };
         // ป้ายหน้าโรงคัด: ชื่อฟาร์ม + รูปโปรไฟล์ของเจ้าของ (เจ้าของสั่ง 2026-12-17) — วาดลง canvas แล้วแปะบนแผ่นที่คานหน้าหลังคา
-        const SZ_ = window.__shedInfo.size; { const SZ = SZ_, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+        const SZ_ = window.__shedInfo.size; S.shedBox = { cx, cz, th: holder.rotation.y, hx: SZ_[0] / 2 + 1.2, hz: SZ_[2] / 2 + 1.0 }; { const SZ = SZ_, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
           const sg = new THREE.Group(); sg.position.copy(holder.position); sg.rotation.y = holder.rotation.y; sg.userData.farm = true; group.add(sg);
           const bw = typeof window.__signW === 'number' ? window.__signW : 10.5, bh = bw / 4, mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.position.set(0, (typeof window.__signY === 'number' ? window.__signY : SZ[1] * 0.78), SZ[2] / 2 + (typeof window.__signZ === 'number' ? window.__signZ : 0.35)); mesh.renderOrder = 7; sg.add(mesh);
           let key = '', img = null, last = 0;
@@ -1121,7 +1121,7 @@
           const tm = g2.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), along = Math.max(sz.x, sz.z), kk = (typeof window.__truckLen === 'number' ? window.__truckLen : 5.4) / along, hold = new THREE.Group();
           tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); hold.scale.setScalar(kk);
-          hold.position.set(wx, groundY(wx, wz) - 0.03, wz); hold.rotation.y = th + (typeof window.__truckRot === 'number' ? window.__truckRot : 0); hold.userData.farm = true; group.add(hold); window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
+          hold.position.set(wx, groundY(wx, wz) - 0.03, wz); hold.rotation.y = th + (typeof window.__truckRot === 'number' ? window.__truckRot : 0); hold.userData.farm = true; group.add(hold); S.parkTruck = { hold, wx, wz, rot: hold.rotation.y }; window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
         }, undefined, () => { /* ข้าม */ }); }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
 
@@ -1384,7 +1384,7 @@
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
       const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: 7, gear: 'pumpGearR' }, { id: '__pumpO', x: F.res.cx - F.res.a * 0.72, z: F.res.cz - F.res.b - 9, gear: 'pumpGearO' }];   /* __pumpO = มุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง ; __pumpR ย้ายมาแนวเดียวกับถังจุลินทรีย์ (z=7) ตรงข้ามถัง — เจ้าของสั่ง 2026-12-17 ให้เลือกอุปกรณ์/เติมน้ำโดยไม่ต้องเลื่อนจอ (บนมือถือเดิมถูกแผงซ้ายบนบัง) */
-      spots.forEach((q) => { const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 8.4, hh = sz * 1.022;
+      spots.forEach((q) => { (S.obst || (S.obst = [])).push({ x: q.x, z: q.z, r: 5.5 }); const gy = Math.max(0.0, groundY(q.x, q.z)), sz = 8.4, hh = sz * 1.022;
         wg.add(pumpSprite('eq-pumphouse.png', q.x, gy, q.z, sz, 1.022)); S.guideA.pump.push({ x: q.x, y: gy + hh * 0.55, z: q.z });
         const pk = new THREE.Mesh(new THREE.SphereGeometry(4.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + hh * 0.45, q.z); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
         const gg = new THREE.Sprite(gearMat()); gg.scale.set(1.2, 1.2, 1); gg.position.set(q.x, gy + hh + 1.4, q.z); gg.renderOrder = 41; gg.visible = false; wg.add(gg); S[q.gear] = gg; }); }
@@ -1821,6 +1821,63 @@
     orb.preset = null; orb.set = true; orb.tx = tx; orb.tz = tz; orb.dist = dist; orb.pol = Math.PI / 4; orb.az = 0;
   };
   window.__p3Cam = (tx, tz, dist, pol) => { orb.tx = tx; orb.tz = tz; if (dist) orb.dist = dist; if (pol) orb.pol = pol; orb.set = true; };   // (ทดสอบ) ย้ายกล้องไปที่จุดที่ต้องการ
+  // ===== โหมดขับรถ (ขับเล่นรอบฟาร์ม — เจ้าของสั่ง 2026-12-17) : ขับรถกระบะที่จอดหน้าโรงคัด ; เปิดจากหลังบ้าน `driveMode` (แอดมิน/ผู้เล่นทดสอบใช้ได้ก่อน) =====
+  // หัวรถ = ทิศ -x ของโมเดล (ฝากระโปรงอยู่ซ้าย) → เวกเตอร์เดินหน้า = (-cos ψ, sin ψ) เมื่อ ψ = มุมหมุนรอบแกนตั้งของรถ ; เลี้ยวขวา = ψ ลดลง
+  const DR = window.__p3DR = { on: false, x: 0, z: 0, psi: 0, v: 0, jx: 0, jy: 0, keys: {}, cam0: null, last: 0, ui: null };
+  function drivable(x, z) {
+    if (!F || farmSample(x, z).h < -0.62) return false;
+    if (x < F.x0 + 30 || x > F.x1 - 30 || z < F.z0 + 30 || z > F.z1 - 20) return false;
+    const b = S.shedBox; if (b) { const dx = x - b.cx, dz = z - b.cz, c = Math.cos(b.th), s = Math.sin(b.th), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < b.hx + 1.5 && Math.abs(lz) < b.hz + 1.0) return false; }
+    if (S.obst) for (const o of S.obst) if (Math.hypot(x - o.x, z - o.z) < o.r + 1.6) return false;
+    return true;
+  }
+  function driveUi() {
+    if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
+    const mk = (css, html) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;z-index:70;touch-action:none;user-select:none;-webkit-user-select:none;' + css; if (html) e.innerHTML = html; host.appendChild(e); return e; };
+    const btn = mk('right:12px;bottom:150px;background:rgba(14,26,56,.92);color:#ffe3b0;border:2px solid #ffb454;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚗 ขับรถ');
+    const out = mk('right:12px;bottom:150px;background:rgba(14,26,56,.92);color:#fff;border:2px solid #7fe3ff;border-radius:14px;padding:10px 16px;font:800 15px sans-serif;cursor:pointer;display:none;', '🚪 ลงจากรถ');
+    const spd = mk('right:12px;bottom:205px;color:#fff;font:800 20px sans-serif;text-shadow:0 1px 4px #000;display:none;pointer-events:none;', '0 กม./ชม.');
+    const base = mk('left:20px;bottom:120px;width:150px;height:150px;border-radius:50%;background:rgba(14,26,56,.55);border:3px solid rgba(255,180,84,.8);display:none;'), knob = document.createElement('div'); knob.style.cssText = 'position:absolute;left:43px;top:43px;width:64px;height:64px;border-radius:50%;background:rgba(255,180,84,.9);box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none'; base.appendChild(knob);
+    let pid = null; const setJ = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; } const L = Math.hypot(dx, dy), R0 = 60, k = L > R0 ? R0 / L : 1; dx *= k; dy *= k; DR.jx = dx / R0; DR.jy = -dy / R0; knob.style.left = (43 + dx) + 'px'; knob.style.top = (43 + dy) + 'px'; };
+    base.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; base.setPointerCapture(pid); setJ(e); });
+    base.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); setJ(e); } });
+    const rel = (e) => { if (e.pointerId !== pid) return; pid = null; DR.jx = DR.jy = 0; knob.style.left = '43px'; knob.style.top = '43px'; };
+    base.addEventListener('pointerup', rel); base.addEventListener('pointercancel', rel);
+    btn.addEventListener('click', (e) => { e.stopPropagation(); driveEnter(); }); out.addEventListener('click', (e) => { e.stopPropagation(); driveExit(); });
+    [btn, out].forEach((b) => b.addEventListener('pointerdown', (e) => e.stopPropagation()));
+    window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = e.key.toLowerCase(); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' '].indexOf(k) >= 0) { DR.keys[k] = 1; e.preventDefault(); } if (k === 'escape') driveExit(); });
+    window.addEventListener('keyup', (e) => { delete DR.keys[e.key.toLowerCase()]; });
+    return (DR.ui = { btn, out, spd, base });
+  }
+  function driveEnter() {
+    if (DR.on || !S || !S.parkTruck) return; const pt = S.parkTruck; DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.v = 0; DR.last = performance.now();
+    DR.cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az, preset: orb.preset, set: orb.set }; orb.preset = null; orb.set = true; document.body.classList.add('p3driving');
+  }
+  function driveExit() {
+    if (!DR.on) return; DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
+    if (pt) { pt.hold.position.set(pt.wx, groundY(pt.wx, pt.wz) - 0.03, pt.wz); pt.hold.rotation.set(0, pt.rot, 0); }   // จอดกลับที่เดิมหน้าโรงคัด
+    if (DR.cam0) { Object.assign(orb, DR.cam0); DR.cam0 = null; try { placeOrbit(); } catch (e) { /* ข้าม */ } }
+  }
+  function driveTick() {
+    const ui = driveUi(); if (!ui) return; const can = !!(S && S.parkTruck && window.__driveOn === true && !window.__spectate);
+    ui.btn.style.display = can && !DR.on ? '' : 'none'; ui.out.style.display = DR.on ? '' : 'none'; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none';
+    if (!DR.on) return; if (!can) { driveExit(); return; }
+    const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
+    const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
+    const MAXV = 14, ACC = 10;
+    if (t > 0.05) DR.v += ACC * t * dt; else if (t < -0.05) DR.v += ACC * 1.4 * t * dt; else DR.v *= Math.max(0, 1 - 2.2 * dt);
+    if (k[' ']) DR.v *= Math.max(0, 1 - 5 * dt);
+    DR.v = Math.max(-5, Math.min(MAXV, DR.v)); if (Math.abs(DR.v) < 0.05 && Math.abs(t) < 0.05) DR.v = 0;
+    DR.psi -= st * 1.5 * Math.max(-1.2, Math.min(1.2, DR.v / 7)) * dt;
+    const fx = -Math.cos(DR.psi), fz = Math.sin(DR.psi), nx = DR.x + fx * DR.v * dt, nz = DR.z + fz * DR.v * dt;
+    if (drivable(nx, nz)) { const sl = Math.abs(groundY(nx, nz) - groundY(DR.x, DR.z)) / Math.max(0.01, Math.abs(DR.v) * dt); if (sl < 0.55) { DR.x = nx; DR.z = nz; } else DR.v *= -0.2; } else DR.v *= -0.25;
+    const pt = S.parkTruck.hold, yF = groundY(DR.x + fx * 2.4, DR.z + fz * 2.4), yB = groundY(DR.x - fx * 2.4, DR.z - fz * 2.4);
+    pt.rotation.order = 'YXZ'; pt.position.set(DR.x, groundY(DR.x, DR.z) - 0.03, DR.z); pt.rotation.set(0, DR.psi, -Math.atan2(yF - yB, 4.8));
+    ui.spd.textContent = Math.round(Math.abs(DR.v) * 3.6) + ' กม./ชม.';
+    // กล้องตามหลังรถ
+    const wantAz = Math.atan2(Math.cos(DR.psi), -Math.sin(DR.psi)); let da = wantAz - orb.az; da = Math.atan2(Math.sin(da), Math.cos(da)); orb.az += da * Math.min(1, dt * 3.2);
+    orb.tx += (DR.x + fx * 4 - orb.tx) * Math.min(1, dt * 6); orb.tz += (DR.z + fz * 4 - orb.tz) * Math.min(1, dt * 6); orb.dist = 24 + Math.abs(DR.v) * 0.5; orb.pol = 1.12; orb.preset = null; orb.set = true; placeOrbit();
+  }
   // โหมดจับกุ้ง (เปิด/ปิดจากหลังบ้าน ; แอดมิน/ผู้เล่นทดสอบเปิดเสมอ — ดู sim.js): ปิด = ซ่อนเครื่องสูบ โชว์ป้ายหลุมจับแทน ; เปิด = โชว์เครื่องสูบ
   function harvestVis() {
     if (!S) return; const on = window.__harvestModeOn === true;
@@ -1856,7 +1913,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); driveTick(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
@@ -2030,7 +2087,7 @@
     v.set(p[0], 1.5, p[1]).project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) { el.style.display = 'none'; return; }
     el.style.display = ''; el.style.left = (cv.offsetLeft + (v.x * 0.5 + 0.5) * cv.clientWidth) + 'px'; el.style.top = (cv.offsetTop + (-v.y * 0.5 + 0.5) * cv.clientHeight) + 'px';   /* พิกัดภายในกล่อง (ไม่ใช้พิกัดหน้าจอ) → ใช้ได้ตอนมือถือหมุนฉาก #stage 90° */
   }
-  function closePond() { setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; const fl2 = document.getElementById('floorLeg'); if (fl2) fl2.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
+  function closePond() { try { if (DR.on) driveExit(); } catch (e) { /* ข้าม */ } setBack(false); { const fb = document.getElementById('p3Flow'), fm = document.getElementById('flowMenu'); if (fb) fb.classList.remove('vis'); if (fm) fm.hidden = true; const fl2 = document.getElementById('floorLeg'); if (fl2) fl2.hidden = true; } clearTimeout(walkT); open = false; cancelAnimationFrame(raf); $('pond3d').hidden = true; keys.f = keys.s = 0; }
 
   // ----- ปุ่ม/การควบคุม -----
   Array.from(document.querySelectorAll('[data-p3]')).forEach((b) => b.addEventListener('click', () => { if (!S) return; if (b.dataset.p3 === btnKey) orb.preset = null; setMode(b.dataset.p3); }));
