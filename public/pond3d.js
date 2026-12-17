@@ -1045,7 +1045,7 @@
     WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); if (FS && FS.gk !== cfg.rai + '|' + cfg.resRai) FS = null;   // ขนาดบ่อเปลี่ยนเท่านั้นถึงรีเซ็ตสถานะก้นบ่อ/กระแสน้ำ
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
     S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], dimMats: [], waterMats: [], pipeMats: [], env: null, sky: null, amb: null, sun: null, dim: 1, wprim: null, wdec: null };
-    group.add(S.prim, S.decals, S.primTall, S.decalsTall);
+    group.add(S.prim, S.decals, S.primTall, S.decalsTall); S.pumpG = new THREE.Group(); group.add(S.pumpG);   // S.pumpG = โมเดล 3 มิติเครื่องสูบจับกุ้ง (โชว์ทุกมุมมอง รวมมองจากบนตรงๆ)
     S.amb = new THREE.AmbientLight(0xfff3e2, 0.72); scene.add(S.amb);
     const sun = new THREE.DirectionalLight(0xffe9cc, 0.62); sun.position.set(30, 70, 40); scene.add(sun); S.sun = sun;
 
@@ -1343,7 +1343,7 @@
           const L = bx.max.x - bx.min.x, k = 8.5 * 1.18 / L, wantTot = Math.min(24, dc / Math.cos(th)), ext = (typeof window.__pumpPipeExt === 'number' ? window.__pumpPipeExt : Math.max(0, wantTot - 8.5 * 1.18)) / k;   // ext = ความยาวท่อที่ต้องเพิ่ม (หน่วยโมเดล)
           { const xa = bx.min.x + 0.16 * L, xb = bx.min.x + 0.26 * L; ms.forEach((m) => { const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) { const x = ps.getX(i); ps.setX(i, x <= xa ? x : x >= xb ? x + ext : xa + (x - xa) * (1 + ext / (xb - xa))); } ps.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }); bx = bbox(); }
           const tipY = bx.min.y + (bx.max.y - bx.min.y) * 0.18, holder = new THREE.Group(); holder.scale.setScalar(k); holder.position.set(-bx.min.x * k, -tipY * k, -((bx.min.z + bx.max.z) / 2) * k); holder.add(flat);
-          g3.children.slice().forEach((c) => { c.visible = false; }); gB.visible = false; g3.scale.setScalar(1); g3.add(holder); window.__pumpGlbLoaded = true; window.__pumpGlbInfo = { L, k, ext, extM: ext * k, wantTot }; }, undefined, () => { /* ไม่มีไฟล์/โหลดไม่ได้ → ใช้ชุดภาพเดิม */ }); }).catch(() => {});
+          gp.visible = false; { const gpm = new THREE.Group(); gpm.position.copy(gp.position); gpm.rotation.y = gp.rotation.y; const g3m = new THREE.Group(); g3m.rotation.z = th; g3m.add(holder); gpm.add(g3m); S.pumpG.add(gpm); } if (S.pumpTopFlat) S.pumpTopFlat.visible = false; window.__pumpGlbLoaded = true; window.__pumpGlbInfo = { L, k, ext, extM: ext * k, wantTot }; }, undefined, () => { /* ไม่มีไฟล์/โหลดไม่ได้ → ใช้ชุดภาพเดิม */ }); }).catch(() => {});
         // โมเดลชั่วคราว (โชว์เฉพาะมุมที่ยังไม่มีภาพ): ท่อ + กล่องสีน้ำเงิน + เครื่องดำ
         { const tm = [0x9aa3a8, 0x3f6fc0, 0x1b1f22].map((c) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: true }); mkMat(m); return m; });
           const ph = (geo, mi, x, y, z) => { const me = new THREE.Mesh(geo, tm[mi]); me.position.set(x, y, z); me.onBeforeRender = (r, sc, cam) => { pick(cam); const o = SEL.i < 0 ? 1 : 0; tm[0].opacity = tm[1].opacity = tm[2].opacity = o; }; g3.add(me); };
@@ -1351,7 +1351,7 @@
         S.primTall.add(gp); }
       // มุมมองจากบนตรงๆ (มือถือ/แนวราบ): ใช้ภาพมองจากด้านบนของเครื่องสูบ (เดิมเป็นแท่งสี่เหลี่ยมสีฟ้า) ยาวเท่าโมเดล 3 มิติ (8.5×1.18 ม.) ปลายกรองที่ศูนย์หลุมจับ
       { const Wt = 8.5 * 1.18, Ht = Wt * 149 / 521, tm = new THREE.MeshBasicMaterial({ map: loadAsset('harvest-pump-top.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide, depthWrite: false }); S.dimMats.push(tm);
-        const tp = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht).rotateX(-Math.PI / 2), tm); tp.position.set(hc[0] + ux * Wt / 2, y1 + 0.3, hc[1] + uz * Wt / 2); tp.rotation.y = -Math.atan2(uz, ux); tp.renderOrder = 6; S.decalsTall.add(tp); } }
+        const tp = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht).rotateX(-Math.PI / 2), tm); tp.position.set(hc[0] + ux * Wt / 2, y1 + 0.3, hc[1] + uz * Wt / 2); tp.rotation.y = -Math.atan2(uz, ux); tp.renderOrder = 6; S.decalsTall.add(tp); S.pumpTopFlat = tp; } }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
       const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: 7, gear: 'pumpGearR' }, { id: '__pumpO', x: F.res.cx - F.res.a * 0.72, z: F.res.cz - F.res.b - 9, gear: 'pumpGearO' }];   /* __pumpO = มุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง ; __pumpR ย้ายมาแนวเดียวกับถังจุลินทรีย์ (z=7) ตรงข้ามถัง — เจ้าของสั่ง 2026-12-17 ให้เลือกอุปกรณ์/เติมน้ำโดยไม่ต้องเลื่อนจอ (บนมือถือเดิมถูกแผงซ้ายบนบัง) */
@@ -1752,7 +1752,7 @@
     if (!S) return; const on = window.__p3FlowMode === 'floor' && mode === 'top';
     S.group.children.forEach((c) => { if (c.userData && c.userData.farm) c.visible = !on; });
     if (!on) return;
-    S.env.visible = false; S.prim.visible = false; S.primTall.visible = false; S.decals.visible = false; S.decalsTall.visible = false; S.decalSets.forEach((d) => { d.mesh.visible = false; }); if (S.explSet) S.explSet.visible = false;
+    S.env.visible = false; S.prim.visible = false; S.primTall.visible = false; if (S.pumpG) S.pumpG.visible = false; S.decals.visible = false; S.decalsTall.visible = false; S.decalSets.forEach((d) => { d.mesh.visible = false; }); if (S.explSet) S.explSet.visible = false;
     if (S.wprim) { S.wprim.visible = false; S.wdec.visible = false; }
     if (S.water) S.water.children.forEach((c) => { if (!(c.userData && c.userData.keep)) c.visible = false; });
     S.scene.background = new THREE.Color(0x0b0f1e); S.scene.fog = null;
@@ -1768,7 +1768,7 @@
     S.env.visible = mode === 'top';
     // โหมดมองรอบบ่อ: เอียงน้อย (เกือบตรงลง) = ภาพวางแบนทั้งหมด • เอียงมาก = ของแบนใช้ภาพวางแบน แต่ของสูง (ถัง/ท่อ) ใช้รูปทรง 3 มิติ • โหมดสำรวจ = รูปทรง 3 มิติทั้งหมด
     const explore = mode === 'explore', flat = mode === 'top' && orb.pol < FLAT_POL, tilt = mode === 'top' && !flat; S.flat = flat;
-    S.prim.visible = explore; S.primTall.visible = explore || tilt; S.decals.visible = !explore; S.decalsTall.visible = flat;
+    S.prim.visible = explore; S.primTall.visible = explore || tilt; if (S.pumpG) S.pumpG.visible = true; S.decals.visible = !explore; S.decalsTall.visible = flat;
     if (S.wprim) { S.wprim.visible = explore || tilt; S.wdec.visible = !explore && !tilt; }   // เจ้าของสั่ง 2026-12-09: มุมมองเฉียง (ปกติ) เห็นโมเดล 3 มิติ ใบพัดหมุนตามรอบ ; มองตรงจากด้านบนยังใช้ภาพนิ่งเหมือนเดิม
     S.decalSets.forEach((d) => { d.mesh.visible = flat; }); if (S.explSet) S.explSet.visible = !flat;
     if (S.shrimp) S.shrimp.visible = false;
