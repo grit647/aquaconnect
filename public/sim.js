@@ -2681,8 +2681,8 @@
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
     function updPopup(n) {
-      const force = !!(window.__simFlags && window.__simFlags.forceUpdate);
-      if (n < 1 || window.__spectate || (!force && Date.now() - dismissedAt < 600000)) { if (pop) pop.style.display = 'none'; return; }
+      const force = !!(window.__simFlags && window.__simFlags.forceUpdate) || n >= 5;   // เจ้าของสั่ง: ป๊อปอัปเริ่มเด้งเมื่อมีอัปเดตค้าง ≥3 ครั้ง (เลื่อนได้) ; ≥5 ครั้ง = บังคับ ปุ่มเดียว
+      if (n < 3 && !force || n < 1 || window.__spectate || (!force && Date.now() - dismissedAt < 600000)) { if (pop) pop.style.display = 'none'; return; }
       if (!pop) { pop = document.createElement('div'); pop.style.cssText = 'position:fixed;inset:0;z-index:9500;display:flex;align-items:center;justify-content:center;background:rgba(5,10,25,.62)';
         pop.innerHTML = '<div style="background:#101a33;border:1px solid #3a5aa8;border-radius:16px;padding:22px 24px;max-width:min(420px,86%);text-align:center;color:#e8eefc;font-family:inherit;box-shadow:0 10px 40px rgba(0,0,0,.5)"><div id="updT" style="font-size:20px;font-weight:800;margin-bottom:8px"></div><div id="updD" style="font-size:14px;opacity:.85;margin-bottom:16px;line-height:1.5"></div><div style="display:flex;gap:10px;justify-content:center"><button id="updGo" type="button" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;border:0;border-radius:10px;padding:10px 22px;font-weight:800;font-size:15px;cursor:pointer">🔄 อัปเดตเลย</button><button id="updLater" type="button" style="background:transparent;color:#9fb3e8;border:1px solid #3a5aa8;border-radius:10px;padding:10px 16px;font-size:14px;cursor:pointer">ไว้ทีหลัง</button></div></div>';
         (document.getElementById('stage') || document.body).appendChild(pop);
