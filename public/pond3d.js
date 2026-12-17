@@ -18,15 +18,16 @@
   const PIT_MAP = { tr: [1, -1], tl: [-1, -1], br: [1, 1], bl: [-1, 1] }, PIT = { sx: 1, sz: -1, k: 'tr' };
   function setPit(k) { const m = PIT_MAP[k] || PIT_MAP.tr; PIT.sx = m[0]; PIT.sz = m[1]; PIT.k = PIT_MAP[k] ? k : 'tr'; }
   const pitShape = (r, rf, rt) => (r <= rf ? 1 : r >= rt ? 0 : 1 - sstep((r - rf) / (rt - rf)));   // หลุมก้นแบน ผนังลาดนุ่ม (รัศมีก้น rf, รัศมีปาก rt)
-  const pitCtr = () => [PIT.sx * A() * 0.72, PIT.sz * B() * 0.72];
+  const pitCtr = () => [PIT.sx * A() * 0.857, PIT.sz * B() * 0.857];   // มุมบ่อ บนแนวเชิงตลิ่ง (n ≈ 0.985) — เจ้าของแก้ 2026-12-17 (เดิมอยู่ลึกเข้าไป 0.72)
+  const PIT_BOTTOM = -3.2, pitCarve = (base, x, z) => { const hc = pitCtr(), r = Math.hypot(x - hc[0], z - hc[1]); if (r >= 2.25) return base; const h = r <= 1.0 ? PIT_BOTTOM : PIT_BOTTOM + (base - PIT_BOTTOM) * sstep((r - 1.0) / 1.25); return Math.min(base, h); };   // หลุมจับ = จุดลึกสุดของบ่อ (ปลายท่อดูดน้ำจุ่ม) ก้นแบน Ø2 ม. ปากหลุม Ø4.5 ม.
   const floorY = (x, z) => {
-    const n = nrm(x, z), s = PIT.sx * x / A() + PIT.sz * z / B(), t = Math.max(0, Math.min(1, (1.45 - s) / 2.9)), w = sstep((1 - n) / 0.18), hc = pitCtr();
-    return -2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5) - 0.40 * pitShape(Math.hypot(x - hc[0], z - hc[1]), 1.2, 2.25);
+    const n = nrm(x, z), s = PIT.sx * x / A() + PIT.sz * z / B(), t = Math.max(0, Math.min(1, (1.45 - s) / 2.9)), w = sstep((1 - n) / 0.18);
+    return pitCarve(-2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5), x, z);
   };
   function terrainY(x, z) {
     const n = nrm(x, z); if (n <= 1) return floorY(x, z);
     const d = (n - 1) * REF();
-    if (d < RAMP) return -2.4 + 2.8 * sstep(d / RAMP);               // ลาดคันด้านใน
+    if (d < RAMP) return pitCarve(-2.4 + 2.8 * sstep(d / RAMP), x, z);               // ลาดคันด้านใน (+ หลุมจับตัดเข้าลาดคันที่มุม)
     if (d < RAMP + TOP) return 0.4;                                  // หลังคัน (ทราย)
     if (d < RAMP + TOP + OUT) return 0.4 - 1.0 * sstep((d - RAMP - TOP) / OUT);
     return -0.6;                                                     // พื้นรอบนอก
@@ -1296,6 +1297,13 @@
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
+    // ท่อสูบน้ำจับกุ้ง (เจ้าของสั่ง 2026-12-17): ปลายท่อจุ่มในหลุมจับ (จุดลึกสุด) พาดตามลาดคันแนวทแยงมุม ระยะแนวนอน ~4.5 ม. ไปจบที่กล่องปั๊มบนคัน — วาดอย่างเดียวก่อน (ยังไม่มีระบบจับกุ้ง)
+    { const hc = pitCtr(), dl = Math.hypot(PIT.sx, PIT.sz), ux = PIT.sx / dl, uz = PIT.sz / dl, e1x = hc[0] + ux * 4.6, e1z = hc[1] + uz * 4.6, y0 = PIT_BOTTOM + 0.18, y1 = terrainY(e1x, e1z) + 0.35;
+      const pipe = cylBetween(new THREE.Vector3(hc[0], y0, hc[1]), new THREE.Vector3(e1x, y1, e1z), 0.2, 0x4a78c8); S.primTall.add(pipe);
+      const bx = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 1.7), mkMat(new THREE.MeshLambertMaterial({ color: 0x3f6fc0 }))); bx.position.set(e1x + ux * 0.9, y1 + 0.55, e1z + uz * 0.9); bx.rotation.y = -Math.atan2(uz, ux); S.primTall.add(bx);
+      const out = cylBetween(new THREE.Vector3(e1x + ux * 1.7, y1 + 0.5, e1z + uz * 1.7), new THREE.Vector3(e1x + ux * 4.2, y1 + 0.35, e1z + uz * 4.2), 0.16, 0x4a78c8); S.primTall.add(out);
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a78c8, side: THREE.DoubleSide })); fl.position.set((hc[0] + e1x) / 2, y1 + 0.2, (hc[1] + e1z) / 2); fl.rotation.y = -Math.atan2(uz, ux); S.decalsTall.add(fl);   // มุมมองมองจากบนตรงๆ
+      const fb = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3f6fc0, side: THREE.DoubleSide })); fb.position.set(e1x + ux * 0.9, y1 + 0.25, e1z + uz * 0.9); S.decalsTall.add(fb); }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
     { const ixC = F.res.cx + 15; let pzC = -112; { let bd = 1e9; F.canalPts.forEach((p) => { const dd = Math.abs(p.x - ixC); if (dd < bd) { bd = dd; pzC = p.z; } }); }
       const spots = [{ id: '__pumpC', x: ixC, z: pzC + F.cw / 2 + 6.5, gear: 'pumpGearC' }, { id: '__pumpR', x: F.res.cx + F.res.a + 9, z: 7, gear: 'pumpGearR' }, { id: '__pumpO', x: F.res.cx - F.res.a * 0.72, z: F.res.cz - F.res.b - 9, gear: 'pumpGearO' }];   /* __pumpO = มุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง ; __pumpR ย้ายมาแนวเดียวกับถังจุลินทรีย์ (z=7) ตรงข้ามถัง — เจ้าของสั่ง 2026-12-17 ให้เลือกอุปกรณ์/เติมน้ำโดยไม่ต้องเลื่อนจอ (บนมือถือเดิมถูกแผงซ้ายบนบัง) */
