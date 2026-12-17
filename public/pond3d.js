@@ -1105,7 +1105,16 @@
         const md = gl.scene; md.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
         const bx = new THREE.Box3().setFromObject(md), sz = bx.getSize(new THREE.Vector3()), k = SW / Math.max(sz.x, sz.z), holder = new THREE.Group(); md.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); holder.add(md); holder.scale.setScalar(k);
         holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
-        holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] }; }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
+        holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] };
+        // ป้ายหน้าโรงคัด: ชื่อฟาร์ม + รูปโปรไฟล์ของเจ้าของ (เจ้าของสั่ง 2026-12-17) — วาดลง canvas แล้วแปะบนแผ่นที่คานหน้าหลังคา
+        { const SZ = window.__shedInfo.size, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+          const sg = new THREE.Group(); sg.position.copy(holder.position); sg.rotation.y = holder.rotation.y; sg.userData.farm = true; group.add(sg);
+          const bw = typeof window.__signW === 'number' ? window.__signW : 10.5, bh = bw / 4, mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.position.set(0, (typeof window.__signY === 'number' ? window.__signY : SZ[1] * 0.78), SZ[2] / 2 + (typeof window.__signZ === 'number' ? window.__signZ : 0.35)); mesh.renderOrder = 7; sg.add(mesh);
+          let key = '', img = null, last = 0;
+          const paint = (nm) => { const g = cv.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.fillStyle = 'rgba(12,24,52,.94)'; g.beginPath(); if (g.roundRect) g.roundRect(6, 6, 1012, 244, 36); else g.rect(6, 6, 1012, 244); g.fill(); g.lineWidth = 10; g.strokeStyle = '#ffb454'; g.stroke();
+            g.save(); g.beginPath(); g.arc(138, 128, 96, 0, 6.283); g.closePath(); g.clip(); if (img && img.complete && img.naturalWidth) g.drawImage(img, 42, 32, 192, 192); else { g.fillStyle = '#2a3f78'; g.fillRect(42, 32, 192, 192); g.fillStyle = '#9fb3e8'; g.font = '110px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('👤', 138, 136); } g.restore(); g.beginPath(); g.arc(138, 128, 96, 0, 6.283); g.lineWidth = 8; g.strokeStyle = '#ffb454'; g.stroke();
+            let px = 96; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; do { g.font = '800 ' + px + 'px sans-serif'; px -= 4; } while (g.measureText(nm).width > 720 && px > 30); g.fillText(nm, 262, 132); tex.needsUpdate = true; };
+          S.shedSign = () => { const now = performance.now(); if (now - last < 1000) return; last = now; const inf = window.__farmSignInfo ? window.__farmSignInfo() : { name: '', pic: '' }, k2 = inf.name + '|' + inf.pic; if (k2 === key) return; key = k2; img = null; paint(inf.name || 'ฟาร์มกุ้ง'); if (inf.pic) { const im = new Image(); im.onload = () => { img = im; paint(inf.name || 'ฟาร์มกุ้ง'); }; im.src = inf.pic; } }; } }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
 
     // ฉากรอบนอก (เฉพาะโหมดมองรอบบ่อ): พื้นหญ้าต่อไปถึงขอบฟ้า + ท้องฟ้ารอบทิศจากภาพ Gemini ตามช่วงเวลา (เช้า/กลางวัน/บ่าย/เย็น/กลางคืน)
@@ -1839,7 +1848,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
