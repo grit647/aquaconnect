@@ -1300,8 +1300,13 @@
     // ท่อสูบน้ำจับกุ้ง (เจ้าของสั่ง 2026-12-17): ปลายท่อจุ่มในหลุมจับ (จุดลึกสุด) พาดตามลาดคันแนวทแยงมุม ระยะแนวนอน ~4.5 ม. ไปจบที่กล่องปั๊มบนคัน — วาดอย่างเดียวก่อน (ยังไม่มีระบบจับกุ้ง)
     { const hc = pitCtr(), dl = Math.hypot(PIT.sx, PIT.sz), ux = PIT.sx / dl, uz = PIT.sz / dl, e1x = hc[0] + ux * 4.6, e1z = hc[1] + uz * 4.6, y1 = terrainY(e1x, e1z) + 0.35;
       // ภาพเครื่องสูบน้ำจับกุ้ง (เจ้าของส่งมา 2026-12-17: harvest-pump.png 1024×745, ตัดพื้นเขียวแล้ว) ติดบนระนาบตั้งตามแนวทแยง: ปลายท่อกรอง (strainer) ถึงก้นหลุมจับ, เครื่องยนต์อยู่บนคัน
-      { const Wp = 8, Hp = Wp * 745 / 1024, y0b = PIT_BOTTOM - 0.3, hmat = new THREE.MeshBasicMaterial({ map: loadAsset('harvest-pump.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(hmat);
-        const pl = new THREE.Mesh(new THREE.PlaneGeometry(Wp, Hp), hmat); pl.position.set(hc[0] + ux * (Wp / 2 - 0.62), y0b + Hp / 2, hc[1] + uz * (Wp / 2 - 0.62)); pl.rotation.y = -Math.atan2(uz, ux); pl.renderOrder = 6; S.primTall.add(pl); }
+      { const Wp = 9, Hp = Wp * 209 / 518, hmat = new THREE.MeshBasicMaterial({ map: loadAsset('harvest-pump.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(hmat);
+        // ภาพด้านข้าง (หัวกรองซ้าย เครื่องยนต์ขวา) วางเอียงตามลาดคัน: ปลายกรองที่ก้นหลุม, มุมเอียงคำนวณให้ลำท่อพ้นผิวดินทุกจุด (กันจมดิน)
+        const y0 = PIT_BOTTOM + 0.12; let th = 0.15;
+        for (let d = 0.5; d <= Wp; d += 0.25) th = Math.max(th, Math.atan2(terrainY(hc[0] + ux * d, hc[1] + uz * d) + 0.35 - y0, d));
+        th = Math.min(th, 0.95);
+        const gp = new THREE.Group(); gp.position.set(hc[0], y0, hc[1]); gp.rotation.y = -Math.atan2(uz, ux);
+        const pg = new THREE.PlaneGeometry(Wp, Hp).translate(Wp / 2, 0.232 * Hp, 0), pl = new THREE.Mesh(pg, hmat); pl.rotation.z = th; pl.renderOrder = 6; gp.add(pl); S.primTall.add(gp); }
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a78c8, side: THREE.DoubleSide })); fl.position.set((hc[0] + e1x) / 2, y1 + 0.2, (hc[1] + e1z) / 2); fl.rotation.y = -Math.atan2(uz, ux); S.decalsTall.add(fl);   // มุมมองมองจากบนตรงๆ
       const fb = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3f6fc0, side: THREE.DoubleSide })); fb.position.set(e1x + ux * 0.9, y1 + 0.25, e1z + uz * 0.9); S.decalsTall.add(fb); }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
