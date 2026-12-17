@@ -1101,7 +1101,7 @@
       if (THREE.GLTFLoader) fetch('/sim-assets/sorting-shed.glb', { method: 'HEAD' }).then((rs) => { if (!rs.ok) return; new THREE.GLTFLoader().load('/sim-assets/sorting-shed.glb', (gl) => {
         const e0 = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e0.x, p.z - e0.z); if (d < bd) { bd = d; bi = i; } });
         const rp = F.roadPts[bi], ux = rp.x - e0.x, uz = rp.z - e0.z, len = Math.hypot(ux, uz) || 1, dx = ux / len, dz = uz / len, SW = (typeof window.__shedW === 'number' ? window.__shedW : 16), side = 1.8 + SW / 2 + 2.5;
-        const cx = e0.x + dx * len * 0.45 + dz * side, cz = e0.z + dz * len * 0.45 - dx * side;
+        const cx = e0.x + dx * len * 0.62 + dz * side, cz = e0.z + dz * len * 0.62 - dx * side;
         const md = gl.scene; md.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
         const bx = new THREE.Box3().setFromObject(md), sz = bx.getSize(new THREE.Vector3()), k = SW / Math.max(sz.x, sz.z), holder = new THREE.Group(); md.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); holder.add(md); holder.scale.setScalar(k);
         holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
