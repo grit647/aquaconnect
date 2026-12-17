@@ -1309,9 +1309,9 @@
         const ry = -Math.atan2(uz, ux), gp = new THREE.Group(); gp.position.set(hc[0], y0, hc[1]); gp.rotation.y = ry;
         const g3 = new THREE.Group(); g3.rotation.z = th; g3.scale.setScalar(sc0); gp.add(g3);
         const xw = [Math.cos(ry), -Math.sin(ry)], zw = [Math.sin(ry), Math.cos(ry)], cth = Math.cos(th), sth = Math.sin(th), _wp = new THREE.Vector3(), yb = -0.268 * Hp;   // yb = ระดับล่างสุดของล้อเทียบแกนท่อ
-        const SEL = { i: -1 };   // ภาพที่เลือกตามมุมกล้อง (เลือกใบเดียว ไม่ซ้อนกัน) ; -1 = ไม่มีภาพตรงมุมนี้ → แสดงโมเดลชั่วคราวรออัปเดท 3 มิติ
+        const SEL = window.__p3PumpSel = { i: -1 };   // ภาพที่เลือกตามมุมกล้อง (เลือกใบเดียว ไม่ซ้อนกัน) ; -1 = ไม่มีภาพตรงมุมนี้ → แสดงโมเดลชั่วคราวรออัปเดท 3 มิติ
         const VD = [[0, 0, 1], [0, 0, -1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [-0.5, 0.5, 0.7], [-0.5, 0.5, -0.7]].map((v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; });   // ทิศกล้อง (a,u,z) ที่ภาพแต่ละใบถ่ายมา: ข้าง+/ข้าง−/บน/ท้ายเครื่องยนต์/ปลายกรอง/เฉียง+/เฉียง−
-        const IMG_OF = [0, 0, 1, 2, 3, 4, 4], TH_DOT = 0.84;
+        const IMG_OF = [0, 0, 1, 2, 3, 4, 4], TH_DOT = 0.68;
         const pick = (cam) => { gp.getWorldPosition(_wp); const dx = cam.position.x - _wp.x, dy = cam.position.y - _wp.y, dz = cam.position.z - _wp.z, cx = dx * xw[0] + dz * xw[1], cz = dx * zw[0] + dz * zw[1], l = Math.hypot(dx, dy, dz) || 1,
           ca = (cx * cth + dy * sth) / l, cu = (-cx * sth + dy * cth) / l, cs = cz / l; let best = -1, bd = TH_DOT; VD.forEach((v, k) => { const d = v[0] * ca + v[1] * cu + v[2] * cs; if (d > bd) { bd = d; best = IMG_OF[k]; } }); SEL.i = best; };
         const mk = (idx, file, w, h, geoFn) => { const m = new THREE.MeshBasicMaterial({ map: loadAsset(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide, depthWrite: false }); S.dimMats.push(m);
@@ -1722,6 +1722,7 @@
   const FLOW_HIDE_POL = 1.3;   // กล้องเอียงเกิน ~75° จากแนวตั้ง (เกือบแนวนอนจริงๆ เท่านั้น ; มุมเอียงปานกลางยังโชว์ — เจ้าของสั่ง 2026-12-10) = มองระดับสายตา → ซ่อนเส้นกระแสน้ำ/ลูกศร
   const FLAT_POL = 0.5;   // เอียงน้อยกว่า ~29° = มองเกือบตรงลง → ใช้ภาพวางแบน; เอียงมากกว่านั้นใช้รูปทรง 3 มิติ + กุ้งภาพมุมข้างหันหากล้อง
   const orb = { az: 0, pol: Math.PI / 4, dist: 90, d0: 90, set: false, tx: 0, tz: 0, preset: 'top' };
+  window.__p3CamDbg = { orb, pitCtr: () => pitCtr(), place: () => placeOrbit() };   // ตัวช่วยตรวจมุมกล้อง (ใช้ทดสอบเท่านั้น)
   let btnKey = 'top';
   function floorOnlyApply() {   // โหมด "ภาพรวมพื้นบ่อ": ตัดทุกอย่างออก เหลือแต่พื้นบ่อ + แผ่นสีสารอินทรีย์ (มองง่าย ไม่มีน้ำ/อุปกรณ์/ฉากหลัง)
     if (!S) return; const on = window.__p3FlowMode === 'floor' && mode === 'top';
