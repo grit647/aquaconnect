@@ -1300,38 +1300,25 @@
     // ท่อสูบน้ำจับกุ้ง (เจ้าของสั่ง 2026-12-17): ปลายท่อจุ่มในหลุมจับ (จุดลึกสุด) พาดตามลาดคันแนวทแยงมุม ระยะแนวนอน ~4.5 ม. ไปจบที่กล่องปั๊มบนคัน — วาดอย่างเดียวก่อน (ยังไม่มีระบบจับกุ้ง)
     { const hc = pitCtr(), dl = Math.hypot(PIT.sx, PIT.sz), ux = PIT.sx / dl, uz = PIT.sz / dl, e1x = hc[0] + ux * 4.6, e1z = hc[1] + uz * 4.6, y1 = terrainY(e1x, e1z) + 0.35;
       // ภาพเครื่องสูบน้ำจับกุ้ง (เจ้าของส่งมา 2026-12-17: harvest-pump.png 1024×745, ตัดพื้นเขียวแล้ว) ติดบนระนาบตั้งตามแนวทแยง: ปลายท่อกรอง (strainer) ถึงก้นหลุมจับ, เครื่องยนต์อยู่บนคัน
-      { const Wp = 9, Hp = Wp * 209 / 518, hmat = new THREE.MeshBasicMaterial({ map: loadAsset('harvest-pump.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide }); S.dimMats.push(hmat);
-        // ภาพด้านข้าง (หัวกรองซ้าย เครื่องยนต์ขวา) วางเอียงตามลาดคัน: ปลายกรองที่ก้นหลุม, มุมเอียงคำนวณให้ลำท่อพ้นผิวดินทุกจุด (กันจมดิน)
-        const y0 = PIT_BOTTOM + 0.12; let th = 0.15;
+      { const Wp = 9, U = Wp / 518, Hp = 209 * U, y0 = PIT_BOTTOM + 0.12; let th = 0.15;   // U = เมตรต่อพิกเซลของภาพ
+        // ชุดภาพเครื่องสูบ 4 มุม (เจ้าของส่งแผ่นภาพหลายมุมมา 2026-12-17): ข้าง / บน / หัวท้าย — เลือกแสดงตามมุมกล้อง (เฟดผสมกันตามน้ำหนักทิศ) วางเอียงตามลาดคัน ปลายกรองที่ก้นหลุม
         let dc = 6, ym = -9; for (let d = 0.5; d <= 16; d += 0.25) { const yy = terrainY(hc[0] + ux * d, hc[1] + uz * d); if (yy > ym + 0.02) { ym = yy; dc = d; } }   // ยอดคัน = จุดสูงสุดตามแนวทแยง
         for (let d = 0.5; d <= dc; d += 0.25) th = Math.max(th, Math.atan2(terrainY(hc[0] + ux * d, hc[1] + uz * d) + 0.3 - y0, d));
         th = Math.min(th, 1.1);
-        const sc0 = Math.min(1.3, Math.max(0.45, (dc / Math.cos(th)) / (Wp - 0.5)));   // ย่อ/ขยายเครื่องให้ปลายเครื่องยนต์พอดียอดคัน ไม่ลอยพ้นลาดด้านนอก
-        const gp = new THREE.Group(); gp.position.set(hc[0], y0, hc[1]); gp.rotation.y = -Math.atan2(uz, ux);
-        const pg = new THREE.PlaneGeometry(Wp, Hp).translate(Wp / 2, 0.232 * Hp, 0), pl = new THREE.Mesh(pg, hmat); pl.rotation.z = th; pl.scale.setScalar(sc0); pl.renderOrder = 6; gp.add(pl);
-        // โมเดล 3 มิติ (โชว์เมื่อมองเฉียง/ตรงหัว-ท้าย ที่ภาพแบนมองไม่เห็น) — ภาพแบนโชว์เมื่อมองจากด้านข้าง, ทั้งคู่สลับกันด้วยความโปร่งตามมุมกล้อง
-        const ry = -Math.atan2(uz, ux), nx = Math.sin(ry), nz = Math.cos(ry), _wp = new THREE.Vector3(), mm3 = [];
-        const kView = (cam) => { pl.getWorldPosition(_wp); let dx = cam.position.x - _wp.x, dy = cam.position.y - _wp.y, dz = cam.position.z - _wp.z; const l = Math.hypot(dx, dy, dz) || 1, c = Math.abs((dx * nx + dz * nz) / l), t = Math.min(1, Math.max(0, (c - 0.45) / 0.3)); return t * t * (3 - 2 * t); };
-        pl.onBeforeRender = (r, sc, cam) => { hmat.opacity = kView(cam); };
-        const g3 = new THREE.Group(); g3.rotation.z = th; gp.add(g3);
-        // โมเดลเครื่องสูบ (เจ้าของส่งโค้ด createNagaPumpModel มา 2026-12-17 — ปรับให้ปลายกรองอยู่จุดหมุน (0,0), ไม่เอียงท่อซ้ำเพราะเอียงตามลาดคันอยู่แล้ว, ใช้วัสดุ Lambert + เฟดตามมุมกล้อง)
-        const L3 = 5.9, sc3 = Math.min(2, Math.max(0.7, (dc / Math.cos(th)) / L3)); g3.scale.setScalar(sc3);
-        const M = (col) => { const m = new THREE.MeshLambertMaterial({ color: col, transparent: true }); mkMat(m); mm3.push(m); return m; };
-        const mt = { st: M(0xc4ccd2), dk: M(0x2b2e33), bl: M(0x1d4e89), ye: M(0xd9a01c), en: M(0x4a5259), tr: M(0x1c1c1c), rm: M(0x6b7268) };
-        const put = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x + 3.45, y - 0.35, z); me.onBeforeRender = (r, sc, cam) => { const o = 1 - kView(cam); for (const k in mt) mt[k].opacity = o; }; g3.add(me); return me; };
-        const cy = (r1, r2, h, n, rz, rx) => { const g = new THREE.CylinderGeometry(r1, r2, h, n); if (rz) g.rotateZ(rz); if (rx) g.rotateX(rx); return g; };
-        put(cy(0.16, 0.16, 5.2, 24, Math.PI / 2), mt.st, -0.6, 0.45, 0);        // ท่อหลัก
-        put(cy(0.035, 0.035, 4.4, 16, Math.PI / 2), mt.st, -0.3, 0.68, 0);      // เพลาขับ
-        put(cy(0.22, 0.2, 0.55, 20, Math.PI / 2), mt.dk, -3.45, 0.45, 0);       // ตะแกรงกรองปลายท่อ
-        put(new THREE.BoxGeometry(2.4, 0.14, 0.9), mt.bl, 0.3, 0.55, 0);        // โครงรถพ่วง
-        [-0.6, 1.3].forEach((xp) => put(new THREE.BoxGeometry(0.08, 0.55, 0.08), mt.bl, xp, 0.28, 0.38));   // ขาค้ำ
-        [-0.68, 0.68].forEach((zs) => { [-0.12, 0.12].forEach((o) => { put(cy(0.42, 0.42, 0.22, 28, 0, Math.PI / 2), mt.tr, 0, 0.42, zs + o); put(cy(0.22, 0.22, 0.23, 20, 0, Math.PI / 2), mt.rm, 0, 0.42, zs + o); }); put(new THREE.BoxGeometry(0.95, 0.06, 0.52), mt.st, 0, 0.92, zs); });   // ล้อคู่+บังโคลน
-        put(cy(0.2, 0.2, 0.85, 20, Math.PI / 2), mt.st, 0.95, 0.58, 0.58);       // ถังน้ำมัน
-        put(new THREE.BoxGeometry(1.5, 0.12, 0.75), mt.ye, 1.25, 0.85, 0);       // แท่นเหลือง
-        put(new THREE.BoxGeometry(0.95, 0.65, 0.55), mt.en, 1.2, 1.22, 0);       // เครื่องยนต์
-        put(cy(0.04, 0.04, 0.55, 12), mt.dk, 1.35, 1.75, 0.15);                 // ท่อไอเสีย
-        put(new THREE.BoxGeometry(0.18, 0.82, 0.72), mt.dk, 1.85, 1.3, 0);       // หม้อน้ำ
-        put(cy(0.15, 0.15, 0.55, 20, Math.PI / 2), mt.st, 1.85, 0.65, 0);        // ท่อออกน้ำ
+        const sc0 = Math.min(1.3, Math.max(0.45, (dc / Math.cos(th)) / (Wp - 0.5)));   // ปลายเครื่องยนต์พอดียอดคัน ไม่ลอยพ้นลาดด้านนอก
+        const ry = -Math.atan2(uz, ux), gp = new THREE.Group(); gp.position.set(hc[0], y0, hc[1]); gp.rotation.y = ry;
+        const g3 = new THREE.Group(); g3.rotation.z = th; g3.scale.setScalar(sc0); gp.add(g3);
+        const xw = [Math.cos(ry), -Math.sin(ry)], zw = [Math.sin(ry), Math.cos(ry)], cth = Math.cos(th), sth = Math.sin(th), _wp = new THREE.Vector3(), yb = -0.268 * Hp;   // yb = ระดับล่างสุดของล้อเทียบแกนท่อ
+        const W = { a: 0, u: 0, z: 0 };   // ทิศกล้องในกรอบเครื่อง: a=ตามแกนท่อ(+ทางเครื่องยนต์) u=ขึ้น z=ข้าง (ปรับเป็นหน่วย)
+        const calc = (cam) => { gp.getWorldPosition(_wp); const dx = cam.position.x - _wp.x, dy = cam.position.y - _wp.y, dz = cam.position.z - _wp.z, cx = dx * xw[0] + dz * xw[1], cz = dx * zw[0] + dz * zw[1], l = Math.hypot(dx, dy, dz) || 1;
+          W.a = (cx * cth + dy * sth) / l; W.u = (-cx * sth + dy * cth) / l; W.z = cz / l; };
+        const wt = (v) => Math.pow(v * v, 1.5);
+        const mk = (file, w, h, geoFn, op) => { const m = new THREE.MeshBasicMaterial({ map: loadAsset(file), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide, depthWrite: false }); S.dimMats.push(m);
+          const me = new THREE.Mesh(geoFn(new THREE.PlaneGeometry(w, h)), m); me.renderOrder = 6; me.onBeforeRender = (r, sc, cam) => { calc(cam); const s = wt(W.a) + wt(W.u) + wt(W.z) || 1; m.opacity = Math.min(1, 1.25 * op() / s); }; g3.add(me); return me; };
+        mk('harvest-pump.png', Wp, Hp, (g) => g.translate(Wp / 2, 0.232 * Hp, 0), () => wt(W.z));                                                  // ด้านข้าง (กลับด้านเองเมื่อมองจากอีกฝั่ง)
+        mk('harvest-pump-top.png', 521 * U, 149 * U, (g) => g.rotateX(-Math.PI / 2).translate(521 * U / 2, 0.05, 0), () => (W.u > 0 ? wt(W.u) : wt(W.u) * 0.5));   // มองจากบน
+        mk('harvest-pump-front.png', 172 * U, 210 * U, (g) => g.rotateY(Math.PI / 2).translate(Wp - 0.2, yb + 105 * U, 0), () => (W.a > 0 ? wt(W.a) : 0));      // มองจากท้ายเครื่องยนต์ (หม้อน้ำ)
+        mk('harvest-pump-back.png', 172 * U, 209 * U, (g) => g.rotateY(Math.PI / 2).translate(0.3, yb + 104 * U, 0), () => (W.a < 0 ? wt(W.a) : 0));                // มองจากปลายท่อกรอง
         S.primTall.add(gp); }
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 0.55).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a78c8, side: THREE.DoubleSide })); fl.position.set((hc[0] + e1x) / 2, y1 + 0.2, (hc[1] + e1z) / 2); fl.rotation.y = -Math.atan2(uz, ux); S.decalsTall.add(fl);   // มุมมองมองจากบนตรงๆ
       const fb = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3f6fc0, side: THREE.DoubleSide })); fb.position.set(e1x + ux * 0.9, y1 + 0.25, e1z + uz * 0.9); S.decalsTall.add(fb); }
