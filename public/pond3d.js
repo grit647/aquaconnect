@@ -1410,9 +1410,9 @@
         // โรงสูบน้ำโมเดล 3 มิติ (เจ้าของสั่งเปลี่ยน 2026-12-18): sim-assets/pump-house.glb แทนภาพบ้านเดิม (ภาพเดิมเป็นตัวสำรองถ้าโหลดไม่ได้) ; หันด้านหน้าไปทางน้ำ ; ยาว 7.5 ม.
         if (THREE.GLTFLoader) { const PH = window.__PH || (window.__PH = { base: null, loading: false, q: [] }), it = { q, gy, phSpr, wg }; q.__phIt = it;
           const place = (it2) => { const m = PH.base.clone(true), hold = new THREE.Group(), bx = PH.bx, sz2 = PH.sz; m.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz2.z > sz2.x) m.rotation.y = Math.PI / 2; hold.add(m); hold.scale.setScalar(PH.kk);
-            // ปลายท่อดูด (ฝั่ง +x ของโมเดล = ท่อเขียว/ตะแกรง) ต้องจุ่มน้ำ (เจ้าของสั่ง 2026-12-18): หันปลายท่อเข้าหาน้ำ, เลื่อนเครื่องให้ปลายท่อยื่นเลยขอบน้ำ ~1.2 ม., แล้วต่อท่ออ่อนทอดลงไปใต้ผิวน้ำ
+            // ปลายท่อดูด (ฝั่ง -x ของโมเดล = ท่อเขียว/ตะแกรง ; หมุน +π ให้ชี้เข้าน้ำ) ต้องจุ่มน้ำ (เจ้าของสั่ง 2026-12-18): หันปลายท่อเข้าหาน้ำ, เลื่อนเครื่องให้ปลายท่อยื่นเลยขอบน้ำ ~1.2 ม., แล้วต่อท่ออ่อนทอดลงไปใต้ผิวน้ำ
             const tgt = { __pumpC: [0, -1], __pumpR: [-1, 0], __pumpO: [0, 1] }[it2.q.id] || [0, 1], e = Math.max(0, farmSample(it2.q.x, it2.q.z).d || 0), half = PH.kk * Math.max(PH.sz.x, PH.sz.z) / 2, sh = Math.max(-2, Math.min(14, e + 1.2 - half)), cx2 = it2.q.x + tgt[0] * sh, cz2 = it2.q.z + tgt[1] * sh, gy2 = Math.max(0.0, groundY(cx2, cz2));
-            hold.position.set(cx2, gy2, cz2); hold.rotation.y = Math.atan2(-tgt[1], tgt[0]) + (typeof window.__pumpHouseRot === 'number' ? window.__pumpHouseRot : 0);
+            hold.position.set(cx2, gy2, cz2); hold.rotation.y = Math.atan2(-tgt[1], tgt[0]) + Math.PI + (typeof window.__pumpHouseRot === 'number' ? window.__pumpHouseRot : 0);
             it2.pos = { x: cx2, z: cz2, gy: gy2 }; if (it2.apply) it2.apply(); const tipx = cx2 + tgt[0] * half, tipz = cz2 + tgt[1] * half; it2.wg.add(hold);
             it2.wg.add(cylBetween(new THREE.Vector3(tipx, gy2 + 0.9, tipz), new THREE.Vector3(tipx + tgt[0] * 6.5, -2.7, tipz + tgt[1] * 6.5), 0.24, 0x3b5d2f)); it2.phSpr.visible = false; };
           if (PH.base) place(it); else { PH.q.push(it); if (!PH.loading) { PH.loading = true; new THREE.GLTFLoader().load('/sim-assets/pump-house.glb', (g2) => {
