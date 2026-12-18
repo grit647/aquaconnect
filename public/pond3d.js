@@ -1128,7 +1128,8 @@
           const wb = new THREE.Box3().setFromObject(wm), wz_ = wb.getSize(new THREE.Vector3()), wk = WW / Math.max(wz_.x, wz_.z), wh = new THREE.Group(); wm.position.set(-(wb.min.x + wb.max.x) / 2, -wb.min.y, -(wb.min.z + wb.max.z) / 2); wh.add(wm); wh.scale.setScalar(wk);
           wh.position.set(wcx, groundY(wcx, wcz) - 0.05, wcz); wh.rotation.y = Math.atan2(dx, dz) + (typeof window.__whRot === 'number' ? window.__whRot : 0); wh.userData.farm = true; group.add(wh);
           const WS = [wz_.x * wk, wz_.y * wk, wz_.z * wk]; window.__whInfo = { cx: wcx, cz: wcz, size: WS };
-          const wp = new THREE.Mesh(new THREE.BoxGeometry(WS[0] * 1.05, WS[1], WS[2] * 1.05), new THREE.MeshBasicMaterial({ visible: false })); wp.position.set(0, WS[1] / 2, 0); wh.add(wp); S.whPick = wp;
+          const wp = new THREE.Mesh(new THREE.BoxGeometry(WS[0] * 1.05 / wk, WS[1] / wk, WS[2] * 1.05 / wk), new THREE.MeshBasicMaterial({ visible: false })); wp.position.set(0, WS[1] / 2 / wk, 0);   // (กล่องอยู่ใต้กลุ่มที่ถูกสเกล wk → หารด้วย wk ไม่งั้นใหญ่เกินจนกล้องอยู่ข้างใน แตะไม่โดน)
+           wh.add(wp); S.whPick = wp;
         }, undefined, () => { /* ข้าม */ });
         // รถกระบะใช้งานในฟาร์ม จอดหน้าโรงคัด (เจ้าของสั่ง 2026-12-17) — farm-truck.glb (Hunyuan3D) จอดขนานถนนใหญ่ ระหว่างลานโรงคัดกับถนน
         new THREE.GLTFLoader().load('/sim-assets/farm-truck.glb', (g2) => {
