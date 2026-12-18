@@ -1107,14 +1107,14 @@
         holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
         holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] };
         // ป้ายหน้าโรงคัด: ชื่อฟาร์ม + รูปโปรไฟล์ของเจ้าของ (เจ้าของสั่ง 2026-12-17) — วาดลง canvas แล้วแปะบนแผ่นที่คานหน้าหลังคา
-        const SZ_ = window.__shedInfo.size; S.shedBox = { cx, cz, th: holder.rotation.y, hx: SZ_[0] / 2 + 1.2, hz: SZ_[2] / 2 + 1.0 };
+        const SZ_ = window.__shedInfo.size; S.shedBox = { cx, cz, th: holder.rotation.y, hx: SZ_[0] / 2 + 1.2, hz: SZ_[2] / 2 + 1.0 }; (S.bldObj || (S.bldObj = {})).shed = { holder, size: SZ_ }; S.entryRoad = { a: e0, b: F.roadPts[bi] };
           { // ไฟโรงคัด (สวิตช์แยกของโรง — แตะที่โรงเพื่อเปิด/ปิด): แสงอุ่นบนพื้นใต้หลังคา + หลอดเรืองแสง ; กล่องแตะครอบโรง
             const G = lampGlow(), gh = new THREE.Group(); gh.position.copy(holder.position); gh.rotation.y = holder.rotation.y; gh.visible = false;
             const fl = new THREE.Mesh(new THREE.PlaneGeometry(SZ_[0] * 1.05, SZ_[2] * 1.05).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: G.pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fl.position.y = 0.35; fl.renderOrder = 5; gh.add(fl);
             [-0.25, 0.25].forEach((ox) => { const hd = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.head, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hd.scale.set(5, 5, 1); hd.position.set(SZ_[0] * ox, SZ_[1] * 0.5, 0); hd.renderOrder = 44; gh.add(hd); });
-            group.add(gh); S.shedGlow = gh;
+            group.add(gh); S.shedGlow = gh; S.bldObj.shed.gh = gh;
             const sp = new THREE.Mesh(new THREE.BoxGeometry(SZ_[0] * 1.1, SZ_[1], SZ_[2] * 1.1), new THREE.MeshBasicMaterial({ visible: false })); sp.position.set(0, SZ_[1] / 2, 0); gh.add(sp); S.shedPick = sp; } { const SZ = SZ_, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
-          const sg = new THREE.Group(); sg.position.copy(holder.position); sg.rotation.y = holder.rotation.y; sg.userData.farm = true; group.add(sg);
+          const sg = new THREE.Group(); sg.position.copy(holder.position); sg.rotation.y = holder.rotation.y; sg.userData.farm = true; group.add(sg); S.bldObj.shed.sg = sg;
           const bw = typeof window.__signW === 'number' ? window.__signW : 10.5, bh = bw / 4, mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.position.set(0, (typeof window.__signY === 'number' ? window.__signY : SZ[1] * 0.78), SZ[2] / 2 + (typeof window.__signZ === 'number' ? window.__signZ : 0.35)); mesh.renderOrder = 7; sg.add(mesh);
           let key = '', img = null, last = 0;
           const paint = (nm) => { const g = cv.getContext('2d'); g.clearRect(0, 0, 1024, 256); g.fillStyle = 'rgba(12,24,52,.94)'; g.beginPath(); if (g.roundRect) g.roundRect(6, 6, 1012, 244, 36); else g.rect(6, 6, 1012, 244); g.fill(); g.lineWidth = 10; g.strokeStyle = '#ffb454'; g.stroke();
@@ -1127,7 +1127,7 @@
           const wm = gw.scene; wm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const wb = new THREE.Box3().setFromObject(wm), wz_ = wb.getSize(new THREE.Vector3()), wk = WW / Math.max(wz_.x, wz_.z), wh = new THREE.Group(); wm.position.set(-(wb.min.x + wb.max.x) / 2, -wb.min.y, -(wb.min.z + wb.max.z) / 2); wh.add(wm); wh.scale.setScalar(wk);
           wh.position.set(wcx, groundY(wcx, wcz) - 0.05, wcz); wh.rotation.y = Math.atan2(dx, dz) + (typeof window.__whRot === 'number' ? window.__whRot : 0); wh.userData.farm = true; group.add(wh);
-          const WS = [wz_.x * wk, wz_.y * wk, wz_.z * wk]; window.__whInfo = { cx: wcx, cz: wcz, size: WS };
+          const WS = [wz_.x * wk, wz_.y * wk, wz_.z * wk]; window.__whInfo = { cx: wcx, cz: wcz, size: WS }; (S.bldObj || (S.bldObj = {})).wh = { holder: wh, size: WS };
           const wp = new THREE.Mesh(new THREE.BoxGeometry(WS[0] * 1.05 / wk, WS[1] / wk, WS[2] * 1.05 / wk), new THREE.MeshBasicMaterial({ visible: false })); wp.position.set(0, WS[1] / 2 / wk, 0);   // (กล่องอยู่ใต้กลุ่มที่ถูกสเกล wk → หารด้วย wk ไม่งั้นใหญ่เกินจนกล้องอยู่ข้างใน แตะไม่โดน)
            wh.add(wp); S.whPick = wp;
         }, undefined, () => { /* ข้าม */ });
@@ -1877,6 +1877,40 @@
     else if (key === 'canal' && F2.canalPts && F2.canalPts.length) { const p = F2.canalPts[Math.floor(F2.canalPts.length * 0.5)]; tx = p.x; tz = p.z; dist = 170; }
     orb.preset = null; orb.set = true; orb.tx = tx; orb.tz = tz; orb.dist = dist; orb.pol = Math.PI / 4; orb.az = 0;
   };
+  // ===== ย้าย/หมุนโรงคัดกับโกดังอาหาร (เจ้าของสั่ง 2026-12-18): ตำแหน่ง+ทิศเก็บใน state.cfg.bld (window.__bldStore) → เซฟ/ผู้ชมเห็น =====
+  function bldPts(o, x, z, r) { const hx = o.size[0] / 2, hz = o.size[2] / 2, c = Math.cos(r), s = Math.sin(r), P = [[x, z]]; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { const lx = a * hx, lz = b * hz; P.push([x + lx * c + lz * s, z - lx * s + lz * c]); }); return P; }
+  function segDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((px - ax) * dx + (pz - az) * dz) / L2; u = Math.max(0, Math.min(1, u)); return Math.hypot(px - (ax + dx * u), pz - (az + dz * u)); }
+  function bldValid(key, x, z, r) {   // วางได้ไหม: ในขอบฟาร์ม • ไม่ทับบ่อ/คลอง/ถนน/อาคารอีกหลัง • พื้นราบ
+    const o = S.bldObj && S.bldObj[key]; if (!o) return false; const P = bldPts(o, x, z, r); let ymin = 1e9, ymax = -1e9;
+    for (const [px, pz] of P) {
+      if (px < F.x0 + 10 || px > F.x1 - 10 || pz < F.z0 + 10 || pz > F.z1 - 10) return false;
+      if (nrm(px, pz) < 1.12) return false; if (F.res && F.res.n(px, pz) < 1.12) return false; if (F.waste && F.waste.n && F.waste.n(px, pz) < 1.12) return false;
+      for (const q of F.canalPts) if (Math.hypot(px - q.x, pz - q.z) < F.cw / 2 + 4) return false;
+      for (let i = 0; i + 1 < F.roadPts.length; i++) if (segDist(px, pz, F.roadPts[i].x, F.roadPts[i].z, F.roadPts[i + 1].x, F.roadPts[i + 1].z) < F.rw / 2 + 2.5) return false;
+      if (S.entryRoad && segDist(px, pz, S.entryRoad.a.x, S.entryRoad.a.z, S.entryRoad.b.x, S.entryRoad.b.z) < 3.2) return false;
+      const y = groundY(px, pz); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+    }
+    if (ymax - ymin > 1.0) return false;
+    for (const k2 of Object.keys(S.bldObj)) if (k2 !== key) { const o2 = S.bldObj[k2], ox = o2.holder.position.x, oz = o2.holder.position.z; if (Math.hypot(x - ox, z - oz) < (Math.max(o.size[0], o.size[2]) + Math.max(o2.size[0], o2.size[2])) / 2 + 1) return false; }
+    return true;
+  }
+  function bldApply(key, x, z, r) {
+    const o = S.bldObj && S.bldObj[key]; if (!o) return; const gy = groundY(x, z) - 0.05; o.holder.position.set(x, gy, z); o.holder.rotation.y = r;
+    if (o.sg) { o.sg.position.set(x, gy, z); o.sg.rotation.y = r; } if (o.gh) { o.gh.position.set(x, gy, z); o.gh.rotation.y = r; }
+    if (key === 'shed') { if (S.shedBox) { S.shedBox.cx = x; S.shedBox.cz = z; S.shedBox.th = r; } if (window.__shedInfo) { window.__shedInfo.cx = x; window.__shedInfo.cz = z; } } else if (window.__whInfo) { window.__whInfo.cx = x; window.__whInfo.cz = z; }
+  }
+  function bldTick() {   // โหลดตำแหน่งที่เซฟไว้ครั้งเดียวต่ออาคาร (หลังโมเดลโหลดเสร็จ)
+    if (!S || !S.bldObj || !window.__bldStore) return; for (const k of Object.keys(S.bldObj)) { const o = S.bldObj[k]; if (o.done) continue; if (k === 'shed' && !(o.sg && o.gh)) continue; o.done = true; const v = window.__bldStore[k]; if (v && typeof v.x === 'number') bldApply(k, v.x, v.z, v.r); }
+  }
+  function bldMoveTo(e) {
+    const key = moveId === '__bShed' ? 'shed' : 'wh', o = S.bldObj && S.bldObj[key]; if (!o) return; tapRay.setFromCamera(ptrNdc(e), R.camera); const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4), pt)) return;
+    const ok = bldValid(key, pt.x, pt.z, o.holder.rotation.y); if (ok) { bldApply(key, pt.x, pt.z, o.holder.rotation.y); const st = window.__bldStore; if (st) st[key] = { x: +pt.x.toFixed(2), z: +pt.z.toFixed(2), r: +o.holder.rotation.y.toFixed(4) }; }
+    moveGhostAt(pt.x, pt.z, 0.4); moveGhost.scale.setScalar(6); moveGhost.material.color.set(ok ? 0x22ee88 : 0xff4444);   // เขียว = วางได้ / แดง = วางตรงนี้ไม่ได้ (ทับบ่อ ถนน คลอง อาคาร หรือพื้นเอียง)
+  }
+  window.__p3BldRot = (key) => {   // หมุนทีละ 90° (4 ทิศ) ; คืน false ถ้าหมุนแล้วชนของอื่น
+    const o = S && S.bldObj && S.bldObj[key]; if (!o) return false; const r2 = o.holder.rotation.y + Math.PI / 2, x = o.holder.position.x, z = o.holder.position.z; if (!bldValid(key, x, z, r2)) return false;
+    bldApply(key, x, z, r2); const st = window.__bldStore; if (st) st[key] = { x: +x.toFixed(2), z: +z.toFixed(2), r: +r2.toFixed(4) }; if (window.__vehSaved) window.__vehSaved(); return true;
+  };
   // ย้ายกล้องไปดูโรงคัด/โกดังอาหาร (เจ้าของสั่ง 2026-12-18): ไม่เปลี่ยนโหมดบ่อ — แค่เลื่อนภาพไปที่นั่นแบบนุ่มๆ จากจุดที่อยู่ตอนนี้
   window.__p3FocusSpot = (key) => {
     const inf = key === 'shed' ? window.__shedInfo : key === 'warehouse' ? window.__whInfo : null; if (!inf || !orb) return false;
@@ -1892,6 +1926,7 @@
   function drivable(x, z) {
     if (!F || farmSample(x, z).h < (S.parkTruck && S.parkTruck.tractor ? -0.95 : -0.62)) return false;
     if (x < F.x0 + 30 || x > F.x1 - 30 || z < F.z0 + 30 || z > F.z1 - 20) return false;
+    { const wo = S.bldObj && S.bldObj.wh; if (wo) { const hw = wo.holder, dx = x - hw.position.x, dz = z - hw.position.z, c = Math.cos(hw.rotation.y), s = Math.sin(hw.rotation.y), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < wo.size[0] / 2 + 2.5 && Math.abs(lz) < wo.size[2] / 2 + 2.0) return false; } }   // โกดังอาหารกันรถขับทะลุ
     const b = S.shedBox; if (b) { const dx = x - b.cx, dz = z - b.cz, c = Math.cos(b.th), s = Math.sin(b.th), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < b.hx + 1.5 && Math.abs(lz) < b.hz + 1.0) return false; }
     if (S.obst) for (const o of S.obst) if (Math.hypot(x - o.x, z - o.z) < o.r + 1.6) return false;
     if (S.vehicles) for (const v of S.vehicles) if (v !== S.parkTruck && v !== DR.towVeh) { const ddx = x - v.wx, ddz = z - v.wz, fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), al = ddx * fvx + ddz * fvz, sd = -ddx * fvz + ddz * fvx; if (Math.abs(al) < v.len * 0.5 + 0.8 && Math.abs(sd) < 2.1) return false; }   // ชนรถคันอื่นที่จอดอยู่ไม่ได้ (กล่องตามทิศรถ)
@@ -2062,7 +2097,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); lampTick(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); lampTick(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
@@ -2303,9 +2338,9 @@
   function moveGhostAt(x, z, yw) {
     if (!S || !S.group) return;
     if (!moveGhost || moveGhost.parent !== S.group) { moveGhost = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 32), new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 })); moveGhost.rotation.x = Math.PI / 2; moveGhost.renderOrder = 47; S.group.add(moveGhost); }
-    moveGhost.visible = true; moveGhost.position.set(x, yw + 0.3, z);
+    moveGhost.visible = true; moveGhost.scale.setScalar(1); moveGhost.material.color.set(0x22d3ee); moveGhost.position.set(x, yw + 0.3, z);
   }
-  window.__p3Move = (id) => { moveId = id || null; cv.style.cursor = moveId ? 'move' : ''; if (!moveId) { clearTimeout(moveRefTm); moveRefTm = null; if (moveGhost) moveGhost.visible = false; if (window.__p3Refresh) window.__p3Refresh(); } };
+  window.__p3Move = (id) => { const wasB = moveId && String(moveId).indexOf('__b') === 0; moveId = id || null; if (!moveId && wasB && window.__vehSaved) window.__vehSaved(); cv.style.cursor = moveId ? 'move' : ''; if (!moveId) { clearTimeout(moveRefTm); moveRefTm = null; if (moveGhost) moveGhost.visible = false; if (window.__p3Refresh) window.__p3Refresh(); } };
 
   // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09) =====
   // สถานะรถ (เก็บใน cfg.trucks ฝั่ง sim.js — ที่นี่แค่ขยับ/วาด): drive_in → wait (รอผู้เล่นเลือกจุด) → to_spot → parked (แตะรถเปิดหน้าต่างปล่อย) → releasing → leaving → gone
@@ -2499,6 +2534,7 @@
   }
   window.__p3Refresh = () => { if (open && S && !refreshQ) { refreshQ = true; requestAnimationFrame(() => { refreshQ = false; if (open && S) buildWater(getCfg()); }); } };
   function moveTo(e) {   // ลากอุปกรณ์ไปวางบนผิวน้ำ (จำกัดให้อยู่ในน้ำ)
+    if (moveId && String(moveId).indexOf('__b') === 0) { bldMoveTo(e); return; }
     tapRay.setFromCamera(ptrNdc(e), R.camera); const me = (S.cfg.equip || []).find((q) => q.id === moveId), ground = me && !!GROUND_T[me.type];
     const inRes = (me && me.pond === 'reservoir') || moveId === '__relRC' || moveId === '__relRM', yw = ground ? 0.4 : (inRes ? -MAXD + (S.cfg.resLevel || 0) : -MAXD + S.cfg.water), pt = new THREE.Vector3();
     if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;

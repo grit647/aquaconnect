@@ -97,7 +97,7 @@
   qsa('[data-act]', $('actions')).forEach((b) => b.addEventListener('click', () => {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (b.dataset.act === 'pump') { if (state.pond === 'canal') { toast('คลองเป็นแหล่งน้ำธรรมชาติ — เลือก ② บ่อพัก หรือ ③ บ่อเลี้ยง แล้วกดสูบน้ำ'); return; } openPump(state.pond); return; }
-    if (b.dataset.act === 'feed') { renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; return; }
+    if (b.dataset.act === 'feed') { { const bb = $('whMoveBtn'); if (bb) bb.hidden = true; } renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; return; }
     if (b.dataset.act === 'testwater') { openTwBox(); return; }
     if (b.dataset.act === 'tray') { openTrayBox(); return; }
     if (b.dataset.act === 'journal') { renderJournal(); $('journalBox').hidden = false; return; }
@@ -1620,7 +1620,7 @@
       const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn small'; b2.textContent = '⚙️ ตั้งค่าหว่านอาหาร'; b2.addEventListener('click', () => { $('feedBox').hidden = true; showEqCard(q.id); });
       lb.style.cursor = 'pointer'; lb.addEventListener('click', () => b2.click()); row.append(lb, b2, b1); list.appendChild(row); });
   }
-  window.__onWarehouseTap = () => { if (!state.cfg) return; renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; };   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
+  window.__onWarehouseTap = () => { if (!state.cfg) return; { let bb = $('whMoveBtn'); if (!bb) { bb = document.createElement('button'); bb.id = 'whMoveBtn'; bb.type = 'button'; bb.className = 'btn small ghost'; bb.textContent = '🏗 ย้าย/หมุนโกดัง'; bb.addEventListener('click', () => { $('feedBox').hidden = true; bldCard('wh'); }); const hd = $('feedClose').parentElement; hd.insertBefore(bb, $('feedClose')); } bb.hidden = false; } renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; };   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
   setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderAutoFeed(); }, 700);
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
   // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): แสดงเฉพาะตัวเลข "1 ชม. หว่านได้กี่ กก." ไม่มีคำอธิบาย — อัตราไหล (ก./วิ จาก feederFlow) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก)
@@ -1864,7 +1864,21 @@
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
   Object.defineProperty(window, '__vehStore', { configurable: true, get: () => (state.cfg ? (state.cfg.veh || (state.cfg.veh = {})) : null) });   // ตำแหน่งรถที่จอด (เก็บในเซฟ)
   window.__vehSaved = () => { try { if (state.started) saveGame(true); } catch (e) { /* ข้าม */ } };
-  window.__onShedTap = () => { const c = state.cfg; if (!c) return; c.shedLight = !c.shedLight; toast(c.shedLight ? '💡 เปิดไฟโรงคัด (' + SHED_KW * 1000 + ' W) — ค่าไฟคิดตามเวลาที่เปิด' : '💡 ปิดไฟโรงคัดแล้ว'); log((c.shedLight ? 'เปิด' : 'ปิด') + 'ไฟโรงคัด'); };
+  const shedLightToggle = () => { const c = state.cfg; if (!c) return; c.shedLight = !c.shedLight; toast(c.shedLight ? '💡 เปิดไฟโรงคัด (' + SHED_KW * 1000 + ' W) — ค่าไฟคิดตามเวลาที่เปิด' : '💡 ปิดไฟโรงคัดแล้ว'); log((c.shedLight ? 'เปิด' : 'ปิด') + 'ไฟโรงคัด'); };
+  // การ์ดอาคาร (เจ้าของสั่ง 2026-12-18): แตะโรงคัด/โกดัง → ย้าย / หมุน 4 ทิศ (+ โรงคัด: สวิตช์ไฟ) ; ตำแหน่งเก็บใน state.cfg.bld
+  Object.defineProperty(window, '__bldStore', { configurable: true, get: () => (state.cfg ? (state.cfg.bld || (state.cfg.bld = {})) : null) });
+  function bldCard(key) {
+    let o = document.getElementById('bldCard'); if (o) o.remove(); o = document.createElement('div'); o.id = 'bldCard'; o.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:1px solid #2b3a63;border-radius:14px;padding:16px;min-width:260px;max-width:88vw;color:#e8eefc';
+    const h = document.createElement('div'); h.textContent = key === 'shed' ? '🏭 โรงคัดกุ้ง' : '📦 โกดังอาหาร'; h.style.cssText = 'font-weight:800;margin-bottom:8px'; box.appendChild(h);
+    const add = (lb, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || 'btn'; b.style.cssText = 'display:block;width:100%;margin:6px 0'; b.textContent = lb; b.addEventListener('click', fn); box.appendChild(b); return b; };
+    if (key === 'shed') { const lb = () => '💡 ไฟโรงคัด: ' + (state.cfg && state.cfg.shedLight ? 'เปิดอยู่ (กดเพื่อปิด)' : 'ปิดอยู่ (กดเพื่อเปิด)'); const b = add(lb(), () => { shedLightToggle(); b.textContent = lb(); }, 'btn ghost'); }
+    else add('🍤 เปิดหน้าต่างอาหารกุ้ง', () => { o.remove(); window.__onWarehouseTap(); }, 'btn ghost');
+    add('✋ ย้ายตำแหน่ง', () => { o.remove(); closeSidePanels(); $('eqCard').hidden = true; eqSel = null; eqMove = key === 'shed' ? '__bShed' : '__bWh'; selPush(); $('eqBanner').hidden = false; $('eqDial').hidden = true; $('eqBannerTxt').textContent = '✋ ลากในฉากเพื่อย้าย' + (key === 'shed' ? 'โรงคัด' : 'โกดัง') + ' (วงเขียว = วางได้ • วงแดง = วางตรงนี้ไม่ได้: ทับบ่อ/ถนน/คลอง/พื้นเอียง) แล้วกด ✓ เสร็จ'; if (window.__p3Move) window.__p3Move(eqMove); });
+    add('🔄 หมุน 90° (4 ทิศ)', () => { if (!(window.__p3BldRot && window.__p3BldRot(key))) toast('หมุนตรงนี้ไม่ได้ครับ (จะทับบ่อ/ถนน/คลอง/อาคารอื่น) ลองย้ายไปที่โล่งกว่านี้ก่อน'); });
+    add('ปิด', () => o.remove(), 'btn ghost'); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
+  }
+  window.__onShedTap = () => { if (!state.cfg) return; bldCard('shed'); };
   const SHED_KW = 0.2;
   function equipTick(dt) {
     const c = state.cfg; if (!c || !c.equip) return;
