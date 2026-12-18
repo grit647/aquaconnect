@@ -64,7 +64,7 @@
   EQV.blower = ['eq-blower.png', 1.6, 1.196]; EQV.feeder = ['eq-autofeeder.png', 3.4, 1.992]; EQV.sludgepump = ['eq-pump-sludge.png', 1.8, 0.734]; EQV.tray = ['eq-feedtray.png', 0.9, 0.805]; EQV.feederFloat = ['eq-feeder-float.png', 3.0, 0.936];
   const eqv = (e) => (e.type === 'feeder' && e.model === 'float') ? EQV.feederFloat : EQV[e.type];   // เครื่องหว่านอาหารลอยน้ำใช้ภาพคนละใบกับเครื่องเดิม
   const UNDER_T = { tray: 1, subpump: 1, sludgepump: 1 },   // ของใต้น้ำ: วางที่ก้นบ่อ (เจ้าของสั่ง 2026-12-09: แยก ลอยน้ำ / ใต้น้ำ / บนคันบ่อ ให้สมจริง ไม่ให้ลอยบนผิวน้ำ)
-    GROUND_T = { pump_e: 1, pump_d: 1, pump_rc: 1, blower: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, pump_rc: 1, subpump: 1, blower: 1, sludgepump: 1 };
+    GROUND_T = { pump_e: 1, pump_d: 1, pump_rc: 1, blower: 1, streetlight: 1 }, LAMP_T = { pump_e: 1, pump_d: 1, pump_rc: 1, subpump: 1, blower: 1, sludgepump: 1 };
   function edgeOf(key, x, z) {   // จุดขอบน้ำของแหล่งน้ำ ที่ใกล้ตำแหน่ง (x,z) + ระยะ + อยู่ในน้ำหรือไม่
     const cf = S.cfg;
     if (key === 'canal') {
@@ -1107,7 +1107,13 @@
         holder.position.set(cx, groundY(cx, cz) - 0.05, cz); holder.rotation.y = Math.atan2(dx, dz) + (typeof window.__shedRot === 'number' ? window.__shedRot : 0);   // หน้าโมเดล (+z) หันไปทางถนนใหญ่
         holder.userData.farm = true; group.add(holder); window.__shedInfo = { cx, cz, k, size: [sz.x * k, sz.y * k, sz.z * k] };
         // ป้ายหน้าโรงคัด: ชื่อฟาร์ม + รูปโปรไฟล์ของเจ้าของ (เจ้าของสั่ง 2026-12-17) — วาดลง canvas แล้วแปะบนแผ่นที่คานหน้าหลังคา
-        const SZ_ = window.__shedInfo.size; S.shedBox = { cx, cz, th: holder.rotation.y, hx: SZ_[0] / 2 + 1.2, hz: SZ_[2] / 2 + 1.0 }; { const SZ = SZ_, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+        const SZ_ = window.__shedInfo.size; S.shedBox = { cx, cz, th: holder.rotation.y, hx: SZ_[0] / 2 + 1.2, hz: SZ_[2] / 2 + 1.0 };
+          { // ไฟโรงคัด (สวิตช์แยกของโรง — แตะที่โรงเพื่อเปิด/ปิด): แสงอุ่นบนพื้นใต้หลังคา + หลอดเรืองแสง ; กล่องแตะครอบโรง
+            const G = lampGlow(), gh = new THREE.Group(); gh.position.copy(holder.position); gh.rotation.y = holder.rotation.y; gh.visible = false;
+            const fl = new THREE.Mesh(new THREE.PlaneGeometry(SZ_[0] * 1.05, SZ_[2] * 1.05).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: G.pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fl.position.y = 0.35; fl.renderOrder = 5; gh.add(fl);
+            [-0.25, 0.25].forEach((ox) => { const hd = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.head, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hd.scale.set(5, 5, 1); hd.position.set(SZ_[0] * ox, SZ_[1] * 0.5, 0); hd.renderOrder = 44; gh.add(hd); });
+            group.add(gh); S.shedGlow = gh;
+            const sp = new THREE.Mesh(new THREE.BoxGeometry(SZ_[0] * 1.1, SZ_[1], SZ_[2] * 1.1), new THREE.MeshBasicMaterial({ visible: false })); sp.position.set(0, SZ_[1] / 2, 0); gh.add(sp); S.shedPick = sp; } { const SZ = SZ_, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
           const sg = new THREE.Group(); sg.position.copy(holder.position); sg.rotation.y = holder.rotation.y; sg.userData.farm = true; group.add(sg);
           const bw = typeof window.__signW === 'number' ? window.__signW : 10.5, bh = bw / 4, mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false })); mesh.position.set(0, (typeof window.__signY === 'number' ? window.__signY : SZ[1] * 0.78), SZ[2] / 2 + (typeof window.__signZ === 'number' ? window.__signZ : 0.35)); mesh.renderOrder = 7; sg.add(mesh);
           let key = '', img = null, last = 0;
@@ -1478,7 +1484,9 @@
     }
     // ปั๊มที่ผู้เล่นวาง + ท่อ (ท่อมีแถบน้ำวิ่งตามทิศทางการไหล + ลูกศรชี้ปลายทาง)
     S.pipeMats = S.pipeMats.filter((p) => String(p.key).indexOf('eq:') !== 0);
+    S.lamps = [];
     (cfg.equip || []).forEach((e) => {
+      if (e.type === 'streetlight') { buildLamp(e, wg); return; }
       const v = eqv(e); if (!v) return;
       const rvE = e.pond === 'reservoir', ywE = rvE ? -MAXD + (cfg.resLevel || 0) : yw, ground = !!GROUND_T[e.type], fl = e.type === 'tray', gy = ground ? groundY(e.x, e.z) : (UNDER_T[e.type] ? Math.max(floorY(e.x, e.z), yw - 3) + 0.06 : ywE + 0.05);
       if (!ground && !(rvE ? (cfg.resLevel || 0) > 0.05 : has)) return;
@@ -1950,6 +1958,34 @@
     const wantAz = Math.atan2(Math.cos(DR.psi), -Math.sin(DR.psi)); let da = wantAz - orb.az; da = Math.atan2(Math.sin(da), Math.cos(da)); orb.az += da * Math.min(1, dt * 3.2);
     orb.tx += (DR.x + fx * 4 - orb.tx) * Math.min(1, dt * 6); orb.tz += (DR.z + fz * 4 - orb.tz) * Math.min(1, dt * 6); orb.dist = 24 + Math.abs(DR.v) * 0.5 + ((DR.len || 5.4) - 5.4) * 1.6; orb.pol = 1.12; orb.preset = null; orb.set = true; placeOrbit();
   }
+  // ===== เสาไฟถนน (เจ้าของสั่ง 2026-12-18): โมเดล street-light.glb สูง 6 ม. + วงแสงบนพื้น/หลอดเรืองแสง (แสงหลอก ไม่ใช้ไฟจริง — เบา) =====
+  const GLOW = { pool: null, head: null };
+  const glowTex = (stops) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); stops.forEach((q) => gr.addColorStop(q[0], q[1])); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); };
+  function lampGlow() {
+    if (!GLOW.pool) { GLOW.pool = glowTex([[0, 'rgba(255,236,170,0.85)'], [0.35, 'rgba(255,214,120,0.45)'], [0.7, 'rgba(255,190,90,0.14)'], [1, 'rgba(255,170,70,0)']]); GLOW.head = glowTex([[0, 'rgba(255,255,235,1)'], [0.3, 'rgba(255,240,170,0.75)'], [1, 'rgba(255,200,90,0)']]); }
+    return GLOW;
+  }
+  const SL = window.__SL || (window.__SL = { base: null, loading: false, q: [], k: 5.29 });
+  function buildLamp(e, wg) {
+    const gy = groundY(e.x, e.z), hold = new THREE.Group(), rot = (typeof e.rot === 'number' ? e.rot : 0);
+    hold.position.set(e.x, gy, e.z); hold.rotation.y = rot; wg.add(hold);
+    const fill = () => { const m = SL.base.clone(true), bx = SL.bx; m.position.set(-(bx.min.x + bx.max.x) / 2 + 0.0, -bx.min.y, -(bx.min.z + bx.max.z) / 2); const g2 = new THREE.Group(); g2.add(m); g2.scale.setScalar(SL.k); hold.add(g2); };
+    if (SL.base) fill(); else { SL.q.push(fill); if (!SL.loading && THREE.GLTFLoader) { SL.loading = true; new THREE.GLTFLoader().load('/sim-assets/street-light.glb', (g3) => {
+      const base = g3.scene; base.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xaaaaaa, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
+      SL.base = base; SL.bx = new THREE.Box3().setFromObject(base); SL.k = 6 / Math.max(0.1, SL.bx.max.y - SL.bx.min.y); SL.q.forEach((f) => f()); SL.q = []; }, undefined, () => { SL.loading = false; }); } }
+    // กล่องแตะเสา
+    const pk = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 6.6, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(e.x, gy + 3.3, e.z); pk.userData.eqId = e.id; wg.add(pk); S.picks.push(pk);
+    // แสง: วงบนพื้น (สว่างใกล้เสา จางตามระยะ) + หลอดเรืองแสง — โชว์เฉพาะตอนไฟติด (ดู lampTick)
+    const G = lampGlow(), hx = e.x + Math.cos(rot) * 1.45, hz = e.z - Math.sin(rot) * 1.45;
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(26, 26).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: G.pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pool.position.set(hx, gy + 0.12, hz); pool.renderOrder = 5; pool.visible = false; wg.add(pool);
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.head, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); head.scale.set(3.4, 3.4, 1); head.position.set(hx, gy + 5.75, hz); head.renderOrder = 44; head.visible = false; wg.add(head);
+    S.lamps.push({ id: e.id, pool, head });
+  }
+  function lampTick() {
+    if (!S) return; const f = window.__lampOn;
+    if (S.lamps) S.lamps.forEach((L) => { const on = !!(f && f(L.id)); L.pool.visible = on; L.head.visible = on; });
+    if (S.shedGlow) S.shedGlow.visible = !!window.__shedLightOn;
+  }
   let _fxT = 0;
   function pumpFxTick() {
     if (!S || !S.phFx || !S.phFx.length) return; const now = performance.now(), dt = Math.min(0.08, Math.max(0.001, (now - (_fxT || now)) / 1000)); _fxT = now;
@@ -1993,7 +2029,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); lampTick(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
@@ -2450,6 +2486,7 @@
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     if (!DR.on && window.__driveOn === true && !window.__spectate && S.vehicles && S.vehicles.length && !window.__p3RitualPick && !window.__p3TruckPick) { const vv = S.vehicles.find((v) => v.pick && tapRay.intersectObject(v.pick, false)[0]); if (vv) { driveEnter(vv); return; } }   // แตะที่ตัวรถกระบะ = ขึ้นรถขับ (เจ้าของสั่ง 2026-12-17)
+    if (S.shedPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onShedTap) { gh_update: { S.shedPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.shedPick, false)[0]) { window.__onShedTap(); return; } } }   // แตะที่โรงคัด = เปิด/ปิดไฟโรงคัด (เจ้าของสั่ง 2026-12-18)
     if (window.__p3RitualPick) { ritualFromTap(); return; }
     if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }

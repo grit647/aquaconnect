@@ -387,6 +387,7 @@
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • มอเตอร์ 3 แรงม้า • ท่อ 3 นิ้ว • ทุ่นลอยน้ำ • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
+  EQ_KINDS.streetlight = { name: 'เสาไฟถนน LED 150W (สูง 6 ม.)', img: 'eq-streetlight.png', kw: 0.15, ground: true, max: 999, light: true, price: 1500, note: 'เสาไฟสูง 6 ม. หลอด LED 150 วัตต์ • โหมด Auto (โฟโตสวิตช์: เปิดเองตอนมืด) / เปิดเอง / ปิด • ค่าไฟคิดตามเวลาที่ไฟติดจริง (ลืมปิดก็คิดตามจริง) • วางที่ไหนก็ได้บนพื้นราบ ย้าย/เก็บเข้าคลังได้' };
   const SLUDGE_R = 0.5;   // รัศมีดูดของปั๊มดูดเลน (ม.) — เจ้าของสั่ง 50 ซม.
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
   function ensureEquip() {
@@ -1733,6 +1734,7 @@
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจท่อ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad'); lk.textContent = e.link.ok ? '✅ ต่อท่อครบ — น้ำไหล ' + SRCN[e.src] + ' ➜ ' + SRCN[e.dst] : '⚠️ ' + e.link.reason;
     }
+    if (k.light) { const md = e.mode || 'auto', lit = lampLit(e); $('eqState').textContent = (lit ? '💡 ไฟติด' : '⚫ ไฟดับ') + ' • โหมด ' + ({ auto: 'Auto (เปิดตอนมืด)', on: 'เปิดเอง', off: 'ปิด' })[md]; $('eqToggle').textContent = '🔁 เปลี่ยนโหมด (ตอนนี้: ' + ({ auto: 'Auto', on: 'เปิด', off: 'ปิด' })[md] + ')'; $('eqToggle').classList.remove('off'); $('eqToggle').hidden = false; lk.hidden = true; $('eqNote').textContent = k.note + ' • ค่าไฟ ≈ ' + baht(k.kw * PRICE.kwh) + '/ชม. ตอนไฟติด'; }
     aerRpmUI(e);
     $('eqCard').hidden = false;
   }
@@ -1820,6 +1822,7 @@
     if (toRes && !(c.reservoir.level > 0.05)) { toast('บ่อพักยังไม่มีน้ำ — สูบน้ำเข้าบ่อพักก่อน แล้วค่อยวาง' + k.name); return; }
     if (c.equip.filter((q) => q.type === type && (q.pond === 'reservoir') === toRes).length >= k.max) { toast('วาง' + k.name + 'ได้สูงสุด ' + k.max + ' ชิ้น'); return; }
     if (!toRes && k.water && state.water < 0.05) { toast('บ่อเลี้ยงยังไม่มีน้ำ — สูบน้ำเข้าก่อน แล้วค่อยวาง' + k.name + 'ลงบ่อ'); return; }
+    if (k.light) { const placed = c.equip.filter((q) => q.type === type).length; c.lampOwned = c.lampOwned || 0; if (placed >= c.lampOwned) { c.lampOwned++; state.cost.matBaht = (state.cost.matBaht || 0) + k.price; log('🛒 ซื้อ' + k.name + ' ' + k.price.toLocaleString('en') + ' บาท'); toast('ซื้อเสาไฟ ' + k.price.toLocaleString('en') + ' บาท (เก็บเข้าคลัง/ย้ายได้ ไม่ต้องซื้อซ้ำ)'); } }
     const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); const rcs = type === 'pump_rc' && window.__p3ResCanalSpot ? window.__p3ResCanalSpot() : null, rs0 = toRes && window.__p3ResSpot ? window.__p3ResSpot() : null, rn = c.equip.filter((q) => q.pond === 'reservoir').length; c.equip.push({ id, type, pond: toRes ? 'reservoir' : undefined, on: false, src: type === 'pump_rc' ? 'reservoir' : undefined, dst: type === 'pump_rc' ? 'canal' : undefined, x: rcs ? rcs.x : rs0 ? rs0.cx + ((rn % 5) - 2) * 6 : k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: rcs ? rcs.z : rs0 ? rs0.cz + (Math.floor(rn / 5) % 3 - 1) * 6 : k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวาง' + (toRes ? 'ในบ่อพัก' : 'ในฟาร์ม'));
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); if (c.equip.find((q) => q.id === id && q.pond === 'reservoir') && window.__p3FocusPond) { window.__p3FocusPond('reservoir'); if (window.__p3Cam) { const sp = window.__p3ResSpot && window.__p3ResSpot(); if (sp) window.__p3Cam(sp.cx, sp.cz, Math.max(sp.a, sp.b) * 2.2 + 20); } } startMove(id); }, 400);   /* วางเครื่องในบ่อพักแล้วกล้องต้องอยู่ที่บ่อพัก (เดิมเด้งกลับบ่อเลี้ยง) */
   }
@@ -1830,12 +1833,20 @@
   document.addEventListener('pointerdown', (ev) => { if (ev.target.closest && ev.target.closest('#selPick')) return; const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } const tc = $('tankCard'); if (!tc.hidden && !tc.contains(ev.target)) tc.hidden = true; const pc = $('ptankCard'); if (!pc.hidden && !pc.contains(ev.target)) pc.hidden = true; }, true);
   $('eqToggle').addEventListener('click', () => {
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
+    if (EQ_KINDS[e.type] && EQ_KINDS[e.type].light) { e.mode = ({ auto: 'on', on: 'off', off: 'auto' })[e.mode || 'auto']; log('เสาไฟ ' + e.id + ' → ' + ({ auto: 'Auto (เปิดตอนมืด)', on: 'เปิด', off: 'ปิด' })[e.mode]); showEqCard(eqSel); refreshSim(); return; }
     if (!e.on && e.type !== 'aerator') {
       e.link = window.__p3Link ? window.__p3Link(e) : e.link;
       if (!e.link || !e.link.ok) { toast('เปิดไม่ได้: ' + (e.link ? e.link.reason : 'ยังไม่ได้ต่อท่อ')); showEqCard(eqSel); return; }
     }
     e.on = !e.on; log((e.on ? 'เปิด ' : 'ปิด ') + EQ_KINDS[e.type].name + ' (' + e.id + ')'); showEqCard(eqSel); refreshSim();
   });
+  // ===== เสาไฟถนน + ไฟโรงคัด (เจ้าของสั่ง 2026-12-18) =====
+  const isNight = () => { const h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600; return h >= 18 || h < 6; };
+  const lampLit = (e) => { const m = e.mode || 'auto'; return m === 'on' || (m === 'auto' && isNight()); };
+  window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
+  Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
+  window.__onShedTap = () => { const c = state.cfg; if (!c) return; c.shedLight = !c.shedLight; toast(c.shedLight ? '💡 เปิดไฟโรงคัด (' + SHED_KW * 1000 + ' W) — ค่าไฟคิดตามเวลาที่เปิด' : '💡 ปิดไฟโรงคัดแล้ว'); log((c.shedLight ? 'เปิด' : 'ปิด') + 'ไฟโรงคัด'); };
+  const SHED_KW = 0.2;
   function equipTick(dt) {
     const c = state.cfg; if (!c || !c.equip) return;
     const LV = {
@@ -1844,7 +1855,9 @@
       culture: { get: () => state.water, set: (v) => { state.water = v; }, area: c.rai * 1600, min: SRC_MIN, max: Math.max(c.level, 0.5) },
       waste: { get: () => c.wasteLevel, set: (v) => { c.wasteLevel = v; }, area: 3900, min: 0, max: 2.5 }
     };
+    if (c.shedLight && dt > 0) state.cost.kwh += SHED_KW * dt / 3600;   // ไฟโรงคัด 200 W
     c.equip.forEach((e) => {
+      { const k0 = EQ_KINDS[e.type]; if (k0 && k0.light) { e.lit = lampLit(e); if (e.lit && dt > 0) state.cost.kwh += k0.kw * dt / 3600; return; } }   // เสาไฟ: คิดค่าไฟเฉพาะตอนไฟติดจริง
       const k = EQ_KINDS[e.type]; if (!e.on || !k) return;
       const stop = (why) => { e.on = false; log('หยุด ' + k.name + ' (' + e.id + '): ' + why); toast(k.name + ' หยุด: ' + why); };
       if (!k.pump) {
@@ -2435,6 +2448,7 @@
     { cat: 'air', add: 'aerator', model: 'paddle4', img: 'eq-aerator4.png', name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', d: 'กังหันตีน้ำลอยน้ำ 4 ใบพัด ทุ่นพลาสติกสีฟ้า 2 ลูก โครงสแตนเลส ใบพัดพลาสติกสีเขียว 2 ชุดต่อด้าน — รุ่นสำหรับฟาร์มที่เดินระบบไฟโรงงาน', s: 'ข้อมูลจากสินค้าจริง: มอเตอร์ 2 แรงม้า • ไฟ 3 เฟส 380V • ราคาอ้างอิงร้านออนไลน์ ~15,000 บาท (สินค้าใหม่ ธ.ค. 2569) • ใช้ในเกมแล้ว — ไฟ ≈1.5 kW ที่ 100 รอบ เลือกรอบ 60–120 ได้ • ออกซิเจนเติมตามกำลังไฟ (เทียบเครื่องใบพัดเดิม 2.2 kW)', on: true },
     { cat: 'air', add: 'aerator', model: 'arm', img: 'eq-aerator-arm.png', name: 'เครื่องตีน้ำแบบต่อแขน (แท่นเครื่อง + แขน 6 ม.)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมแขนใบพัดตีน้ำยาว 6 เมตร (ใบพัด 6 ชุด) ปลายแขนมีหน้าแปลนต่อแขนเพิ่มได้ — เหมาะบ่อใหญ่', s: 'กติกาในเกม: เริ่มต้น 1 แท่น + แขน 6 ม. • ต่อแขนเพิ่มได้ช่วงละ 6 ม. • กินไฟเท่าเครื่องตีน้ำใบพัดเดิม (3 แรงม้า ~2.2 kW) • เลือกรอบ/นาทีได้เหมือนเดิม • ใช้ในเกมแล้ว — ต่อแขน/ลดแขนได้ในการ์ดอุปกรณ์ • ออกซิเจนรวมตามกำลังไฟ (คงที่) แต่น้ำถูกตีกระจายกว้างขึ้นเมื่อแขนยาวขึ้น', on: true },
     { cat: 'air', add: 'aerator', model: 'spiron', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ใช้ในเกมแล้ว — กำลังไฟ 2.2 kW เป็นค่าประมาณ (รอข้อมูลจริง) • ออกซิเจนเติมตามกำลังไฟ', on: true },
+    { cat: 'item', add: 'streetlight', on: true, img: 'eq-streetlight.png', name: 'เสาไฟถนน LED 150W (สูง 6 ม.)', d: 'ให้แสงสว่างรอบเสาตอนกลางคืน ตั้ง Auto/เปิด/ปิดได้ — วางบนพื้นราบที่ไหนก็ได้', s: 'ราคา 1,500 บาท/ต้น • 150 W • ซื้อครั้งเดียว เก็บเข้าคลัง/ย้ายได้' },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
