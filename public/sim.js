@@ -1607,6 +1607,18 @@
   $('boatRad').addEventListener('input', () => { boatCfg().rad = Number($('boatRad').value); renderBoat(); });
   $('boatGo').addEventListener('click', boatStart);
   setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderBoat(); }, 700);
+  // ④ Auto feed (เจ้าของสั่ง 2026-12-18): มีเครื่องหว่านอาหาร (feeder) ในบ่อแล้ว → ในหน้าต่างอาหารกุ้งมีรายการเครื่อง + เปิด/ปิด + ไปตั้งค่า
+  function renderAutoFeed() {
+    const sec = $('autoFeedSec'), list = $('autoFeedList'); if (!sec || !list) return; const fs = (state.cfg && state.cfg.equip || []).filter((q) => q.type === 'feeder'); sec.hidden = !fs.length; if (!fs.length) { list.textContent = ''; return; }
+    const key = fs.map((q) => q.id + ':' + (q.on ? 1 : 0) + ':' + Math.round(q.tank || 0)).join('|'); if (list.dataset.k === key) return; list.dataset.k = key; list.textContent = '';
+    fs.forEach((q) => { const row = document.createElement('div'); row.className = 'efl'; row.style.cssText = 'display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap';
+      const lb = document.createElement('span'); lb.style.flex = '1 1 140px'; lb.textContent = (q.on ? '🟢 ' : '⚪ ') + ((FEEDER_MODELS[q.model] || EQ_KINDS.feeder).name) + ' #' + q.id.slice(-3) + ' • ถัง ' + Math.round(q.tank || 0) + '/' + feederTankMax(q) + ' กก.';
+      const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn small'; b1.textContent = q.on ? '⏹ ปิด' : '▶ เปิด'; b1.addEventListener('click', () => { eqSel = q.id; $('eqToggle').click(); list.dataset.k = ''; renderAutoFeed(); });
+      const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn small ghost'; b2.textContent = '⚙️ ตั้งค่า'; b2.addEventListener('click', () => { $('feedBox').hidden = true; showEqCard(q.id); });
+      row.append(lb, b1, b2); list.appendChild(row); });
+  }
+  window.__onWarehouseTap = () => { if (!state.cfg) return; renderFeedBox(); $('feedSet').hidden = true; feedSetBtnUpd(); $('feedBox').hidden = false; };   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
+  setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderAutoFeed(); }, 700);
   $('feedClose').addEventListener('click', () => { $('feedBox').hidden = true; });
   // สรุปการหว่านตามที่ตั้งไว้ (เจ้าของสั่ง 2026-12-02): แสดงเฉพาะตัวเลข "1 ชม. หว่านได้กี่ กก." ไม่มีคำอธิบาย — อัตราไหล (ก./วิ จาก feederFlow) × เวลาหว่านต่อรอบ × จำนวนรอบ/ชม. (รอบ = หว่าน + พัก)
   function feederSum(e, flow) {
