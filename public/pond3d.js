@@ -20,14 +20,19 @@
   const pitShape = (r, rf, rt) => (r <= rf ? 1 : r >= rt ? 0 : 1 - sstep((r - rf) / (rt - rf)));   // หลุมก้นแบน ผนังลาดนุ่ม (รัศมีก้น rf, รัศมีปาก rt)
   const pitCtr = () => [PIT.sx * A() * 0.857, PIT.sz * B() * 0.857];   // มุมบ่อ บนแนวเชิงตลิ่ง (n ≈ 0.985) — เจ้าของแก้ 2026-12-17 (เดิมอยู่ลึกเข้าไป 0.72)
   const PIT_BOTTOM = -3.2, pitCarve = (base, x, z) => { const hc = pitCtr(), r = Math.hypot(x - hc[0], z - hc[1]); if (r >= 2.25) return base; const h = r <= 1.0 ? PIT_BOTTOM : PIT_BOTTOM + (base - PIT_BOTTOM) * sstep((r - 1.0) / 1.25); return Math.min(base, h); };   // หลุมจับ = จุดลึกสุดของบ่อ (ปลายท่อดูดน้ำจุ่ม) ก้นแบน Ø2 ม. ปากหลุม Ø4.5 ม.
+  // พื้นลาดต่อเนื่องลงหลุมจับ (เจ้าของแจ้ง 2026-12-19: น้ำต้องเต็มจากที่ลึกสุดขึ้นมา และแห้งไปรวมที่ลึกสุด): ก่อนหน้านี้ใกล้ริมบ่อพื้นยกกลับเป็น −2.4 → หลุมจับ (−3.2) ถูกกั้นด้วยสันตื้นจากพื้นลาดด้านใน (−3.0)
+  // น้ำเลยเกาะที่ด้านในก่อน ไม่ไหลเข้าหลุม → ใกล้หลุม (≤3 ม. เต็ม จางหายที่ ~17 ม.) ให้ลาดต่อเนื่องไม่มีสัน
+  const pitProx = (x, z) => { const hc = pitCtr(); return 1 - sstep((Math.hypot(x - hc[0], z - hc[1]) - 3) / 14); };
+  const slopeT = (x, z) => { const s = PIT.sx * x / A() + PIT.sz * z / B(); return Math.max(0, Math.min(1, (1.45 - s) / 2.9)); };
   const floorY = (x, z) => {
-    const n = nrm(x, z), s = PIT.sx * x / A() + PIT.sz * z / B(), t = Math.max(0, Math.min(1, (1.45 - s) / 2.9)), w = sstep((1 - n) / 0.18);
+    const n = nrm(x, z), t = slopeT(x, z), w = Math.max(sstep((1 - n) / 0.18), pitProx(x, z));
     return pitCarve(-2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5), x, z);
   };
+  window.__p3Floor = (x, z) => ({ y: floorY(x, z), pit: pitCtr(), k: PIT.k });   // (ทดสอบ) ความสูงพื้นบ่อ + ตำแหน่งหลุมจับ
   function terrainY(x, z) {
     const n = nrm(x, z); if (n <= 1) return floorY(x, z);
     const d = (n - 1) * REF();
-    if (d < RAMP) return pitCarve(-2.4 + 2.8 * sstep(d / RAMP), x, z);               // ลาดคันด้านใน (+ หลุมจับตัดเข้าลาดคันที่มุม)
+    if (d < RAMP) { const u = sstep(d / RAMP); return pitCarve(-2.4 + 2.8 * u - 0.6 * (1 - slopeT(x, z)) * pitProx(x, z) * (1 - u), x, z); }               // ลาดคันด้านใน (+ หลุมจับตัดเข้าลาดคันที่มุม)
     if (d < RAMP + TOP) return 0.4;                                  // หลังคัน (ทราย)
     if (d < RAMP + TOP + OUT) return 0.4 - 1.0 * sstep((d - RAMP - TOP) / OUT);
     return -0.6;                                                     // พื้นรอบนอก
@@ -1266,7 +1271,7 @@
     S.wprim = null; S.wdec = null;
     let yw = -MAXD + cfg.water; const wg = new THREE.Group(), has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
     if (has) {
-      const nw = waterN(yw), shape = new THREE.Shape(superPts(nw, 200));
+      const nw = waterN(yw), shape = new THREE.Shape(superPts(Math.max(nw, 1.0), 200));   // เจ้าของแจ้ง 2026-12-19: พื้นลาดลงหลุมจับ น้ำต้องเริ่มที่จุดลึกสุดก่อน → แผ่นน้ำคลุมทั้งบ่อเสมอ ให้พื้นบ่อตัดเอง (depth test) แทนวงรีรวมศูนย์ที่ไม่ตรงกับพื้นลาด
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
       const water = new THREE.Mesh(eg, mkMat(window.PondWater ? PondWater.createMaterial({ color: 0x2aa0d8, opacity: 0.55 }) : new THREE.MeshBasicMaterial({ map: tex('tex-water.jpg', 9), color: 0xbfe8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
       water.position.y = -MAXD; wg.add(water); S.waterMat = water.material; S.waterMats.push(water.material);
