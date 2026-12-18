@@ -67,6 +67,9 @@ app.get('/api/health', async (req, res) => {
 // หน้าหลักของเว็บคือหน้า AI เลขา (ai.html) — หน้าเว็บเก่าย้ายไปเก็บที่ legacy-site/ ไม่ถูกเสิร์ฟอีก
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 // แคชไฟล์ในเบราว์เซอร์ผู้เล่น (2026-12-09): ไลบรารี 30 วัน ; ภาพ/โค้ดเกม 1 วัน (โค้ดมี ?v= ท้ายชื่ออยู่แล้ว) ; หน้า HTML ไม่แคชยาว — แก้ไฟล์ภาพทับชื่อเดิมอาจเห็นของเก่าได้ถึง 1 วัน (ให้เปลี่ยนชื่อไฟล์แทน)
+// หน้าเกม /sim: ฝังรหัส commit ของเซิร์ฟเวอร์ตัวนี้ลงในหน้า (meta build-commit) ให้ปุ่มอัปเดตรอจนได้หน้าจากเซิร์ฟเวอร์เวอร์ชันใหม่จริง (Render สลับเครื่องเก่า→ใหม่ทีละช่วง กดครั้งแรกอาจได้หน้าเก่า — เจ้าของแจ้ง 2026-12-18)
+let _simHtml = null;
+app.get(['/sim', '/sim.html'], (req, res, next) => { try { if (_simHtml === null) _simHtml = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'sim.html'), 'utf8'); const c = String(process.env.RENDER_GIT_COMMIT || '').replace(/[^a-f0-9]/gi, ''); res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.send(c ? _simHtml.replace(/<head>/i, '<head><meta name="build-commit" content="' + c + '">') : _simHtml); } catch (e) { next(); } });
 app.use(express.static(PUBLIC_DIR, { index: 'ai.html', setHeaders: (res, fp) => {
   const f = fp.split(path.sep).join('/');
   if (f.includes('/vendor/')) res.setHeader('Cache-Control', 'public, max-age=2592000');
@@ -84,7 +87,7 @@ app.get('/api/sim/modules', async (req, res) => { try { res.json(await sc.cached
 const deployTrack = require('./deployTrack'), karaoke = require('./karaoke'), sc = require('./simConfigCache');   // sc = แคชค่าตั้งเกมในหน่วยความจำ (ล้างเองเมื่อแอดมินบันทึกอะไรก็ตาม)
 app.get('/api/sim/karaoke', async (req, res) => { try { res.json({ songs: await karaoke.publicList() }); } catch (e) { res.json({ songs: [] }); } });   // รายการเพลงคาราโอเกะที่เปิดอยู่
 app.get('/api/sim/karaoke/:id/file', async (req, res) => { try { const b = await karaoke.fileOf(String(req.params.id)); if (!b) return res.status(404).end(); res.set({ 'Content-Type': 'audio/midi', 'Cache-Control': 'public, max-age=3600' }).send(b); } catch (e) { res.status(500).end(); } });
-app.get('/api/sim/build', async (req, res) => { try { res.json({ seq: await deployTrack.get() }); } catch (e) { res.json({ seq: 0 }); } });   // จำนวนครั้งที่ deploy (ให้ปุ่มอัปเดตในเกมนับ)
+app.get('/api/sim/build', async (req, res) => { try { res.json({ seq: await deployTrack.get(), commit: process.env.RENDER_GIT_COMMIT || '' }); } catch (e) { res.json({ seq: 0 }); } });   // จำนวนครั้งที่ deploy (ให้ปุ่มอัปเดตในเกมนับ)
 const PL_KEYS = { pl8: 'plW8', pl12: 'plW12', pl18: 'plW18', big: 'plWBig', super: 'plWSuper' };   // น้ำหนักเริ่มเกมของลูกกุ้ง = ค่าหลังบ้าน ไม่ให้อยู่ใน /api/sim/flags สาธารณะ (เจ้าของสั่ง) — ส่งทีละขนาดเมื่อผู้เล่นเรียกรถขนส่งเท่านั้น
 app.get('/api/sim/pl-weight', async (req, res) => { try { const k = PL_KEYS[String(req.query.id || '')]; if (!k) return res.status(400).json({ error: 'bad id' }); const f = await sc.cached('flags', 60000, () => adminRouter.readSimFlags()); res.set('Cache-Control', 'no-store').json({ w: f[k] }); } catch (e) { res.status(500).json({ error: 'fail' }); } });
 app.get('/api/sim/flags', async (req, res) => { try { const f = Object.assign({}, await sc.cached('flags', 60000, () => adminRouter.readSimFlags())); Object.keys(PL_KEYS).forEach((id) => { delete f[PL_KEYS[id]]; }); res.json(f); } catch (e) { res.json({ skipSplash: false, guideBlink: true, showZoom: false, showAutoBtn: false, showCycleBtn: false, swallowCount: 8, gullCount: 4, cormorantCount: 4, cormorantUntil: 15, cormorantEat: true, gullTempMin: 24, gullTempMax: 34 }); } });

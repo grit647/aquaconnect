@@ -2705,6 +2705,8 @@
     async function doUpdate() {
       try { saveGame(true); } catch (e) { /* ข้าม */ } toast('💾 บันทึกเกมให้แล้ว กำลังอัปเดต…'); try { sessionStorage.setItem('simResume', '1'); } catch (e) { /* ข้าม */ }
       // รีโหลดธรรมดาเช็คใหม่เฉพาะหน้า HTML — โค้ด/ภาพ/โมเดลที่ชื่อไฟล์เดิม (แคช 1 วัน) จะยังเป็นของเก่า (ต้อง Ctrl+F5) → ก่อนรีโหลดให้ไล่ "ถามเซิร์ฟเวอร์ใหม่" ทุกไฟล์ที่หน้านี้โหลดไว้ (ไฟล์ไม่เปลี่ยน = 304 ไม่โหลดซ้ำ) แล้วค่อยรีโหลด; รอไม่เกิน 8 วินาที
+      // รอจนหน้าที่ได้จากเซิร์ฟเวอร์มีรหัส commit ตรงกับเซิร์ฟเวอร์ปัจจุบัน (กันกดครั้งแรกแล้วได้หน้าเก่าจากเครื่องที่ Render ยังไม่สลับ) สูงสุด ~9 วินาที
+      try { const j = await (await fetch('/api/sim/build', { cache: 'no-store' })).json(), want = j && j.commit; if (want) { for (let i = 0; i < 6; i++) { const html = await (await fetch(location.pathname, { cache: 'no-store' })).text(); if (html.indexOf('name="build-commit" content="' + want + '"') >= 0) break; await new Promise((r) => setTimeout(r, 1500)); } } } catch (e) { /* ข้าม */ }
       try {
         const urls = Array.from(new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.indexOf(location.origin) === 0 && u.indexOf('/api/') < 0))).concat([location.href]);
         const job = (async () => { for (let i = 0; i < urls.length; i += 8) await Promise.allSettled(urls.slice(i, i + 8).map((u) => fetch(u, { cache: 'no-cache' }).then((r) => r.arrayBuffer ? r.arrayBuffer() : null))); })();
