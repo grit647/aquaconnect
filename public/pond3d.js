@@ -1876,6 +1876,14 @@
     else if (key === 'canal' && F2.canalPts && F2.canalPts.length) { const p = F2.canalPts[Math.floor(F2.canalPts.length * 0.5)]; tx = p.x; tz = p.z; dist = 170; }
     orb.preset = null; orb.set = true; orb.tx = tx; orb.tz = tz; orb.dist = dist; orb.pol = Math.PI / 4; orb.az = 0;
   };
+  // ย้ายกล้องไปดูโรงคัด/โกดังอาหาร (เจ้าของสั่ง 2026-12-18): ไม่เปลี่ยนโหมดบ่อ — แค่เลื่อนภาพไปที่นั่นแบบนุ่มๆ จากจุดที่อยู่ตอนนี้
+  window.__p3FocusSpot = (key) => {
+    const inf = key === 'shed' ? window.__shedInfo : key === 'warehouse' ? window.__whInfo : null; if (!inf || !orb) return false;
+    orb.preset = null; orb.set = true; const f = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az }, t = { tx: inf.cx, tz: inf.cz, dist: 60, pol: 0.95, az: 0 }, t0 = performance.now(), D = 900;
+    let dA = t.az - f.az; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+    const step = () => { const u = Math.min(1, (performance.now() - t0) / D), e = u * u * (3 - 2 * u); orb.tx = f.tx + (t.tx - f.tx) * e; orb.tz = f.tz + (t.tz - f.tz) * e; orb.dist = f.dist + (t.dist - f.dist) * e; orb.pol = f.pol + (t.pol - f.pol) * e; orb.az = f.az + dA * e; try { placeOrbit(); } catch (e2) { /* ข้าม */ } if (u < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); return true;
+  };
   window.__p3Cam = (tx, tz, dist, pol) => { orb.tx = tx; orb.tz = tz; if (dist) orb.dist = dist; if (pol) orb.pol = pol; orb.set = true; };   // (ทดสอบ) ย้ายกล้องไปที่จุดที่ต้องการ
   // ===== โหมดขับรถ (ขับเล่นรอบฟาร์ม — เจ้าของสั่ง 2026-12-17) : ขับรถกระบะที่จอดหน้าโรงคัด ; เปิดจากหลังบ้าน `driveMode` (แอดมิน/ผู้เล่นทดสอบใช้ได้ก่อน) =====
   // หัวรถ = ทิศ -x ของโมเดล (ฝากระโปรงอยู่ซ้าย) → เวกเตอร์เดินหน้า = (-cos ψ, sin ψ) เมื่อ ψ = มุมหมุนรอบแกนตั้งของรถ ; เลี้ยวขวา = ψ ลดลง
