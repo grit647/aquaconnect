@@ -1889,11 +1889,19 @@
       for (const end of [1, -1]) { const ax = v.wx + fvx * hl * end, az = v.wz + fvz * hl * end, d = Math.hypot(DR.x - ax, DR.z - az); if (d < 4.2 && d < bd) { bd = d; best = { v, end }; } } }
     return best;
   }
-  function towAttach() { if (DR.towVeh || !DR.on) return; const n = towNear(); if (!n) return; DR.towVeh = n.v; DR.towEnd = n.end; try { if (window.__simToast) window.__simToast('🪢 คล้องรถแล้ว — ขับพาไปได้เลย'); } catch (e) { /* ข้าม */ } }
-  function towRelease() { const v = DR.towVeh; DR.towVeh = null; if (v) { v.rot = v.rot; } }
+  function towAttach() {
+    if (DR.towVeh || !DR.on) return; const n = towNear(); if (!n) return; const v = n.v, me = S.parkTruck;
+    // ยึดรถคันที่ลากเข้ากับรถไถแบบแข็ง (rigid): จำตำแหน่ง/ทิศสัมพัทธ์ตอนกดลาก → รถคันที่ถูกลากไม่กลับหัว ไม่เปลี่ยนมุม แค่ถูกดึงไปข้างหน้าหรือถอยหลังตามรถไถ
+    // (เอาหัวรถไถไปต่อท้ายรถ = ลากด้วยการถอยหลัง ; เอาท้ายรถไถไปต่อ = ลากเดินหน้า — เจ้าของสั่ง 2026-12-18)
+    const ux = -Math.cos(DR.psi), uz = Math.sin(DR.psi), wx = Math.sin(DR.psi), wz = Math.cos(DR.psi), dx = v.wx - DR.x, dz = v.wz - DR.z; let a = dx * ux + dz * uz, b = dx * wx + dz * wz, dr = v.rot - DR.psi;
+    dr = Math.atan2(Math.sin(dr), Math.cos(dr)); const alignedRel = Math.abs(Math.sin(dr)) < 0.5, minD = (me.len + v.len) / 2 + 0.4;
+    if (alignedRel && Math.abs(a) < minD) { a = (a >= 0 ? 1 : -1) * minD; b *= 0.3; }   // กันซ้อนทับกันตอนคล้อง
+    DR.towVeh = v; DR.tow = { a, b, dr };
+  }
+  function towRelease() { DR.towVeh = null; DR.tow = null; }
   function towStep(dt, fx, fz) {
-    const v = DR.towVeh; if (!v) return; const me = S.parkTruck, D = (me.len + v.len) / 2 + 0.9, tx = DR.x - fx * D, tz = DR.z - fz * D, k = Math.min(1, dt * 7);
-    v.wx += (tx - v.wx) * k; v.wz += (tz - v.wz) * k; const want = DR.psi + (DR.towEnd === 1 ? 0 : Math.PI); let da = want - v.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); v.rot += da * Math.min(1, dt * 4);
+    const v = DR.towVeh, T = DR.tow; if (!v || !T) return; const ux = -Math.cos(DR.psi), uz = Math.sin(DR.psi), wx = Math.sin(DR.psi), wz = Math.cos(DR.psi);
+    v.wx = DR.x + T.a * ux + T.b * wx; v.wz = DR.z + T.a * uz + T.b * wz; v.rot = DR.psi + T.dr;
     const hl = v.len * 0.45, vfx = -Math.cos(v.rot), vfz = Math.sin(v.rot), yF = groundY(v.wx + vfx * hl, v.wz + vfz * hl), yB = groundY(v.wx - vfx * hl, v.wz - vfz * hl);
     v.hold.rotation.order = 'YXZ'; v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.set(0, v.rot + (v.flip || 0), (v.flip ? 1 : -1) * Math.atan2(yF - yB, hl * 2)); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz);
   }
