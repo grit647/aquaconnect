@@ -1900,6 +1900,7 @@
     if (key === 'shed') { if (S.shedBox) { S.shedBox.cx = x; S.shedBox.cz = z; S.shedBox.th = r; } if (window.__shedInfo) { window.__shedInfo.cx = x; window.__shedInfo.cz = z; } } else if (window.__whInfo) { window.__whInfo.cx = x; window.__whInfo.cz = z; }
   }
   function bldTick() {   // โหลดตำแหน่งที่เซฟไว้ครั้งเดียวต่ออาคาร (หลังโมเดลโหลดเสร็จ)
+    if (S && S.vehicles && S.vehicles.length !== S.vehChk) { S.vehChk = S.vehicles.length; if (S.vehicles.length >= 2 && vehSeparate()) vehPersist(); }
     if (!S || !S.bldObj || !window.__bldStore) return; for (const k of Object.keys(S.bldObj)) { const o = S.bldObj[k]; if (o.done) continue; if (k === 'shed' && !(o.sg && o.gh)) continue; o.done = true; const v = window.__bldStore[k]; if (v && typeof v.x === 'number') bldApply(k, v.x, v.z, v.r); }
   }
   function bldMoveTo(e) {
@@ -1936,6 +1937,22 @@
   function vehApply(v, key) {
     v.key = key; try { const st = window.__vehStore, o = st && st[key]; if (!o || typeof o.x !== 'number') return; v.wx = o.x; v.wz = o.z; v.rot = o.r;
       v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.y = v.rot + (v.flip || 0); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz); } catch (e) { /* ข้าม */ }
+  }
+  // กันรถจอดซ้อนกัน (เจ้าของแจ้ง 2026-12-18: รีเฟรชแล้วรถ 2 คันทับกัน): ตรวจทุกคู่ด้วยสี่เหลี่ยมหมุน (SAT) ถ้าทับกันให้ถอยคันหลังออกจากคันแรกจนพ้น (ไม่แตะรถที่กำลังขับ/ถูกลาก)
+  function vehOverlap(a, b) {
+    const ax = [-Math.cos(a.rot), Math.sin(a.rot)], bx = [-Math.cos(b.rot), Math.sin(b.rot)], ay = [ax[1], -ax[0]], by = [bx[1], -bx[0]], ha = [a.len / 2 + 0.4, 1.6], hb = [b.len / 2 + 0.4, 1.6], d = [b.wx - a.wx, b.wz - a.wz];
+    for (const ax_ of [ax, ay, bx, by]) { const dd = Math.abs(d[0] * ax_[0] + d[1] * ax_[1]); const ra = ha[0] * Math.abs(ax[0] * ax_[0] + ax[1] * ax_[1]) + ha[1] * Math.abs(ay[0] * ax_[0] + ay[1] * ax_[1]), rb = hb[0] * Math.abs(bx[0] * ax_[0] + bx[1] * ax_[1]) + hb[1] * Math.abs(by[0] * ax_[0] + by[1] * ax_[1]); if (dd > ra + rb) return false; }
+    return true;
+  }
+  function vehSeparate() {
+    if (!S || !S.vehicles || DR.on || window.__spectate) return false; let moved = false;
+    for (let i = 0; i < S.vehicles.length; i++) for (let j = i + 1; j < S.vehicles.length; j++) {
+      const a = S.vehicles[i], b = S.vehicles[j]; if (a === DR.towVeh || b === DR.towVeh || !vehOverlap(a, b)) continue;
+      let dx = b.wx - a.wx, dz = b.wz - a.wz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; if (L < 0.01) { dx = 1; dz = 0; }
+      for (let k = 0; k < 60 && vehOverlap(a, b); k++) { b.wx += dx * 0.5; b.wz += dz * 0.5; moved = true; }
+      b.hold.position.set(b.wx, groundY(b.wx, b.wz) - 0.03, b.wz); if (b.label) b.label.position.set(b.wx, groundY(b.wx, b.wz) + (b.lh || 4.2), b.wz);
+    }
+    return moved;
   }
   function vehPersist(noSave) {
     try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
@@ -1998,7 +2015,7 @@
   function driveExit() {
     if (!DR.on) return; towRelease(); DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
     if (pt) { pt.wx = DR.x; pt.wz = DR.z; pt.rot = DR.psi; if (pt.label) pt.label.position.set(DR.x, groundY(DR.x, DR.z) + (pt.lh || 4.2), DR.z); }   // ลงจากรถ = รถจอดอยู่ตรงที่ลง (เจ้าของสั่ง) ; ขึ้นครั้งหน้าเริ่มจากตรงนี้
-    vehPersist(); DR.camRest = DR.cam0; DR.cam0 = null; orb.preset = null; orb.set = true; orb.dist = Math.max(orb.dist, 40); try { placeOrbit(); } catch (e) { /* ข้าม */ }   // ลงรถ: ใช้มุมกล้องตรงนั้นต่อเลย (ไม่เด้งกลับมุมเดิม — เจ้าของสั่ง)
+    DR.on = false; vehSeparate(); vehPersist(); DR.camRest = DR.cam0; DR.cam0 = null; orb.preset = null; orb.set = true; orb.dist = Math.max(orb.dist, 40); try { placeOrbit(); } catch (e) { /* ข้าม */ }   // ลงรถ: ใช้มุมกล้องตรงนั้นต่อเลย (ไม่เด้งกลับมุมเดิม — เจ้าของสั่ง)
   }
   function driveTick() {
     // ผู้ชมฟาร์ม: รถเลื่อนตามตำแหน่งในสแนปชอตของเจ้าของ (ค่อยๆ ไหลไป ไม่กระโดด) ; เจ้าของที่กำลังขับ: เขียนตำแหน่งลง state.cfg.veh ทุก ~0.5 วิ ให้สแนปชอตส่งไปให้ผู้ชม
