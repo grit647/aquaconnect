@@ -2966,6 +2966,7 @@
       while (box.children.length > 80) box.removeChild(box.firstChild);
       box.scrollTop = box.scrollHeight;
     }
+    let liveSid = '';   // ห้องแชทสดตอนนี้ (ใช้ทำเครื่องหมายว่าอ่านแล้ว)
     let chatBusy = false, chatSending = false;   // กันโพลซ้อน/กดส่งซ้ำ: เดิมกดส่งแล้วโพลทันที ชนกับโพลตามเวลา ได้ข้อความเดียวกัน 2 รอบ → ขึ้นข้อความซ้ำ (เจ้าของแจ้ง 2026-12-11)
     async function chatPoll() { if (chatBusy) return; chatBusy = true; try { await chatPollOnce(); } finally { chatBusy = false; } }
     async function chatPollOnce() {
@@ -2974,7 +2975,7 @@
       try {
         const r = await fetch('/api/game/social/chat/' + encodeURIComponent(h) + '?after=' + chatSeq, { credentials: 'same-origin', cache: 'no-store' });
         if (r.status === 403) { if (chatHost) chatReset(); return; }
-        const j = await r.json(); if (h !== chatHost || !j.msgs) return; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return;
+        const j = await r.json(); if (h !== chatHost || !j.msgs) return; if (j.sid) liveSid = j.sid; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return; if (!$('chatBox').hidden && j.sid) unreadMark(j.sid);
         chatPaint(fresh); chatSeq = Math.max(chatSeq, j.last);
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
@@ -3001,8 +3002,36 @@
         });
       } catch (e) { body.textContent = 'โหลดประวัติไม่สำเร็จ ลองใหม่ภายหลัง'; }
     }
+    // ===== ข้อความที่ยังไม่ได้อ่าน (เจ้าของสั่ง 2026-12-18): ออกจากการเยี่ยมฟาร์มแล้วยังมีข้อความที่ยังไม่ได้อ่าน → ปุ่ม ✉️ กระพริบจนกว่าจะเข้าอ่าน (อ่านอย่างเดียว บอกว่าใครส่ง/ข้อความอะไร) =====
+    async function unreadMark(sid) { try { await fetch('/api/game/social/chat-read', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid }) }); unreadPoll(); } catch (e) { /* ข้าม */ } }
+    let unreadTotal = 0;
+    const unreadBtn = (() => { const soc = $('soc'); if (!soc) return null; const b = document.createElement('button'); b.type = 'button'; b.className = 'soc-c'; b.id = 'socUnread'; b.hidden = true; b.title = 'ข้อความที่ยังไม่ได้อ่าน'; b.style.cssText = 'width:auto;padding:0 .7em;border-radius:1.1em;gap:.3em;font-weight:800'; b.innerHTML = '✉️<b id="socUnreadN">0</b>'; soc.appendChild(b); return b; })();
+    async function unreadPoll() {
+      if (!unreadBtn || window.__spectate) return;
+      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); unreadTotal = j.total || 0; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
+    }
+    async function openUnread() {
+      let o = document.getElementById('unreadBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'unreadBox'; o.className = 'modal'; o.style.zIndex = '64';
+      const card = document.createElement('div'); card.className = 'card cat-card'; card.style.maxWidth = '560px'; const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; tt.textContent = '✉️ ข้อความที่ยังไม่ได้อ่าน'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => { o.remove(); unreadPoll(); }); hd.append(tt, cl);
+      const body = document.createElement('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) { o.remove(); unreadPoll(); } }); ($('stage') || document.body).appendChild(o); body.textContent = 'กำลังโหลด…';
+      let rooms = []; try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); rooms = (await r.json()).rooms || []; } catch (e) { body.textContent = 'โหลดไม่สำเร็จ ลองใหม่ภายหลัง'; return; }
+      body.textContent = ''; if (!rooms.length) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ไม่มีข้อความที่ยังไม่ได้อ่านแล้วครับ'; body.appendChild(d); return; }
+      rooms.forEach((rm) => {
+        const row = document.createElement('div'); row.className = 'adm-card'; row.style.cssText = 'margin-bottom:6px;cursor:pointer';
+        const t = document.createElement('b'); t.style.fontSize = '1em'; t.textContent = '✉️ จาก ' + rm.from + ' · ' + rm.host; const s2 = document.createElement('small'); s2.textContent = histTh(rm.last) + ' · ' + rm.n + ' ข้อความที่ยังไม่ได้อ่าน (กดเพื่ออ่าน)'; const msgs = document.createElement('div'); msgs.hidden = true; row.append(t, document.createElement('br'), s2, msgs);
+        row.addEventListener('click', async () => {
+          if (msgs.dataset.ok) { msgs.hidden = !msgs.hidden; return; } msgs.hidden = false; msgs.textContent = '…';
+          try { const mr = await fetch('/api/game/social/chat-unread/' + encodeURIComponent(rm.sid), { credentials: 'same-origin', cache: 'no-store' }); const mj = await mr.json(); msgs.textContent = ''; msgs.dataset.ok = '1';
+            (mj.msgs || []).forEach((m) => { const l = document.createElement('div'); l.style.cssText = 'margin-top:4px'; const nb = document.createElement('b'); nb.textContent = m.name + ': '; l.append(nb, document.createTextNode(m.text + '  ' + histTh(m.t))); msgs.appendChild(l); });
+            s2.textContent = histTh(rm.last) + ' · อ่านแล้ว (อ่านอย่างเดียว — ตอบได้ตอนเข้าเยี่ยมฟาร์มกัน)'; await unreadMark(rm.sid);
+          } catch (e) { msgs.textContent = 'โหลดไม่สำเร็จ'; }
+        });
+        body.appendChild(row);
+      });
+    }
+    if (unreadBtn) { unreadBtn.addEventListener('click', openUnread); setTimeout(unreadPoll, 4000); setInterval(() => { if (!document.hidden) unreadPoll(); }, 20000); }
     $('chatHistBtn').addEventListener('click', openChatHist); $('chatHistClose').addEventListener('click', () => { $('chatHist').hidden = true; }); $('chatHist').addEventListener('click', (e) => { if (e.target === $('chatHist')) $('chatHist').hidden = true; });
-    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin);   /* แอดมินเห็นกล่องใหญ่กลางจอ */ /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
+    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin);   /* แอดมินเห็นกล่องใหญ่กลางจอ */ /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden && liveSid) unreadMark(liveSid); if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
     $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
     async function chatSend() {
       const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h || chatSending) return; chatSending = true; inp.value = '';   /* ล้างช่องทันที กันกดซ้ำ ถ้าส่งไม่สำเร็จคืนข้อความให้ */

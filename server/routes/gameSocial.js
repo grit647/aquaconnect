@@ -41,6 +41,7 @@ function ensureHist() {
     await query('CREATE INDEX IF NOT EXISTS game_chat_members_pid_idx ON game_chat_members (pid, created_at DESC)');
     await query('CREATE TABLE IF NOT EXISTS game_chat_msgs (id bigserial PRIMARY KEY, sid text NOT NULL, from_id text NOT NULL, name text NOT NULL DEFAULT \'\', body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())');
     await query('CREATE INDEX IF NOT EXISTS game_chat_msgs_sid_idx ON game_chat_msgs (sid, id)');
+    await query('CREATE TABLE IF NOT EXISTS game_chat_reads (sid text NOT NULL, pid text NOT NULL, last_id bigint NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (sid, pid))');   // ข้อความที่อ่านแล้วถึงไหน (ต่อห้อง ต่อคน) — เจ้าของสั่ง 2026-12-18
   })().catch((e) => { histReady = null; throw e; });
   return histReady;
 }
@@ -208,7 +209,7 @@ router.get('/chat/:hostId', async (req, res) => {
     const pid = await auth(req, res); if (!pid) return; const hostId = String(req.params.hostId || '');
     if (!isParticipant(pid, hostId)) return res.status(403).json({ error: 'แชทใช้ได้เฉพาะช่วงเข้าเยี่ยมฟาร์ม' });
     const after = Math.max(0, Number(req.query.after) || 0), room = chats.get(hostId);
-    res.json({ msgs: room ? room.msgs.filter((m) => m.n > after) : [], last: room ? room.seq : 0 });
+    res.json({ msgs: room ? room.msgs.filter((m) => m.n > after) : [], last: room ? room.seq : 0, sid: room ? room.sid || '' : '' });
   } catch (err) { console.error('GET /api/game/social/chat error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
@@ -234,6 +235,40 @@ router.get('/chat-history/:sid', async (req, res) => {
     const r = await query('SELECT from_id, name, body, created_at FROM game_chat_msgs WHERE sid = $1 ORDER BY id LIMIT 500', [sid]);
     res.json({ msgs: r.rows.map((x) => ({ me: x.from_id === pid, name: x.name, text: x.body, t: x.created_at })) });
   } catch (err) { console.error('GET /api/game/social/chat-history/:sid error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+
+// ---- ข้อความที่ยังไม่ได้อ่าน (เจ้าของสั่ง 2026-12-18): หลังออกจากการเยี่ยมฟาร์ม ถ้ามีข้อความจากคนอื่นที่ยังไม่ได้อ่าน → ปุ่มกระพริบจนกว่าจะเข้าอ่าน (อ่านอย่างเดียว) ----
+const UNREAD_SINCE = '2026-12-18T00:00:00Z';   // ข้อความก่อนวันเปิดฟีเจอร์นี้ถือว่าอ่านแล้ว (ไม่ให้ประวัติเก่าท่วมเป็นยังไม่อ่าน)
+router.get('/chat-unread', async (req, res) => {
+  try {
+    const pid = await auth(req, res); if (!pid) return; await ensureHist();
+    const r = await query(`SELECT g.sid, count(*)::int AS n, max(g.created_at) AS last_at, string_agg(DISTINCT g.name, ', ') AS senders,
+        (SELECT o.name FROM game_chat_members o WHERE o.sid = g.sid AND o.pid = (SELECT host_id FROM game_chat_members WHERE sid = g.sid LIMIT 1)) AS host_name,
+        (SELECT host_id FROM game_chat_members WHERE sid = g.sid LIMIT 1) AS host_id
+      FROM game_chat_msgs g JOIN game_chat_members m ON m.sid = g.sid AND m.pid = $1 LEFT JOIN game_chat_reads rd ON rd.sid = g.sid AND rd.pid = $1
+      WHERE g.from_id <> $1 AND g.id > COALESCE(rd.last_id, 0) AND g.created_at > $2 AND g.created_at > now() - interval '${CHAT_HIST_DAYS} days'
+      GROUP BY g.sid ORDER BY last_at DESC LIMIT 50`, [pid, UNREAD_SINCE]);
+    const rooms = r.rows.map((x) => ({ sid: x.sid, host: x.host_id === pid ? 'ฟาร์มของฉัน' : ('ฟาร์มของ ' + (x.host_name || 'ผู้เล่น')), from: x.senders || '', n: x.n, last: x.last_at }));
+    res.json({ total: rooms.reduce((a, x) => a + x.n, 0), rooms });
+  } catch (err) { console.error('GET /api/game/social/chat-unread error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+router.get('/chat-unread/:sid', async (req, res) => {   // ข้อความที่ยังไม่ได้อ่านในห้องนั้น (อ่านอย่างเดียว) — เฉพาะสมาชิกห้อง
+  try {
+    const pid = await auth(req, res); if (!pid) return; await ensureHist(); const sid = String(req.params.sid || '').slice(0, 120);
+    const mem = await query('SELECT 1 FROM game_chat_members WHERE sid = $1 AND pid = $2', [sid, pid]);
+    if (!mem.rows.length) return res.status(403).json({ error: 'ไม่มีสิทธิ์ดูห้องแชทนี้' });
+    const r = await query('SELECT g.id, g.name, g.body, g.created_at FROM game_chat_msgs g LEFT JOIN game_chat_reads rd ON rd.sid = g.sid AND rd.pid = $2 WHERE g.sid = $1 AND g.from_id <> $2 AND g.id > COALESCE(rd.last_id, 0) AND g.created_at > $3 ORDER BY g.id LIMIT 200', [sid, pid, UNREAD_SINCE]);
+    res.json({ msgs: r.rows.map((x) => ({ id: Number(x.id), name: x.name, text: x.body, t: x.created_at })) });
+  } catch (err) { console.error('GET /api/game/social/chat-unread/:sid error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+router.post('/chat-read', async (req, res) => {   // ทำเครื่องหมายว่าอ่านห้องนี้แล้ว (ถึงข้อความล่าสุดตอนนี้)
+  try {
+    const pid = await auth(req, res); if (!pid) return; await ensureHist(); const sid = String((req.body && req.body.sid) || '').slice(0, 120);
+    const mem = await query('SELECT 1 FROM game_chat_members WHERE sid = $1 AND pid = $2', [sid, pid]);
+    if (!mem.rows.length) return res.status(403).json({ error: 'ไม่มีสิทธิ์' });
+    await query('INSERT INTO game_chat_reads (sid, pid, last_id) VALUES ($1, $2, COALESCE((SELECT max(id) FROM game_chat_msgs WHERE sid = $1), 0)) ON CONFLICT (sid, pid) DO UPDATE SET last_id = EXCLUDED.last_id, updated_at = now()', [sid, pid]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/social/chat-read error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
 router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
