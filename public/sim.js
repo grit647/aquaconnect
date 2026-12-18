@@ -2482,6 +2482,12 @@
     { cat: 'air', add: 'aerator', model: 'arm', img: 'eq-aerator-arm.png', name: 'เครื่องตีน้ำแบบต่อแขน (แท่นเครื่อง + แขน 6 ม.)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมแขนใบพัดตีน้ำยาว 6 เมตร (ใบพัด 6 ชุด) ปลายแขนมีหน้าแปลนต่อแขนเพิ่มได้ — เหมาะบ่อใหญ่', s: 'กติกาในเกม: เริ่มต้น 1 แท่น + แขน 6 ม. • ต่อแขนเพิ่มได้ช่วงละ 6 ม. • กินไฟเท่าเครื่องตีน้ำใบพัดเดิม (3 แรงม้า ~2.2 kW) • เลือกรอบ/นาทีได้เหมือนเดิม • ใช้ในเกมแล้ว — ต่อแขน/ลดแขนได้ในการ์ดอุปกรณ์ • ออกซิเจนรวมตามกำลังไฟ (คงที่) แต่น้ำถูกตีกระจายกว้างขึ้นเมื่อแขนยาวขึ้น', on: true },
     { cat: 'air', add: 'aerator', model: 'spiron', img: 'eq-aerator-spiron.png', name: 'เครื่องตีน้ำแบบสไปล่อน (แท่นเครื่อง + ชุดสไปล่อน 2 อัน)', d: 'แท่นเครื่องมอเตอร์ลอยน้ำ พร้อมชุดสไปล่อน 2 ชุด — ดุมทรงกระบอกที่มีท่อ PVC/PE ยื่นออกรอบแกนเหมือนหนาม หมุนตีและแทงน้ำให้ออกซิเจนละลาย ทุ่นพลาสติกสีเขียว ขาตั้งสีฟ้า', s: 'ข้อมูลจากการใช้งานจริงในฟาร์ม: 1 แท่นเครื่อง + สไปล่อน 2 ชุด • วัสดุ PVC หรือ PE • ใช้ในเกมแล้ว — กำลังไฟ 2.2 kW เป็นค่าประมาณ (รอข้อมูลจริง) • ออกซิเจนเติมตามกำลังไฟ', on: true },
     { cat: 'item', add: 'streetlight', on: true, img: 'eq-streetlight.png', name: 'เสาไฟถนน LED 150W (สูง 6 ม.)', d: 'ให้แสงสว่างรอบเสาตอนกลางคืน ตั้ง Auto/เปิด/ปิดได้ — วางบนพื้นราบที่ไหนก็ได้', s: 'ราคา 1,500 บาท/ต้น • 150 W • ซื้อครั้งเดียว เก็บเข้าคลัง/ย้ายได้' },
+    { cat: 'item', own: 'shed', img: 'item-shed.png', name: 'โรงคัดกุ้ง', d: 'โรงคัดกุ้งหลังคาเหล็ก มีป้ายชื่อฟาร์ม + รูปโปรไฟล์ แตะที่โรงเพื่อเปิด/ปิดไฟ ย้าย หรือหมุน 4 ทิศได้', s: 'มีอยู่ในเกมแล้วทุกฟาร์ม • ไฟโรง 200 W ค่าไฟคิดตามเวลาที่เปิดจริง • ไว้ใช้ตอนจับกุ้ง', on: true },
+    { cat: 'item', own: 'warehouse', img: 'item-warehouse.png', name: 'โกดังอาหารกุ้ง', d: 'โกดังเก็บอาหารกุ้ง แตะที่โกดังเพื่อเปิดหน้าต่างอาหารกุ้ง (เลือกอาหาร หว่านเรือ/มือ ตั้ง Auto feed) ย้าย หรือหมุน 4 ทิศได้', s: 'มีอยู่ในเกมแล้วทุกฟาร์ม', on: true },
+    { cat: 'item', own: 'veh', img: 'item-pickup.png', name: 'รถกระบะใช้งานในฟาร์ม', d: 'รถกระบะจอดข้างโรงคัด แตะเพื่อขับ (โหมดขับรถ) ลงจากรถแล้วรถจอดตรงที่ลง', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
+    { cat: 'item', own: 'veh', img: 'item-truck10.png', name: 'รถ 10 ล้อ ห้องเย็น', d: 'รถบรรทุกห้องเย็น 10 ล้อ ไว้ขนกุ้ง จอดข้างโรงคัด แตะเพื่อขับ', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
+    { cat: 'item', own: 'veh', img: 'item-truck6.png', name: 'รถ 6 ล้อ ห้องเย็น', d: 'รถบรรทุกห้องเย็น 6 ล้อ จอดข้างโรงคัด แตะเพื่อขับ', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
+    { cat: 'item', own: 'veh', img: 'item-tractor.png', name: 'รถไถ', d: 'รถไถสำหรับงานฟาร์ม แตะเพื่อขับ และใช้ลากรถคันอื่นได้ (เข้าใกล้หน้า/ท้ายรถแล้วกด "ลากรถ")', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
@@ -2519,11 +2525,12 @@
       const t = document.createElement('b'); t.textContent = it.name; t.title = it.name;
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.priceKey ? (Number(ITEMP[it.priceKey]) > 0 ? 'ราคา ' + Number(ITEMP[it.priceKey]).toLocaleString('en') + ' บาท/' + it.unit : 'ใช้ฟรี (ช่วงเปิดตัว) — ต่อไปจะต้องซื้อ') : it.s;
-      const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
+      const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.own ? '✔ มีอยู่ในเกมแล้ว' : it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
       // การ์ดสั้น: รูป + ชื่อ 1 บรรทัด + ป้ายสถานะ ; รายละเอียด (คำอธิบาย/สเปก) เปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10)
       const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'btn small ghost ci-info'; ib.textContent = 'ℹ️ รายละเอียด'; ib.addEventListener('click', () => showCatDetail(it, im, d, sp, tag));
       c.append(im, t, tag, ib);
       if (it.add) { const ab = document.createElement('button'); ab.type = 'button'; ab.className = 'btn small ci-add'; ab.textContent = EQ_KINDS[it.add].ground ? '➕ วางในฟาร์ม' : (resMode ? '➕ วางลงบ่อพัก' : '➕ วางลงบ่อเลี้ยง'); ab.addEventListener('click', () => addEquip(it.add, it.model)); c.appendChild(ab); }
+      if (it.own === 'shed' || it.own === 'warehouse') { const gb = document.createElement('button'); gb.type = 'button'; gb.className = 'btn small ci-add'; gb.textContent = '📍 ไปดูในฟาร์ม'; gb.addEventListener('click', () => { $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { if (!(window.__p3FocusSpot && window.__p3FocusSpot(it.own))) toast('ยังโหลดฉากไม่เสร็จ ลองอีกครั้งครับ'); }, 400); }); c.appendChild(gb); }   // ของที่มีอยู่แล้ว: ปุ่มพากล้องไปดู
       grid.appendChild(c);
     });
   }
