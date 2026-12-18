@@ -1131,7 +1131,7 @@
           const pickM = new THREE.Mesh(new THREE.BoxGeometry(8 / kk, 4 / kk, 5 / kk), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.3 / kk, 0); hold.add(pickM);   // กล่องแตะ (ใหญ่กว่าตัวรถให้นิ้วแตะง่าย)
           const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚗 แตะเพื่อขับ', 256, 68); }
           const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: false })); label.scale.set(5.2, 1.3, 1); label.position.set(wx, groundY(wx, wz) + 4.2, wz); label.renderOrder = 46; label.visible = false; group.add(label);
-          S.parkTruck = { hold, wx, wz, rot: hold.rotation.y, flip: 0, len: 5.4, pick: pickM, label }; (S.vehicles || (S.vehicles = [])).push(S.parkTruck); window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
+          S.parkTruck = { hold, wx, wz, rot: hold.rotation.y, flip: 0, len: 5.4, pick: pickM, label }; (S.vehicles || (S.vehicles = [])).push(S.parkTruck); vehApply(S.parkTruck, 'farm-truck'); window.__truckInfo = { wx, wz, kk, size: [sz.x * kk, sz.y * kk, sz.z * kk] };
         }, undefined, () => { /* ข้าม */ });
         // รถห้องเย็น 10 ล้อ + 6 ล้อ จอดข้างโรงคัด (ฝั่งขวา หันหัวไปทางถนนใหญ่) — ขับได้ด้วยโลจิกเดียวกับรถกระบะ (เจ้าของสั่ง 2026-12-18)
         const addVeh = (url, len, lx, lz, flip, op) => new THREE.GLTFLoader().load(url, (g3) => { op = op || {};
@@ -1143,7 +1143,7 @@
           const pickM = new THREE.Mesh(new THREE.BoxGeometry((len + 2) / kk, 4.6 / kk, 4.2 / kk), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.8 / kk, 0); hold.add(pickM);
           const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((op.icon || '🚚') + ' แตะเพื่อขับ', 256, 68); }
           const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: false })); label.scale.set(5.2, 1.3, 1); label.position.set(wx, groundY(wx, wz) + 5.6, wz); label.renderOrder = 46; label.visible = false; group.add(label);
-          (S.vehicles || (S.vehicles = [])).push({ hold, wx, wz, rot: psi, flip, len, pick: pickM, label, lh: op.tractor ? 4.6 : 5.6, tractor: !!op.tractor, maxv: op.maxv || 0 });
+          { const nv = { hold, wx, wz, rot: psi, flip, len, pick: pickM, label, lh: op.tractor ? 4.6 : 5.6, tractor: !!op.tractor, maxv: op.maxv || 0 }; (S.vehicles || (S.vehicles = [])).push(nv); vehApply(nv, url); }
         }, undefined, () => { /* ข้าม */ });
         const VX = typeof window.__coldX === 'number' ? window.__coldX : 11.8;
         addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI);
@@ -1879,6 +1879,14 @@
     if (S.vehicles) for (const v of S.vehicles) if (v !== S.parkTruck && v !== DR.towVeh) { const ddx = x - v.wx, ddz = z - v.wz, fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), al = ddx * fvx + ddz * fvz, sd = -ddx * fvz + ddz * fvx; if (Math.abs(al) < v.len * 0.5 + 0.8 && Math.abs(sd) < 2.1) return false; }   // ชนรถคันอื่นที่จอดอยู่ไม่ได้ (กล่องตามทิศรถ)
     return true;
   }
+  // ===== จำตำแหน่งรถที่จอด (เจ้าของสั่ง 2026-12-18): เก็บใน state.cfg.veh ผ่านเซฟเกม → อัปเดตเว็บแล้วรถจอดตรงที่เคยจอด =====
+  function vehApply(v, key) {
+    v.key = key; try { const st = window.__vehStore, o = st && st[key]; if (!o || typeof o.x !== 'number') return; v.wx = o.x; v.wz = o.z; v.rot = o.r;
+      v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.y = v.rot + (v.flip || 0); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz); } catch (e) { /* ข้าม */ }
+  }
+  function vehPersist(noSave) {
+    try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
+  }
   function driveUi() {
     if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
     const mk = (css, html) => { const e = document.createElement('div'); e.style.cssText = 'position:absolute;z-index:70;touch-action:none;user-select:none;-webkit-user-select:none;' + css; if (html) e.innerHTML = html; host.appendChild(e); return e; };
@@ -1937,9 +1945,14 @@
   function driveExit() {
     if (!DR.on) return; towRelease(); DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
     if (pt) { pt.wx = DR.x; pt.wz = DR.z; pt.rot = DR.psi; if (pt.label) pt.label.position.set(DR.x, groundY(DR.x, DR.z) + (pt.lh || 4.2), DR.z); }   // ลงจากรถ = รถจอดอยู่ตรงที่ลง (เจ้าของสั่ง) ; ขึ้นครั้งหน้าเริ่มจากตรงนี้
-    DR.camRest = DR.cam0; DR.cam0 = null; orb.preset = null; orb.set = true; orb.dist = Math.max(orb.dist, 40); try { placeOrbit(); } catch (e) { /* ข้าม */ }   // ลงรถ: ใช้มุมกล้องตรงนั้นต่อเลย (ไม่เด้งกลับมุมเดิม — เจ้าของสั่ง)
+    vehPersist(); DR.camRest = DR.cam0; DR.cam0 = null; orb.preset = null; orb.set = true; orb.dist = Math.max(orb.dist, 40); try { placeOrbit(); } catch (e) { /* ข้าม */ }   // ลงรถ: ใช้มุมกล้องตรงนั้นต่อเลย (ไม่เด้งกลับมุมเดิม — เจ้าของสั่ง)
   }
   function driveTick() {
+    // ผู้ชมฟาร์ม: รถเลื่อนตามตำแหน่งในสแนปชอตของเจ้าของ (ค่อยๆ ไหลไป ไม่กระโดด) ; เจ้าของที่กำลังขับ: เขียนตำแหน่งลง state.cfg.veh ทุก ~0.5 วิ ให้สแนปชอตส่งไปให้ผู้ชม
+    if (S && S.vehicles && window.__vehStore) {
+      if (window.__spectate) { S.vehicles.forEach((v) => { const o = v.key && window.__vehStore[v.key]; if (!o || typeof o.x !== 'number') return; const dx = o.x - v.wx, dz = o.z - v.wz; if (Math.hypot(dx, dz) > 80) { v.wx = o.x; v.wz = o.z; v.rot = o.r; } else { v.wx += dx * 0.06; v.wz += dz * 0.06; let dr = o.r - v.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); v.rot += dr * 0.06; } v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.y = v.rot + (v.flip || 0); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz); }); }
+      else if (DR.on) { const t0 = performance.now(); if (!DR.vp || t0 - DR.vp > 500) { DR.vp = t0; S.vehicles.forEach((v) => { if (v === S.parkTruck) { v.wx = DR.x; v.wz = DR.z; v.rot = DR.psi; } }); vehPersist(true); } }
+    }
     const ui = driveUi(); if (!ui || !S || !S.parkTruck) return; const can = !!(window.__driveOn === true && !window.__spectate);
     (S.vehicles || [S.parkTruck]).forEach((v) => { if (v.label) v.label.visible = can && !DR.on; }); ui.out.style.display = DR.on ? '' : 'none'; ui.camB.style.display = (!DR.on && DR.camRest && can) ? '' : 'none'; if (DR.on) DR.camRest = null; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none'; ui.brk.style.display = DR.on ? '' : 'none'; { const nr = DR.on && !DR.towVeh && S.parkTruck.tractor && towNear(); ui.tow.style.display = nr ? '' : 'none'; ui.rel.style.display = DR.on && DR.towVeh ? '' : 'none'; }
     if (!DR.on) return; if (!can) { driveExit(); return; } try { const sp = window.__simSpeed; if (sp && sp.get() > 1) sp.set(1); } catch (e) { /* ข้าม */ }

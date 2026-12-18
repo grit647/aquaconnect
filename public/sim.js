@@ -1847,6 +1847,8 @@
   const lampLit = (e) => { const m = e.mode || 'auto'; return m === 'on' || (m === 'auto' && isNight()); };
   window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
+  Object.defineProperty(window, '__vehStore', { configurable: true, get: () => (state.cfg ? (state.cfg.veh || (state.cfg.veh = {})) : null) });   // ตำแหน่งรถที่จอด (เก็บในเซฟ)
+  window.__vehSaved = () => { try { if (state.started) saveGame(true); } catch (e) { /* ข้าม */ } };
   window.__onShedTap = () => { const c = state.cfg; if (!c) return; c.shedLight = !c.shedLight; toast(c.shedLight ? '💡 เปิดไฟโรงคัด (' + SHED_KW * 1000 + ' W) — ค่าไฟคิดตามเวลาที่เปิด' : '💡 ปิดไฟโรงคัดแล้ว'); log((c.shedLight ? 'เปิด' : 'ปิด') + 'ไฟโรงคัด'); };
   const SHED_KW = 0.2;
   function equipTick(dt) {
