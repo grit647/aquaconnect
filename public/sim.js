@@ -241,7 +241,7 @@
     // รถห้องเย็นมาแล้ว → รถฟาร์มวิ่งไปจอดช่องจอดพร้อมถัง 200 ล.
     if (appt && F.ready() && !h.truckReady) { if (F.at('bay')) { h.truckReady = 1; saveGame(true); } else if (!F.moving() && F.go('bay')) log('🚚 รถฟาร์มไปรอที่ช่องจอดหน้าโรงคัดพร้อมถัง 200 ลิตร'); }
     F.barrels(appt || h.started ? 6 : 0);
-    F.mark(ph === 'ready' || ph === 'toPickup' || ph === 'loading' ? 'pickup' : ph === 'toShed' || ph === 'unloading' ? 'bay' : null);   // พอขึ้น "ไปจุดรับกุ้ง" โชว์จุดขึ้นกุ้งเลย
+    F.mark(ph === 'ready' || ph === 'toPickup' ? 'pickup' : ph === 'toShed' ? 'bay' : null);   // ถึงจุดแล้ว (กำลังขึ้น/ลงกุ้ง) เอาช่องกระพริบกับป้ายออก   // พอขึ้น "ไปจุดรับกุ้ง" โชว์จุดขึ้นกุ้งเลย
     if (h.haul && ph !== 'hauling') h.phase = 'hauling';
     if (ph === 'hauling' && !h.haul) h.phase = (h.onBank || 0) > 0.5 ? 'ready' : 'idle';
     const dt = Math.max(0, Math.min(600, hvNow() - (h.lastT || hvNow()))); h.lastT = hvNow();
