@@ -113,8 +113,12 @@
     if (gone.length) { log('น้ำตื้นเกินลอย — เก็บเข้าคลังอัตโนมัติ ' + gone.length + ' เครื่อง'); toast('💧 น้ำตื้นแล้ว เก็บเครื่องลอยน้ำ ' + gone.length + ' เครื่องเข้าคลังให้'); refreshSim(); if (window.__p3Refresh) window.__p3Refresh(); }
   }
   { const st = document.createElement('style'), msg = 'content:"🎣 โหมดจับกุ้ง — หยุดกิจกรรมการเลี้ยงแล้ว ไม่แสดงข้อมูล";display:block;padding:18px 10px;text-align:center;font-weight:800;';
-    st.textContent = 'body.hv-run #p-water > *, body.hv-run #p-shrimp > *, body.hv-run #bioRows, body.hv-run #bioNote, body.hv-run #bioHeadX { display: none !important; } body.hv-run #p-water::before, body.hv-run #p-shrimp::before { ' + msg + ' } body.hv-run #bioBox .card::after { ' + msg + ' } body.hv-run #hungerChip, body.hv-run [data-act="feed"], body.hv-run [data-act="testwater"], body.hv-run [data-act="tray"], body.hv-run [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
-  setInterval(() => { const on = hvStarted(); document.body.classList.toggle('hv-run', on); if (on) hvStoreFloats(); }, 1000);
+    st.textContent = 'body.hv-run #p-water > *, body.hv-run #p-shrimp > *, body.hv-run #bioRows, body.hv-run #bioNote, body.hv-run #bioHeadX { display: none !important; } body.hv-run #p-water::before, body.hv-run #p-shrimp::before { ' + msg + ' } body.hv-run #bioBox .card::after { ' + msg + ' } body.hv-run #hungerChip, body.hv-run [data-fm]:not([data-fm="floor"]):not([data-fm="off"]), body.hv-run [data-act="feed"], body.hv-run [data-act="testwater"], body.hv-run [data-act="tray"], body.hv-run [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
+  setInterval(() => { const on = hvStarted(); document.body.classList.toggle('hv-run', on); if (on) { hvStoreFloats(); hvMudInfo(); } else { const m = $('hvMud'); if (m) m.remove(); } }, 1000);
+  function hvMudInfo() {   // ปริมาณเลน/ตะกอนบนพื้นบ่อ (กก.) ใต้คำอธิบายสีของ "ภาพรวมพื้นบ่อ" (เจ้าของสั่ง: จับเสร็จน้ำแห้ง ต้องเห็นแนวเลนและปริมาณ)
+    const fl = $('floorLeg'), st = window.__p3FloorStat ? window.__p3FloorStat() : null; if (!fl || fl.hidden || !st) return; let m = $('hvMud'); if (!m) { m = document.createElement('small'); m.id = 'hvMud'; m.style.cssText = 'display:block;font-weight:800;margin-top:4px'; fl.appendChild(m); }
+    const kg = (g) => (g / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }); m.textContent = 'บนพื้นบ่อ: น้ำตาล ' + kg(st.brownG + st.pelletG) + ' กก. • ดำ ' + kg(st.blackG) + ' กก. • เทา ' + kg(st.grayG) + ' กก. • ขาว ' + kg(st.whiteG) + ' กก.';
+  }
   function hvPumpTick(dt) {
     const lim = hvSpeedLimit(); if (lim && state.speed > lim) { setSpeed(lim); toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); }
     if (!hvActive() || !(dt > 0)) return; const q = state.cfg.harvest.pump; if (!q || !q.on) return;
@@ -166,7 +170,7 @@
   }
   const hvCloseOthers = () => { ['hvPumpBox', 'hvBox', 'perfBox'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); }); };   // เปิดได้ทีละหน้าต่าง (เจ้าของแจ้ง: ซ้อนทับกัน)
   // ถึงเวลานัดแพแล้ว: ซ่อนปุ่มที่ไม่ได้ใช้ตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
-  { const st = document.createElement('style'); st.textContent = 'body.hv-go #p3Flow, body.hv-go #bioBtn, body.hv-go #flowMenu, body.hv-go #bioMenu, body.hv-go #floorLeg, body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'body.hv-go #bioBtn, body.hv-go #bioMenu, body.hv-go [data-fm]:not([data-fm="floor"]):not([data-fm="off"]), body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
   setInterval(() => { document.body.classList.toggle('hv-go', !!hvSpeedLimit()); }, 1000);
   // แตะการ์ด "รอจับกุ้ง • แพนัด" มุมขวาบน → เปิดเช็กลิสต์จับกุ้ง
   { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', (e) => { if (!hvActive()) return; e.stopImmediatePropagation(); openHarvest(); }, true); }

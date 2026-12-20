@@ -233,7 +233,7 @@
     const c = document.createElement('canvas'); c.width = fl.nx; c.height = fl.nz; const g = c.getContext('2d'), im = g.createImageData(fl.nx, fl.nz);
     for (let n = 0; n < fl.w.length; n++) { const v = fl.w[n], a = v <= 0 ? 0 : Math.max(0, Math.min(0.72, (v - 0.5) * 0.55)); im.data[n * 4] = 92; im.data[n * 4 + 1] = 58; im.data[n * 4 + 2] = 26; im.data[n * 4 + 3] = Math.round(a * 255); }
     g.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(c); tx.magFilter = THREE.LinearFilter; tx.minFilter = THREE.LinearFilter;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(fl.nx * fl.cs, fl.nz * fl.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); m.position.set(fl.x0 + (fl.nx - 1) * fl.cs / 2, yw + 0.08, fl.z0 + (fl.nz - 1) * fl.cs / 2); m.renderOrder = 6; return m;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(fl.nx * fl.cs, fl.nz * fl.cs).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: !(kind === 'floor' && window.__p3Harvest) }));   // โหมดจับ น้ำแห้ง: แผ่นสีพื้นบ่ออยู่ต่ำกว่าพื้น ต้องวาดทับ m.position.set(fl.x0 + (fl.nx - 1) * fl.cs / 2, yw + 0.08, fl.z0 + (fl.nz - 1) * fl.cs / 2); m.renderOrder = 6; return m;
   }
   // ภาพรวมกระแสน้ำที่หมุนวนในบ่อ: รวมกระแสของทุกเครื่อง เกลี่ยให้ต่อเนื่อง บังคับให้ไหลไถลไปตามคัน แล้วลากเส้นกระแสจากหลายจุด
   function overviewLines(fl) {
@@ -437,7 +437,7 @@
     } };
   }
   function fsAttach(wg, cfg, yw) {   // เรียกทุกครั้งที่สร้างฉากน้ำใหม่
-    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null;
+    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(window.__p3Harvest ? Math.max(nw, 1.0) : nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null;   // โหมดจับ: คง mask ทั้งบ่อ ไม่งั้นเลนในจุดที่น้ำแห้งถูกล้างเป็น 0
     S.flowW = { at: (x, z) => F.atW(x, z) }; fsWeights();
     if (!cfg.flowOn) return;
     const v = { tr: [], ov: [] };
@@ -717,7 +717,7 @@
   const fsSig = (cfg) => eqSig(cfg) + '|' + cfg.water.toFixed(2) + '|' + (cfg.equip || []).map((e) => e.type === 'aerator' ? (e.rpm || 60) + (e.model || '') + (e.segs || '') : '').join(',');   // รอบเครื่องตีน้ำอยู่ที่นี่ ไม่อยู่ใน eqSig — เปลี่ยนรอบแล้วคำนวณกระแสน้ำใหม่เฉยๆ ไม่ต้องสร้างฉากน้ำใหม่ (กันภาพสะดุด)
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
-    const cfg = getCfg(); if (cfg.water < 0.05) return;
+    const cfg = getCfg(); if (cfg.water < 0.05 || window.__p3Harvest) return;   // โหมดจับ: หยุดคำนวณพื้นบ่อ เลนคงอยู่ตามที่สะสมไว้
     if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } }
     const F = fsEnsure(), sg = fsSig(cfg);
     if (F.sig !== sg) { F.sig = sg; F.depth = cfg.water; F.nw = waterN(-MAXD + cfg.water); fsMask(F.nw); fsForces(cfg, F.nw); }
@@ -1591,7 +1591,7 @@
       S.boatObj = { bg, hs, hc, hTex, hDef, picUrl: '', pts, pos, sx, tl, age, N, yw };
     }
     S.flowW = null;
-    if (has) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.u.fill(0); FS.v.fill(0); }
+    if (has || (window.__p3Harvest && cfg.flowMode === 'floor')) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.u.fill(0); FS.v.fill(0); }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
     if (SHOW_FIXED && cfg.pumping && window.PondFX) {
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;
