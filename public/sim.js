@@ -2978,7 +2978,7 @@
     const paint = () => {
       const nm = $('creditTxt'), tx = $('gfxAcctTxt'), li = $('gfxLogin'), lo = $('gfxLogout');
       if (player && !window.__simSecretaryUser) { nm.textContent = player.name; if (player.picture && /^https:\/\/profile\.line-scdn\.net\//.test(player.picture)) { const img = document.createElement('img'); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.onload = () => { const el = $('creditAv'); el.textContent = ''; el.appendChild(img); }; img.src = player.picture; } }
-      tx.textContent = player ? 'เข้าสู่ระบบเกมแล้ว: ' + player.name : 'ยังไม่ได้เข้าสู่ระบบเกม — เล่นแบบทดลองได้'; li.hidden = !!player; lo.hidden = !player;
+      tx.textContent = player ? 'เข้าสู่ระบบเกมแล้ว: ' + player.name : 'ยังไม่ได้เข้าสู่ระบบเกม'; li.hidden = !!player; lo.hidden = !player;
     };
     const loadLiff = () => liffPromise || (liffPromise = (async () => {
       const cfg = await (await fetch('/api/game/config', { cache: 'no-store' })).json(); if (!cfg.liffId) throw new Error('ยังไม่ได้ตั้งค่า LIFF ของเกม');
@@ -2997,6 +2997,13 @@
     // ช่วงทดสอบจำกัดผู้เล่น (ต่อ 214): ครบจำนวน/ยังไม่ล็อกอิน → หน้าต่างบังคับ (ปิดไม่ได้) มีปุ่มล็อกอินสำหรับผู้เล่นเดิม
     const showClosed = (msg) => { $('closedMsg').textContent = msg || 'ตอนนี้เปิดให้ทดสอบครบจำนวนแล้ว'; $('closedBox').hidden = false; };
     $('closedLogin').addEventListener('click', () => { loginWithLine().then(() => { $('closedBox').hidden = true; }).catch((e) => { if (e && e.full) showClosed(e.message); else toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ'); }); });
+    const codeLogin = async () => {   // เข้าบัญชีเดิมด้วย Code ID (เปิดผ่านลิงก์/URL นอกแอป LINE)
+      const out = $('closedCodeMsg'), v = $('closedCode').value.trim(); out.textContent = ''; if (!v) { out.textContent = 'กรอก Code ID ก่อนครับ'; return; }
+      try { const r = await fetch('/api/game/code-login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: v }) }), d = await r.json();
+        if (!r.ok || !d.ok) { out.textContent = d.error || 'ยืนยันไม่สำเร็จ'; return; } player = d.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); $('closedBox').hidden = true; toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
+      } catch (e) { out.textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง'; }
+    };
+    $('closedCodeBtn').addEventListener('click', codeLogin); $('closedCode').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') codeLogin(); });
     async function loginWithLine() {
       const liff = await loadLiff();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
@@ -3006,13 +3013,13 @@
       if (!r.ok || !j.ok) { const er = new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); er.full = !!j.full; throw er; } player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); toast('✅ เข้าสู่ระบบเกมแล้ว: ' + player.name);
     }
     $('gfxLogin').addEventListener('click', () => { loginWithLine().catch((e) => { if (e && e.full) showClosed(e.message); else toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ'); }); });
-    $('gfxLogout').addEventListener('click', async () => { try { await fetch('/api/game/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ข้าม */ } try { if (window.liff && window.liff.isLoggedIn()) window.liff.logout(); } catch (e) { /* ข้าม */ } player = null; $('creditTxt').textContent = 'ทดลองใช้งาน'; if (!window.__simSecretaryUser) { const el = $('creditAv'); el.textContent = '👤'; } paint(); toast('ออกจากระบบเกมแล้ว'); });
+    $('gfxLogout').addEventListener('click', async () => { try { await fetch('/api/game/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ข้าม */ } try { if (window.liff && window.liff.isLoggedIn()) window.liff.logout(); } catch (e) { /* ข้าม */ } player = null; $('creditTxt').textContent = 'ทดลองใช้งาน'; if (!window.__simSecretaryUser) { const el = $('creditAv'); el.textContent = '👤'; } paint(); toast('ออกจากระบบเกมแล้ว'); if (!window.__simAdmin && !window.__simSecretaryUser) showClosed('ออกจากระบบแล้ว — ล็อกอินด้วย LINE หรือใส่ Code ID เพื่อเล่นต่อ'); });
     (async function boot() {
       try {
         const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); return; }
         paint();
         const inLine = / Line\//i.test(navigator.userAgent) || /[?&]liff\.state=|[?&]code=.*[&]?liffClientId=/i.test(location.search);   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
-        if (inLine) { try { await loginWithLine(); } catch (e) { if (e && e.full) showClosed(e.message); } } else if (j && j.closed) showClosed(j.msg);
+        if (inLine) { try { await loginWithLine(); } catch (e) { if (e && e.full) showClosed(e.message); else if (j && j.closed) showClosed(j.msg); } } else if (j && j.closed) showClosed(j.msg);
       } catch (e) { /* ล็อกอินไม่สำเร็จ = เล่นแบบทดลองต่อได้ ไม่รบกวนผู้เล่น */ }
     })();
   })();

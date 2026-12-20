@@ -513,9 +513,11 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 </div>
 <div id="closedBox" class="modal" hidden style="z-index:200">
   <div class="card pick-card">
-    <div class="card-t">🔒 ช่วงทดสอบ</div>
+    <div class="card-t">🔒 เชื่อมบัญชีก่อนเล่น</div>
     <div class="muted" id="closedMsg"></div>
-    <div class="row" style="flex-wrap:wrap"><button class="btn" id="closedLogin" type="button">🟢 เข้าสู่ระบบด้วย LINE (ผู้เล่นเดิม)</button></div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" id="closedLogin" type="button">🟢 เข้าสู่ระบบด้วย LINE</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input id="closedCode" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code ID 6 หลัก" style="flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid #5b6b8c;background:#0b1020;color:#eaf0ff;font-size:18px;letter-spacing:.15em;text-transform:uppercase"><button class="btn" id="closedCodeBtn" type="button">🔑 ยืนยัน Code ID</button></div>
+    <div class="muted" id="closedCodeMsg" style="color:#f87171"></div>
   </div>
 </div>
 <div class="chat-box" id="chatBox" hidden>
@@ -851,6 +853,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=355"></script>
+<script src="/sim.js?v=356"></script>
 </body>
 </html>

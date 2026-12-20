@@ -6,6 +6,7 @@
 //   GAME_LINE_LOGIN_CHANNEL_ID, GAME_LIFF_ID (ไม่ใช่ความลับ — มีค่าสำรองเป็นของจริงด้านล่างถ้าไม่ได้ตั้ง)
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { query } = require('../db');
 const line = require('../line');
 
@@ -36,6 +37,9 @@ function ensureTable() {
     .then(() => query(`CREATE TABLE IF NOT EXISTS game_feedback (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), player_id uuid REFERENCES game_players(id) ON DELETE SET NULL, kind text NOT NULL DEFAULT 'other',
       message text NOT NULL, status text NOT NULL DEFAULT 'new', created_at timestamptz NOT NULL DEFAULT now())`))
     .then(() => query('ALTER TABLE game_feedback ENABLE ROW LEVEL SECURITY'))
+    // Code ID ประจำตัวผู้เล่น (เจ้าของสั่ง 2026-12-20): ใช้เข้าบัญชีเดิมเมื่อเปิดเกมผ่านลิงก์/URL นอกแอป LINE
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS link_code text'))
+    .then(() => query('CREATE UNIQUE INDEX IF NOT EXISTS game_players_link_code_key ON game_players (link_code)'))
     .catch((e) => { ensured = null; throw e; });
   return ensured;
 }
@@ -184,12 +188,48 @@ router.post('/login', async (req, res) => {
   } catch (err) { console.error('POST /api/game/login error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ ลองใหม่อีกครั้ง' }); }
 });
 
+// ---- Code ID (เจ้าของสั่ง 2026-12-20): 6 หลัก ตัวเลขปนอักษร สุ่ม ไม่ซ้ำ ออกให้อัตโนมัติ แก้ไม่ได้ ; ดูได้เฉพาะเจ้าของบัญชีที่ล็อกอินอยู่ ----
+// ตัดตัวที่อ่านสับสน (0 O 1 I L) ออก • ใครรู้รหัสเข้าบัญชีนั้นได้ จึงจำกัดจำนวนครั้งที่ลองทั้งต่อ IP และรวมทั้งระบบ
+const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', CODE_LEN = 6;
+const newCode = () => Array.from({ length: CODE_LEN }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+router.get('/link-code', rl('linkcode', 30), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return;
+    await ensureTable();
+    for (let i = 0; i < 5; i++) {
+      const r = await query("SELECT link_code FROM game_players WHERE id = $1 AND status = 'active'", [t.pid]);
+      if (!r.rows[0]) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' });
+      if (r.rows[0].link_code) return res.json({ code: r.rows[0].link_code });
+      try { await query('UPDATE game_players SET link_code = $2 WHERE id = $1 AND link_code IS NULL', [t.pid, newCode()]); } catch (e) { if (e.code !== '23505') throw e; }   // ชนกับของคนอื่น → สุ่มใหม่
+    }
+    res.status(500).json({ error: 'ออกรหัสไม่สำเร็จ ลองใหม่อีกครั้ง' });
+  } catch (err) { console.error('GET /api/game/link-code error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+let codeTries = [];   // นับครั้งลองรหัสรวมทุก IP ในรอบ 10 นาที (กันบอทหลายเครื่องช่วยกันเดา)
+router.post('/code-login', rl('codelogin', 10), async (req, res) => {
+  try {
+    const now = Date.now(); codeTries = codeTries.filter((x) => now - x < 10 * 60 * 1000); codeTries.push(now);
+    if (codeTries.length > 300) return res.status(429).json({ error: 'ระบบมีการลองรหัสถี่ผิดปกติ กรุณารอสักครู่' });
+    const code = String((req.body || {}).code || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (code.length !== CODE_LEN) return res.status(400).json({ error: 'Code ID ต้องมี 6 หลัก' });
+    await ensureTable();
+    const r = await query('SELECT id, name, picture_url, status FROM game_players WHERE link_code = $1', [code]);
+    const p = r.rows[0];
+    if (!p || p.status !== 'active') return res.status(401).json({ error: 'Code ID ไม่ถูกต้อง' });
+    setCookie(req, res, p.id); await noteDay(p.id);
+    res.json({ ok: true, player: publicPlayer(p) });
+  } catch (err) { console.error('POST /api/game/code-login error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์ ลองใหม่อีกครั้ง' }); }
+});
+
+// ต้องเชื่อมบัญชีก่อนเล่นทุกคน (เจ้าของสั่ง 2026-12-20): ยังไม่ล็อกอินและไม่ใช่ผู้ใช้เลขา/แอดมิน = หน้าต่างปิดเกม (ปุ่ม LINE / ช่อง Code ID)
+const LOGIN_MSG = 'ต้องเชื่อมบัญชี LINE ก่อนเล่น — ล็อกอินด้วย LINE หรือใส่ Code ID ของคุณ (เปิดดูได้จากเมนู "อัปโหลดโปรไฟล์" ใน LINE)';
+function gate(req) { let sec = null; try { sec = require('../auth').getUserFromReq(req); } catch (e) { sec = null; } return sec ? { player: null, closed: false, msg: '' } : { player: null, closed: true, msg: LOGIN_MSG }; }
 router.get('/me', async (req, res) => {
   try {
-    const t = readPlayer(req); if (!t) { let closed = false, msg = ''; try { const c = await readCap(); if (c.cap) { let sec = null; try { sec = require('../auth').getUserFromReq(req); } catch (e) { sec = null; } if (!sec) { closed = true; msg = c.msg; } } } catch (e) { /* ข้าม */ } return res.json({ player: null, closed, msg }); }   // closed = ช่วงทดสอบจำกัดผู้เล่น: ผู้ที่ยังไม่ล็อกอิน (และไม่ใช่ผู้ใช้เลขา/แอดมิน) ต้องล็อกอินด้วย LINE ก่อน
+    const t = readPlayer(req); if (!t) return res.json(gate(req));
     await ensureTable();
     const r = await query('SELECT id, name, picture_url, status FROM game_players WHERE id = $1', [t.pid]);
-    const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.json({ player: null }); }
+    const p = r.rows[0]; if (!p || p.status !== 'active') { res.clearCookie(COOKIE); return res.json(gate(req)); }
     noteDay(p.id); res.json({ player: publicPlayer(p) });   /* ผู้เล่นที่ล็อกอินค้างไว้แล้วเปิดเกมอีกวัน ก็นับว่าเข้าเกมวันนั้น */
   } catch (err) { console.error('GET /api/game/me error:', err); res.json({ player: null }); }
 });
