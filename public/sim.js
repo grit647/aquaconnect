@@ -945,7 +945,8 @@
   const alertKeyOf = (t) => (/^ออกซิเจน/.test(t) ? 'do' : /^แอมโมเนีย/.test(t) ? 'tan' : /^ไนไตรท์/.test(t) ? 'no2' : /^pH/.test(t) ? 'ph' : /^อัลคาไลน์/.test(t) ? 'alk' : /^น้ำ(ร้อน|เย็น)/.test(t) ? 'temp' : /^(มี)?สารเคมี/.test(t) ? 'tox' : /^เพิ่งเกิดกุ้งตาย/.test(t) ? 'mass' : /^อาหารเบอร์/.test(t) ? 'feed' : 'other');
   function riskRender() {
     { const ks = {}; ((riskRes && riskRes.R) || []).forEach((q) => { const k = alertKeyOf(q[1]); ks[k] = Math.max(ks[k] || 0, q[0]); }); window.__alertKeys = ks; try { edgeRUpd(); } catch (e) { /* ข้าม */ } }
-    const b = $('p3Alert'); if (!b) return; const r = window.__hvNoAlert ? null : riskRes;   // โหมดจับ: ค่าน้ำหยุดคำนวณแล้ว ไม่ต้องเตือน
+    const b = $('p3Alert'); if (!b) return; const PANEL = { do: 1, tan: 1, no2: 1, ph: 1, alk: 1, temp: 1 };   /* ค่าที่ช่องในแผง "น้ำ" กระพริบเตือนอยู่แล้ว ไม่ต้องขึ้นไอคอน ! ซ้ำ (เจ้าของสั่ง 2026-12-20) */
+    const rest = window.__hvNoAlert || !riskRes ? [] : riskRes.R.filter((q) => !PANEL[alertKeyOf(q[1])]); const r = rest.length ? { R: rest, lv: Math.max(...rest.map((q) => q[0])) } : null;   // โหมดจับ: ค่าน้ำหยุดคำนวณแล้ว ไม่ต้องเตือน
     if (!r) { b.hidden = true; $('p3AlertBox').hidden = true; return; }
     if (r.lv === 0) { b.hidden = true; $('p3AlertBox').hidden = true; return; }   // ปกติ = ไม่แสดงไอคอนเตือน (เจ้าของสั่ง 2026-12-17)
     b.hidden = false; b.className = 'p3alert lv' + r.lv; b.textContent = '!';
