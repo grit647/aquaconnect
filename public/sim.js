@@ -100,7 +100,8 @@
   const HV_Q_MAX = 1000, HV_MIN_WATER = 0;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
   Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started) });
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
-  const hvSpeedLimit = () => (hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto || state.cfg.harvest.auto2 ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
+  const hvHaulWait = () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.haul && !(window.__p3DR && window.__p3DR.on));   // กำลังนับถอยหลังลากอวน และไม่ได้อยู่บนรถ → เร่งได้ ×60 (เจ้าของสั่ง 2026-12-20)
+  const hvSpeedLimit = () => (hvActive() && hvHaulWait() ? 60 : hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto || state.cfg.harvest.auto2 ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
   const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
   Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
   const hvPumpState = () => { const h = hvData(); return h.pump || (h.pump = { on: false, thr: 0.7 }); };
