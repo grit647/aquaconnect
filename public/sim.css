@@ -1156,3 +1156,8 @@ body[data-pmode="canal"] #catBtn { display: none !important; }
 .al-pop-s.bad b { color: #ff8a8a; } .al-pop-s.fix b { color: #7fe3a0; }
 .al-pop-n { margin-top: 8px; color: var(--muted); font-size: .9em; }
 .al-pop-ok { display: block; width: 100%; margin-top: 14px; font-size: 1.2em; padding: 12px; }
+
+/* ปุ่มกลับมุมกล้องปกติ 🎥 อยู่ด้านล่าง ระดับเดียวกับปุ่ม ♻️ (เดิมทับปุ่ม ✋) ; ช่วงจับกุ้ง (ถึงเวลานัด) ซ่อน ♻️ + หว่านอัตโนมัติ แล้ว 🎥 มาอยู่ที่ของ ♻️ (เจ้าของสั่ง 2026-12-20) */
+#p3CamBack { right: calc(112px + env(safe-area-inset-right, 0px)); top: calc(50% + max(60px, min(17%, 115px)) - 1px); }
+body.hv-quiet #p3CamBack { right: calc(57px + env(safe-area-inset-right, 0px)); }
+body.hv-quiet .p3auto, body.hv-quiet .p3cyc { display: none !important; }
