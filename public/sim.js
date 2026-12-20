@@ -228,7 +228,7 @@
     if (f.st === 'run' && state.water < FL_MAX) {
       const w = Math.min(h, f.need - f.done), vol = Math.max(0, Math.min(FL_IN * w / 3600, (c.reservoir.level - FL_SRC) * aRes()));
       if (vol > 0) { const wr = vol / (FL_IN * w / 3600), ws = w * wr, k0 = 1 - 0.95 * f.done / f.need; f.done += ws; const k = (1 - 0.95 * f.done / f.need) / k0;
-        state.water += vol / flArea(); c.reservoir.level -= vol / aRes(); bioFlow('reservoir', 'culture', vol); state.cost.fuelL += 6 * ws / 3600;
+        state.water += vol / flArea(); c.reservoir.level -= vol / aRes(); bioFlow('reservoir', 'culture', vol);
         c.sludge = Math.max(0, (c.sludge == null ? 15 : c.sludge) * k); if (window.__p3MudScale) window.__p3MudScale(k); }
     }
     if (f.auto) { if (state.water >= FL_ON) f.drain = true; else if (state.water <= FL_OFF) f.drain = false; }
@@ -250,7 +250,8 @@
     const noRes = f.st === 'run' && !(c.reservoir.level > FL_SRC + 0.005); if (noRes && !f.noRes) toast('⚠️ น้ำบ่อพักไม่พอฉีดเลน (ต้องสูงกว่า ' + FL_SRC + ' ม.) — สูบเข้าบ่อพักก่อน'); f.noRes = noRes;
     for (let left = dt; left > 0 && c.flush; left -= 60) flStep(f, Math.min(60, left));
     if (f.st === 'run' && state.water >= FL_MAX && !full && !f.drain) toast('⚠️ น้ำขังในบ่อเยอะ ทีมหยุดฉีด — ติดเครื่องดูดน้ำก้นบ่อ');
-    if (f.st === 'drain' && state.water <= 0.05) { c.flush = null; saveGame(true); log('☀️ ดูดน้ำล้างบ่อออกหมดแล้ว'); refreshSim(); }
+    if (f.st === 'drain' && f.fee == null && !f.askedFee) { f.askedFee = 1; flushCard(); }
+    if (f.st === 'drain' && f.fee != null && state.water <= 0.05) { c.flush = null; saveGame(true); log('☀️ ดูดน้ำล้างบ่อออกหมดแล้ว'); refreshSim(); }
   }, 500);
   function flushCard() {
     let o = document.getElementById('flushBox'); if (o) o.remove(); const c = state.cfg; if (!c || window.__spectate || !window.__harvestModeOn) return;
@@ -258,11 +259,16 @@
     const el = (css, txt) => { const x = document.createElement('div'); x.style.cssText = css; x.textContent = txt; o.appendChild(x); return x; };
     const btn = (fn, ghost) => { const x = document.createElement('button'); x.type = 'button'; x.className = ghost ? 'btn small ghost' : 'btn'; x.style.cssText = 'width:100%;margin-top:6px;min-height:' + (ghost ? 36 : 48) + 'px'; x.addEventListener('click', fn); o.appendChild(x); return x; };
     el('font-weight:800;margin-bottom:8px', '💦 ฉีดเลนล้างบ่อ'); const info = el('white-space:pre-line;line-height:1.6', '');
+    const feeInput = () => { const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'decimal'; i.placeholder = 'ค่าจ้างฉีดเลน เหมาจ่าย (บาท)'; i.style.cssText = 'width:100%;margin-top:6px;padding:8px;box-sizing:border-box'; o.appendChild(i); return i; };
+    const readFee = (i) => { const v = Math.round(Number(i.value)); if (i.value === '' || !(v >= 0)) { toast('กรอกค่าจ้างฉีดเลนก่อนครับ (ฟรีใส่ 0)'); return null; } return v; };
+    const payFee = (v) => { state.cost.otherBaht = (state.cost.otherBaht || 0) + v; log('💰 ค่าจ้างทีมฉีดเลน (เหมา) ' + v.toLocaleString('en-US') + ' บาท'); };
     if (!c.flush) {
+      const fee = feeInput();
       info.textContent = 'ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น. (3 หัวฉีด สาย 2 นิ้ว)\nเสร็จประมาณ ' + Math.floor(8 + flHours()) + ':' + (flHours() % 1 ? '30' : '00') + ' น. (ตามขนาดบ่อและเลน)\nใช้น้ำบ่อพัก น้ำจะขังก้นบ่อ ต้องดูดออก' + (c.reservoir.level > FL_SRC + 0.1 ? '' : '\n⚠️ น้ำบ่อพักตอนนี้ไม่พอ สูบเข้าบ่อพักก่อนทีมมา');
-      btn(() => { c.flush = { appt: (Math.floor(hvNow() / 86400) + 1) * 86400 + 8 * 3600, st: 'wait', need: flHours() * 3600, done: 0, auto: false, drain: false }; log('📞 นัดทีมฉีดเลน พรุ่งนี้ 08:00 น.'); toast('📞 นัดแล้ว ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.'); o.remove(); saveGame(true); refreshSim(); }).textContent = '📞 นัดทีมฉีดเลน';
+      btn(() => { const v = readFee(fee); if (v == null) return; payFee(v); c.flush = { fee: v, appt: (Math.floor(hvNow() / 86400) + 1) * 86400 + 8 * 3600, st: 'wait', need: flHours() * 3600, done: 0, auto: false, drain: false }; log('📞 นัดทีมฉีดเลน พรุ่งนี้ 08:00 น.'); toast('📞 นัดแล้ว ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.'); o.remove(); saveGame(true); refreshSim(); }).textContent = '📞 นัดทีมฉีดเลน';
       btn(() => o.remove(), true).textContent = 'ยกเลิก';
     } else {
+      if (c.flush.fee == null) { const fee = feeInput(); const bF = btn(() => { const f = c.flush; if (!f) return; const v = readFee(fee); if (v == null) return; f.fee = v; payFee(v); fee.remove(); bF.remove(); saveGame(true); refreshSim(); }); bF.textContent = '💰 บันทึกค่าจ้าง'; }
       const bD = btn(() => { const f = c.flush; if (!f) return; if (!f.drain && !(state.water > 0.005)) { toast('ยังไม่มีน้ำขังให้ดูด'); return; } f.drain = !f.drain; if (!f.drain) f.auto = false; log(f.drain ? '🟢 ติดเครื่องดูดน้ำก้นบ่อ' : '🔴 ดับเครื่องดูดน้ำก้นบ่อ'); saveGame(true); paint(); });
       const bA = btn(() => { const f = c.flush; if (!f) return; f.auto = !f.auto; if (!f.auto) f.drain = false; saveGame(true); paint(); });
       btn(() => o.remove(), true).textContent = 'ปิดหน้าต่าง';
