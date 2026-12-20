@@ -149,7 +149,7 @@
     cl.addEventListener('click', () => { clearInterval(tm); o.remove(); });
     ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
     // แตะที่ว่างบนหน้าจอ = ปิดหน้าต่าง (เหมือนกดปุ่มปิด) ; ลากเพื่อหมุนมุมกล้องไม่ปิด
-    const born = Date.now(); let down = null; const onDown = (e) => { down = [e.clientX, e.clientY]; }, onUp = (e) => { if (!o.isConnected) { off(); return; } if (o.contains(e.target) || Date.now() - born < 400 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; off(); clearInterval(tm); o.remove(); }, off = () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); }; document.addEventListener('pointerdown', onDown, true); document.addEventListener('pointerup', onUp, true);
+    const born = Date.now(); let down = null; const onDown = (e) => { down = [e.clientX, e.clientY]; }, onUp = (e) => { if (!o.isConnected) { unbind(); return; } if (o.contains(e.target) || Date.now() - born < 400 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; unbind(); clearInterval(tm); o.remove(); }, unbind = () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); }; document.addEventListener('pointerdown', onDown, true); document.addEventListener('pointerup', onUp, true);
   }
   window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
   // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
