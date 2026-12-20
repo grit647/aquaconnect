@@ -2121,6 +2121,7 @@
   });
   // ===== เสาไฟถนน + ไฟโรงคัด (เจ้าของสั่ง 2026-12-18) =====
   const isNight = () => { const h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600; return h >= 18 || h < 6; };
+  Object.defineProperty(window, '__isNight', { configurable: true, get: () => isNight() });   // ให้ฉาก 3 มิติเปิดไฟหน้ารถ
   const lampLit = (e) => { const m = e.mode || 'auto'; return m === 'on' || (m === 'auto' && isNight()); };
   window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });

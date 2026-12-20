@@ -2225,6 +2225,20 @@
       if (!FT.lb || FT.lb.dest !== dest || FT.lb.s.parent !== root) { if (FT.lb && FT.lb.s.parent) FT.lb.s.parent.remove(FT.lb.s); const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = 'rgba(6,40,24,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#22ee88'; g.stroke(); g.fillStyle = '#d7ffe8'; g.font = '800 58px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(dest === 'pickup' ? '📍 จุดขึ้นกุ้ง' : '📍 จอดเทกุ้ง', 256, 68); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); sp.scale.set(3.4, 0.85, 1); sp.renderOrder = 48; sp.userData.farm = true; root.add(sp); FT.lb = { s: sp, dest }; }
       FT.lb.s.position.set(to.x, groundY(to.x, to.z) + 2.8, to.z); },
   };
+  // ===== ไฟหน้ารถ: เปิดเองตอนกลางคืนทุกคัน (เจ้าของสั่ง 2026-12-20) — แสงหลอก (วงแสงบนพื้น + หลอดเรืองแสง) ไม่ใช้ไฟจริง ไม่หน่วงมือถือ =====
+  let HL = [];
+  function headTick() {
+    if (!S || !S.vehicles) return; const root = S.pumpG && S.pumpG.parent; if (!root) return; const night = !!window.__isNight;
+    HL = HL.filter((h) => { if (S.vehicles.indexOf(h.v) >= 0 && h.g.parent === root) return true; if (h.g.parent) h.g.parent.remove(h.g); if (h.v.hlg === h) h.v.hlg = null; return false; });
+    S.vehicles.forEach((v) => {
+      if (!v.hlg) { if (!night) return; const G = lampGlow(), g = new THREE.Group(); g.userData.farm = true; const pool = new THREE.Mesh(new THREE.PlaneGeometry(14, 7.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: G.pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); pool.renderOrder = 5; g.add(pool);
+        const heads = [-1, 1].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.head, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.set(1.5, 1.5, 1); s.renderOrder = 44; g.add(s); return s; }); root.add(g); v.hlg = { v, g, pool, heads }; HL.push(v.hlg); }
+      const h = v.hlg; h.g.visible = night && v.hold.visible !== false; if (!h.g.visible) return;
+      const drv = DR.on && S.parkTruck === v, x = drv ? DR.x : v.wx, z = drv ? DR.z : v.wz, r = drv ? DR.psi : v.rot, fx = -Math.cos(r), fz = Math.sin(r), half = (v.len || 5.4) / 2, gy = groundY(x, z);
+      const px = x + fx * (half + 6.2), pz = z + fz * (half + 6.2); h.pool.position.set(px, groundY(px, pz) + 0.14, pz); h.pool.rotation.y = r;
+      h.heads.forEach((s, i) => { const side = i ? 0.75 : -0.75; s.position.set(x + fx * (half - 0.1) - fz * side, gy + 0.95, z + fz * (half - 0.1) + fx * side); });
+    });
+  }
   function pumpFxTick() {
     if (!S || !S.phFx || !S.phFx.length) return; const now = performance.now(), dt = Math.min(0.08, Math.max(0.001, (now - (_fxT || now)) / 1000)); _fxT = now;
     S.phFx.forEach((f) => { const g = f.gearOf && f.gearOf(), on = !!(g && g.visible); f.pts.visible = on; if (!on) return; const pa = f.pts.geometry.attributes.position, gyF = groundY(f.ox + f.out[0] * 1.2, f.oz + f.out[1] * 1.2);
@@ -2267,7 +2281,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); lampTick(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); headTick(); lampTick(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
