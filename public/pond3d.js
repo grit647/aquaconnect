@@ -2160,6 +2160,22 @@
     const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); spot.position.set(3, 0.14, fz + 6.5); spot.renderOrder = 6; g.add(spot);
     return g;
   }
+  // อุปกรณ์ทีมคัดบนกระบะรถ 6 ล้อ (เจ้าของสั่ง 2026-12-20): เห็นตอนรถวิ่งเข้า (ขนมา) และตอนกลับ (ยกขึ้นรถแล้วขนกลับ) ; จอดทำงาน = ของอยู่หน้าโรงคัด
+  function hvCargo() {
+    const root = S.pumpG && S.pumpG.parent; if (!root) return null; const g = new THREE.Group(); g.userData.farm = true; g.visible = false; root.add(g);
+    const load = (url, fallback, size, byH, spots) => new THREE.GLTFLoader().load(url, (gl) => { const m = gl.scene; m.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : fallback, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
+      const bx = new THREE.Box3().setFromObject(m), sz = bx.getSize(new THREE.Vector3()), k = size / ((byH ? sz.y : Math.max(sz.x, sz.z)) || 1); m.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2);
+      spots.forEach(([x, y, z]) => { const w = new THREE.Group(); w.add(m.clone(true)); w.scale.setScalar(k); w.position.set(x, y, z); g.add(w); }); }, undefined, () => { /* ข้าม */ });
+    load('/sim-assets/gear-icetub.glb', 0x2f6fe0, 1.05, false, [[0.1, 1.4, 0], [1.25, 1.4, 0], [2.4, 1.4, 0], [1.25, 2.0, 0]]);   // แกน +X ของกลุ่ม = ท้ายรถ
+    load('/sim-assets/gear-barrel.glb', 0x2255cc, 0.85, true, [[0.55, 1.4, 0.75], [1.85, 1.4, 0.75], [0.55, 1.4, -0.75], [1.85, 1.4, -0.75]]);
+    return g;
+  }
+  function hvCargoTick() {
+    const v = S.vehicles.find((q) => q.key === '/sim-assets/team-cage-truck.glb'), on = !!(v && v.path);
+    if (S.hvCargoG && S.hvCargoG.parent !== (S.pumpG && S.pumpG.parent)) S.hvCargoG = null;
+    if (on && !S.hvCargoG) S.hvCargoG = hvCargo();
+    const g = S.hvCargoG; if (!g) return; g.visible = on; if (on) { g.position.set(v.wx, groundY(v.wx, v.wz), v.wz); g.rotation.y = v.rot; }
+  }
   window.__p3HarvestScene = (want) => {
     if (!S || !S.harvestVeh || !S.vehicles || !(S.bldObj && S.bldObj.shed && S.bldObj.shed.done)) return false; const have = S.hvHave || (S.hvHave = {}), KEY = { dragCrew: '/sim-assets/team-pickup.glb', sortCrew: '/sim-assets/team-cage-truck.glb', cold6: '/sim-assets/truck-6w-cold.glb', cold10: '/sim-assets/truck-10w-cold.glb' };
     Object.keys(KEY).forEach((k) => {
@@ -2181,7 +2197,7 @@
   }
   function hvLeave(v, k) {   // ขับกลับออกจากฟาร์มตามทางเดิม แล้วเอาออกจากฉาก
     const pts = hvRoute(k, { x: v.wx, z: v.wz }).reverse(), acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
-    v.path = { pts, acc, s: 0, off: 0, endRot: v.rot, wait: 0, len: acc[acc.length - 1], leaving: k };
+    v.path = { pts, acc, s: 0, off: 0, endRot: v.rot, wait: k === 'sortCrew' ? 4 : 0, len: acc[acc.length - 1], leaving: k };   // รถทีมคัดจอดรอให้เห็นของขึ้นรถก่อนออก
   }
   function hvPath(nv, key) {
     const end = { x: nv.wx, z: nv.wz }, pts = hvRoute(key, end);
@@ -2191,7 +2207,7 @@
   function hvPlace(v, x, z, r) { v.wx = x; v.wz = z; v.rot = r; v.hold.position.set(x, groundY(x, z) - 0.03, z); v.hold.rotation.set(0, r + (v.flip || 0), 0); if (v.label) v.label.position.set(x, groundY(x, z) + (v.lh || 5.6), z); }
   let hvDrvT = 0;
   function hvDriveTick() {
-    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (hvDrvT || now)) / 1000)); hvDrvT = now; if (!S || !S.vehicles || !(((window.__pond3dCfg || {}).speed || 0) > 0)) return;
+    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (hvDrvT || now)) / 1000)); hvDrvT = now; if (!S || !S.vehicles) return; hvCargoTick(); if (!(((window.__pond3dCfg || {}).speed || 0) > 0)) return;
     S.vehicles.forEach((v) => {
       const P = v.path; if (!P) return; if (P.wait > 0) { P.wait -= dt; return; }
       const left = P.len - P.s; P.s = Math.min(P.len, P.s + dt * Math.max(3, Math.min(11, left * 0.5)));
