@@ -1867,7 +1867,7 @@
   let btnKey = 'top';
   function floorOnlyApply() {   // โหมด "ภาพรวมพื้นบ่อ": ตัดทุกอย่างออก เหลือแต่พื้นบ่อ + แผ่นสีสารอินทรีย์ (มองง่าย ไม่มีน้ำ/อุปกรณ์/ฉากหลัง)
     if (!S) return; const on = window.__p3FlowMode === 'floor' && mode === 'top';
-    S.group.children.forEach((c) => { if (c.userData && c.userData.farm) c.visible = !on; });
+    S.group.children.forEach((c) => { if (!(c.userData && c.userData.farm)) return; if (on) { if (c.visible) { c.userData.flHid = true; c.visible = false; } } else if (c.userData.flHid) { delete c.userData.flHid; c.visible = true; } });   // คืนเฉพาะชิ้นที่โหมดนี้ซ่อนเอง (เดิมสั่งเปิดทุกชิ้นทุก 0.2 วิ ทำให้ป้าย/ช่องจอด/ไฟหน้าที่ซ่อนไว้กระพริบ)
     if (!on) return;
     S.env.visible = false; S.prim.visible = false; S.primTall.visible = false; if (S.pumpG) S.pumpG.visible = false; S.decals.visible = false; S.decalsTall.visible = false; S.decalSets.forEach((d) => { d.mesh.visible = false; }); if (S.explSet) S.explSet.visible = false;
     if (S.wprim) { S.wprim.visible = false; S.wdec.visible = false; }
