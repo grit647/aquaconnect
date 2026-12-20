@@ -194,7 +194,7 @@
   const hvCatchFrac = () => (state.water > 1.0 ? 0.2 : state.water > 0.6 ? 0.3 : state.water > 0.2 ? 0.4 : 0.5) * (0.85 + 0.3 * Math.random());   // น้ำตื้น ลากได้มากกว่า
   function hvRemove(f) {   // เอากุ้งออกจากบ่อ (จับ ไม่ใช่ตาย) ทั้งเครื่องยนต์รายตัวและค่าคาดหมาย
     const pop = window.__shrimpPop || state.pop; if (!pop) return;
-    if (pop.isPop && pop.eng) { const P = pop.eng; [P.cnt, P.mG, P.mR, P.mE].forEach((a) => { for (let i = 0; i < a.length; i++) a[i] *= 1 - f; }); pop.alive = Math.round(pop.alive * (1 - f)); pop._t = null; }
+    if (pop.isPop && pop.eng) { const P = pop.eng; [P.cnt, P.mG, P.mR, P.mE].forEach((a) => { for (let i = 0; i < a.length; i++) a[i] *= 1 - f; }); pop.alive = Math.round(pop.alive * (1 - f)); pop._t = null; if (pop.ok) for (let i = 0; i < pop.ra; i++) if (f >= 1 || Math.random() < f) pop.ok[i] = 0; if (!(pop.alive > 0)) pop.n = pop.ra = 0; }   /* ลบตัวที่ใช้วาด 3 มิติด้วย ไม่งั้นกุ้งที่จับไปแล้วยังนอนเต็มบ่อ (เจ้าของแจ้ง 2026-12-20) */
     else { let gone = 0; for (let i = 0; i < pop.n; i++) if (pop.ok[i] && (f >= 1 || Math.random() < f)) { pop.ok[i] = 0; gone++; } pop.alive = Math.max(0, pop.alive - gone); }
   }
   function hvHaulTick() {
@@ -278,7 +278,7 @@
     if (h.phase === 'done' && hvPond().loaded && hvPond().kg > 0.5) { h.phase = 'idle'; saveGame(true); log('↩️ ยังมีกุ้งในบ่อ กลับไปจับต่อ'); }   // กู้เซฟที่ขึ้น "จับเสร็จ" ผิดตอนเกมยังโหลดกุ้งไม่เสร็จ
     if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && state.water <= HV_DRY && hvPond().loaded && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !((h.carry || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.dragGone = 1; h.doneAt = hvNow(); h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
     // ทีมคัดเก็บของ/ล้างโรงคัดเสร็จ → รถกลับ แล้วจบโหมดจับ กลับสู่โหมดปกติ
-    if (h.phase === 'done') { if (!h.doneAt) h.doneAt = hvNow(); if (hvNow() >= h.doneAt + HV_CLEAN_SEC) { state.cfg.harvestLog = (state.cfg.harvestLog || []).concat({ at: hvNow(), kg: Math.round(h.weighed || 0), price: h.price, hauls: h.hauls, fee: h.tow }); cropClose(); delete state.cfg.harvest; hvBye = true; setSpeed(1); F.barrels(0); F.mark(null); F.label(''); log('✅ ทีมคัดกับรถห้องเย็นกลับแล้ว จบรอบจับกุ้ง กลับสู่โหมดปกติ'); toast('✅ จบรอบจับกุ้ง กลับสู่โหมดปกติ'); saveGame(true); refreshSim(); return; } }
+    if (h.phase === 'done') { if (!h.doneAt) h.doneAt = hvNow(); if (hvNow() >= h.doneAt + HV_CLEAN_SEC) { state.cfg.harvestLog = (state.cfg.harvestLog || []).concat({ at: hvNow(), kg: Math.round(h.weighed || 0), price: h.price, hauls: h.hauls, fee: h.tow }); hvRemove(1); cropClose(); delete state.cfg.harvest; hvBye = true; setSpeed(1); F.barrels(0); F.mark(null); F.label(''); log('✅ ทีมคัดกับรถห้องเย็นกลับแล้ว จบรอบจับกุ้ง กลับสู่โหมดปกติ'); toast('✅ จบรอบจับกุ้ง กลับสู่โหมดปกติ'); saveGame(true); refreshSim(); return; } }
     if (hvActive()) { const c = hvCard(); $('stageMain').textContent = c[0]; $('stageSub').textContent = c[1]; }
   }, 500);
   window.__onDragCrewTap = openDragCard;
