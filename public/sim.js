@@ -89,7 +89,7 @@
 
   // ===== โหมดจับกุ้ง ก้อนที่ 1 (เจ้าของกำหนดโฟล 2026-12-20): เช็กลิสต์ไทม์ไลน์ — เกณฑ์เปิด → ติดต่อแพ (ผู้เล่นกรอกราคา แพนัดเวลาแบบสุ่ม) → ติดต่อทีมลาก (ผู้เล่นกรอกค่าทีม) ; ขั้นสูบน้ำ/ลาก/โรงคัด/สรุป ยังไม่สร้าง
   // การติดต่อเป็นหน้าที่ผู้เล่นเสมอ (ไม่มี Auto) ; ข้อมูลเก็บใน state.cfg.harvest → เซฟเกม
-  const HV_MIN_KG = 300, HV_MIN_G = 3, HV_APPT_HOURS = [3, 6, 15];
+  const HV_MIN_KG = 300, HV_MIN_G = 3, HV_APPT_HOURS = [6, 9, 17];   // เวลากลางวัน จะได้เห็นภาพตอนจับชัด (เจ้าของสั่ง 2026-12-20)
   const hvData = () => (state.cfg.harvest || (state.cfg.harvest = {}));
   const hvNow = () => 6 * 3600 + (state.simSec || 0);
   const hvWhen = (abs) => { const d = Math.floor(abs / 86400) - Math.floor(hvNow() / 86400), h = Math.floor((abs % 86400) / 3600), mm = Math.floor((abs % 3600) / 60); return (d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : d > 1 ? 'อีก ' + d + ' วัน' : 'เลยมาแล้ว') + ' เวลา ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' น.'; };
@@ -211,10 +211,11 @@
   const HV_LOAD_KGM = 90, HV_UNLOAD_KGM = 150, HV_SORT_KGM = 40, HV_TUB_KG = 300;   // กก./นาที (เวลาเกม) ของการตักขึ้นรถ / เทลงถัง / คัด+ชั่ง และความจุถังน็อค — ค่าประมาณ รอเจ้าของยืนยัน
   const HV_TRIP_KG = 900;   // ถัง 200 ล. 6 ใบ × 150 กก.
   const hvOn = () => { const h = hvActive() ? state.cfg.harvest : null; return h && h.tow && hvNow() >= h.tow.at && h.started ? h : null; };
+  const hvLeft = () => { const h = state.cfg && state.cfg.harvest, d = h && h.appt ? h.appt - hvNow() : 0; if (!(d > 0)) return ''; const m = Math.ceil(d / 60); return m >= 60 ? 'อีก ' + Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที' : 'อีก ' + m + ' นาที'; };   // นับถอยหลังถึงเวลานัดแพ
   function hvCard() {
     const h = state.cfg.harvest, ph = hvOn() ? h.phase || 'idle' : '', left = h.haul ? Math.max(1, Math.ceil((h.haul.end - hvNow()) / 60)) : 0;
     const T = { idle: ['🕸️ ทีมลากพร้อม', 'แตะเพื่อสั่งลากกุ้ง'], hauling: ['🕸️ กำลังลากกุ้ง', 'อีก ' + left + ' นาที'], ready: ['🚚 ไปจุดรับกุ้ง', 'แตะเพื่อเลือก'], toPickup: ['🚚 รถฟาร์มไปจุดรับ', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], loading: ['🧺 กำลังขึ้นกุ้ง', h.actEnd ? 'อีก ' + Math.max(1, Math.ceil((h.actEnd - hvNow()) / 60)) + ' นาที' : 'เริ่มแล้ว…'], loaded: ['🏭 ย้ายไปโรงคัด', 'แตะเพื่อเลือก'], toShed: ['🚚 กำลังไปโรงคัด', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], unloading: [h.full ? '⏳ ถังเต็ม รอทีมคัด' : '🧊 กำลังลงกุ้ง', h.shiftEnd ? 'ขยับรถไปถังถัดไป' : h.full ? 'รอคัด+ชั่งให้ถังว่าง' : 'กำลังลงกุ้ง…'], done: ['✅ จับกุ้งเสร็จแล้ว', 'ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'] };
-    return T[ph] || ['🎣 รอจับกุ้ง', '📅 แพนัด ' + hvWhen(h.appt)];
+    const left_ = hvLeft(), r = T[ph] || ['🎣 รอจับกุ้ง', '📅 แพนัด ' + hvWhen(h.appt)]; return left_ ? [r[0] + ' • ⏳ ' + left_, r[1]] : r;
   }
   function hvChoose(title, dest, next) {   // เลือก Auto หรือขับเอง
     hvCloseOthers(); let o = document.getElementById('hvAsk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvAsk'; o.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -314,7 +315,7 @@
         const note = (txt) => main.appendChild(el('div', 'font-size:13px;opacity:.85;margin-top:2px', txt));
         if (i === 0) { note(h.hauls && h.hauls.length ? 'กำลังจับ — น้ำหนักรู้ตอนชั่ง' : 'ในบ่อ: ' + p.kg.toFixed(0) + ' กก. • เฉลี่ย ' + p.g.toFixed(p.g < 1 ? 3 : 1) + ' กรัม' + (p.g > 0 ? ' (≈' + Math.round(1000 / p.g).toLocaleString('en-US') + ' ตัว/กก.)' : '')); note('เกณฑ์: น้ำหนักรวม ≥ ' + HV_MIN_KG + ' กก. หรือ ขนาด ≥ ' + HV_MIN_G + ' กรัม (ผ่านข้อใดข้อหนึ่ง)'); }
         if (i === 1) {
-          if (h.appt) { note('ราคารับซื้อ ' + Number(h.price).toLocaleString('en-US') + ' บาท/กก.' + (h.countPerKg ? ' (ไซส์ ' + h.countPerKg + ' ตัว/กก.)' : '')); note('📅 แพนัดทีมคัดมาถึง: ' + hvWhen(h.appt)); }
+          if (h.appt) { note('ราคารับซื้อ ' + Number(h.price).toLocaleString('en-US') + ' บาท/กก.' + (h.countPerKg ? ' (ไซส์ ' + h.countPerKg + ' ตัว/กก.)' : '')); note('📅 แพนัดทีมคัดมาถึง: ' + hvWhen(h.appt) + (hvLeft() ? ' (' + hvLeft() + ')' : '')); }
           else if (p.ok) {
             note('กรอกราคาที่ตกลงกับแพ ตามไซส์ตอนนี้ (บาท/กก.) แล้วโทรนัด — แพเป็นคนกำหนดเวลา');
             const r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center'), inp = el('input', INP); inp.type = 'number'; inp.min = '1'; inp.inputMode = 'decimal'; inp.placeholder = 'บาท/กก.';
