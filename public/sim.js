@@ -93,7 +93,7 @@
   const hvData = () => (state.cfg.harvest || (state.cfg.harvest = {}));
   const hvNow = () => 6 * 3600 + (state.simSec || 0);
   const hvWhen = (abs) => { const d = Math.floor(abs / 86400) - Math.floor(hvNow() / 86400), h = Math.floor((abs % 86400) / 3600), mm = Math.floor((abs % 3600) / 60); return (d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : d > 1 ? 'อีก ' + d + ' วัน' : 'เลยมาแล้ว') + ' เวลา ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' น.'; };
-  function hvPond() { let kg = 0, g = 0; try { const pop = window.__shrimpPop || state.pop; if (state.stocked && pop && window.Shrimp) { const sm = Shrimp.summary(pop); kg = sm.biomassKg || 0; g = sm.mean || 0; } } catch (e) { /* ข้าม */ } return { kg, g, ok: kg >= HV_MIN_KG || g >= HV_MIN_G }; }
+  function hvPond() { let kg = 0, g = 0; try { const pop = window.__shrimpPop || state.pop; if (state.stocked && pop && window.Shrimp) { const sm = Shrimp.summary(pop); kg = sm.biomassKg || 0; g = sm.mean || 0; } } catch (e) { /* ข้าม */ } return { kg, g, ok: kg >= HV_MIN_KG || g >= HV_MIN_G, loaded: !!state.pop && !state.popSaved }; }   // loaded = ประชากรกุ้งจากเซฟโหลดเสร็จแล้ว (ยังไม่โหลด = kg 0 ห้ามตัดสินว่าบ่อหมด)
   function hvApptTime() { const hr = HV_APPT_HOURS[Math.floor(Math.random() * HV_APPT_HOURS.length)]; let t = Math.floor(hvNow() / 86400) * 86400 + hr * 3600; while (t < hvNow() + 6 * 3600) t += 86400; return t; }
   // ===== เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): โหมดรอจับ → แตะเครื่องสูบ → ติดเครื่อง/ปิดเครื่อง + คันเร่ง ≤100% ; ท่อ 12 นิ้ว เครื่อง 185 แรงม้า
   // ค่าประมาณ: ที่ 100% สูบ ~1,000 ลบ.ม./ชม. (ท่อ 12" ความเร็วน้ำ ~3.8 ม./วิ) ; อัตราไหลแปรตามคันเร่ง ; ดีเซล ≈ 4 + 28×คันเร่ง³ ลิตร/ชม. (กำลังแปรตามรอบยกกำลังสาม)
@@ -191,8 +191,8 @@
     else { let gone = 0; for (let i = 0; i < pop.n; i++) if (pop.ok[i] && (f >= 1 || Math.random() < f)) { pop.ok[i] = 0; gone++; } pop.alive = Math.max(0, pop.alive - gone); }
   }
   function hvHaulTick() {
-    const h = hvActive() ? state.cfg.harvest : null; if (!h || !h.haul || hvNow() < h.haul.end) return; h.haul = null;
-    const p = hvPond(); if (!(p.kg > 0)) return; let f = hvCatchFrac(); if (p.kg * (1 - f) < 30 || state.water <= 0.12) f = 1; const kg = p.kg * f; hvRemove(f);
+    const h = hvActive() ? state.cfg.harvest : null; if (!h || !h.haul || hvNow() < h.haul.end || !hvPond().loaded) return;
+    const p = hvPond(); if (!(p.kg > 0)) { h.haul = null; return; } h.haul = null; let f = hvCatchFrac(); if (p.kg * (1 - f) < 30 || state.water <= 0.12) f = 1; const kg = p.kg * f; hvRemove(f);
     h.hauls = (h.hauls || []).concat(Math.round(kg)); h.onBank = (h.onBank || 0) + kg;
     const msg = '🕸️ อวนที่ ' + h.hauls.length + ' ขึ้นแล้ว พร้อมขน'; log(msg); toast(msg); saveGame(true);
   }
@@ -260,7 +260,8 @@
     if (appt && h.tubs) { let can = HV_SORT_KGM / 60 * dt; for (let i = 0; i < h.tubs.length && can > 0; i++) { const q = Math.min(can, h.tubs[i]); h.tubs[i] -= q; can -= q; h.weighed = Math.round(((h.weighed || 0) + q) * 10) / 10; } }
     // ป้ายเหนือรถบอกว่ากำลังทำอะไรอยู่
     { const ph2 = h.phase || 'idle'; let tx = '', fr = 0; if (ph2 === 'loading' && h.actEnd) { fr = 1 - (h.actEnd - hvNow()) / h.actDur; tx = '🧺 กำลังขึ้นกุ้ง'; } else if (ph2 === 'unloading') { fr = 1 - (h.carry || 0) / (h.unloadFrom || h.carry || 1); tx = h.shiftEnd ? '🚚 ขยับรถไปถังถัดไป' : h.full ? '⏳ ถังเต็ม รอทีมคัด' : '🧊 กำลังลงกุ้ง'; } F.label(tx, Math.max(0, Math.min(1, fr))); }
-    if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
+    if (h.phase === 'done' && hvPond().loaded && hvPond().kg > 0.5) { h.phase = 'idle'; saveGame(true); log('↩️ ยังมีกุ้งในบ่อ กลับไปจับต่อ'); }   // กู้เซฟที่ขึ้น "จับเสร็จ" ผิดตอนเกมยังโหลดกุ้งไม่เสร็จ
+    if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && hvPond().loaded && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
     if (hvActive()) { const c = hvCard(); $('stageMain').textContent = c[0]; $('stageSub').textContent = c[1]; }
   }, 500);
   window.__onDragCrewTap = openDragCard;
