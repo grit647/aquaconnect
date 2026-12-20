@@ -174,7 +174,8 @@
   setInterval(() => {
     if (!window.__p3HarvestScene || window.__spectate) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
     if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
-    window.__p3HarvestScene({ dragCrew: drag, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt });
+    const nA = !!(h && t - h.appt < 3600), nD = !!(h && h.tow && t - h.tow.at < 3600);   // เพิ่งถึงเวลา (≤1 ชม.เกม) = ให้เห็นรถวิ่งเข้า ; เกินกว่านั้น (โหลดเกมทีหลัง) = จอดอยู่แล้ว
+    window.__p3HarvestScene({ dragCrew: drag, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA } });
     const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
     if (appt && isNight() && !h.lit) { h.lit = 1; if (!state.cfg.shedLight) { state.cfg.shedLight = true; log('เปิดไฟโรงคัดอัตโนมัติ (ทีมคัดมาถึงตอนกลางคืน)'); } }   // เปิดครั้งเดียว ผู้เล่นปิดเองได้ (เจ้าของสั่ง 2026-12-20)
     say('drag', drag, '🚚 ทีมลากกุ้งมาถึงแล้ว จอดข้างโรงคัด'); say('appt', appt, '🚛 ทีมคัดกับรถห้องเย็นมาถึงแล้ว');
@@ -2292,6 +2293,7 @@
   const alList = () => { const c = state.cfg; if (!c) return []; if (!Array.isArray(c.alarms)) c.alarms = []; return c.alarms; };
   function alFire(a) { const ck = clockText(); state.alMsg = state.alMsg || []; state.alMsg.push({ id: a.id, time: a.time, type: a.type, note: a.note }); log('⏰ เตือนงาน ' + a.time + ' ' + alType(a.type).replace(/^\S+ /, '') + (a.note ? ' — ' + a.note : '')); }
   function alarmCheck() {
+    if (state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn) { if (state.alMsg) state.alMsg = null; return; }   // โหมดจับกุ้ง: เวลาที่ตั้งไว้หยุดทำงาน (เจ้าของสั่ง 2026-12-20)
     const L = alList(); if (!L.length) return; const n = alNow(); let fired = false;
     L.forEach((a) => { const s = alTod(a.time); if (s == null) return; if ((a.daily || a.day === n.day) && a.lastKey !== n.day && n.sec >= s) { a.lastKey = n.day; alFire(a); fired = true; } });
     if (fired && state.speed) { state.speed = 0; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === 0)); toast('⏰ ถึงเวลาแจ้งเตือน — เกมหยุด'); refreshSim(); }
@@ -2327,14 +2329,16 @@
   function updatePlayBanner() {
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; return; }
     const L = alList(), n = alNow(), msgs = state.alMsg || [], nxt = L.filter((a) => { const s = alTod(a.time); return s != null && (a.daily || a.day === n.day) && a.lastKey !== n.day; }).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
-    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|')].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false;
+    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|')].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false;
     const pill = document.createElement('span'); pill.className = 'pb-pill ' + (state.speed ? 'play' : 'stop'); pill.textContent = state.speed ? '▶ กำลังเล่น ×' + state.speed : '⏸ หยุดเกม'; el.appendChild(pill);
     if (hvw) { const wl = document.createElement('span'); wl.className = 'pb-pill temp'; wl.style.pointerEvents = 'none'; wl.textContent = '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.'; el.appendChild(wl); }   // โหมดรอจับกุ้ง: ซ่อนอุณหภูมิน้ำ/pH แสดงระดับน้ำแทน จะได้เห็นตอนสูบน้ำออก (เจ้าของสั่ง 2026-12-20)
     if (!hvw && wT != null) { const tp = document.createElement('span'); tp.className = 'pb-pill temp'; tp.textContent = '🌡️ น้ำ ' + wT.toFixed(1) + ' °C'; el.appendChild(tp); }
     if (!hvw && phv) { const pp = document.createElement('span'); pp.className = 'pb-pill ph'; pp.textContent = '⚗️ pH ' + phv.t + phv.v.toFixed(2); el.appendChild(pp); }   // pH น้ำ (บ่อเลี้ยงถ้ามีน้ำ ไม่งั้นบ่อพัก) — เจ้าของสั่ง 2026-12-03
     //   อุณหภูมิน้ำตอนนี้ (อากาศจริง − 2) แสดงข้างสถานะเล่น/หยุด (เจ้าของสั่ง 2026-12-02)
     const card = (cls, html) => { const d = document.createElement('div'); d.className = 'pb-card ' + cls; d.innerHTML = html; el.appendChild(d); return d; }, esc = (t) => String(t || '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
-    if (!state.speed && msgs.length) {
+    // โหมดจับกุ้ง: ซ่อนแถบเวลาที่ตั้งไว้ แสดงน้ำหนักกุ้งที่ชั่งแล้วแทน (เจ้าของสั่ง 2026-12-20) — h.weighed (กก.) เพิ่มโดยขั้นชั่งที่โรงคัด
+    if (hvw) card('next', '⚖️ ชั่งกุ้งแล้ว <b>' + Number(state.cfg.harvest.weighed || 0).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '</b> กก.');
+    else if (!state.speed && msgs.length) {
       const d = card('', msgs.map((m) => '⏰ <b>' + esc(m.time) + ' ' + esc(alType(m.type)) + '</b>' + (m.note ? ' — ' + esc(m.note) : '')).join('<br>') + '<div class="pb-act"></div>'), act = d.querySelector('.pb-act'), seen = {};
       msgs.forEach((m) => { const go = { feed: () => { renderFeedBox(); $('feedBox').hidden = false; }, tray: () => openTrayBox(), lime: () => { const b = document.querySelector('[data-act=lime]'); if (b) b.click(); }, micro: () => { const b = document.querySelector('[data-act=probiotic]'); if (b) b.click(); } }[m.type]; if (!go || seen[m.type]) return; seen[m.type] = 1;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = 'ไปทำ: ' + alType(m.type); b.addEventListener('click', go); act.appendChild(b); });
