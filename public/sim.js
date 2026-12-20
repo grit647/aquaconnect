@@ -133,6 +133,24 @@
     ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
   }
   window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
+  // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
+  function perfNow() {
+    const c = state.cfg, pop = window.__shrimpPop || state.pop; if (!c || !state.stocked || !pop || !window.Shrimp) return null; let sm; try { sm = Shrimp.summary(pop); } catch (e) { return null; }
+    const stocked = pop.stats.stocked || pop.n || 0, alive = pop.alive || 0, age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), kg = sm.biomassKg || 0, w0 = Number(c.stockW0) || 0.01, gain = Math.max(0, kg - stocked * w0 / 1000), feed = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0)), rai = Number(c.rai) || 1.5;
+    return { age, stocked, alive, surv: stocked ? alive / stocked * 100 : 0, mean: sm.mean || 0, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: age > 0 ? (sm.mean - w0) / age : null };
+  }
+  const perfRows = (r) => { const n = (v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); return [['อายุกุ้ง', r.age + ' วัน'], ['ลูกกุ้งที่ปล่อย', n(r.stocked, 0) + ' ตัว'], ['เหลือรอด (ประมาณ)', n(r.alive, 0) + ' ตัว • ' + n(r.surv, 1) + '%'], ['น้ำหนักเฉลี่ย', n(r.mean, r.mean < 1 ? 3 : 2) + ' กรัม' + (r.mean > 0 ? ' (≈' + n(1000 / r.mean, 0) + ' ตัว/กก.)' : '')], ['โตเฉลี่ยต่อวัน (ADG)', r.adg == null ? '—' : n(r.adg, 3) + ' กรัม/วัน'], ['ผลผลิตในบ่อ', n(r.kg, 0) + ' กก. • ' + n(r.kgRai, 0) + ' กก./ไร่'], ['อาหารที่ให้', n(r.feed, 1) + ' กก.'], ['อัตราแลกเนื้อ (FCR)', r.fcr == null ? '—' : n(r.fcr, 2)]]; };
+  function openPerf() {
+    if (!state.cfg) return; let o = document.getElementById('perfBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'perfBox'; o.className = 'modal'; o.style.zIndex = '58';
+    const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
+    const card = el('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px'; const hd = el('div'); hd.className = 'cat-head'; const tt = el('div', '', '📈 สรุปผลการเลี้ยง'); tt.className = 'card-t'; const cl = el('button', '', '✕ ปิด'); cl.type = 'button'; cl.className = 'btn small'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
+    const body = el('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
+    const table = (title, rows) => { const b = el('div', 'margin-bottom:12px'); b.className = 'adm-card'; b.appendChild(el('b', '', title)); rows.forEach(([k, v]) => { const l = el('div', 'display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid rgba(148,163,184,.18)'); l.append(el('span', 'opacity:.8', k), el('span', 'font-weight:800;text-align:right', v)); b.appendChild(l); }); body.appendChild(b); };
+    const now = perfNow(); if (now) table('รุ่นที่กำลังเลี้ยง', perfRows(now)); else body.appendChild(el('div', 'opacity:.8;margin-bottom:10px', 'ยังไม่มีกุ้งในบ่อ'));
+    const crops = (state.cfg.crops || []).slice().reverse(); body.appendChild(el('div', 'font-weight:800;margin:6px 0', 'ประวัติรุ่นที่จับแล้ว'));
+    if (!crops.length) body.appendChild(el('div', 'opacity:.7', 'ยังไม่มี — จะบันทึกเมื่อจับกุ้งจบรอบ'));
+    crops.forEach((r, i) => table('รุ่นที่ ' + (crops.length - i), perfRows(r).concat(r.price ? [['ราคาขาย', r.price + ' บาท/กก.'], ['รายรับ', Math.round(r.price * r.kg).toLocaleString('en-US') + ' บาท']] : [])));
+  }
   function openHarvest() {
     if (window.__spectate || !state.cfg) return;
     let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
@@ -200,6 +218,7 @@
     if (b.dataset.act === 'journal') { renderJournal(); $('journalBox').hidden = false; return; }
     if (b.dataset.act === 'lime') { renderChemBox(); $('chemBox').hidden = false; return; }
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
+    if (b.dataset.act === 'perf') { openPerf(); return; }
     if (b.dataset.act === 'harvest' && window.__harvestModeOn) { openHarvest(); return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
   }));
@@ -2861,7 +2880,7 @@
     }
     // โหมดจับกุ้ง (เครื่องสูบ): เปิดให้แอดมิน + ผู้เล่นทดสอบ werty647 เสมอ ; คนอื่นต้องให้เจ้าของเปิดสวิตช์ "โหมดจับกุ้ง" ในหลังบ้าน (ปิด = ซ่อนเครื่องสูบ โชว์ป้ายหลุมจับ)
     const HM_TESTERS = ['werty647'];
-    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); window.__driveOn = !!(f.driveMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
+    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); { const pb = document.querySelector('[data-act=perf]'); if (pb) pb.style.display = window.__harvestModeOn ? '' : 'none'; } window.__driveOn = !!(f.driveMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
     hmUpd(); setInterval(hmUpd, 3000); window.addEventListener('sim-player', hmUpd);
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     async function doUpdate() {
