@@ -29,6 +29,9 @@
     if (!put(SAVE, text)) return note('โหลดฟาร์มจากบัญชีไม่ได้ — พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็มหรือถูกปิด');
     put(META, { pid, rev, at: d.savedAt }); reload();
   }
+  // บอกว่าแต่ละฟาร์มคืออะไร ให้ผู้เล่นเลือกถูกชุด (เวลาบันทึกใหม่กว่าไม่ได้แปลว่าเป็นฟาร์มที่เล่นมานานกว่า)
+  const farmText = (d) => { const g = d && d.game; if (!g) return 'ไม่ทราบ'; return 'ฟาร์ม "' + ((g.cfg && g.cfg.name) || '-') + '" เล่นมา ' + Math.floor((g.simSec || 0) / 86400) + ' วันเกม ' + (g.stocked ? '(ลงกุ้งแล้ว)' : '(ยังไม่ลงกุ้ง)') + '\n   บันทึกเมื่อ ' + when(d.savedAt); };
+  async function remoteText(t) { try { const r = await api(URL0 + '/data'); if (r.ok) return farmText(await r.json()); } catch (e) { /* ใช้เวลาบันทึกแทน */ } return 'บันทึกเมื่อ ' + when(t); }
   async function sync() {
     if (window.__spectate || !window.__simPlayer || window.__simPlayer.admin) return;
     if (busy) { again = true; return; }
@@ -42,7 +45,7 @@
         if (mine) { if (dirty) await upload(s.pid, s.rev); }
         else if (!d || (m && !dirty)) await download(s.pid);
         else if (document.hidden) return;
-        else if (window.confirm('บัญชีนี้มีฟาร์มคนละชุดกับในเครื่องนี้\n\nบนบัญชี: บันทึกเมื่อ ' + when(s.savedAt) + '\nในเครื่องนี้: บันทึกเมื่อ ' + when(d.savedAt) + '\n\nกด "ตกลง" = เล่นฟาร์มบนบัญชี (แนะนำ)\nกด "ยกเลิก" = ใช้ฟาร์มในเครื่องนี้แทนของบนบัญชี')) await download(s.pid);
+        else if (window.confirm('พบฟาร์ม 2 ชุด เลือกชุดที่จะเก็บไว้ (อีกชุดจะถูกแทนที่)\n\n① บนบัญชี: ' + await remoteText(s.savedAt) + '\n\n② ในเครื่องนี้: ' + farmText(d) + '\n\nกด "ตกลง" = เก็บ ① บนบัญชี\nกด "ยกเลิก" = เก็บ ② ในเครื่องนี้')) await download(s.pid);
         else await upload(s.pid, s.rev);
       } else if (s.rev > 0 && m && m.rev !== s.rev) {   // ถูกลบจากเครื่องอื่นแล้ว
         const old = localStorage.getItem(SAVE); if (old) put(SAVE + '_backup', old); localStorage.removeItem(SAVE); put(META, { pid: s.pid, rev: s.rev, at: 0 }); if (d) reload();
