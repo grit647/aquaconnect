@@ -3018,7 +3018,7 @@
       try {
         const j = await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json(); if (j && j.player) { player = j.player; window.__simPlayer = player; window.dispatchEvent(new Event('sim-player')); paint(); return; }
         paint();
-        const inLine = / Line\//i.test(navigator.userAgent) || /[?&]liff\.state=|[?&]code=.*[&]?liffClientId=/i.test(location.search);   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
+        const inLine = / Line\//i.test(navigator.userAgent) || (/[?&]code=/.test(location.search) && /[?&]liffClientId=/i.test(location.search));   /* เบราว์เซอร์ภายนอกที่เปิดผ่านลิงก์ (มีแค่ liff.state) ไม่พาไปหน้าล็อกอิน LINE เอง — ให้ขึ้นหน้าต่างเลือก (Code ID / LINE) ก่อน (เจ้าของสั่ง 2026-12-20) */   /* เปิดจากในแอป LINE (เช่นกดเมนู OA เกม) → ล็อกอินให้อัตโนมัติ */
         if (inLine) { try { await loginWithLine(); } catch (e) { if (e && e.full) showClosed(e.message); else if (j && j.closed) showClosed(j.msg); } } else if (j && j.closed) showClosed(j.msg);
       } catch (e) { /* ล็อกอินไม่สำเร็จ = เล่นแบบทดลองต่อได้ ไม่รบกวนผู้เล่น */ }
     })();
