@@ -100,7 +100,8 @@
   const HV_Q_MAX = 1000, HV_MIN_WATER = 0;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
   Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started) });
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
-  const hvHaulWait = () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.haul && !(window.__p3DR && window.__p3DR.on));   // กำลังนับถอยหลังลากอวน และไม่ได้อยู่บนรถ → เร่งได้ ×60 (เจ้าของสั่ง 2026-12-20)
+  const hvTubSum = () => ((state.cfg && state.cfg.harvest && state.cfg.harvest.tubs) || []).reduce((a, b) => a + b, 0);
+  const hvHaulWait = () => { const h = state.cfg && state.cfg.harvest; if (!h || (window.__p3DR && window.__p3DR.on)) return false; return !!(h.haul || h.phase === 'loading' || h.phase === 'unloading' || (h.hauls && !(h.onBank > 0.5) && !(h.carry > 0.5) && (h.phase || 'idle') === 'idle' && hvTubSum() > 0.5)); };   // กำลังรอกิจกรรมและไม่ได้อยู่บนรถ → เร่งได้ ×60 (เจ้าของสั่ง 2026-12-20)
   const hvSpeedLimit = () => (hvActive() && hvHaulWait() ? 60 : hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto || state.cfg.harvest.auto2 ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
   const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
   Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
@@ -207,11 +208,12 @@
     cl.addEventListener('click', () => { clearInterval(tm); o.remove(); }); ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
   }
   // ===== โฟลขนกุ้ง: การ์ดมุมขวาบนเป็นศูนย์สั่งงาน (เจ้าของสั่ง 2026-12-20): ทีมลาก → ลากกุ้ง → ไปจุดรับ (Auto/ขับเอง) → ย้ายไปโรงคัด (Auto/ขับเอง) → กลับมาสั่งลากต่อ จนหมดบ่อ
+  const HV_LOAD_KGM = 90, HV_UNLOAD_KGM = 150, HV_SORT_KGM = 40, HV_TUB_KG = 300;   // กก./นาที (เวลาเกม) ของการตักขึ้นรถ / เทลงถัง / คัด+ชั่ง และความจุถังน็อค — ค่าประมาณ รอเจ้าของยืนยัน
   const HV_TRIP_KG = 900;   // ถัง 200 ล. 6 ใบ × 150 กก.
   const hvOn = () => { const h = hvActive() ? state.cfg.harvest : null; return h && h.tow && hvNow() >= h.tow.at && h.started ? h : null; };
   function hvCard() {
     const h = state.cfg.harvest, ph = hvOn() ? h.phase || 'idle' : '', left = h.haul ? Math.max(1, Math.ceil((h.haul.end - hvNow()) / 60)) : 0;
-    const T = { idle: ['🕸️ ทีมลากพร้อม', 'แตะเพื่อสั่งลากกุ้ง'], hauling: ['🕸️ กำลังลากกุ้ง', 'อีก ' + left + ' นาที'], ready: ['🚚 ไปจุดรับกุ้ง', 'แตะเพื่อเลือก'], toPickup: ['🚚 รถฟาร์มไปจุดรับ', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], loading: ['🧺 ยกกุ้งขึ้นรถ', 'รอสักครู่…'], loaded: ['🏭 ย้ายไปโรงคัด', 'แตะเพื่อเลือก'], toShed: ['🚚 กำลังไปโรงคัด', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], unloading: ['🧊 เทลงถังน็อคน้ำเย็น', 'รอสักครู่…'], done: ['✅ จับกุ้งเสร็จแล้ว', 'รอผลชั่งที่โรงคัด'] };
+    const T = { idle: ['🕸️ ทีมลากพร้อม', 'แตะเพื่อสั่งลากกุ้ง'], hauling: ['🕸️ กำลังลากกุ้ง', 'อีก ' + left + ' นาที'], ready: ['🚚 ไปจุดรับกุ้ง', 'แตะเพื่อเลือก'], toPickup: ['🚚 รถฟาร์มไปจุดรับ', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], loading: ['🧺 กำลังขึ้นกุ้ง', h.actEnd ? 'อีก ' + Math.max(1, Math.ceil((h.actEnd - hvNow()) / 60)) + ' นาที' : 'เริ่มแล้ว…'], loaded: ['🏭 ย้ายไปโรงคัด', 'แตะเพื่อเลือก'], toShed: ['🚚 กำลังไปโรงคัด', h.auto2 ? 'กำลังวิ่ง…' : 'ขับไปที่วงสีเขียว'], unloading: [h.full ? '⏳ ถังเต็ม รอทีมคัด' : '🧊 กำลังลงกุ้ง', h.shiftEnd ? 'ขยับรถไปถังถัดไป' : h.full ? 'รอคัด+ชั่งให้ถังว่าง' : 'กำลังลงกุ้ง…'], done: ['✅ จับกุ้งเสร็จแล้ว', 'ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'] };
     return T[ph] || ['🎣 รอจับกุ้ง', '📅 แพนัด ' + hvWhen(h.appt)];
   }
   function hvChoose(title, dest, next) {   // เลือก Auto หรือขับเอง
@@ -228,7 +230,7 @@
   }
   function hvDonePopup() {
     const h = state.cfg.harvest, o = document.createElement('div'); o.style.cssText = 'position:absolute;inset:0;z-index:74;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px'; const box = document.createElement('div'); box.style.cssText = 'background:#0f2417;border:3px solid #22c55e;border-radius:16px;padding:20px;max-width:360px;width:100%;color:#fff;text-align:center';
-    const t = document.createElement('div'); t.style.cssText = 'font-size:20px;font-weight:900;margin-bottom:8px'; t.textContent = '✅ จับกุ้งเสร็จแล้วครับ'; const d = document.createElement('div'); d.textContent = 'ลาก ' + (h.hauls || []).length + ' อวน • ลุ้นน้ำหนักจากการชั่งที่โรงคัดครับ'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:14px;width:100%'; b.textContent = 'ตกลง'; b.addEventListener('click', () => o.remove()); box.append(t, d, b); o.appendChild(box); ($('stage') || document.body).appendChild(o);
+    const t = document.createElement('div'); t.style.cssText = 'font-size:20px;font-weight:900;margin-bottom:8px'; t.textContent = '✅ จับกุ้งเสร็จแล้วครับ'; const d = document.createElement('div'); d.textContent = 'ลาก ' + (h.hauls || []).length + ' อวน • ชั่งได้รวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:14px;width:100%'; b.textContent = 'ตกลง'; b.addEventListener('click', () => o.remove()); box.append(t, d, b); o.appendChild(box); ($('stage') || document.body).appendChild(o);
   }
   let hvStepAt = 0;
   setInterval(() => {
@@ -241,11 +243,23 @@
     F.mark(ph === 'ready' || ph === 'toPickup' || ph === 'loading' ? 'pickup' : ph === 'toShed' || ph === 'unloading' ? 'bay' : null);   // พอขึ้น "ไปจุดรับกุ้ง" โชว์จุดขึ้นกุ้งเลย
     if (h.haul && ph !== 'hauling') h.phase = 'hauling';
     if (ph === 'hauling' && !h.haul) h.phase = (h.onBank || 0) > 0.5 ? 'ready' : 'idle';
+    const dt = Math.max(0, Math.min(600, hvNow() - (h.lastT || hvNow()))); h.lastT = hvNow();
     const dest = ph === 'toPickup' ? 'pickup' : ph === 'toShed' ? 'bay' : null;
-    if (dest) { if (F.at(dest)) { if (!h.auto2) F.stopDrive(); F.park(dest); h.phase = dest === 'pickup' ? 'loading' : 'unloading'; if (dest === 'pickup') { h.carry = Math.min(HV_TRIP_KG, h.onBank || 0); h.onBank = Math.max(0, (h.onBank || 0) - h.carry); } hvStepAt = Date.now(); saveGame(true); } else if (h.auto2 && !F.moving()) F.go(dest); }
-    else if (ph === 'loading' && Date.now() - hvStepAt > 4000) { h.phase = 'loaded'; saveGame(true); }
-    else if (ph === 'unloading' && Date.now() - hvStepAt > 4000) { h.inTank = (h.inTank || 0) + (h.carry || 0); log('🧊 เทกุ้งลงถังน็อคแล้ว'); h.carry = 0; h.phase = (h.onBank || 0) > 0.5 ? 'ready' : 'idle'; saveGame(true); }
-    if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5)) { h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว รอผลชั่ง'); }
+    if (dest) { if (F.at(dest)) { if (!h.auto2) F.stopDrive(); F.park(dest); h.phase = dest === 'pickup' ? 'loading' : 'unloading'; if (dest === 'pickup') { h.carry = Math.min(HV_TRIP_KG, h.onBank || 0); h.onBank = Math.max(0, (h.onBank || 0) - h.carry); delete h.actEnd; } else { h.unloadFrom = h.carry; h.tubIdx = 0; } hvStepAt = Date.now(); saveGame(true); } else if (h.auto2 && !F.moving()) F.go(dest); }
+    else if (ph === 'loading') {   // ตักกุ้งใส่ถังท้ายรถ: ใช้เวลาตามน้ำหนัก
+      if (!h.actEnd) { h.actDur = Math.max(60, (h.carry || 0) / HV_LOAD_KGM * 60); h.actEnd = hvNow() + h.actDur; }
+      if (hvNow() >= h.actEnd) { delete h.actEnd; h.phase = 'loaded'; log('🧺 ขึ้นกุ้งเสร็จแล้ว'); toast('🧺 ขึ้นกุ้งเสร็จแล้ว'); saveGame(true); } }
+    else if (ph === 'unloading') {   // เทลงถังน็อคน้ำเย็น (ถังละ 300 กก.): เต็มแล้วขยับรถไปถังถัดไป ; เต็มหมดต้องรอทีมคัด
+      const T = h.tubs || (h.tubs = [0, 0, 0, 0]); let idx = h.tubIdx || 0;
+      if (h.shiftEnd) { if (hvNow() >= h.shiftEnd) delete h.shiftEnd; }
+      else { if (HV_TUB_KG - T[idx] < 1) { const nx = T.findIndex((v) => HV_TUB_KG - v >= 30); if (nx >= 0) { h.tubIdx = idx = nx; F.shift(nx); h.shiftEnd = hvNow() + 60; } h.full = nx < 0; }
+        if (!h.shiftEnd && HV_TUB_KG - T[idx] >= 1) { h.full = false; const q = Math.min(HV_UNLOAD_KGM / 60 * dt, h.carry || 0, HV_TUB_KG - T[idx]); T[idx] += q; h.carry = Math.max(0, (h.carry || 0) - q); h.inTank = (h.inTank || 0) + q; } }
+      if (!((h.carry || 0) > 0.5)) { h.carry = 0; h.full = false; delete h.shiftEnd; log('🧊 ลงกุ้งเสร็จแล้ว'); h.phase = (h.onBank || 0) > 0.5 ? 'ready' : 'idle'; saveGame(true); } }
+    // ทีมคัด+ชั่ง ตักจากถังน็อคตลอดเวลาหลังทีมคัดมาถึง → ยอดชั่งค่อยๆ เปิดเผย
+    if (appt && h.tubs) { let can = HV_SORT_KGM / 60 * dt; for (let i = 0; i < h.tubs.length && can > 0; i++) { const q = Math.min(can, h.tubs[i]); h.tubs[i] -= q; can -= q; h.weighed = Math.round(((h.weighed || 0) + q) * 10) / 10; } }
+    // ป้ายเหนือรถบอกว่ากำลังทำอะไรอยู่
+    { const ph2 = h.phase || 'idle'; let tx = '', fr = 0; if (ph2 === 'loading' && h.actEnd) { fr = 1 - (h.actEnd - hvNow()) / h.actDur; tx = '🧺 กำลังขึ้นกุ้ง'; } else if (ph2 === 'unloading') { fr = 1 - (h.carry || 0) / (h.unloadFrom || h.carry || 1); tx = h.shiftEnd ? '🚚 ขยับรถไปถังถัดไป' : h.full ? '⏳ ถังเต็ม รอทีมคัด' : '🧊 กำลังลงกุ้ง'; } F.label(tx, Math.max(0, Math.min(1, fr))); }
+    if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
     if (hvActive()) { const c = hvCard(); $('stageMain').textContent = c[0]; $('stageSub').textContent = c[1]; }
   }, 500);
   window.__onDragCrewTap = openDragCard;
@@ -326,7 +340,7 @@
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.lit; delete h.haul; delete h.hauls; delete h.onBank; delete h.phase; delete h.carry; delete h.inTank; delete h.truckReady; delete h.auto2; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.lit; delete h.haul; delete h.hauls; delete h.onBank; delete h.phase; delete h.carry; delete h.inTank; delete h.tubs; delete h.weighed; delete h.actEnd; delete h.shiftEnd; delete h.full; delete h.tubIdx; delete h.lastT; delete h.truckReady; delete h.auto2; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
