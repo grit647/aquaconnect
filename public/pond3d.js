@@ -1171,10 +1171,12 @@
           { const nv = { hold, wx, wz, rot: psi, flip, len, pick: pickM, label, lh: op.tractor ? 4.6 : 5.6, tractor: !!op.tractor, maxv: op.maxv || 0 }; (S.vehicles || (S.vehicles = [])).push(nv); vehApply(nv, url); }
         }, undefined, () => { /* ข้าม */ });
         const VX = typeof window.__coldX === 'number' ? window.__coldX : 11.8;
-        addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI);
-        addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI);
-        addVeh('/sim-assets/team-cage-truck.glb', 7.6, VX + 7.6, 0.6, typeof window.__cageFlip === 'number' ? window.__cageFlip : Math.PI, { icon: '🚚' });   // รถ 6 ล้อมีคอก = รถทีมงานคัดกุ้ง (เจ้าของสั่ง 2026-12-20)
-        addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🛻' });   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
+        // รถทีมงาน/รถห้องเย็น: ไม่จอดในฟาร์มแล้ว (เจ้าของสั่ง 2026-12-20 — มาเฉพาะในโฟลจับกุ้ง) ; ฟาร์มเหลือแค่รถกระบะฟาร์มกับรถไถ. เรียกใช้ภายหลังด้วย S.harvestVeh.<ชื่อ>()
+        S.harvestVeh = {};
+        S.harvestVeh.cold10 = () => addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI);
+        S.harvestVeh.cold6 = () => addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI);
+        S.harvestVeh.sortCrew = () => addVeh('/sim-assets/team-cage-truck.glb', 7.6, VX + 7.6, 0.6, typeof window.__cageFlip === 'number' ? window.__cageFlip : Math.PI, { icon: '🚚' });   // รถ 6 ล้อมีคอก = รถทีมงานคัดกุ้ง (เจ้าของสั่ง 2026-12-20)
+        S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🛻' });   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
         addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 4.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9 });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
        }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
