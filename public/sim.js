@@ -192,6 +192,9 @@
   // ถึงเวลานัดแพแล้ว: ซ่อนปุ่มที่ไม่ได้ใช้ตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
   { const st = document.createElement('style'); st.textContent = 'body.hv-go #bioBtn, body.hv-go #bioMenu, body.hv-go [data-fm]:not([data-fm="floor"]):not([data-fm="off"]), body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
   setInterval(() => { document.body.classList.toggle('hv-go', !!hvSpeedLimit()); }, 1000);
+  // การ์ด "รอจับกุ้ง • แพนัด" กระพริบตั้งแต่ 1 ชม. (เวลาเกม) ก่อนเวลานัด (เจ้าของสั่ง 2026-12-20)
+  { const st = document.createElement('style'); st.textContent = '@keyframes hvSoon { 0%, 100% { box-shadow: 0 0 0 0 rgba(250,204,21,0); border-color: #facc15; } 50% { box-shadow: 0 0 18px 6px rgba(250,204,21,.9); border-color: #fff3b0; filter: brightness(1.45); } } #stageBadge.hv-soon { animation: hvSoon 1s ease-in-out infinite; border-color: #facc15; }'; document.head.appendChild(st); }
+  setInterval(() => { const sb = $('stageBadge'); if (sb) sb.classList.toggle('hv-soon', !!(hvActive() && state.cfg.harvest.appt && state.cfg.harvest.appt - hvNow() <= 3600)); }, 500);
   // แตะการ์ด "รอจับกุ้ง • แพนัด" มุมขวาบน → เปิดเช็กลิสต์จับกุ้ง
   { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', (e) => { if (!hvActive()) return; e.stopImmediatePropagation(); openHarvest(); }, true); }
   function openHarvest() {
