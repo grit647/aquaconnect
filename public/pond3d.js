@@ -2152,16 +2152,27 @@
     if (!S || !S.harvestVeh || !S.vehicles || !(S.bldObj && S.bldObj.shed && S.bldObj.shed.done)) return false; const have = S.hvHave || (S.hvHave = {}), KEY = { dragCrew: '/sim-assets/team-pickup.glb', sortCrew: '/sim-assets/team-cage-truck.glb', cold6: '/sim-assets/truck-6w-cold.glb', cold10: '/sim-assets/truck-10w-cold.glb' };
     Object.keys(KEY).forEach((k) => {
       if (want[k] && !have[k]) { have[k] = 1; if (want.drive && want.drive[k]) (S.hvDrive || (S.hvDrive = {}))[KEY[k]] = k; S.harvestVeh[k](); }
-      else if (!want[k] && have[k]) { const i = S.vehicles.findIndex((v) => v.key === KEY[k]); if (i < 0) return; const v = S.vehicles[i]; if (DR.on && S.parkTruck === v) return; if (v.hold.parent) v.hold.parent.remove(v.hold); if (v.label && v.label.parent) v.label.parent.remove(v.label); S.vehicles.splice(i, 1); if (S.parkTruck === v) S.parkTruck = S.vehicles[0]; have[k] = 0; }
+      else if (!want[k] && have[k]) { const v = S.vehicles.find((q) => q.key === KEY[k]); if (!v || (DR.on && S.parkTruck === v) || (v.path && v.path.leaving)) return;
+        if (want.leave && want.leave[k] && ((window.__pond3dCfg || {}).speed || 0) > 0) hvLeave(v, k); else hvRemoveVeh(v, k); }
     });
     if (want.props && !S.hvPropsG) S.hvPropsG = hvProps(); else if (!want.props && S.hvPropsG) { if (S.hvPropsG.parent) S.hvPropsG.parent.remove(S.hvPropsG); S.hvPropsG = null; }
-    return true;
+    const here = (k) => S.vehicles.some((v) => v.key === KEY[k] && !v.path);
+    return { arrived: !!want.sortCrew && here('sortCrew') && (!want.cold6 || here('cold6')) && (!want.cold10 || here('cold10')) };
   };
   // ===== รถทีมงาน/ห้องเย็นวิ่งเข้าฟาร์ม (เจ้าของสั่ง 2026-12-20): ใช้ถนนเดียวกับรถส่งลูกกุ้ง (trRoadIn/trArc) ; เจอรถจอดขวางให้เบี่ยงหลบ ไม่หยุดตัน =====
-  function hvPath(nv, key) {
-    const end = { x: nv.wx, z: nv.wz }; let pts;
+  function hvRemoveVeh(v, k) { if (v.hold.parent) v.hold.parent.remove(v.hold); if (v.label && v.label.parent) v.label.parent.remove(v.label); const i = S.vehicles.indexOf(v); if (i >= 0) S.vehicles.splice(i, 1); if (S.parkTruck === v) S.parkTruck = S.vehicles[0]; if (S.hvHave) S.hvHave[k] = 0; }
+  function hvRoute(key, end) {   // เส้นทางจากปากทางฟาร์มถึงจุดจอด
+    let pts;
     if (key === 'dragCrew') { const th = Math.atan2(end.z, end.x), road = trRoadIn(); pts = road.concat(trArc(TR.TH0, th).slice(1), [end]); }
     else { let j = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - end.x, p.z - end.z); if (d < bd) { bd = d; j = i; } }); pts = []; for (let i = F.roadPts.length - 1; i >= j; i--) pts.push({ x: F.roadPts[i].x, z: F.roadPts[i].z }); pts.push(end); }
+    return pts;
+  }
+  function hvLeave(v, k) {   // ขับกลับออกจากฟาร์มตามทางเดิม แล้วเอาออกจากฉาก
+    const pts = hvRoute(k, { x: v.wx, z: v.wz }).reverse(), acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+    v.path = { pts, acc, s: 0, off: 0, endRot: v.rot, wait: 0, len: acc[acc.length - 1], leaving: k };
+  }
+  function hvPath(nv, key) {
+    const end = { x: nv.wx, z: nv.wz }, pts = hvRoute(key, end);
     const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
     nv.path = { pts, acc, s: 0, off: 0, endRot: nv.rot, wait: ({ dragCrew: 0, sortCrew: 0, cold6: 2.5, cold10: 2.5 })[key] || 0, len: acc[acc.length - 1] }; nv.wx = pts[0].x; nv.wz = pts[0].z; hvPlace(nv, nv.wx, nv.wz, nv.rot);
   }
@@ -2176,7 +2187,7 @@
       let want = 0; if (left > 9) for (const o of S.vehicles) { if (o === v || (o.path && o.path.wait > 0)) continue; const ox = o.wx - bx, oz = o.wz - bz, ahead = ox * dx + oz * dz, side = -ox * dz + oz * dx; if (ahead > -3 && ahead < 14 && Math.abs(side) < 3.4) want = side > 0 ? -3.6 : 3.6; }   // เบี่ยงไปฝั่งตรงข้ามกับรถที่ขวาง
       P.off += (want - P.off) * Math.min(1, dt * 2.5); const x = bx - dz * P.off, z = bz + dx * P.off, ex = x - v.wx, ez = z - v.wz;
       hvPlace(v, x, z, Math.hypot(ex, ez) > 0.02 ? Math.atan2(ez, -ex) : v.rot);
-      if (P.s >= P.len - 0.01) { hvPlace(v, P.pts[P.pts.length - 1].x, P.pts[P.pts.length - 1].z, P.endRot); delete v.path; vehSeparate(); }
+      if (P.s >= P.len - 0.01) { hvPlace(v, P.pts[P.pts.length - 1].x, P.pts[P.pts.length - 1].z, P.endRot); delete v.path; if (P.leaving) hvRemoveVeh(v, P.leaving); else vehSeparate(); }
     });
   }
   // ===== รถฟาร์มขนกุ้ง (เจ้าของสั่ง 2026-12-20): ไปรอที่ช่องจอดหน้าโรงคัดพร้อมถัง 200 ล. → จุดรับกุ้งริมบ่อ → กลับโรงคัด ; วิ่งเอง (Auto) หรือผู้เล่นขับเอง =====
