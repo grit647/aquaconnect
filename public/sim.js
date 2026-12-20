@@ -119,7 +119,7 @@
   }
   { const st = document.createElement('style'), msg = 'content:"🎣 โหมดจับกุ้ง — หยุดกิจกรรมการเลี้ยงแล้ว ไม่แสดงข้อมูล";display:block;padding:18px 10px;text-align:center;font-weight:800;';
     st.textContent = 'body.hv-run #p-water > *, body.hv-run #p-shrimp > *, body.hv-run #bioRows, body.hv-run #bioNote, body.hv-run #bioHeadX { display: none !important; } body.hv-run #p-water::before, body.hv-run #p-shrimp::before { ' + msg + ' } body.hv-run #bioBox .card::after { ' + msg + ' } body.hv-run #hungerChip, body.hv-run [data-fm]:not([data-fm="floor"]):not([data-fm="off"]), body.hv-run [data-act="feed"], body.hv-run [data-act="testwater"], body.hv-run [data-act="tray"], body.hv-run [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
-  setInterval(() => { const on = hvStarted(); if (!!window.__hvNoAlert !== on) { window.__hvNoAlert = on; riskRender(); } document.body.classList.toggle('hv-run', on); if (on) { hvStoreFloats(); hvMudInfo(); } else { const m = $('hvMud'); if (m) m.remove(); } }, 1000);
+  setInterval(() => { const on = hvStarted(), quiet = on || !!(hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt); if (!!window.__hvNoAlert !== quiet) { window.__hvNoAlert = quiet; riskRender(); }   /* ถึงเวลานัดแพ = ปิดการแจ้งเตือนทั้งหมด (เจ้าของสั่ง 2026-12-20) */ document.body.classList.toggle('hv-run', on); if (on) { hvStoreFloats(); hvMudInfo(); } else { const m = $('hvMud'); if (m) m.remove(); } }, 1000);
   function hvMudInfo() {   // ปริมาณเลน/ตะกอนบนพื้นบ่อ (กก.) ใต้คำอธิบายสีของ "ภาพรวมพื้นบ่อ" (เจ้าของสั่ง: จับเสร็จน้ำแห้ง ต้องเห็นแนวเลนและปริมาณ)
     const fl = $('floorLeg'), st = window.__p3FloorStat ? window.__p3FloorStat() : null; if (!fl || fl.hidden || !st) return; let m = $('hvMud'); if (!m) { m = document.createElement('small'); m.id = 'hvMud'; m.style.cssText = 'display:block;font-weight:800;margin-top:4px'; fl.appendChild(m); }
     const kg = (g) => (g / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }); m.textContent = 'บนพื้นบ่อ: น้ำตาล ' + kg(st.brownG + st.pelletG) + ' กก. • ดำ ' + kg(st.blackG) + ' กก. • เทา ' + kg(st.grayG) + ' กก. • ขาว ' + kg(st.whiteG) + ' กก.';
@@ -944,7 +944,7 @@
   }
   const alertKeyOf = (t) => (/^ออกซิเจน/.test(t) ? 'do' : /^แอมโมเนีย/.test(t) ? 'tan' : /^ไนไตรท์/.test(t) ? 'no2' : /^pH/.test(t) ? 'ph' : /^อัลคาไลน์/.test(t) ? 'alk' : /^น้ำ(ร้อน|เย็น)/.test(t) ? 'temp' : /^(มี)?สารเคมี/.test(t) ? 'tox' : /^เพิ่งเกิดกุ้งตาย/.test(t) ? 'mass' : /^อาหารเบอร์/.test(t) ? 'feed' : 'other');
   function riskRender() {
-    { const ks = {}; ((riskRes && riskRes.R) || []).forEach((q) => { const k = alertKeyOf(q[1]); ks[k] = Math.max(ks[k] || 0, q[0]); }); window.__alertKeys = ks; try { edgeRUpd(); } catch (e) { /* ข้าม */ } }
+    { const ks = {}; ((riskRes && riskRes.R) || []).forEach((q) => { const k = alertKeyOf(q[1]); ks[k] = Math.max(ks[k] || 0, q[0]); }); window.__alertKeys = window.__hvNoAlert ? {} : ks; try { edgeRUpd(); } catch (e) { /* ข้าม */ } }
     const b = $('p3Alert'); if (!b) return; const PANEL = { do: 1, tan: 1, no2: 1, ph: 1, alk: 1, temp: 1 };   /* ค่าที่ช่องในแผง "น้ำ" กระพริบเตือนอยู่แล้ว ไม่ต้องขึ้นไอคอน ! ซ้ำ (เจ้าของสั่ง 2026-12-20) */
     const rest = window.__hvNoAlert || !riskRes ? [] : riskRes.R.filter((q) => !PANEL[alertKeyOf(q[1])]); const r = rest.length ? { R: rest, lv: Math.max(...rest.map((q) => q[0])) } : null;   // โหมดจับ: ค่าน้ำหยุดคำนวณแล้ว ไม่ต้องเตือน
     if (!r) { b.hidden = true; $('p3AlertBox').hidden = true; return; }
