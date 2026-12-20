@@ -2103,12 +2103,15 @@
   let _fxT = 0;
   // ===== เอฟเฟกต์เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): น้ำพุ่งปากท่อ + ฟันเฟืองหมุน + ควันเครื่องยนต์ ; แรงตามคันเร่ง (window.__p3HvFx จาก sim.js) ; หยุดเกม = ภาพค้าง
   function makeHvFx(body, len) {
+    // ล้างเอฟเฟกต์ชุดเก่าก่อนเสมอ: ฉากถูกสร้างซ้ำ/โมเดลโหลดซ้อน → ชุดเก่าไม่ถูกอัปเดตอีก ควัน+ฟันเฟืองค้างทั้งที่ดับเครื่องแล้ว (เจ้าของแจ้ง 2026-12-20)
+    if (S.hvFx) [S.hvFx.water, S.hvFx.gear].concat(S.hvFx.smoke.map((k) => k.sp)).forEach((o) => { if (o.parent) o.parent.remove(o); });
+    S.pumpG.children.filter((o) => o.userData && o.userData.hvfx).forEach((o) => S.pumpG.remove(o));
     const dot = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
     const N = 260, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); for (let i = 0; i < N; i++) { age[i] = Math.random(); pos[i * 3 + 1] = -100; }
-    const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: dot('rgba(235,250,255,1)', 'rgba(120,200,235,0)'), size: 0.7, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; water.visible = false; S.pumpG.add(water);
-    const stex = dot('rgba(90,90,95,.85)', 'rgba(90,90,95,0)'), smoke = []; for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stex, transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 47; sp.visible = false; S.pumpG.add(sp); smoke.push({ sp, t: i / 18 }); }
+    const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: dot('rgba(235,250,255,1)', 'rgba(120,200,235,0)'), size: 0.7, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; water.visible = false; water.userData.hvfx = 1; S.pumpG.add(water);
+    const stex = dot('rgba(90,90,95,.85)', 'rgba(90,90,95,0)'), smoke = []; for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stex, transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 47; sp.visible = false; sp.userData.hvfx = 1; S.pumpG.add(sp); smoke.push({ sp, t: i / 18 }); }
     const gc = document.createElement('canvas'); gc.width = gc.height = 128; { const g = gc.getContext('2d'); g.fillStyle = 'rgba(10,20,40,.82)'; g.beginPath(); g.arc(64, 64, 60, 0, 6.283); g.fill(); g.font = '82px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚙️', 64, 68); }
-    const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false })); gear.scale.set(2.2, 2.2, 1); gear.renderOrder = 48; gear.visible = false; S.pumpG.add(gear);
+    const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false })); gear.scale.set(2.2, 2.2, 1); gear.renderOrder = 48; gear.visible = false; gear.userData.hvfx = 1; S.pumpG.add(gear);
     return { body, len, N, pos, vel, age, water, smoke, gear, last: 0 };
   }
   function hvFxTick() {

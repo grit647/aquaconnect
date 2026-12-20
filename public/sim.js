@@ -159,7 +159,7 @@
     const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
     const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const q = hvPumpState(), flow = HV_Q_MAX * q.thr, fuel = 4 + 28 * Math.pow(q.thr, 3), vol = Math.max(0, state.water - HV_MIN_WATER) * (Number(state.cfg.rai) || 1.5) * 1600, hrs = vol / flow;
       stat.textContent = ''; [(q.on ? '🟢 เครื่องทำงาน' : '⚪ ดับเครื่อง'), '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.', 'สูบ ' + Math.round(flow).toLocaleString('en-US') + ' ลบ.ม./ชม. • ดีเซล ~' + fuel.toFixed(1) + ' ลิตร/ชม.', vol > 0 ? 'ถึงก้นบ่ออีกราว ' + hrs.toFixed(1) + ' ชม. (เวลาเกม)' : 'สูบแห้งแล้ว เหลือน้ำขังในหลุมจับ', hvDensity()].forEach((t) => { if (t) stat.appendChild(el('div', '', t)); });
-      tl.textContent = 'คันเร่ง ' + Math.round(q.thr * 100) + '%'; on.disabled = q.on || state.water <= HV_MIN_WATER + 1e-6; off.disabled = !q.on; };
+      tl.textContent = 'คันเร่ง ' + Math.round(q.thr * 100) + '%'; on.disabled = q.on || state.water <= HV_MIN_WATER + 1e-6; off.disabled = !q.on; on.style.opacity = on.disabled ? '.4' : ''; off.style.opacity = off.disabled ? '.4' : ''; };   // ปุ่มที่กดไม่ได้จางลงให้เห็นชัด
     on.addEventListener('click', () => { hvData().started = true; hvPumpState().on = true; log('ติดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
     off.addEventListener('click', () => { hvPumpState().on = false; log('ปิดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
     sl.addEventListener('input', () => { hvPumpState().thr = Number(sl.value) / 100; paint(); });
