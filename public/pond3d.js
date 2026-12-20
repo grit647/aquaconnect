@@ -1166,7 +1166,7 @@
         }, undefined, () => { /* ข้าม */ });
         // รถห้องเย็น 10 ล้อ + 6 ล้อ จอดข้างโรงคัด (ฝั่งขวา หันหัวไปทางถนนใหญ่) — ขับได้ด้วยโลจิกเดียวกับรถกระบะ (เจ้าของสั่ง 2026-12-18)
         const addVeh = (url, len, lx, lz, flip, op) => new THREE.GLTFLoader().load(url, (g3) => { op = op || {};
-          const th = holder.rotation.y, wx = cx + lx * Math.cos(th) + lz * Math.sin(th), wz = cz - lx * Math.sin(th) + lz * Math.cos(th), psi = Math.atan2(dz, -dx);
+          const th = holder.rotation.y, wx = holder.position.x + lx * Math.cos(th) + lz * Math.sin(th), wz = holder.position.z - lx * Math.sin(th) + lz * Math.cos(th), psi = Math.atan2(dz, -dx);
           const tm = g3.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), kk = len / Math.max(sz.x, sz.z), hold = new THREE.Group();
           tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); if (op.sign) truckSign(hold, tm, op.sign); hold.scale.setScalar(kk);
@@ -2137,6 +2137,25 @@
       [1, -1].forEach((side) => { rc.set(new THREE.Vector3(x, y, side * (s.z + 1)), new THREE.Vector3(0, 0, -side)); const hit = rc.intersectObject(tm, true)[0], z = hit ? hit.point.z : side * s.z * 0.5; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), mat); m.position.set(x, y, z + side * s.z * 0.012); if (side < 0) m.rotation.y = Math.PI; m.renderOrder = 7; hold.add(m); });
     } catch (e) { console.warn("truckSign", e); }
   }
+  // ===== โหมดจับกุ้ง: ทีมงาน/รถมาถึงตามเวลานัด (เจ้าของสั่ง 2026-12-20) — sim.js บอกว่าต้องมีอะไร ที่นี่สร้าง/เอาออกให้ตรง (สร้างครั้งเดียว ไม่ซ้อน) =====
+  function hvProps() {   // ถังน็อคน้ำเย็นหน้าโรงคัด + ช่องจอดรถฟาร์ม
+    const sh = S.bldObj && S.bldObj.shed, root = S.pumpG && S.pumpG.parent; if (!sh || !root) return null; const g = new THREE.Group(); g.position.copy(sh.holder.position); g.rotation.y = sh.holder.rotation.y; g.userData.farm = true; root.add(g); const fz = sh.size[2] / 2;
+    new THREE.GLTFLoader().load('/sim-assets/gear-icetub.glb', (gl) => { const m = gl.scene; m.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0x2f6fe0, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
+      const bx = new THREE.Box3().setFromObject(m), sz = bx.getSize(new THREE.Vector3()), k = 1.35 / Math.max(sz.x, sz.z); m.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2);
+      for (let i = 0; i < 4; i++) { const w = new THREE.Group(); w.add(m.clone(true)); w.scale.setScalar(k); w.position.set(0.8 + i * 1.6, 0.05, fz + 1.3); g.add(w); } }, undefined, () => { /* ข้าม */ });
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; { const c = cv.getContext('2d'); c.strokeStyle = '#ffd54a'; c.lineWidth = 14; c.setLineDash([36, 22]); c.strokeRect(10, 10, 236, 492); c.fillStyle = '#ffd54a'; c.font = '800 44px sans-serif'; c.textAlign = 'center'; c.fillText('จอดรถฟาร์ม', 128, 270); }
+    const spot = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); spot.position.set(3, 0.14, fz + 6.5); spot.renderOrder = 6; g.add(spot);
+    return g;
+  }
+  window.__p3HarvestScene = (want) => {
+    if (!S || !S.harvestVeh || !S.vehicles) return false; const have = S.hvHave || (S.hvHave = {}), KEY = { dragCrew: '/sim-assets/team-pickup.glb', sortCrew: '/sim-assets/team-cage-truck.glb', cold6: '/sim-assets/truck-6w-cold.glb', cold10: '/sim-assets/truck-10w-cold.glb' };
+    Object.keys(KEY).forEach((k) => {
+      if (want[k] && !have[k]) { have[k] = 1; S.harvestVeh[k](); }
+      else if (!want[k] && have[k]) { const i = S.vehicles.findIndex((v) => v.key === KEY[k]); if (i < 0) return; const v = S.vehicles[i]; if (DR.on && S.parkTruck === v) return; if (v.hold.parent) v.hold.parent.remove(v.hold); if (v.label && v.label.parent) v.label.parent.remove(v.label); S.vehicles.splice(i, 1); if (S.parkTruck === v) S.parkTruck = S.vehicles[0]; have[k] = 0; }
+    });
+    if (want.props && !S.hvPropsG) S.hvPropsG = hvProps(); else if (!want.props && S.hvPropsG) { if (S.hvPropsG.parent) S.hvPropsG.parent.remove(S.hvPropsG); S.hvPropsG = null; }
+    return true;
+  };
   function pumpFxTick() {
     if (!S || !S.phFx || !S.phFx.length) return; const now = performance.now(), dt = Math.min(0.08, Math.max(0.001, (now - (_fxT || now)) / 1000)); _fxT = now;
     S.phFx.forEach((f) => { const g = f.gearOf && f.gearOf(), on = !!(g && g.visible); f.pts.visible = on; if (!on) return; const pa = f.pts.geometry.attributes.position, gyF = groundY(f.ox + f.out[0] * 1.2, f.oz + f.out[1] * 1.2);

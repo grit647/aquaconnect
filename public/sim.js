@@ -169,6 +169,15 @@
     // แตะที่ว่างบนหน้าจอ = ปิดหน้าต่าง (เหมือนกดปุ่มปิด) ; ลากเพื่อหมุนมุมกล้องไม่ปิด
     const born = Date.now(); let down = null; const onDown = (e) => { down = [e.clientX, e.clientY]; }, onUp = (e) => { if (!o.isConnected) { unbind(); return; } if (o.contains(e.target) || Date.now() - born < 400 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; unbind(); clearInterval(tm); o.remove(); }, unbind = () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); }; document.addEventListener('pointerdown', onDown, true); document.addEventListener('pointerup', onUp, true);
   }
+  // ทีมงานมาตามเวลา: ทีมลากตามเวลาที่แจ้ง ; ทีมคัด + รถห้องเย็น (≤3 ตัน = 6 ล้อ, เกิน = 10 ล้อ) + ถังน็อคน้ำเย็น ตามเวลานัดแพ
+  const hvSaid = {};
+  setInterval(() => {
+    if (!window.__p3HarvestScene || window.__spectate) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
+    if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
+    window.__p3HarvestScene({ dragCrew: drag, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt });
+    const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
+    say('drag', drag, '🚚 ทีมลากกุ้งมาถึงแล้ว จอดข้างโรงคัด'); say('appt', appt, '🚛 ทีมคัดกับรถห้องเย็นมาถึงแล้ว');
+  }, 1000);
   window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
   // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
   function perfNow() {
@@ -207,7 +216,7 @@
     const INP = 'background:#0b1326;color:#e8eefc;border:1px solid #2b3a63;border-radius:8px;padding:8px 10px;font:inherit;min-width:0;width:130px';
     const paint = () => {
       body.textContent = ''; const h = hvData(), p = hvPond();
-      const steps = [{ t: 'กุ้งถึงเกณฑ์จับ', done: p.ok }, { t: 'ติดต่อแพ (ผู้รับซื้อ)', done: !!h.appt }, { t: 'ติดต่อทีมลากกุ้ง', done: !!h.tow }, { t: 'สูบน้ำลดระดับ', soon: true }, { t: 'ลากอวน และขนกุ้งขึ้นรถ', soon: true }, { t: 'คัด/ชั่งที่โรงคัด ขึ้นรถห้องเย็น', soon: true }, { t: 'สรุปรอบ และจ่ายค่าทีมจับ', soon: true }];
+      const steps = [{ t: 'กุ้งถึงเกณฑ์จับ', done: p.ok }, { t: 'ติดต่อแพ (ผู้รับซื้อ)', done: !!h.appt }, { t: 'ติดต่อทีมลากกุ้ง', done: !!h.tow }, { t: 'สูบน้ำลดระดับ', done: !!h.started }, { t: 'ลากอวน และขนกุ้งขึ้นรถ', soon: true }, { t: 'คัด/ชั่งที่โรงคัด ขึ้นรถห้องเย็น', soon: true }, { t: 'สรุปรอบ และจ่ายค่าทีมจับ', soon: true }];
       let cur = steps.findIndex((q) => !q.done); if (cur < 0) cur = steps.length;
       steps.forEach((q, i) => {
         const row = el('div', 'display:flex;gap:12px;align-items:stretch'), rail = el('div', 'display:flex;flex-direction:column;align-items:center;width:34px;flex:none');
@@ -240,10 +249,11 @@
             const est = el('div', 'font-size:13px;font-weight:800;color:#fbbf24;margin-top:4px'), upd = () => { const v = Number(fee.value); est.textContent = fee.value === '' || !(v >= 0) ? '' : unit.value === 'kg' ? '≈ ฿' + Math.round(v * p.kg).toLocaleString('en-US') + ' (฿' + v.toLocaleString('en-US') + '/กก. × ' + p.kg.toFixed(0) + ' กก. ในบ่อตอนนี้)' : 'ค่าทีมจับรวม ≈ ฿' + v.toLocaleString('en-US'); }; fee.addEventListener('input', upd); unit.addEventListener('change', upd); main.appendChild(est);
           } else note('ติดต่อแพให้ได้เวลานัดก่อน');
         }
+        if (i === 3) note(h.started ? 'เริ่มลดน้ำแล้ว • ตอนนี้ ' + state.water.toFixed(2) + ' ม.' : h.tow ? 'แตะที่เครื่องสูบจับกุ้งมุมบ่อ แล้วกดติดเครื่อง (ลดน้ำล่วงหน้าก่อนเวลานัดได้)' : 'นัดแพและทีมลากก่อน');
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
