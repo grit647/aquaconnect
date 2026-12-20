@@ -241,9 +241,12 @@
   }
   setInterval(() => {
     const c = state.cfg, f = c && c.flush; if (!f || window.__spectate || !state.started) return;
+    if (state.pumps && state.pumps.culture) { stopPump('culture', 'นัดฉีดเลนไว้'); $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); }
+    (c.equip || []).forEach((e) => { if (e.on && e.dst === 'culture' && EQ_KINDS[e.type] && EQ_KINDS[e.type].pump) { e.on = false; log('หยุด ' + EQ_KINDS[e.type].name + ' (' + e.id + '): นัดฉีดเลนไว้'); toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); } });
     const now = hvNow(), dt = Math.max(0, Math.min(3600, now - (f.t == null ? now : f.t))); f.t = now;
     if (f.st === 'wait') { if (now < f.appt) return; f.st = 'run'; log('🚚 ทีมฉีดเลนมาถึงแล้ว เริ่มฉีดเลน'); toast('🚚 ทีมฉีดเลนมาถึงแล้ว — แตะรถหรือเครื่องดูดเพื่อสั่งดูดน้ำ'); }
     const full = state.water >= FL_MAX;
+    const noRes = f.st === 'run' && !(c.reservoir.level > SRC_MIN + 0.005); if (noRes && !f.noRes) toast('⚠️ น้ำบ่อพักไม่พอฉีดเลน (ต้องสูงกว่า ' + SRC_MIN + ' ม.) — สูบเข้าบ่อพักก่อน'); f.noRes = noRes;
     for (let left = dt; left > 0 && c.flush; left -= 60) flStep(f, Math.min(60, left));
     if (f.st === 'run' && state.water >= FL_MAX && !full && !f.drain) toast('⚠️ น้ำขังในบ่อเยอะ ทีมหยุดฉีด — ติดเครื่องดูดน้ำก้นบ่อ');
     if (f.st === 'drain' && state.water <= 0.05) { c.flush = null; saveGame(true); log('☀️ ดูดน้ำล้างบ่อออกหมดแล้ว'); refreshSim(); }
@@ -255,7 +258,7 @@
     const btn = (fn, ghost) => { const x = document.createElement('button'); x.type = 'button'; x.className = ghost ? 'btn small ghost' : 'btn'; x.style.cssText = 'width:100%;margin-top:6px;min-height:' + (ghost ? 36 : 48) + 'px'; x.addEventListener('click', fn); o.appendChild(x); return x; };
     el('font-weight:800;margin-bottom:8px', '💦 ฉีดเลนล้างบ่อ'); const info = el('white-space:pre-line;line-height:1.6', '');
     if (!c.flush) {
-      info.textContent = 'ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.\nใช้เวลาฉีดประมาณ ' + flHours() + ' ชม. (ตามขนาดบ่อและเลน)\nใช้น้ำบ่อพัก น้ำจะขังก้นบ่อ ต้องดูดออก';
+      info.textContent = 'ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.\nใช้เวลาฉีดประมาณ ' + flHours() + ' ชม. (ตามขนาดบ่อและเลน)\nใช้น้ำบ่อพัก น้ำจะขังก้นบ่อ ต้องดูดออก' + (c.reservoir.level > SRC_MIN + 0.1 ? '' : '\n⚠️ น้ำบ่อพักตอนนี้ไม่พอ สูบเข้าบ่อพักก่อนทีมมา');
       btn(() => { c.flush = { appt: (Math.floor(hvNow() / 86400) + 1) * 86400 + 8 * 3600, st: 'wait', need: flHours() * 3600, done: 0, auto: false, drain: false }; log('📞 นัดทีมฉีดเลน พรุ่งนี้ 08:00 น.'); toast('📞 นัดแล้ว ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.'); o.remove(); saveGame(true); refreshSim(); }).textContent = '📞 นัดทีมฉีดเลน';
       btn(() => o.remove(), true).textContent = 'ยกเลิก';
     } else {
@@ -263,7 +266,7 @@
       const bA = btn(() => { const f = c.flush; if (!f) return; f.auto = !f.auto; if (!f.auto) f.drain = false; saveGame(true); paint(); });
       btn(() => o.remove(), true).textContent = 'ปิดหน้าต่าง';
       const paint = () => { const f = c.flush; if (!o.isConnected || !f) { o.remove(); return; }
-        const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขังเยอะ ดูดออกก่อน' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
+        const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : f.noRes ? '⚠️ หยุดฉีด: น้ำบ่อพักไม่พอ สูบเข้าบ่อพักก่อน' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขังเยอะ ดูดออกก่อน' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
         info.textContent = head + '\nคืบหน้า ' + Math.round(100 * f.done / f.need) + '% • น้ำขัง ' + (state.water * 100).toFixed(0) + ' ซม. • เครื่องดูด' + (f.drain ? 'ทำงาน' : 'ดับ');
         bD.textContent = f.drain ? '⏹ ดับเครื่องดูดน้ำ' : '▶ ติดเครื่องดูดน้ำ'; bA.textContent = f.auto ? '🤖 อัตโนมัติ: เปิดอยู่' : '🤖 อัตโนมัติ: ปิดอยู่ (แตะเพื่อเปิด)'; };
       o.paint = paint;
@@ -741,6 +744,7 @@
   }
   function openPump(k) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
+    if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
     state.pumpPond = k; $('pumpBox').hidden = false; renderPump();
   }
   function renderPump() {
@@ -775,6 +779,7 @@
   function startPump(k) {
     const sel = state.pumpSel, eq = eqOf(sel.mode, sel.idx);
     if (state.pumps[k]) return;
+    if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
     state.pumps[k] = { mode: sel.mode, idx: sel.idx, vol: 0, sec: 0 };
     if (!state.speed) setSpeed(1);
     log('[' + clockText().hhmm + '] เริ่มสูบเข้า ' + PNAME[k] + ' ด้วย ' + eq.label + (eq.lph ? ' (เครื่องยนต์)' : ' (ไฟฟ้า)') + ' • เป้าหมาย ' + pondTarget(k).toFixed(1) + ' ม.');
