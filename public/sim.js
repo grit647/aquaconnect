@@ -176,6 +176,11 @@
   }
   // ทีมงานมาตามเวลา: ทีมลากตามเวลาที่แจ้ง ; ทีมคัด + รถห้องเย็น (≤3 ตัน = 6 ล้อ, เกิน = 10 ล้อ) + ถังน็อคน้ำเย็น ตามเวลานัดแพ
   const hvSaid = {}; let hvBye = false;   // hvBye = จบรอบแล้ว ให้รถทีมคัด/ห้องเย็นขับกลับ
+  // รอบที่ปิดไปแล้วแต่กุ้งชุดเดิมยังค้างในบ่อ (จับก่อนมีการแก้ หรือเปิดค้างไว้) → ลบออกครั้งเดียว ; กุ้งที่ลงใหม่หลังปิดรอบไม่โดน (เจ้าของแจ้ง 2026-12-20)
+  setInterval(() => {
+    const c = state.cfg, pop = state.pop; if (!c || !pop || pop._hvCleared || hvActive()) return; const last = (c.harvestLog || [])[(c.harvestLog || []).length - 1];
+    if (!last || (pop.t0 || 0) + 6 * 3600 >= last.at) return; pop._hvCleared = true; window.__shrimpPop = pop; hvRemove(1);
+  }, 1000);
   setInterval(() => {
     if (!window.__p3HarvestScene || window.__spectate) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
     if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
