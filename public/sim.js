@@ -97,7 +97,8 @@
   function hvApptTime() { const hr = HV_APPT_HOURS[Math.floor(Math.random() * HV_APPT_HOURS.length)]; let t = Math.floor(hvNow() / 86400) * 86400 + hr * 3600; while (t < hvNow() + 6 * 3600) t += 86400; return t; }
   // ===== เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): โหมดรอจับ → แตะเครื่องสูบ → ติดเครื่อง/ปิดเครื่อง + คันเร่ง ≤100% ; ท่อ 12 นิ้ว เครื่อง 185 แรงม้า
   // ค่าประมาณ: ที่ 100% สูบ ~1,000 ลบ.ม./ชม. (ท่อ 12" ความเร็วน้ำ ~3.8 ม./วิ) ; อัตราไหลแปรตามคันเร่ง ; ดีเซล ≈ 4 + 28×คันเร่ง³ ลิตร/ชม. (กำลังแปรตามรอบยกกำลังสาม)
-  const HV_Q_MAX = 1000, HV_MIN_WATER = 0.1;
+  const HV_Q_MAX = 1000, HV_MIN_WATER = 0;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
+  Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started) });
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
   const hvSpeedLimit = () => (hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
   const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
@@ -107,7 +108,10 @@
     if (!hvActive() || !(dt > 0)) return; const q = state.cfg.harvest.pump; if (!q || !q.on) return;
     state.water = Math.max(HV_MIN_WATER, state.water - (HV_Q_MAX * q.thr * dt / 3600) / hvArea());
     state.cost.fuelL = (state.cost.fuelL || 0) + (4 + 28 * q.thr * q.thr * q.thr) * dt / 3600;
-    if (state.water <= HV_MIN_WATER + 1e-6) { q.on = false; log('เครื่องสูบจับกุ้งดับเอง: น้ำเหลือติดหลุม (' + HV_MIN_WATER + ' ม.)'); toast('💧 น้ำแห้งถึงหลุมจับแล้ว ปิดเครื่องสูบ'); }
+    if (state.water <= HV_MIN_WATER + 1e-6) { q.on = false; log('เครื่องสูบจับกุ้งดับเอง: สูบแห้งแล้ว เหลือน้ำขังในหลุมจับ'); toast('💧 สูบแห้งแล้ว กุ้งรวมอยู่ที่หลุมจับ'); }
+  }
+  function hvDensity() {   // ความหนาแน่นต่อปริมาตรน้ำที่เหลือ — โชว์ให้เห็นว่าแน่นขึ้นเมื่อน้ำลด
+    try { const sm = Shrimp.summary(window.__shrimpPop || state.pop), pop = window.__shrimpPop || state.pop, vol = Math.max(5, state.water * hvArea()); if (!state.cfg.harvest.started) return ''; return '🦐 โหมดจับ: หยุดกินอาหาร/ลอกคราบ • แน่น ' + Math.round((pop.alive || 0) / vol).toLocaleString('en-US') + ' ตัว/ลบ.ม. (' + (sm.biomassKg / vol).toFixed(2) + ' กก./ลบ.ม.)'; } catch (e) { return ''; }
   }
   function openHvPump() {
     let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:90px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:72vh;overflow:auto';
@@ -119,9 +123,9 @@
     const al = el('label', 'display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px'), ab = el('input'); ab.type = 'checkbox'; ab.checked = !!hvData().auto; al.append(ab, document.createTextNode('Auto (ให้เกมจัดการ) — หลังเวลานัดเร่งเกมได้ ×2')); o.appendChild(al);
     const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
     const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const q = hvPumpState(), flow = HV_Q_MAX * q.thr, fuel = 4 + 28 * Math.pow(q.thr, 3), vol = Math.max(0, state.water - HV_MIN_WATER) * (Number(state.cfg.rai) || 1.5) * 1600, hrs = vol / flow;
-      stat.textContent = ''; [(q.on ? '🟢 เครื่องทำงาน' : '⚪ ดับเครื่อง'), '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.', 'สูบ ' + Math.round(flow).toLocaleString('en-US') + ' ลบ.ม./ชม. • ดีเซล ~' + fuel.toFixed(1) + ' ลิตร/ชม.', vol > 0 ? 'ถึงก้นบ่ออีกราว ' + hrs.toFixed(1) + ' ชม. (เวลาเกม)' : 'น้ำเหลือติดหลุมแล้ว'].forEach((t) => stat.appendChild(el('div', '', t)));
+      stat.textContent = ''; [(q.on ? '🟢 เครื่องทำงาน' : '⚪ ดับเครื่อง'), '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.', 'สูบ ' + Math.round(flow).toLocaleString('en-US') + ' ลบ.ม./ชม. • ดีเซล ~' + fuel.toFixed(1) + ' ลิตร/ชม.', vol > 0 ? 'ถึงก้นบ่ออีกราว ' + hrs.toFixed(1) + ' ชม. (เวลาเกม)' : 'สูบแห้งแล้ว เหลือน้ำขังในหลุมจับ', hvDensity()].forEach((t) => { if (t) stat.appendChild(el('div', '', t)); });
       tl.textContent = 'คันเร่ง ' + Math.round(q.thr * 100) + '%'; on.disabled = q.on || state.water <= HV_MIN_WATER + 1e-6; off.disabled = !q.on; };
-    on.addEventListener('click', () => { hvPumpState().on = true; log('ติดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
+    on.addEventListener('click', () => { hvData().started = true; hvPumpState().on = true; log('ติดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
     off.addEventListener('click', () => { hvPumpState().on = false; log('ปิดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
     sl.addEventListener('input', () => { hvPumpState().thr = Number(sl.value) / 100; paint(); });
     ab.addEventListener('change', () => { hvData().auto = ab.checked; saveGame(true); paint(); });
@@ -175,7 +179,7 @@
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
@@ -940,7 +944,7 @@
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 1.25 * (0.5 * Math.min(1, vw.Pt / 2) + 0.3 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.1) + 0.2 * Math.min(1, bio / 5)));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
-      const fs = feedSz(), env = { depth: state.water, hour: ((6 * 3600 + state.simSec) / 3600) % 24, floatFeed: feedIsFloat(), tox: vw.tox || 0, tan: c.bio.tan, grid: pop.grid, doL: f.doL, feed: f.feed, feedOld: f.feedOld, natAvail: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).tot : undefined, natAvailBy: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).by : undefined, refuge: f.refuge, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
+      const fs = feedSz(), env = { harvest: !!(c.harvest && c.harvest.started), depth: state.water, hour: ((6 * 3600 + state.simSec) / 3600) % 24, floatFeed: feedIsFloat(), tox: vw.tox || 0, tan: c.bio.tan, grid: pop.grid, doL: f.doL, feed: f.feed, feedOld: f.feedOld, natAvail: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).tot : undefined, natAvailBy: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).by : undefined, refuge: f.refuge, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       { const gN = pop.grid.nx * pop.grid.nz; if (!pop._digCell || pop._digCell.length !== gN) pop._digCell = new Float32Array(gN); else pop._digCell.fill(0); env.digCell = pop._digCell; }   // เก็บว่ากุ้งคุ้ยพื้นที่เซลล์ไหนแรงแค่ไหน
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);

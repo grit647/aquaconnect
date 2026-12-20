@@ -29,6 +29,12 @@
     return pitCarve(-2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5), x, z);
   };
   window.__p3Floor = (x, z) => ({ y: floorY(x, z), pit: pitCtr(), k: PIT.k });   // (ทดสอบ) ความสูงพื้นบ่อ + ตำแหน่งหลุมจับ
+  // โหมดจับกุ้ง: วาดกุ้งให้อยู่เฉพาะในน้ำ — ตัวที่อยู่บนพื้นแห้งถูกดึงเข้าหาหลุมจับ (กระจายเต็มพื้นที่น้ำที่เหลือ ไม่เรียงอยู่แค่ขอบ) ; เปลี่ยนเฉพาะภาพ ใช้ได้กับเครื่องยนต์กุ้งทั้งสองแบบ
+  function hvWet(x, z, i) {
+    if (!window.__p3Harvest || !S || !S.cfg) return null; const yw = -MAXD + (S.cfg.water || 0), lim = yw - 0.03; if (floorY(x, z) < lim) return [x, z, yw];
+    const h = pitCtr(); let lo = 0, hi = 1; for (let k = 0; k < 7; k++) { const m = (lo + hi) / 2; if (floorY(h[0] + (x - h[0]) * m, h[1] + (z - h[1]) * m) < lim) lo = m; else hi = m; }
+    const u = ((i * 2654435761) >>> 0) / 4294967296, f = lo * Math.sqrt(0.02 + 0.98 * u); return [h[0] + (x - h[0]) * f + (u - 0.5) * 0.8, h[1] + (z - h[1]) * f + (((i * 40503) % 1000) / 1000 - 0.5) * 0.8, yw];
+  }
   function terrainY(x, z) {
     const n = nrm(x, z); if (n <= 1) return floorY(x, z);
     const d = (n - 1) * REF();
@@ -1284,6 +1290,9 @@
     }
     S.wprim = null; S.wdec = null;
     let yw = -MAXD + cfg.water; const wg = new THREE.Group(), has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
+    if (window.__p3Harvest && cfg.water <= 0.12) {   // สูบแห้งแล้ว: หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้เห็น (กุ้งรวมอยู่ตรงนี้)
+      const hp = pitCtr(), disc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2f8f86, transparent: true, opacity: 0.6, depthWrite: false })); disc.position.set(hp[0], -MAXD - 0.03, hp[1]); wg.add(disc);
+    }
     if (has) {
       const nw = waterN(yw), shape = new THREE.Shape(superPts(Math.max(nw, 1.0), 200));   // เจ้าของแจ้ง 2026-12-19: พื้นลาดลงหลุมจับ น้ำต้องเริ่มที่จุดลึกสุดก่อน → แผ่นน้ำคลุมทั้งบ่อเสมอ ให้พื้นบ่อตัดเอง (depth test) แทนวงรีรวมศูนย์ที่ไม่ตรงกับพื้นลาด
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
@@ -2264,14 +2273,14 @@
     updateScum(time, dtRun); updateAerLod();
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
-        set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
+        set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); const W = hvWet(s.x, s.z, id), px = W ? W[0] : s.x, pz = W ? W[1] : s.z, fy = floorY(px, pz); let py = fy + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0); if (W) py = Math.min(py, Math.max(fy + 0.03, W[2] - 0.02)); S.dummy2.position.set(px + (W ? 0 : m.dx), py, pz + (W ? 0 : m.dz)); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
         S.dummy2.scale.set(1, 1, 1); if (set.act) set.act.needsUpdate = true;
         set.mesh.instanceMatrix.needsUpdate = true;
       });
     }
     if (S.explSet && S.explSet.visible) {   // กุ้งภาพมุมข้าง หันหากล้องเสมอ (โหมดสำรวจ และโหมดมองรอบบ่อที่เอียงมาก)
       const face = mode === 'explore' ? view.yaw : orb.az, sz = mode === 'explore' ? 1 : Math.max(1, orb.dist / 45);
-      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = s.ag ? ZERO_MO : mo(i, time), se = s.hide ? 0.0001 : (s.ag ? s.disp / 0.62 : sz * (s.sc || 1)); S.dummy2.position.set(s.x + m.dx, floorY(s.x, s.z) + (s.ag ? 0.16 * s.disp : 0.2 * sz) + m.dy + (s.yh || 0), s.z + m.dz); S.dummy2.rotation.set(0, face, 0); const fl = s.ag ? (Math.sin(s.r - face) > 0 ? 1 : -1) : (i % 2 ? 1 : -1); S.dummy2.scale.set(fl * se, se, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); if (S.explAct) S.explAct.array[i] = s.act || 0; }
+      for (let i = 0; i < S.sp.length; i++) { const s = S.sp[i], m = s.ag ? ZERO_MO : mo(i, time), se = s.hide ? 0.0001 : (s.ag ? s.disp / 0.62 : sz * (s.sc || 1)); const W = hvWet(s.x, s.z, i), px = W ? W[0] : s.x, pz = W ? W[1] : s.z, fy = floorY(px, pz); let py = fy + (s.ag ? 0.16 * s.disp : 0.2 * sz) + m.dy + (s.yh || 0); if (W) py = Math.min(py, Math.max(fy + 0.05, W[2] - 0.02)); S.dummy2.position.set(px + (W ? 0 : m.dx), py, pz + (W ? 0 : m.dz)); S.dummy2.rotation.set(0, face, 0); const fl = s.ag ? (Math.sin(s.r - face) > 0 ? 1 : -1) : (i % 2 ? 1 : -1); S.dummy2.scale.set(fl * se, se, 1); S.dummy2.updateMatrix(); S.explSet.setMatrixAt(i, S.dummy2.matrix); if (S.explAct) S.explAct.array[i] = s.act || 0; }
       S.dummy2.scale.set(1, 1, 1); S.explSet.instanceMatrix.needsUpdate = true; if (S.explAct) S.explAct.needsUpdate = true;
     }
     if (mode === 'explore') {

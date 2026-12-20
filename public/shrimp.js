@@ -205,11 +205,13 @@
       // อาหารสมบูรณ์ (กินได้เท่าความต้องการกิน) → รอบลอกคราบสั้นลงได้ถึง ×0.6 (กุ้งเล็กลอกได้ ~วันละครั้ง) • อดอาหาร/ไม่สมบูรณ์ → ยืดออกถึง ×1.3 • สายพันธุ์โตเร็วลอกถี่กว่า
       const apN = appetite(p.strain, w) * p.gene[i], satN = apN > 0 ? clamp(p.ing[i] / apN, 0, 1) : 1;   // กินได้พอแค่ไหนใน ~1 วันล่าสุด
       const cycleH = molt_days(w) * 24 * (1.3 - 0.7 * satN) * spMolt;
-      if (st === 2) { p.pend[i] -= dth / AT.soft; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
+      if (env.harvest && st !== 2) st = 0;   // โหมดจับ (เจ้าของสั่ง 2026-12-20): หยุดลอกคราบ — ตัวที่นิ่มอยู่แล้วแข็งตามปกติ
+      else if (st === 2) { p.pend[i] -= dth / AT.soft; if (p.pend[i] <= 0) { st = 0; p.pend[i] = 0; p.moltT[i] = cycleH * (0.85 + 0.3 * rnd(p)); } }
       else { p.moltT[i] -= dth * q10 * (0.5 + 0.5 * fWater * fDO); if (p.moltT[i] <= 0) { out.molts++; st = 2; p.pend[i] = clamp(0.06 * cycleH * (0.7 + 0.6 * rnd(p)), 0.5, 12); const fail = (1 - fMin) * 0.25 + (fDO < 0.5 ? 0.1 : 0) + (env.alk < 40 ? 0.05 : 0); if (rnd(p) < fail) hp -= 0.35; p.ant[i] = Math.min(1, p.ant[i] + 0.7); p.gill[i] *= 0.15; } else if (p.moltT[i] <= 0.12 * cycleH) st = 1; else st = 0; }   // ลอกคราบ = เปลี่ยนเปลือก: หนวดงอกใหม่ เหงือกสะอาดขึ้น
       // === 3) หาอาหาร + การโต ===
       let ate = 0, gain = 0, nat = 0, starving = false; dg.n++; if (st === 2) dg.soft++;
-      if (st !== 2) {
+      if (env.harvest) gut = Math.max(0, gut - 0.35 * q10 * dth);   // โหมดจับ: ไม่กิน/ไม่โต ไส้ย่อยจนว่าง
+      else if (st !== 2) {
         const gutB = gut; gut = Math.max(0, gut - 0.35 * q10 * dth); const digst = cap(w) * (gutB - gut);   // ย่อยอาหาร (ว่างใน ~3 ชม.) — digst = อาหารที่ย่อยดูดซึมในก้าวนี้ (กรัม) ใช้เป็นพลังงานการโต (เดิมใช้อาหารที่เพิ่งกิน ทำให้โตเฉพาะก้าวที่กำลังกินและเพดานต่อก้าวทิ้งส่วนเกิน → โตแค่ ~30% ของที่กินจริง)
         p.ing[i] *= Math.exp(-dtd);
         if (gut < gTh) {
