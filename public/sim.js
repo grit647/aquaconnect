@@ -192,24 +192,29 @@
   // ===== หลังจับ: แก้รูปแบบการเลี้ยง/จำนวนปล่อยได้จากแผงกุ้ง ; ความเค็มตามน้ำบ่อพักตอนนี้ =====
   const newCropEdit = () => !!(window.__harvestModeOn && !window.__spectate && state.cfg && !state.stocked && !state.pop && (state.cfg.harvestLog || []).length && !(state.cfg.trucks || []).length);
   function cropEdit(key) {
-    if (!newCropEdit()) return; const c = state.cfg; let o = document.getElementById('cropEditBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'cropEditBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:59;width:320px;max-width:92vw;background:rgba(16,26,51,.98);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc';
-    const head = document.createElement('div'); head.style.cssText = 'font-weight:800;margin-bottom:8px'; head.textContent = key === 'species' ? '🦐 รูปแบบการเลี้ยง' : '🦐 จำนวนที่จะปล่อย (ตัว)'; o.appendChild(head);
+    if (!(key === 'other' ? otherEdit() : newCropEdit())) return; const c = state.cfg; let o = document.getElementById('cropEditBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'cropEditBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:59;width:320px;max-width:92vw;background:rgba(16,26,51,.98);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc';
+    const head = document.createElement('div'); head.style.cssText = 'font-weight:800;margin-bottom:8px'; head.textContent = { species: '🦐 รูปแบบการเลี้ยง', stock: '🦐 จำนวนที่จะปล่อย (ตัว)', level: '💧 ระดับน้ำที่ตั้งใจเลี้ยง (ม.)', other: '🧪 ค่าตรวจ/แรงงาน/อื่นๆ (บาท)' }[key]; o.appendChild(head);
     const inp = document.createElement(key === 'species' ? 'select' : 'input'); inp.style.cssText = 'width:100%;padding:8px;margin-bottom:8px;box-sizing:border-box'; const max = c.rai * 300000;
     if (key === 'species') { const mixOk = c.system === 'earth' && MIX_RAI.includes(c.rai) && !(c.rwq && c.rwq.sal >= 1); Array.from($('fSpecies').options).forEach((op) => { if (op.value !== 'mix' || mixOk) inp.add(new Option(op.text, op.value)); }); inp.value = c.species; }
-    else { inp.type = 'number'; inp.min = 100000; inp.max = max; inp.value = c.stock; }
+    else { inp.type = 'number'; inp.value = key === 'stock' ? c.stock : key === 'level' ? c.level : Math.round(costShown().otherBaht || 0); if (key === 'level') inp.step = 0.1; }
     o.appendChild(inp);
     const btn = (txt, cls, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.style.cssText = 'width:100%;margin-top:6px'; x.textContent = txt; x.addEventListener('click', fn); o.appendChild(x); };
     btn('✅ บันทึก', 'btn', () => {
       if (key === 'species') { c.species = inp.value; $('fSpecies').value = inp.value; }
-      else { const n = Math.round(Number(inp.value)); if (!(n >= 100000 && n <= max)) { toast('ปล่อยได้ 100,000 – ' + fmt(max) + ' ตัว'); return; } c.stock = n; $('fStock').value = n; }
+      else if (key === 'stock') { const n = Math.round(Number(inp.value)); if (!(n >= 100000 && n <= max)) { toast('ปล่อยได้ 100,000 – ' + fmt(max) + ' ตัว'); return; } c.stock = n; $('fStock').value = n; }
+      else if (key === 'level') { const n = Math.round(Number(inp.value) * 10) / 10; if (!(n >= 0.8 && n <= 3)) { toast('ระดับน้ำ 0.8 – 3.0 ม. ครับ'); return; } c.level = n; $('fLevel').value = n; }
+      else { const n = Math.round(Number(inp.value)); if (inp.value === '' || !(n >= 0)) { toast('ใส่ตัวเลข 0 ขึ้นไปครับ'); return; } state.cost.otherBaht = ((c.viewBase && c.viewBase.otherBaht) || 0) + n; log('✏️ แก้ค่าตรวจ/แรงงาน/อื่นๆ เป็น ' + n.toLocaleString('en-US') + ' บาท'); }
       o.remove(); saveGame(true); paintGame(); refreshSim();
     });
     btn('ยกเลิก', 'btn small ghost', () => o.remove()); ($('stage') || document.body).appendChild(o);
   }
-  [['kvSpecies', 'species'], ['kvStock', 'stock']].forEach(([id, key]) => { const b = $(id); if (b) b.parentNode.addEventListener('click', () => cropEdit(key)); });
-  setInterval(() => {
+  const otherEdit = () => !!(window.__harvestModeOn && !window.__spectate && state.cfg && state.started);
+  const EDIT_ROWS = [['kvSpecies', 'species', newCropEdit], ['kvStock', 'stock', newCropEdit], ['kvLevel', 'level', newCropEdit], ['costOther', 'other', otherEdit]];
+  EDIT_ROWS.forEach(([id, key]) => { const b = $(id); if (b) b.parentNode.addEventListener('click', () => cropEdit(key)); });
+  setInterval(() => {   // แถวที่แก้ได้ = แถบแบบเดียวกับ "ลูกกุ้ง (ค่าลูกพันธุ์) ✏️ แตะเพื่อแก้ไข" (เจ้าของสั่ง 2026-12-20)
     const on = newCropEdit(), c = state.cfg;
-    ['kvSpecies', 'kvStock'].forEach((id) => { const b = $(id); if (!b) return; b.parentNode.style.cursor = on ? 'pointer' : ''; b.style.textDecoration = on ? 'underline dashed' : ''; b.parentNode.firstElementChild.dataset.edit = on ? '1' : ''; });
+    EDIT_ROWS.forEach(([id, , can]) => { const b = $(id); if (!b) return; const row = b.parentNode, yes = can(), lab = row.firstElementChild; row.classList.toggle('kv-edit', yes);
+      let sm = lab.querySelector('small'); if (yes && !sm) { sm = document.createElement('small'); sm.textContent = ' ✏️ แตะเพื่อแก้ไข'; lab.appendChild(sm); } else if (!yes && sm) sm.remove(); });
     if (on && c.rwq) $('kvSalinity').textContent = c.rwq.sal.toFixed(1) + ' ppt (น้ำบ่อพัก)';
   }, 1000);
   // ===== ปุ่มเตรียมพื้นบ่อกลางบ่อ แบบเดอะซิม (เจ้าของสั่ง 2026-12-20): เลือกแล้วเมนูนั้นหายไป ; เอาน้ำเข้า = ซ่อนปุ่มทั้งหมด =====
@@ -584,7 +589,7 @@
     $('farmName').textContent = c.name;
     $('kvFarm').textContent = c.name; $('kvSpecies').textContent = sel('fSpecies'); $('kvSystem').textContent = sel('fSystem');
     $('kvSalinity').textContent = sel('fSalinity'); $('kvSize').textContent = sel('fSize'); $('kvStock').textContent = fmt(c.stock) + ' ตัว';
-    $('kvDensity').textContent = (c.stock / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม. (ลึกสุด 3 ม.)';
+    $('kvDensity').textContent = (c.stock / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม.';
     $('kvProvince').textContent = sel('fProvince');
     $('chipWx').textContent = sel('fProvince'); $('chipCash').textContent = '–';
     window.__pond3dCfg = { rai: c.rai, pe: c.system === 'pe', water: state.water, shrimp: 0, species: c.species, pitCorner: 'tr' };
