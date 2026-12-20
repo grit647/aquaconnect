@@ -176,6 +176,7 @@
     if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
     window.__p3HarvestScene({ dragCrew: drag, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt });
     const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
+    if (appt && isNight() && !h.lit) { h.lit = 1; if (!state.cfg.shedLight) { state.cfg.shedLight = true; log('เปิดไฟโรงคัดอัตโนมัติ (ทีมคัดมาถึงตอนกลางคืน)'); } }   // เปิดครั้งเดียว ผู้เล่นปิดเองได้ (เจ้าของสั่ง 2026-12-20)
     say('drag', drag, '🚚 ทีมลากกุ้งมาถึงแล้ว จอดข้างโรงคัด'); say('appt', appt, '🚛 ทีมคัดกับรถห้องเย็นมาถึงแล้ว');
   }, 1000);
   window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
@@ -253,7 +254,7 @@
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.lit; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
