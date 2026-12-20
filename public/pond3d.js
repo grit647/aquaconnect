@@ -1288,7 +1288,7 @@
       S.group.remove(S.water); const mats = new Set(); S.water.traverse((m) => { if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x)); });
       S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
     }
-    S.wprim = null; S.wdec = null;
+    S.wprim = null; S.wdec = null; S.waterMesh = null;
     let yw = -MAXD + cfg.water; const wg = new THREE.Group(), has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
     if (window.__p3Harvest && cfg.water <= 0.12) {   // สูบแห้งแล้ว: หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้เห็น (กุ้งรวมอยู่ตรงนี้)
       const hp = pitCtr(), disc = new THREE.Mesh(new THREE.CircleGeometry(2.1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2f8f86, transparent: true, opacity: 0.6, depthWrite: false })); disc.position.set(hp[0], -MAXD - 0.03, hp[1]); wg.add(disc);
@@ -1297,7 +1297,7 @@
       const nw = waterN(yw), shape = new THREE.Shape(superPts(Math.max(nw, 1.0), 200));   // เจ้าของแจ้ง 2026-12-19: พื้นลาดลงหลุมจับ น้ำต้องเริ่มที่จุดลึกสุดก่อน → แผ่นน้ำคลุมทั้งบ่อเสมอ ให้พื้นบ่อตัดเอง (depth test) แทนวงรีรวมศูนย์ที่ไม่ตรงกับพื้นลาด
       const eg = new THREE.ExtrudeGeometry(shape, { depth: cfg.water, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
       const water = new THREE.Mesh(eg, mkMat(window.PondWater ? PondWater.createMaterial({ color: 0x2aa0d8, opacity: 0.55 }) : new THREE.MeshBasicMaterial({ map: tex('tex-water.jpg', 9), color: 0xbfe8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
-      water.position.y = -MAXD; wg.add(water); S.waterMat = water.material; S.waterMats.push(water.material);
+      water.position.y = -MAXD; wg.add(water); S.waterMesh = water; S.builtWater = cfg.water; S.builtAt = performance.now(); S.waterMat = water.material; S.waterMats.push(water.material);
       // หน้าตัดน้ำ
       const X = S.X, prof = []; for (let x = A() * nw; x >= -A() * nw - 0.01; x -= (2 * A() * nw) / 120) prof.push([x, Math.min(yw, terrainY(x, 0))]);
       const wat = new THREE.Shape(); prof.forEach(([x, y], i) => (i ? wat.lineTo(x, y) : wat.moveTo(x, y))); wat.lineTo(-A() * nw, yw); wat.lineTo(A() * nw, yw); wat.closePath();
@@ -1389,7 +1389,9 @@
       S.dust = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcfe9f5, size: 0.06, transparent: true, opacity: 0.6 })); wg.add(S.dust);
     }
     // ท่อสูบน้ำจับกุ้ง (เจ้าของสั่ง 2026-12-17): ปลายท่อจุ่มในหลุมจับ (จุดลึกสุด) พาดตามลาดคันแนวทแยงมุม ระยะแนวนอน ~4.5 ม. ไปจบที่กล่องปั๊มบนคัน — วาดอย่างเดียวก่อน (ยังไม่มีระบบจับกุ้ง)
-    { const hc = pitCtr(), dl = Math.hypot(PIT.sx, PIT.sz), ux = PIT.sx / dl, uz = PIT.sz / dl, e1x = hc[0] + ux * 4.6, e1z = hc[1] + uz * 4.6, y1 = terrainY(e1x, e1z) + 0.35;
+    // สำคัญ: บล็อกนี้อยู่ใน buildWater (เรียกทุกครั้งที่ระดับน้ำเปลี่ยน) แต่ของที่สร้างอยู่ในกลุ่มถาวร → ต้องสร้างครั้งเดียว ไม่งั้นเครื่องสูบซ้อนกันเรื่อยๆ จนกระตุก/เกมเด้ง (เจ้าของแจ้ง 2026-12-20)
+    if (S.hpKey !== PIT.k) { S.hpKey = PIT.k; (S.pumpImgs || []).concat(S.pumpTopFlat || []).forEach((o) => { if (o && o.parent) o.parent.remove(o); }); S.pumpG.clear(); S.pumpMain = null; S.hvFx = null; S.glbLoaded = false;
+      const hc = pitCtr(), dl = Math.hypot(PIT.sx, PIT.sz), ux = PIT.sx / dl, uz = PIT.sz / dl, e1x = hc[0] + ux * 4.6, e1z = hc[1] + uz * 4.6, y1 = terrainY(e1x, e1z) + 0.35;
       // ภาพเครื่องสูบน้ำจับกุ้ง (เจ้าของส่งมา 2026-12-17: harvest-pump.png 1024×745, ตัดพื้นเขียวแล้ว) ติดบนระนาบตั้งตามแนวทแยง: ปลายท่อกรอง (strainer) ถึงก้นหลุมจับ, เครื่องยนต์อยู่บนคัน
       { const Wp = 9, U = Wp / 518, Hp = 209 * U, y0 = PIT_BOTTOM + 0.12; let th = 0.15;   // U = เมตรต่อพิกเซลของภาพ
         // ชุดภาพเครื่องสูบ 4 มุม (เจ้าของส่งแผ่นภาพหลายมุมมา 2026-12-17): ข้าง / บน / หัวท้าย — เลือกแสดงตามมุมกล้อง (เฟดผสมกันตามน้ำหนักทิศ) วางเอียงตามลาดคัน ปลายกรองที่ก้นหลุม
@@ -2182,7 +2184,8 @@
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
-      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== S.eqSigStr) { buildWater(nc); $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }
+      else if (window.__p3Harvest && S.waterMesh && nc.water > 0.12 && eqSig(nc) === S.eqSigStr && (Math.abs(nc.water - S.builtWater) < 0.2 || performance.now() - S.builtAt < 4000)) { if (nc.water !== S.cfg.water) { S.waterMesh.scale.y = nc.water / S.builtWater; S.cfg.water = nc.water; } }   // สูบน้ำจับกุ้ง: น้ำลดแค่ย่อแผ่นน้ำ สร้างฉากใหม่เมื่อต่างกันมาก (กันกระตุก)
+      else if (Math.abs(nc.water - S.cfg.water) > 0.004 || nc.pumping !== S.cfg.pumping || Math.abs(nc.resLevel - S.cfg.resLevel) > 0.004 || nc.pumpingRes !== S.cfg.pumpingRes || nc.draining !== S.cfg.draining || Math.abs(nc.wasteLevel - S.cfg.wasteLevel) > 0.004 || eqSig(nc) !== S.eqSigStr) { buildWater(nc); try { lampTick(); } catch (e) { /* ข้าม */ } $('p3Note').textContent = NOTES[mode] + (S.hasWater ? '' : ' • (บ่อยังไม่มีน้ำ — ต้องสูบน้ำเข้าก่อน)'); }   // lampTick หลังสร้างใหม่: ไฟไม่กะพริบดับ
     }
     if (window.PondWater) S.waterMats.forEach((m) => { if (m.uniforms) PondWater.update(m, time); });
     if (S.waterMat && S.waterMat.uniforms && S.waterMat.uniforms.uColor && window.__pondWaterRGB) { const w = window.__pondWaterRGB; S.waterMat.uniforms.uColor.value.setRGB((42 + (w[0] - 42) * 0.85) / 255, (160 + (w[1] - 160) * 0.85) / 255, (216 + (w[2] - 216) * 0.85) / 255); }   // สีน้ำตามแพลงก์ตอน/ตะกอน
