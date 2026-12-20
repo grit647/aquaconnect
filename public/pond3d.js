@@ -1169,7 +1169,7 @@
           const th = holder.rotation.y, wx = cx + lx * Math.cos(th) + lz * Math.sin(th), wz = cz - lx * Math.sin(th) + lz * Math.cos(th), psi = Math.atan2(dz, -dx);
           const tm = g3.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), kk = len / Math.max(sz.x, sz.z), hold = new THREE.Group();
-          tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); hold.scale.setScalar(kk);
+          tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); if (op.sign) truckSign(hold, tm, op.sign); hold.scale.setScalar(kk);
           hold.position.set(wx, groundY(wx, wz) - 0.03, wz); hold.rotation.y = psi + flip; hold.userData.farm = true; group.add(hold);
           const pickM = new THREE.Mesh(new THREE.BoxGeometry((len + 2) / kk, 4.6 / kk, 4.2 / kk), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.8 / kk, 0); hold.add(pickM);
           const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((op.icon || '🚚') + ' แตะเพื่อขับ', 256, 68); }
@@ -1179,8 +1179,8 @@
         const VX = typeof window.__coldX === 'number' ? window.__coldX : 11.8;
         // รถทีมงาน/รถห้องเย็น: ไม่จอดในฟาร์มแล้ว (เจ้าของสั่ง 2026-12-20 — มาเฉพาะในโฟลจับกุ้ง) ; ฟาร์มเหลือแค่รถกระบะฟาร์มกับรถไถ. เรียกใช้ภายหลังด้วย S.harvestVeh.<ชื่อ>()
         S.harvestVeh = {};
-        S.harvestVeh.cold10 = () => addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI);
-        S.harvestVeh.cold6 = () => addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI);
+        S.harvestVeh.cold10 = () => addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI, { sign: 1 });
+        S.harvestVeh.cold6 = () => addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI, { sign: 1 });
         S.harvestVeh.sortCrew = () => addVeh('/sim-assets/team-cage-truck.glb', 7.6, VX + 7.6, 0.6, typeof window.__cageFlip === 'number' ? window.__cageFlip : Math.PI, { icon: '🚚' });   // รถ 6 ล้อมีคอก = รถทีมงานคัดกุ้ง (เจ้าของสั่ง 2026-12-20)
         S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🚚' });   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
         addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 4.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9 });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
@@ -2122,6 +2122,15 @@
     const ex = at(f.len * 0.72, 1.7);
     f.smoke.forEach((k, i) => { k.t += dt * (0.25 + 0.9 * thr); if (k.t >= 1) k.t -= 1; const t = k.t; k.sp.position.set(ex.x + Math.sin(i * 2.1) * 0.3 + t * 1.2, ex.y + t * (2.5 + 4 * thr), ex.z + Math.cos(i * 1.7) * 0.3); const s = 0.6 + t * (1.6 + 2.8 * thr); k.sp.scale.set(s, s, 1); k.sp.material.opacity = (1 - t) * (0.25 + 0.65 * thr); });
     const gp = at(f.len * 0.55, 0); f.gear.position.set(gp.x, gp.y + 4.2, gp.z); f.gear.material.rotation -= dt * (2 + 10 * thr);
+  }
+  // ตัวหนังสือข้างตู้รถห้องเย็น (เจ้าของสั่ง 2026-12-20 — พื้นที่สำหรับสปอนเซอร์ในอนาคต, ไม่มีเบอร์โทร) ; เปลี่ยนข้อความได้ด้วย window.__sponsorText ; หาผิวตู้ด้วยการยิงรังสีจากด้านข้าง
+  function truckSign(hold, tm, _on) {
+    try {
+      hold.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(tm), s = bb.getSize(new THREE.Vector3()), txt = window.__sponsorText || 'กุ้งสดห้องเย็น';
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; { const g = cv.getContext('2d'); g.fillStyle = '#173a8a'; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 180; do { g.font = '900 ' + px + 'px sans-serif'; px -= 4; } while (g.measureText(txt).width > 980 && px > 40); g.fillText(txt, 512, 134); }
+      const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4; const mat = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), x = -0.17 * s.x, y = bb.min.y + 0.64 * s.y, w = 0.5 * s.x, rc = new THREE.Raycaster();
+      [1, -1].forEach((side) => { rc.set(new THREE.Vector3(x, y, side * (s.z + 1)), new THREE.Vector3(0, 0, -side)); const hit = rc.intersectObject(tm, true)[0], z = hit ? hit.point.z : side * s.z * 0.5; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), mat); m.position.set(x, y, z + side * s.z * 0.012); if (side < 0) m.rotation.y = Math.PI; m.renderOrder = 7; hold.add(m); });
+    } catch (e) { console.warn("truckSign", e); }
   }
   function pumpFxTick() {
     if (!S || !S.phFx || !S.phFx.length) return; const now = performance.now(), dt = Math.min(0.08, Math.max(0.001, (now - (_fxT || now)) / 1000)); _fxT = now;
