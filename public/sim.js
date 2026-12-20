@@ -114,12 +114,13 @@
     try { const sm = Shrimp.summary(window.__shrimpPop || state.pop), pop = window.__shrimpPop || state.pop, vol = Math.max(5, state.water * hvArea()); if (!state.cfg.harvest.started) return ''; return '🦐 โหมดจับ: หยุดกินอาหาร/ลอกคราบ • แน่น ' + Math.round((pop.alive || 0) / vol).toLocaleString('en-US') + ' ตัว/ลบ.ม. (' + (sm.biomassKg / vol).toFixed(2) + ' กก./ลบ.ม.)'; } catch (e) { return ''; }
   }
   function openHvPump() {
-    let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:90px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:72vh;overflow:auto';
+    hvCloseOthers(); let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:90px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:72vh;overflow:auto';
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     o.appendChild(el('div', 'font-weight:800', '🚰 เครื่องสูบน้ำจับกุ้ง')); o.appendChild(el('div', 'font-size:12px;opacity:.75;margin-bottom:8px', 'ท่อ 12 นิ้ว • เครื่องยนต์ดีเซล 185 แรงม้า'));
     const stat = el('div', 'font-size:13px;line-height:1.7;margin-bottom:8px'); o.appendChild(stat);
     const row = el('div', 'display:flex;gap:8px'), on = el('button', 'flex:1', '▶ ติดเครื่อง'), off = el('button', 'flex:1', '⏹ ปิดเครื่อง'); on.type = off.type = 'button'; on.className = 'btn'; off.className = 'btn ghost'; row.append(on, off); o.appendChild(row);
-    const tl = el('div', 'margin-top:10px;font-weight:700'), sl = el('input', 'width:100%'); sl.type = 'range'; sl.min = '10'; sl.max = '100'; sl.step = '5'; sl.value = String(Math.round(hvPumpState().thr * 100)); o.append(tl, sl);
+    const tl = el('div', 'margin-top:10px;font-weight:700'), sl = el('input', 'width:100%'); sl.type = 'range'; sl.min = '10'; sl.max = '100'; sl.step = '5'; sl.value = String(Math.round(hvPumpState().thr * 100)); sl.style.flex = '1'; sl.style.minWidth = '0';
+    const thrRow = el('div', 'display:flex;gap:8px;align-items:center'), mkStep = (txt, d) => { const b = el('button', 'flex:none;min-width:44px;font-size:18px;font-weight:800', txt); b.type = 'button'; b.className = 'btn small ghost'; b.addEventListener('click', () => { const v = Math.max(10, Math.min(100, Math.round(hvPumpState().thr * 100) + d)); hvPumpState().thr = v / 100; sl.value = String(v); paint(); }); return b; }; thrRow.append(mkStep('−', -10), sl, mkStep('+', 10)); o.append(tl, thrRow);
     const al = el('label', 'display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px'), ab = el('input'); ab.type = 'checkbox'; ab.checked = !!hvData().auto; al.append(ab, document.createTextNode('Auto (ให้เกมจัดการ) — หลังเวลานัดเร่งเกมได้ ×2')); o.appendChild(al);
     const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
     const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const q = hvPumpState(), flow = HV_Q_MAX * q.thr, fuel = 4 + 28 * Math.pow(q.thr, 3), vol = Math.max(0, state.water - HV_MIN_WATER) * (Number(state.cfg.rai) || 1.5) * 1600, hrs = vol / flow;
@@ -141,7 +142,7 @@
   }
   const perfRows = (r) => { const n = (v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); return [['อายุกุ้ง', r.age + ' วัน'], ['ลูกกุ้งที่ปล่อย', n(r.stocked, 0) + ' ตัว'], ['เหลือรอด (ประมาณ)', n(r.alive, 0) + ' ตัว • ' + n(r.surv, 1) + '%'], ['น้ำหนักเฉลี่ย', n(r.mean, r.mean < 1 ? 3 : 2) + ' กรัม' + (r.mean > 0 ? ' (≈' + n(1000 / r.mean, 0) + ' ตัว/กก.)' : '')], ['โตเฉลี่ยต่อวัน (ADG)', r.adg == null ? '—' : n(r.adg, 3) + ' กรัม/วัน'], ['ผลผลิตในบ่อ', n(r.kg, 0) + ' กก. • ' + n(r.kgRai, 0) + ' กก./ไร่'], ['อาหารที่ให้', n(r.feed, 1) + ' กก.'], ['อัตราแลกเนื้อ (FCR)', r.fcr == null ? '—' : n(r.fcr, 2)]]; };
   function openPerf() {
-    if (!state.cfg) return; let o = document.getElementById('perfBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'perfBox'; o.className = 'modal'; o.style.zIndex = '58';
+    if (!state.cfg) return; hvCloseOthers(); let o = document.getElementById('perfBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'perfBox'; o.className = 'modal'; o.style.zIndex = '58';
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     const card = el('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px'; const hd = el('div'); hd.className = 'cat-head'; const tt = el('div', '', '📈 สรุปผลการเลี้ยง'); tt.className = 'card-t'; const cl = el('button', '', '✕ ปิด'); cl.type = 'button'; cl.className = 'btn small'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
     const body = el('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
@@ -151,9 +152,15 @@
     if (!crops.length) body.appendChild(el('div', 'opacity:.7', 'ยังไม่มี — จะบันทึกเมื่อจับกุ้งจบรอบ'));
     crops.forEach((r, i) => table('รุ่นที่ ' + (crops.length - i), perfRows(r).concat(r.price ? [['ราคาขาย', r.price + ' บาท/กก.'], ['รายรับ', Math.round(r.price * r.kg).toLocaleString('en-US') + ' บาท']] : [])));
   }
+  const hvCloseOthers = () => { ['hvPumpBox', 'hvBox', 'perfBox'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); }); };   // เปิดได้ทีละหน้าต่าง (เจ้าของแจ้ง: ซ้อนทับกัน)
+  // ถึงเวลานัดแพแล้ว: ซ่อนปุ่มที่ไม่ได้ใช้ตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
+  { const st = document.createElement('style'); st.textContent = 'body.hv-go #p3Flow, body.hv-go #catBtn, body.hv-go #bioBtn, body.hv-go #flowMenu, body.hv-go #bioMenu, body.hv-go #floorLeg, body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
+  setInterval(() => { document.body.classList.toggle('hv-go', !!hvSpeedLimit()); }, 1000);
+  // แตะการ์ด "รอจับกุ้ง • แพนัด" มุมขวาบน → เปิดเช็กลิสต์จับกุ้ง
+  { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', (e) => { if (!hvActive()) return; e.stopImmediatePropagation(); openHarvest(); }, true); }
   function openHarvest() {
     if (window.__spectate || !state.cfg) return;
-    let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
+    hvCloseOthers(); let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
     const card = document.createElement('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px';
     const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; tt.textContent = '🎣 จับกุ้ง'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
     const body = document.createElement('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
