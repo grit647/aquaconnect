@@ -126,15 +126,16 @@
           } else note('รอให้กุ้งถึงเกณฑ์ก่อน');
         }
         if (i === 2) {
-          if (h.tow) { note('ค่าทีมลาก: ' + Number(h.tow.fee).toLocaleString('en-US') + (h.tow.unit === 'kg' ? ' บาท/กก.' : ' บาท (เหมาครั้ง)')); note('🛻 ทีมลากเข้าบ่อ: ' + hvWhen(h.tow.at)); }
+          if (h.tow) { note('ค่าทีมลาก: ' + Number(h.tow.fee).toLocaleString('en-US') + (h.tow.unit === 'kg' ? ' บาท/กก.' : ' บาท (เหมาครั้ง)')); note('🚚 ทีมลากเข้าบ่อ: ' + hvWhen(h.tow.at)); }
           else if (h.appt) {
             note('แจ้งเวลาให้ทีมลากเข้าบ่อ และกรอกค่าทีมจับ');
             const r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center'), when = el('select', INP);
             [1, 2, 3, 4, 6].forEach((hr) => { const op = document.createElement('option'); op.value = String(hr); op.textContent = 'ก่อนแพ ' + hr + ' ชม.'; if (hr === 3) op.selected = true; when.appendChild(op); });
-            const unit = el('select', INP); [['kg', 'บาท/กก.'], ['lump', 'เหมาครั้ง (บาท)']].forEach(([v, lb]) => { const op = document.createElement('option'); op.value = v; op.textContent = lb; unit.appendChild(op); });
+            const unit = el('select', INP); [['lump', 'เหมาครั้ง (บาท)'], ['kg', 'บาท/กก.']].forEach(([v, lb]) => { const op = document.createElement('option'); op.value = v; op.textContent = lb; unit.appendChild(op); });
             const fee = el('input', INP); fee.type = 'number'; fee.min = '0'; fee.inputMode = 'decimal'; fee.placeholder = 'ค่าทีมจับ';
             const b = el('button', null, '📞 แจ้งทีมลาก'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(fee.value); if (fee.value === '' || !(v >= 0)) { toast('กรอกค่าทีมจับก่อนครับ'); return; } const at = h.appt - Number(when.value) * 3600; if (at <= hvNow()) { toast('เวลานั้นเลยมาแล้ว เลือกให้ใกล้เวลาแพกว่านี้ครับ'); return; } h.tow = { fee: v, unit: unit.value, at }; log('ติดต่อทีมลาก: เข้าบ่อ ' + hvWhen(at)); saveGame(true); paint(); });
             r.append(when, unit, fee, b); main.appendChild(r);
+            const est = el('div', 'font-size:13px;font-weight:800;color:#fbbf24;margin-top:4px'), upd = () => { const v = Number(fee.value); est.textContent = fee.value === '' || !(v >= 0) ? '' : unit.value === 'kg' ? '≈ ฿' + Math.round(v * p.kg).toLocaleString('en-US') + ' (฿' + v.toLocaleString('en-US') + '/กก. × ' + p.kg.toFixed(0) + ' กก. ในบ่อตอนนี้)' : 'ค่าทีมจับรวม ≈ ฿' + v.toLocaleString('en-US'); }; fee.addEventListener('input', upd); unit.addEventListener('change', upd); main.appendChild(est);
           } else note('ติดต่อแพให้ได้เวลานัดก่อน');
         }
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
@@ -2156,7 +2157,8 @@
     });
     // สถานะช่วงของเกม (ตรงกลางจอ): ยังไม่มีน้ำ = กำลังเตรียมบ่อ • เริ่มมีน้ำ = กำลังเตรียมน้ำ • ปล่อยกุ้งแล้ว = กำลังเลี้ยง
     { const bd = $('stageBadge'), cfg = state.cfg; bd.hidden = false; bd.className = 'stage-badge';
-      if (state.stocked) { bd.classList.add('s-grow'); $('stageMain').textContent = '🦐 กำลังเลี้ยง'; let wt = ''; if (state.pop && window.Shrimp) { const nw = performance.now(); if (!refreshSim._sw || nw - refreshSim._sw.t > 3000) { try { const sm = Shrimp.summary(state.pop); refreshSim._sw = { t: nw, mean: sm.mean, kg: sm.biomassKg }; } catch (e) { refreshSim._sw = null; } } const q = refreshSim._sw; if (q && q.mean > 0) wt = '⚖️ ' + q.mean.toFixed(q.mean < 1 ? 3 : 2) + ' ก./ตัว' + ((window.__simAdminUi || window.__simAdmin) ? ' • ' + Math.round(1000 / q.mean).toLocaleString('th-TH') + ' ตัว/กก.' : ''); }   /* ป้ายแสดงเฉพาะน้ำหนักเฉลี่ยต่อตัว (เจ้าของสั่ง 2026-12-16: ไม่เอายอดปล่อย/น้ำหนักรวม) */ $('stageSub').textContent = wt || '—'; }
+      if (state.stocked && cfg.harvest && cfg.harvest.tow && window.__harvestModeOn) { bd.classList.add('s-grow'); $('stageMain').textContent = '🎣 รอจับกุ้ง'; $('stageSub').textContent = '📅 แพนัด ' + hvWhen(cfg.harvest.appt); }   // แจ้งทีมลากแล้ว = โหมดรอจับ: ไม่แสดงขนาดกุ้ง (เจ้าของสั่ง 2026-12-20)
+      else if (state.stocked) { bd.classList.add('s-grow'); $('stageMain').textContent = '🦐 กำลังเลี้ยง'; let wt = ''; if (state.pop && window.Shrimp) { const nw = performance.now(); if (!refreshSim._sw || nw - refreshSim._sw.t > 3000) { try { const sm = Shrimp.summary(state.pop); refreshSim._sw = { t: nw, mean: sm.mean, kg: sm.biomassKg }; } catch (e) { refreshSim._sw = null; } } const q = refreshSim._sw; if (q && q.mean > 0) wt = '⚖️ ' + q.mean.toFixed(q.mean < 1 ? 3 : 2) + ' ก./ตัว' + ((window.__simAdminUi || window.__simAdmin) ? ' • ' + Math.round(1000 / q.mean).toLocaleString('th-TH') + ' ตัว/กก.' : ''); }   /* ป้ายแสดงเฉพาะน้ำหนักเฉลี่ยต่อตัว (เจ้าของสั่ง 2026-12-16: ไม่เอายอดปล่อย/น้ำหนักรวม) */ $('stageSub').textContent = wt || '—'; }
       else if (state.water > 0.01) { bd.classList.add('s-water'); $('stageMain').textContent = '💧 กำลังเตรียมน้ำ'; $('stageSub').textContent = state.water >= cfg.level - 0.005 ? 'ถึงระดับที่ตั้งไว้แล้ว (' + cfg.level.toFixed(1) + ' ม.) — พร้อมปล่อยกุ้ง' : 'ระดับน้ำ ' + state.water.toFixed(2) + ' / เป้าหมาย ' + cfg.level.toFixed(1) + ' ม.'; }
       else { bd.classList.add('s-pond'); $('stageMain').textContent = '🏗️ กำลังเตรียมบ่อ'; $('stageSub').textContent = 'บ่อยังไม่มีน้ำ'; } }
     qsa('.gear-btn').forEach((g) => g.classList.toggle('run', !!state.pumps[g.dataset.pump]));
