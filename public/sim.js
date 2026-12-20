@@ -176,11 +176,53 @@
   }
   // ทีมงานมาตามเวลา: ทีมลากตามเวลาที่แจ้ง ; ทีมคัด + รถห้องเย็น (≤3 ตัน = 6 ล้อ, เกิน = 10 ล้อ) + ถังน็อคน้ำเย็น ตามเวลานัดแพ
   const hvSaid = {}; let hvBye = false;   // hvBye = จบรอบแล้ว ให้รถทีมคัด/ห้องเย็นขับกลับ
-  // รอบที่ปิดไปแล้วแต่กุ้งชุดเดิมยังค้างในบ่อ (จับก่อนมีการแก้ หรือเปิดค้างไว้) → ลบออกครั้งเดียว ; กุ้งที่ลงใหม่หลังปิดรอบไม่โดน (เจ้าของแจ้ง 2026-12-20)
+  // ===== จบรอบจับ → ล้างกุ้งรุ่นเก่า กลับเป็น "กำลังเตรียมบ่อ" (เจ้าของสั่ง 2026-12-20) ; กุ้งที่ลงใหม่หลังปิดรอบไม่โดน =====
   setInterval(() => {
-    const c = state.cfg, pop = state.pop; if (!c || !pop || pop._hvCleared || hvActive()) return; const last = (c.harvestLog || [])[(c.harvestLog || []).length - 1];
-    if (!last || (pop.t0 || 0) + 6 * 3600 >= last.at) return; pop._hvCleared = true; window.__shrimpPop = pop; hvRemove(1);
+    const c = state.cfg; if (!c || window.__spectate || !state.stocked || hvActive() || c.harvest) return; const last = (c.harvestLog || [])[(c.harvestLog || []).length - 1];
+    const old = state.pop || state.popSaved; if (!last || ((old && old.t0) || 0) + 6 * 3600 >= last.at) return;
+    cropClose(); if (state.pop) { window.__shrimpPop = state.pop; hvRemove(1); }
+    state.pop = null; state.popSaved = null; window.__shrimpPop = null; state.stocked = false; c.prep = {}; c.shr = null; c.stockPlan = null; c.trucks = []; saveGame(true); refreshSim(); log('🏗️ จบครอปแล้ว เริ่มเตรียมบ่อรุ่นใหม่');
   }, 1000);
+  // ===== ปุ่มเตรียมพื้นบ่อกลางบ่อ แบบเดอะซิม (เจ้าของสั่ง 2026-12-20): เลือกแล้วเมนูนั้นหายไป ; เอาน้ำเข้า = ซ่อนปุ่มทั้งหมด =====
+  const PREP_LIME = [['caco3', 'ปูนผง (หินปูนบด)'], ['dolo', 'โดโลไมท์'], ['caco3', 'ปูนมาร์ล'], ['caoh2', 'ปูนขาว'], ['cao', 'ปูนร้อน (แคลเซียมออกไซด์)']];
+  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && state.water <= 0.05 && !(state.cfg.prep && state.cfg.prep.water));
+  function prepMenu(limeForm) {
+    let o = document.getElementById('prepBox'); if (o) o.remove(); if (!prepOn()) return;
+    o = document.createElement('div'); o.id = 'prepBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;width:340px;max-width:92vw;max-height:80%;overflow:auto;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc;text-align:center';
+    const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
+    const btn = (txt, fn, ghost) => { const x = el('button', 'width:100%;min-height:52px', txt); x.type = 'button'; x.className = ghost ? 'btn small ghost' : 'btn'; x.addEventListener('click', fn); return x; };
+    o.appendChild(el('div', 'font-weight:800;margin-bottom:10px', limeForm ? '⚪ หว่านปูนพื้นบ่อ' : '🏗️ เตรียมพื้นบ่อ'));
+    const done = state.cfg.prep || {};
+    if (limeForm) {
+      const sel = el('select', 'width:100%;margin-bottom:8px;padding:8px'); PREP_LIME.forEach(([id, n], i) => { const op = el('option', '', n); op.value = i; sel.appendChild(op); });
+      const kg = el('input', 'width:100%;margin-bottom:8px;padding:8px;box-sizing:border-box'); kg.type = 'number'; kg.min = 1; kg.max = 1000; kg.value = 100;
+      o.appendChild(sel); o.appendChild(el('div', 'font-size:13px;margin-bottom:4px', 'จำนวน 1–1,000 กก.')); o.appendChild(kg);
+      o.appendChild(btn('✅ หว่านปูน', () => {
+        const n = Math.round(Number(kg.value)); if (!(n >= 1 && n <= 1000)) { toast('ใส่จำนวน 1–1,000 กก. ครับ'); return; }
+        const [id, name] = PREP_LIME[Number(sel.value)], c = state.cfg; (c.floorLime || (c.floorLime = {}))[id] = (c.floorLime[id] || 0) + n; matCost(id, n, 'matBaht'); (c.prep || (c.prep = {})).lime = true;
+        log('⚪ หว่าน' + name + ' พื้นบ่อ ' + n + ' กก.'); toast('⚪ หว่าน' + name + ' ' + n + ' กก. แล้ว'); saveGame(true); refreshSim(); prepMenu(false);
+      }));
+      const back = btn('กลับ', () => prepMenu(false), true); back.style.marginTop = '8px'; o.appendChild(back);
+    } else {
+      const g = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px'); o.appendChild(g);
+      if (!done.flush) g.appendChild(btn('💦 ฉีดเลนล้างบ่อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
+      if (!done.lime) g.appendChild(btn('⚪ หว่านปูน', () => prepMenu(true)));
+      if (!done.spray) g.appendChild(btn('🧴 สเปรย์ยาฆ่าเชื้อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
+      g.appendChild(btn('🚰 เอาน้ำเข้าบ่อ', () => { (state.cfg.prep || (state.cfg.prep = {})).water = true; saveGame(true); o.remove(); openPump('culture'); }));
+      const cl = btn('ปิด', () => o.remove(), true); cl.style.cssText += ';margin-top:8px;min-height:36px'; o.appendChild(cl);
+    }
+    ($('stage') || document.body).appendChild(o);
+  }
+  { const st = document.createElement('style'); st.textContent = '#prepMk { position:absolute; z-index:6; transform:translate(-50%,-100%); background:none; border:0; padding:0; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px } #prepMk i { width:30px; height:30px; background:linear-gradient(135deg,#a7f3d0,#16a34a); transform:rotate(45deg); border-radius:5px; box-shadow:0 0 16px #22c55e; animation:prepBob 1.4s ease-in-out infinite } #prepMk span { background:rgba(16,26,51,.95); color:#fff; font:800 14px sans-serif; padding:5px 12px; border-radius:999px; white-space:nowrap } @keyframes prepBob { 50% { margin-top:8px; margin-bottom:-8px } }'; document.head.appendChild(st);
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'prepMk'; b.style.display = 'none'; b.innerHTML = '<i></i><span>เตรียมพื้นบ่อ</span>'; b.addEventListener('click', (e) => { e.stopPropagation(); prepMenu(false); }); window.__p3Prep = b; }
+  setInterval(() => {
+    const on = prepOn(); window.__p3PrepOn = on; if (!on) { const o = document.getElementById('prepBox'); if (o) o.remove(); }
+    // ปูนที่หว่านไว้บนพื้นแห้ง เริ่มละลายลงน้ำเมื่อสูบน้ำเข้า (≥ 0.3 ม.)
+    const c = state.cfg; if (!c || !c.floorLime || window.__spectate || state.water < 0.3 || !window.__p3Inject) return;
+    Object.keys(c.floorLime).forEach((id) => { const kg = c.floorLime[id], m = CHEM_BY[id], mol = kg * 1000 / m.M;
+      if (window.__p3Inject(id === 'caco3' || id === 'dolo' ? 'lime' : 'chem', 0, 0, id === 'caco3' || id === 'dolo' ? { g: kg * 1000 } : { ca: mol * m.ca, mg: mol * m.mg, alk: mol * m.alk, ct: mol * m.ct, tds: mol * m.dm })) delete c.floorLime[id]; });
+    if (!Object.keys(c.floorLime).length) c.floorLime = null;
+  }, 500);
   setInterval(() => {
     if (!window.__p3HarvestScene || window.__spectate) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
     if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
@@ -298,7 +340,7 @@
   // ===== สรุปครอป กำไร/ขาดทุน (เจ้าของยืนยัน 2026-12-20): รายรับ = น้ำหนักชั่ง × ราคาแพ − ต้นทุนของรุ่นนั้น ; ของซื้อครั้งเดียว (เสาไฟ) เป็นเงินลงทุน ไม่รวม =====
   const costNow = () => { const k = state.cost || {}; return { pl: k.plBaht || 0, feed: k.feedBaht || 0, power: (k.kwh || 0) * PRICE.kwh, fuel: (k.fuelL || 0) * PRICE.diesel, mat: Math.max(0, (k.matBaht || 0) + (k.micBaht || 0) - (k.capexBaht || 0)), other: k.otherBaht || 0 }; };   // ยอดสะสมทั้งฟาร์ม ; ต้นทุนรุ่น = ยอดนี้ − ยอดตอนปิดรุ่นก่อน (c.costBase)
   function cropClose() {   // เรียกครั้งเดียวต่อรอบจับ (จาก harvestLog รายการที่ยังไม่มีสรุป)
-    const c = state.cfg; if (!c) return; const lg = c.harvestLog || [], crops = c.crops || (c.crops = []); if (lg.length <= crops.length) return; const h = lg[lg.length - 1], pop = window.__shrimpPop || state.pop, st = (pop && pop.stats) || {};
+    const c = state.cfg; if (!c) return; const lg = c.harvestLog || [], crops = c.crops || (c.crops = []); if (lg.length <= crops.length) return; const h = lg[lg.length - 1], pop = window.__shrimpPop || state.pop || state.popSaved, st = (pop && pop.stats) || {};
     const stocked = st.stocked || (pop && pop.n) || Number(c.stock) || 0, alive = Math.max(0, stocked - (st.dead || 0)), kg = h.kg || 0, rai = Number(c.rai) || 1.5, w0 = Number(c.stockW0) || 0.01, age = pop ? Math.max(0, Math.floor((h.at - 6 * 3600 - (pop.t0 || 0)) / 86400)) : 0;
     const mean = c.harvest && c.harvest.countPerKg ? 1000 / c.harvest.countPerKg : (alive ? kg * 1000 / alive : 0), gain = Math.max(0, kg - stocked * w0 / 1000), feed = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0));
     const now = costNow(), base = c.costBase || {}, cost = {}; Object.keys(now).forEach((k) => { cost[k] = Math.max(0, Math.round(now[k] - (base[k] || 0))); });
