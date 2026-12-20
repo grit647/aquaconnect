@@ -2526,7 +2526,9 @@
     const KEY = 'simFarmName', inp = $('fName'), ed = $('fNameEdit'), ok = $('fNameOk'), sv = $('saveBtn'), st = $('startBtn'); let saved = '';
     try { saved = (localStorage.getItem(KEY) || '').trim(); } catch (e) { /* ข้าม */ }
     const lock = (on) => { inp.readOnly = on; ed.hidden = !on; ok.hidden = on; inp.classList.toggle('nm-lock', on); };
-    const blink = (saveOn) => { sv.classList.toggle('setup-blink', saveOn); st.classList.toggle('setup-blink', !saveOn); };
+    let needSave = true;   // ต้องกด "บันทึก" ก่อน จึงเริ่มเกมได้ (เจ้าของสั่ง 2026-12-20) ; เปลี่ยนค่าตั้งต้นแล้วต้องบันทึกใหม่
+    const blink = (saveOn) => { needSave = saveOn; st.style.opacity = saveOn ? '.45' : ''; st.setAttribute('aria-disabled', String(saveOn)); sv.classList.toggle('setup-blink', saveOn); st.classList.toggle('setup-blink', !saveOn); };
+    st.parentElement.addEventListener('click', (e) => { if (needSave && e.target.closest('#startBtn')) { e.stopPropagation(); toast('กด 💾 บันทึก ก่อนเริ่มเกมครับ'); } }, true);
     const confirmName = () => { const v = (inp.value || '').trim(); if (!v) { toast('กรอกชื่อฟาร์มก่อนกดยืนยัน'); return false; } inp.value = v; saved = v; try { localStorage.setItem(KEY, v); } catch (e) { /* ข้าม */ } lock(true); return true; };
     const init = () => { if (saved) { inp.value = saved; lock(true); } else lock(false); };
     window.__fnInit = init; init(); blink(true);
@@ -2534,7 +2536,7 @@
     ok.addEventListener('click', () => { if (confirmName()) { blink(true); toast('✓ จำชื่อฟาร์มไว้แล้ว — เกมใหม่ครั้งต่อไปใช้ชื่อนี้'); } });
     $('setup').addEventListener('input', (e) => { if (e.target === inp && inp.readOnly) return; blink(true); });
     $('setup').addEventListener('change', (e) => { if (e.target === inp && inp.readOnly) return; blink(true); });
-    sv.addEventListener('click', () => { if (!ok.hidden) confirmName(); blink(false); });
+    sv.addEventListener('click', () => { if (!ok.hidden && !confirmName()) return; blink(false); });
     st.addEventListener('click', () => { if (!ok.hidden) confirmName(); sv.classList.remove('setup-blink'); st.classList.remove('setup-blink'); });
     $('resumeNew').addEventListener('click', () => { init(); blink(true); });
   })();
