@@ -1278,7 +1278,7 @@
         t.position.set(x, floorY(x, z) + 0.06, z); S.prim.add(t); decal('eq-feedtray.png', 2.2, 2.2 * 412 / 512, x, floorY(x, z) + 0.12, z, 0, S.decals);
       });
       const N = (navigator.hardwareConcurrency || 4) <= 4 ? 2500 : 6000; S.shrimp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 0.28, 0.28), mkMat(new THREE.MeshLambertMaterial({ color: 0xf29a8a })), N);
-      while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28 }); }
+      while (S.sp.length < N) { const x = (Math.random() - 0.5) * L, z = (Math.random() - 0.5) * WD; if (nrm(x, z) < 0.86) S.sp.push({ x, z, r: Math.random() * 6.28, ph: Math.random() * 6.28, hide: true }); }   /* ซ่อนไว้จนกว่าจะมีกุ้งจริง (ไม่งั้นบ่อที่จับหมดแล้วยังเห็นกุ้งเต็มบ่อ) */
       group.add(S.shrimp);
       const SP = { vannamei: ['shrimp-top.png', 512 / 479], blacktiger: ['shrimp-tiger-top.png', 193 / 512], prawn: ['shrimp-giant-prawn-top.png', 314 / 512] };
       const mk = (key, ids) => { const [file, asp] = SP[key], w = asp >= 1 ? 1.5 : 1.5 * asp, h = asp >= 1 ? 1.5 / asp : 1.5;
@@ -2447,7 +2447,7 @@
     if (time - lastTod > 0.2) { lastTod = time; todApply(hourNow()); floorOnlyApply(); }
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
-    { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); updateFloatPellets(time); }
+    { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); else S.sp.forEach((s) => { s.hide = true; s.a = -1; }); updateFloatPellets(time); }
     updateScum(time, dtRun); updateAerLod();
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {

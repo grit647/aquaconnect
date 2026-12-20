@@ -1092,7 +1092,7 @@
   // ===== กุ้งรายตัว (public/shrimp.js): ปล่อยกุ้ง • ประมวลผลเป็นชุด • ผลต่อน้ำ (O₂ แอมโมเนีย ขี้กุ้ง ซาก) • สรุป/สุ่มชั่ง =====
   function popGrid() { if (window.__p3Tick && !window.__p3ShrimpGrid()) window.__p3Tick(0); return window.__p3ShrimpGrid ? window.__p3ShrimpGrid() : null; }
   function ensurePop() {   // โหลดเกมที่มีกุ้ง: สร้างประชากรกลับจากตัวอย่างที่เซฟไว้เมื่อตารางพื้นบ่อพร้อม
-    if (state.pop || !state.popSaved || !window.Shrimp || state.water < 0.05) return !!state.pop; const g = popGrid(); if (!g) return false;
+    if (state.pop || !state.popSaved || !window.Shrimp || (state.water < 0.05 && !hvActive())) return !!state.pop; const g = popGrid(); if (!g) return false;
     state.pop = Shrimp.load(state.popSaved, g, 11); state.pop.slices = Math.max(1, Math.min(256, Math.ceil(state.pop.n / 1200))); /* ชิ้นละ ~1,200 ตัว (≈ 30 ms ต่อชิ้น) — เดิม 20,000 ตัว/ชิ้น ใช้ 300–600 ms ค้างเธรดหลักทำให้ภาพกระตุก */ state.pop.lastT.fill(state.simSec); state.pop.grid = g; state.popSaved = null; state.pop.t0 = state.pop.t0 || 0; refreshSim(); return true;
   }
   const PL_TYPES = [['pl8', 'PL 8'], ['pl12', 'PL 12'], ['pl18', 'PL 18'], ['big', 'Big PL'], ['super', 'Super PL']];   // ชนิดลูกกุ้ง ; น้ำหนักเริ่มเกมอยู่หลังบ้านเท่านั้น ดึงจาก /api/sim/pl-weight ตอนเรียกรถ (เจ้าของสั่ง 2026-12-14 ไม่ให้เห็นค่าในหน้าเกม)
