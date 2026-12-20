@@ -1434,7 +1434,7 @@
           const L = bx.max.x - bx.min.x, k = 8.5 * 1.18 / L, wantTot = Math.min(24, dc / Math.cos(th)), ext = (typeof window.__pumpPipeExt === 'number' ? window.__pumpPipeExt : Math.max(0, wantTot - 8.5 * 1.18)) / k;   // ext = ความยาวท่อที่ต้องเพิ่ม (หน่วยโมเดล)
           { const xa = bx.min.x + 0.16 * L, xb = bx.min.x + 0.26 * L; ms.forEach((m) => { const ps = m.geometry.attributes.position; for (let i = 0; i < ps.count; i++) { const x = ps.getX(i); ps.setX(i, x <= xa ? x : x >= xb ? x + ext : xa + (x - xa) * (1 + ext / (xb - xa))); } ps.needsUpdate = true; m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); }); bx = bbox(); }
           const tipY = bx.min.y + (bx.max.y - bx.min.y) * 0.18, holder = new THREE.Group(); holder.scale.setScalar(k); holder.position.set(-bx.min.x * k, -tipY * k, -((bx.min.z + bx.max.z) / 2) * k); holder.add(flat);
-          gp.visible = false; gB.visible = false; { const gpm = new THREE.Group(); gpm.position.copy(gp.position); gpm.rotation.y = gp.rotation.y; const g3m = new THREE.Group(); g3m.rotation.z = th; g3m.add(holder); gpm.add(g3m); S.pumpG.add(gpm); S.pumpMain = gpm; S.glbLoaded = true; } if (S.pumpTopFlat) S.pumpTopFlat.visible = false; window.__pumpGlbLoaded = true; window.__pumpGlbInfo = { L, k, ext, extM: ext * k, wantTot }; }, undefined, () => { /* ไม่มีไฟล์/โหลดไม่ได้ → ใช้ชุดภาพเดิม */ }); }).catch(() => {});
+          gp.visible = false; gB.visible = false; { const gpm = new THREE.Group(); gpm.position.copy(gp.position); gpm.rotation.y = gp.rotation.y; const g3m = new THREE.Group(); g3m.rotation.z = th; g3m.add(holder); gpm.add(g3m); S.pumpG.add(gpm); S.pumpMain = gpm; S.glbLoaded = true; S.hvFx = makeHvFx(g3m, (bx.max.x - bx.min.x) * k); } if (S.pumpTopFlat) S.pumpTopFlat.visible = false; window.__pumpGlbLoaded = true; window.__pumpGlbInfo = { L, k, ext, extM: ext * k, wantTot }; }, undefined, () => { /* ไม่มีไฟล์/โหลดไม่ได้ → ใช้ชุดภาพเดิม */ }); }).catch(() => {});
         // โมเดลชั่วคราว (โชว์เฉพาะมุมที่ยังไม่มีภาพ): ท่อ + กล่องสีน้ำเงิน + เครื่องดำ
         { const tm = [0x9aa3a8, 0x3f6fc0, 0x1b1f22].map((c) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: true }); mkMat(m); return m; });
           const ph = (geo, mi, x, y, z) => { const me = new THREE.Mesh(geo, tm[mi]); me.position.set(x, y, z); me.onBeforeRender = (r, sc, cam) => { pick(cam); const o = SEL.i < 0 ? 1 : 0; tm[0].opacity = tm[1].opacity = tm[2].opacity = o; }; g3.add(me); };
@@ -2101,6 +2101,28 @@
     if (S.shedGlow) S.shedGlow.visible = !!window.__shedLightOn;
   }
   let _fxT = 0;
+  // ===== เอฟเฟกต์เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): น้ำพุ่งปากท่อ + ฟันเฟืองหมุน + ควันเครื่องยนต์ ; แรงตามคันเร่ง (window.__p3HvFx จาก sim.js) ; หยุดเกม = ภาพค้าง
+  function makeHvFx(body, len) {
+    const dot = (inner, outer) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+    const N = 260, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); for (let i = 0; i < N; i++) { age[i] = Math.random(); pos[i * 3 + 1] = -100; }
+    const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: dot('rgba(235,250,255,1)', 'rgba(120,200,235,0)'), size: 0.7, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; water.visible = false; S.pumpG.add(water);
+    const stex = dot('rgba(90,90,95,.85)', 'rgba(90,90,95,0)'), smoke = []; for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: stex, transparent: true, depthWrite: false, opacity: 0 })); sp.renderOrder = 47; sp.visible = false; S.pumpG.add(sp); smoke.push({ sp, t: i / 18 }); }
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128; { const g = gc.getContext('2d'); g.fillStyle = 'rgba(10,20,40,.82)'; g.beginPath(); g.arc(64, 64, 60, 0, 6.283); g.fill(); g.font = '82px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚙️', 64, 68); }
+    const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false })); gear.scale.set(2.2, 2.2, 1); gear.renderOrder = 48; gear.visible = false; S.pumpG.add(gear);
+    return { body, len, N, pos, vel, age, water, smoke, gear, last: 0 };
+  }
+  function hvFxTick() {
+    const f = S && S.hvFx; if (!f) return; const q = window.__p3HvFx, on = !!(q && q.on && S.pumpMain && S.pumpMain.visible); f.water.visible = on; f.gear.visible = on; f.smoke.forEach((k) => { k.sp.visible = on; });
+    const now = performance.now(), dt = q && q.playing ? Math.min(0.08, Math.max(0, (now - (f.last || now)) / 1000)) : 0; f.last = now; if (!on) return;
+    const thr = q.thr; f.body.updateWorldMatrix(true, false); const at = (x, y) => f.body.localToWorld(new THREE.Vector3(x, y, 0)), out = at(f.len, 0), dir = out.clone().sub(at(f.len - 1, 0)); dir.y = 0; dir.normalize();
+    const gy = groundY(out.x + dir.x * 2, out.z + dir.z * 2), live = Math.round(f.N * (0.25 + 0.75 * thr)), v0 = 2.5 + 7.5 * thr;
+    for (let i = 0; i < f.N; i++) { const j = i * 3; if (i >= live) { f.pos[j + 1] = -100; continue; } f.age[i] += dt; if (f.age[i] > 1 || f.pos[j + 1] < gy - 0.05) { f.age[i] = f.pos[j + 1] < -50 ? f.age[i] % 1 : 0; const sp = v0 * (0.85 + 0.3 * Math.random()), w = 0.25 + 0.5 * thr; f.pos[j] = out.x + (Math.random() - 0.5) * w; f.pos[j + 1] = out.y + (Math.random() - 0.5) * w; f.pos[j + 2] = out.z + (Math.random() - 0.5) * w; f.vel[j] = dir.x * sp + (Math.random() - 0.5); f.vel[j + 1] = Math.random() * 0.8; f.vel[j + 2] = dir.z * sp + (Math.random() - 0.5); }
+      f.vel[j + 1] -= 9.8 * dt; f.pos[j] += f.vel[j] * dt; f.pos[j + 1] += f.vel[j + 1] * dt; f.pos[j + 2] += f.vel[j + 2] * dt; }
+    f.water.material.size = 0.45 + 0.55 * thr; f.water.geometry.attributes.position.needsUpdate = true;
+    const ex = at(f.len * 0.72, 1.7);
+    f.smoke.forEach((k, i) => { k.t += dt * (0.25 + 0.9 * thr); if (k.t >= 1) k.t -= 1; const t = k.t; k.sp.position.set(ex.x + Math.sin(i * 2.1) * 0.3 + t * 1.2, ex.y + t * (2.5 + 4 * thr), ex.z + Math.cos(i * 1.7) * 0.3); const s = 0.6 + t * (1.6 + 2.8 * thr); k.sp.scale.set(s, s, 1); k.sp.material.opacity = (1 - t) * (0.25 + 0.65 * thr); });
+    const gp = at(f.len * 0.55, 0); f.gear.position.set(gp.x, gp.y + 4.2, gp.z); f.gear.material.rotation -= dt * (2 + 10 * thr);
+  }
   function pumpFxTick() {
     if (!S || !S.phFx || !S.phFx.length) return; const now = performance.now(), dt = Math.min(0.08, Math.max(0.001, (now - (_fxT || now)) / 1000)); _fxT = now;
     S.phFx.forEach((f) => { const g = f.gearOf && f.gearOf(), on = !!(g && g.visible); f.pts.visible = on; if (!on) return; const pa = f.pts.geometry.attributes.position, gyF = groundY(f.ox + f.out[0] * 1.2, f.oz + f.out[1] * 1.2);
@@ -2143,7 +2165,7 @@
     if (!adaptT) adaptT = t; else if (t - adaptT > 2500) { adaptT = t; const cur = R.renderer.getPixelRatio(); adaptBad = qMode === 'auto' && adaptEma > 45 ? adaptBad + 1 : 0;   // ปรับอัตโนมัติเฉพาะโหมด "อัตโนมัติ"
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
-    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); lampTick(); } catch (e) { /* ข้าม */ }
+    const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); lampTick(); } catch (e) { /* ข้าม */ }
     const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();

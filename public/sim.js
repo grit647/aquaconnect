@@ -102,7 +102,19 @@
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
   const hvSpeedLimit = () => (hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
   const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
+  Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
   const hvPumpState = () => { const h = hvData(); return h.pump || (h.pump = { on: false, thr: 0.7 }); };
+  // ติดเครื่องครั้งแรกแล้ว = หยุดกิจกรรมการเลี้ยง (เจ้าของสั่ง 2026-12-20): ไม่แสดงข้อมูลกุ้ง/น้ำ, หยุดคำนวณค่าน้ำ/ให้อาหาร, คลังเหลือแค่เสาไฟ, เครื่องลอยน้ำเก็บเข้าคลังเองเมื่อน้ำตื้นเกินลอย
+  const hvStarted = () => hvActive() && !!state.cfg.harvest.started;
+  const HV_FLOAT_MIN = 0.3;   // ความลึกขั้นต่ำ (ม.) ที่เครื่องตีน้ำ/เครื่องหว่านยังลอยได้ — ค่าประมาณ
+  function hvStoreFloats() {
+    const c = state.cfg; if (!c || !c.equip || !window.__p3Floor) return; const yw = -3 + state.water, gone = [];
+    c.equip = c.equip.filter((e) => { if ((e.type !== 'aerator' && e.type !== 'feeder') || e.pond === 'reservoir' || yw - window.__p3Floor(e.x, e.z).y >= HV_FLOAT_MIN) return true; gone.push(EQ_KINDS[e.type].name); if (eqSel === e.id) { eqSel = null; $('eqCard').hidden = true; selPush(); } return false; });
+    if (gone.length) { log('น้ำตื้นเกินลอย — เก็บเข้าคลังอัตโนมัติ ' + gone.length + ' เครื่อง'); toast('💧 น้ำตื้นแล้ว เก็บเครื่องลอยน้ำ ' + gone.length + ' เครื่องเข้าคลังให้'); refreshSim(); if (window.__p3Refresh) window.__p3Refresh(); }
+  }
+  { const st = document.createElement('style'), msg = 'content:"🎣 โหมดจับกุ้ง — หยุดกิจกรรมการเลี้ยงแล้ว ไม่แสดงข้อมูล";display:block;padding:18px 10px;text-align:center;font-weight:800;';
+    st.textContent = 'body.hv-run #p-water > *, body.hv-run #p-shrimp > *, body.hv-run #bioRows, body.hv-run #bioNote, body.hv-run #bioHeadX { display: none !important; } body.hv-run #p-water::before, body.hv-run #p-shrimp::before { ' + msg + ' } body.hv-run #bioBox .card::after { ' + msg + ' } body.hv-run #hungerChip, body.hv-run [data-act="feed"], body.hv-run [data-act="testwater"], body.hv-run [data-act="tray"], body.hv-run [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
+  setInterval(() => { const on = hvStarted(); document.body.classList.toggle('hv-run', on); if (on) hvStoreFloats(); }, 1000);
   function hvPumpTick(dt) {
     const lim = hvSpeedLimit(); if (lim && state.speed > lim) { setSpeed(lim); toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); }
     if (!hvActive() || !(dt > 0)) return; const q = state.cfg.harvest.pump; if (!q || !q.on) return;
@@ -154,7 +166,7 @@
   }
   const hvCloseOthers = () => { ['hvPumpBox', 'hvBox', 'perfBox'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); }); };   // เปิดได้ทีละหน้าต่าง (เจ้าของแจ้ง: ซ้อนทับกัน)
   // ถึงเวลานัดแพแล้ว: ซ่อนปุ่มที่ไม่ได้ใช้ตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
-  { const st = document.createElement('style'); st.textContent = 'body.hv-go #p3Flow, body.hv-go #catBtn, body.hv-go #bioBtn, body.hv-go #flowMenu, body.hv-go #bioMenu, body.hv-go #floorLeg, body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'body.hv-go #p3Flow, body.hv-go #bioBtn, body.hv-go #flowMenu, body.hv-go #bioMenu, body.hv-go #floorLeg, body.hv-go #hungerChip, body.hv-go .pump-btn, body.hv-go [data-act="feed"], body.hv-go [data-act="testwater"], body.hv-go [data-act="tray"], body.hv-go [data-act="sample"] { display: none !important; }'; document.head.appendChild(st); }
   setInterval(() => { document.body.classList.toggle('hv-go', !!hvSpeedLimit()); }, 1000);
   // แตะการ์ด "รอจับกุ้ง • แพนัด" มุมขวาบน → เปิดเช็กลิสต์จับกุ้ง
   { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', (e) => { if (!hvActive()) return; e.stopImmediatePropagation(); openHarvest(); }, true); }
@@ -2336,7 +2348,7 @@
     const dt = dtReal * state.speed; state.simSec += dt;
     if (window.__spectate) { truckTick(dt); pumpTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     if (resDepth) { resDepth = 1; resLeave(); }   /* กันค้างบริบทบ่อพัก (เหตุการณ์ที่ถูกหยุดส่งต่อ) */
-    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', autoFeedTick); pt('boat', () => boatTick(dt)); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => chemTick(dt)); pt('bio', () => bioTick(dt)); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', riskTick); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
+    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
   }
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
@@ -2651,7 +2663,7 @@
     const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air' && catSel !== 'pump') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
     Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air' || k === 'pump').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (!it.hm || window.__harvestModeOn) && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
+    ITEMS.filter((it) => !it.hidden && (!hvStarted() || it.add === 'streetlight') && (!it.hm || window.__harvestModeOn) && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
