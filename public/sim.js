@@ -87,6 +87,64 @@
   qsa('.pond', $('pondTabs')).forEach((b) => b.addEventListener('click', () => selectPond(b.dataset.pond)));
   qsa('.node', $('scene')).forEach((g) => g.addEventListener('click', () => { selectPond(g.dataset.pond); if (g.dataset.pond === 'culture' && window.__openPond3d) window.__openPond3d(); }));
 
+  // ===== โหมดจับกุ้ง ก้อนที่ 1 (เจ้าของกำหนดโฟล 2026-12-20): เช็กลิสต์ไทม์ไลน์ — เกณฑ์เปิด → ติดต่อแพ (ผู้เล่นกรอกราคา แพนัดเวลาแบบสุ่ม) → ติดต่อทีมลาก (ผู้เล่นกรอกค่าทีม) ; ขั้นสูบน้ำ/ลาก/โรงคัด/สรุป ยังไม่สร้าง
+  // การติดต่อเป็นหน้าที่ผู้เล่นเสมอ (ไม่มี Auto) ; ข้อมูลเก็บใน state.cfg.harvest → เซฟเกม
+  const HV_MIN_KG = 300, HV_MIN_G = 3, HV_APPT_HOURS = [3, 6, 15];
+  const hvData = () => (state.cfg.harvest || (state.cfg.harvest = {}));
+  const hvNow = () => 6 * 3600 + (state.simSec || 0);
+  const hvWhen = (abs) => { const d = Math.floor(abs / 86400) - Math.floor(hvNow() / 86400), h = Math.floor((abs % 86400) / 3600), mm = Math.floor((abs % 3600) / 60); return (d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : d > 1 ? 'อีก ' + d + ' วัน' : 'เลยมาแล้ว') + ' เวลา ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' น.'; };
+  function hvPond() { let kg = 0, g = 0; try { const pop = window.__shrimpPop || state.pop; if (state.stocked && pop && window.Shrimp) { const sm = Shrimp.summary(pop); kg = sm.biomassKg || 0; g = sm.mean || 0; } } catch (e) { /* ข้าม */ } return { kg, g, ok: kg >= HV_MIN_KG || g >= HV_MIN_G }; }
+  function hvApptTime() { const hr = HV_APPT_HOURS[Math.floor(Math.random() * HV_APPT_HOURS.length)]; let t = Math.floor(hvNow() / 86400) * 86400 + hr * 3600; while (t < hvNow() + 6 * 3600) t += 86400; return t; }
+  function openHarvest() {
+    if (window.__spectate || !state.cfg) return;
+    let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
+    const card = document.createElement('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px';
+    const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; tt.textContent = '🎣 จับกุ้ง'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
+    const body = document.createElement('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
+    const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
+    const INP = 'background:#0b1326;color:#e8eefc;border:1px solid #2b3a63;border-radius:8px;padding:8px 10px;font:inherit;min-width:0;width:130px';
+    const paint = () => {
+      body.textContent = ''; const h = hvData(), p = hvPond();
+      const steps = [{ t: 'กุ้งถึงเกณฑ์จับ', done: p.ok }, { t: 'ติดต่อแพ (ผู้รับซื้อ)', done: !!h.appt }, { t: 'ติดต่อทีมลากกุ้ง', done: !!h.tow }, { t: 'สูบน้ำลดระดับ', soon: true }, { t: 'ลากอวน และขนกุ้งขึ้นรถ', soon: true }, { t: 'คัด/ชั่งที่โรงคัด ขึ้นรถห้องเย็น', soon: true }, { t: 'สรุปรอบ และจ่ายค่าทีมจับ', soon: true }];
+      let cur = steps.findIndex((q) => !q.done); if (cur < 0) cur = steps.length;
+      steps.forEach((q, i) => {
+        const row = el('div', 'display:flex;gap:12px;align-items:stretch'), rail = el('div', 'display:flex;flex-direction:column;align-items:center;width:34px;flex:none');
+        const state_ = q.done ? 'done' : i === cur ? 'cur' : 'todo';
+        const dot = el('div', 'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;' + (state_ === 'done' ? 'background:#16a34a;color:#fff' : state_ === 'cur' ? 'background:#3b82f6;color:#fff;box-shadow:0 0 0 5px rgba(59,130,246,.3)' : 'border:3px solid #64748b'), state_ === 'done' ? '✓' : state_ === 'cur' ? '…' : '');
+        rail.appendChild(dot); if (i < steps.length - 1) rail.appendChild(el('div', 'width:4px;flex:1;min-height:16px;background:' + (q.done ? '#16a34a' : '#334155')));
+        const main = el('div', 'flex:1;padding-bottom:14px;min-width:0'); main.appendChild(el('div', 'font-weight:800;padding-top:5px', (i + 1) + '. ' + q.t));
+        if (state_ === 'cur') main.appendChild(el('span', 'display:inline-block;background:#3b82f6;color:#fff;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800;margin:3px 0', '● อยู่ตรงนี้'));
+        const note = (txt) => main.appendChild(el('div', 'font-size:13px;opacity:.85;margin-top:2px', txt));
+        if (i === 0) { note('ในบ่อ: ' + p.kg.toFixed(0) + ' กก. • เฉลี่ย ' + p.g.toFixed(p.g < 1 ? 3 : 1) + ' กรัม' + (p.g > 0 ? ' (≈' + Math.round(1000 / p.g).toLocaleString('en-US') + ' ตัว/กก.)' : '')); note('เกณฑ์: น้ำหนักรวม ≥ ' + HV_MIN_KG + ' กก. หรือ ขนาด ≥ ' + HV_MIN_G + ' กรัม (ผ่านข้อใดข้อหนึ่ง)'); }
+        if (i === 1) {
+          if (h.appt) { note('ราคารับซื้อ ' + Number(h.price).toLocaleString('en-US') + ' บาท/กก.' + (h.countPerKg ? ' (ไซส์ ' + h.countPerKg + ' ตัว/กก.)' : '')); note('📅 แพนัดทีมคัดมาถึง: ' + hvWhen(h.appt)); }
+          else if (p.ok) {
+            note('กรอกราคาที่ตกลงกับแพ ตามไซส์ตอนนี้ (บาท/กก.) แล้วโทรนัด — แพเป็นคนกำหนดเวลา');
+            const r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center'), inp = el('input', INP); inp.type = 'number'; inp.min = '1'; inp.inputMode = 'decimal'; inp.placeholder = 'บาท/กก.';
+            const b = el('button', null, '📞 โทรแพ นัดวันจับ'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(inp.value); if (!(v > 0)) { toast('กรอกราคา บาท/กก. ก่อนครับ'); return; } h.price = v; h.countPerKg = p.g > 0 ? Math.round(1000 / p.g) : 0; h.appt = hvApptTime(); log('ติดต่อแพ: ราคา ' + v + ' บาท/กก. • แพนัด ' + hvWhen(h.appt)); saveGame(true); paint(); });
+            r.append(inp, b); main.appendChild(r);
+          } else note('รอให้กุ้งถึงเกณฑ์ก่อน');
+        }
+        if (i === 2) {
+          if (h.tow) { note('ค่าทีมลาก: ' + Number(h.tow.fee).toLocaleString('en-US') + (h.tow.unit === 'kg' ? ' บาท/กก.' : ' บาท (เหมาครั้ง)')); note('🛻 ทีมลากเข้าบ่อ: ' + hvWhen(h.tow.at)); }
+          else if (h.appt) {
+            note('แจ้งเวลาให้ทีมลากเข้าบ่อ และกรอกค่าทีมจับ');
+            const r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center'), when = el('select', INP);
+            [1, 2, 3, 4, 6].forEach((hr) => { const op = document.createElement('option'); op.value = String(hr); op.textContent = 'ก่อนแพ ' + hr + ' ชม.'; if (hr === 3) op.selected = true; when.appendChild(op); });
+            const unit = el('select', INP); [['kg', 'บาท/กก.'], ['lump', 'เหมาครั้ง (บาท)']].forEach(([v, lb]) => { const op = document.createElement('option'); op.value = v; op.textContent = lb; unit.appendChild(op); });
+            const fee = el('input', INP); fee.type = 'number'; fee.min = '0'; fee.inputMode = 'decimal'; fee.placeholder = 'ค่าทีมจับ';
+            const b = el('button', null, '📞 แจ้งทีมลาก'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(fee.value); if (fee.value === '' || !(v >= 0)) { toast('กรอกค่าทีมจับก่อนครับ'); return; } const at = h.appt - Number(when.value) * 3600; if (at <= hvNow()) { toast('เวลานั้นเลยมาแล้ว เลือกให้ใกล้เวลาแพกว่านี้ครับ'); return; } h.tow = { fee: v, unit: unit.value, at }; log('ติดต่อทีมลาก: เข้าบ่อ ' + hvWhen(at)); saveGame(true); paint(); });
+            r.append(when, unit, fee, b); main.appendChild(r);
+          } else note('ติดต่อแพให้ได้เวลานัดก่อน');
+        }
+        if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
+        row.append(rail, main); body.appendChild(row);
+      });
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+    };
+    paint();
+  }
+
   // ----- แท็บขวา -----
   qsa('.tab', $('tabs')).forEach((b) => b.addEventListener('click', () => {
     qsa('.tab', $('tabs')).forEach((x) => x.classList.toggle('on', x === b));
@@ -103,6 +161,7 @@
     if (b.dataset.act === 'journal') { renderJournal(); $('journalBox').hidden = false; return; }
     if (b.dataset.act === 'lime') { renderChemBox(); $('chemBox').hidden = false; return; }
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
+    if (b.dataset.act === 'harvest' && window.__harvestModeOn) { openHarvest(); return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
   }));
 
