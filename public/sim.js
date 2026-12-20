@@ -107,7 +107,7 @@
   const hvHaulWait = () => { const h = state.cfg && state.cfg.harvest; if (!h || (window.__p3DR && window.__p3DR.on)) return false; return !!(h.haul || h.phase === 'done' || (hvWaitDry() && h.pump && h.pump.on) || h.phase === 'loading' || h.phase === 'unloading' || (h.hauls && !(h.onBank > 0.5) && !(h.carry > 0.5) && (h.phase || 'idle') === 'idle' && hvTubSum() > 0.5)); };   // กำลังรอกิจกรรมและไม่ได้อยู่บนรถ → เร่งได้ ×60 (เจ้าของสั่ง 2026-12-20)
   const hvSpeedLimit = () => (hvActive() && hvWaitDry() ? 600 : hvActive() && (hvHaulWait() || (state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt)) ? 60 : 0);   // ถึงเวลานัดแพ: เลือกได้ ×1 / ×60 ; สถานะรอจับก้นบ่อ (รอน้ำแห้ง): ได้ถึง ×600 (เจ้าของสั่ง 2026-12-20) ; 0 = ไม่จำกัด
   const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
-  Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
+  Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const f = state.cfg && state.cfg.flush; if (f && f.drain) return { on: true, thr: 0.45, playing: state.speed > 0 }; const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
   const hvPumpState = () => { const h = hvData(); return h.pump || (h.pump = { on: false, thr: 0.7 }); };
   // ติดเครื่องครั้งแรกแล้ว = หยุดกิจกรรมการเลี้ยง (เจ้าของสั่ง 2026-12-20): ไม่แสดงข้อมูลกุ้ง/น้ำ, หยุดคำนวณค่าน้ำ/ให้อาหาร, คลังเหลือแค่เสาไฟ, เครื่องลอยน้ำเก็บเข้าคลังเองเมื่อน้ำตื้นเกินลอย
   const hvStarted = () => hvActive() && !!state.cfg.harvest.started;
@@ -218,10 +218,63 @@
     if (on && c.rwq) $('kvSalinity').textContent = c.rwq.sal.toFixed(1) + ' ppt (น้ำบ่อพัก)';
   }, 1000);
   // ===== ปุ่มเตรียมพื้นบ่อกลางบ่อ แบบเดอะซิม (เจ้าของสั่ง 2026-12-20): เลือกแล้วเมนูนั้นหายไป ; เอาน้ำเข้า = ซ่อนปุ่มทั้งหมด =====
+  // ===== ฉีดเลนล้างบ่อ (เจ้าของสั่ง 2026-12-20): ทีมมากับรถกระบะ+เครื่องฉีดเลน 08:00 วันถัดไป ; ใช้น้ำบ่อพัก น้ำขังในบ่อเลี้ยง ต้องติดเครื่องดูดออก (หรือให้ทำงานเอง) =====
+  // อัตราเป็นค่าประมาณ: ฉีด 120 ลบ.ม./ชม. • เครื่องดูดก้นบ่อ 300 ลบ.ม./ชม. • น้ำขังถึง 0.30 ม. = หยุดฉีดรอดูดออก • อัตโนมัติ: ดูดเมื่อ ≥0.15 ม. หยุดเมื่อ ≤0.03 ม.
+  const FL_IN = 120, FL_OUT = 300, FL_ON = 0.15, FL_OFF = 0.03, FL_MAX = 0.3;
+  const flHours = () => Math.min(24, Math.max(2, Math.round((Number(state.cfg.rai) || 1.5) * (1.5 + (state.cfg.sludge == null ? 15 : state.cfg.sludge) / 20) * 2) / 2));
+  const flArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));
+  function flStep(f, h) {   // h = วินาทีเวลาเกม (ไม่เกิน 60)
+    const c = state.cfg;
+    if (f.st === 'run' && state.water < FL_MAX) {
+      const w = Math.min(h, f.need - f.done), vol = Math.max(0, Math.min(FL_IN * w / 3600, (c.reservoir.level - SRC_MIN) * aRes()));
+      if (vol > 0) { const wr = vol / (FL_IN * w / 3600), ws = w * wr, k0 = 1 - 0.95 * f.done / f.need; f.done += ws; const k = (1 - 0.95 * f.done / f.need) / k0;
+        state.water += vol / flArea(); c.reservoir.level -= vol / aRes(); bioFlow('reservoir', 'culture', vol); state.cost.fuelL += 6 * ws / 3600;
+        c.sludge = Math.max(0, (c.sludge == null ? 15 : c.sludge) * k); if (window.__p3MudScale) window.__p3MudScale(k); }
+    }
+    if (f.auto) { if (state.water >= FL_ON) f.drain = true; else if (state.water <= FL_OFF) f.drain = false; }
+    if (f.drain) {
+      const vol = Math.min(FL_OUT * h / 3600, state.water * flArea());
+      if (vol > 0) { bioFlow('culture', 'waste', vol); state.water = Math.max(0, state.water - vol / flArea()); c.wasteLevel = Math.min(2.5, (c.wasteLevel || 0) + vol / 3900); state.cost.fuelL += 14 * h / 3600; }
+      else if (!f.auto) f.drain = false;
+    }
+    if (f.st === 'run' && f.done >= f.need - 0.5) { f.st = 'drain'; (c.prep || (c.prep = {})).flush = true; log('💦 ทีมฉีดเลนล้างบ่อเสร็จแล้ว'); toast('💦 ฉีดเลนเสร็จแล้ว ทีมกลับ' + (state.water > 0.05 ? ' — ดูดน้ำก้นบ่อให้แห้ง' : '')); saveGame(true); refreshSim(); }
+  }
+  setInterval(() => {
+    const c = state.cfg, f = c && c.flush; if (!f || window.__spectate || !state.started) return;
+    const now = hvNow(), dt = Math.max(0, Math.min(3600, now - (f.t == null ? now : f.t))); f.t = now;
+    if (f.st === 'wait') { if (now < f.appt) return; f.st = 'run'; log('🚚 ทีมฉีดเลนมาถึงแล้ว เริ่มฉีดเลน'); toast('🚚 ทีมฉีดเลนมาถึงแล้ว — แตะรถหรือเครื่องดูดเพื่อสั่งดูดน้ำ'); }
+    const full = state.water >= FL_MAX;
+    for (let left = dt; left > 0 && c.flush; left -= 60) flStep(f, Math.min(60, left));
+    if (f.st === 'run' && state.water >= FL_MAX && !full && !f.drain) toast('⚠️ น้ำขังในบ่อเยอะ ทีมหยุดฉีด — ติดเครื่องดูดน้ำก้นบ่อ');
+    if (f.st === 'drain' && state.water <= 0.05) { c.flush = null; saveGame(true); log('☀️ ดูดน้ำล้างบ่อออกหมดแล้ว'); refreshSim(); }
+  }, 500);
+  function flushCard() {
+    let o = document.getElementById('flushBox'); if (o) o.remove(); const c = state.cfg; if (!c || window.__spectate || !window.__harvestModeOn) return;
+    o = document.createElement('div'); o.id = 'flushBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:59;width:320px;max-width:92vw;background:rgba(16,26,51,.97);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc';
+    const el = (css, txt) => { const x = document.createElement('div'); x.style.cssText = css; x.textContent = txt; o.appendChild(x); return x; };
+    const btn = (fn, ghost) => { const x = document.createElement('button'); x.type = 'button'; x.className = ghost ? 'btn small ghost' : 'btn'; x.style.cssText = 'width:100%;margin-top:6px;min-height:' + (ghost ? 36 : 48) + 'px'; x.addEventListener('click', fn); o.appendChild(x); return x; };
+    el('font-weight:800;margin-bottom:8px', '💦 ฉีดเลนล้างบ่อ'); const info = el('white-space:pre-line;line-height:1.6', '');
+    if (!c.flush) {
+      info.textContent = 'ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.\nใช้เวลาฉีดประมาณ ' + flHours() + ' ชม. (ตามขนาดบ่อและเลน)\nใช้น้ำบ่อพัก น้ำจะขังก้นบ่อ ต้องดูดออก';
+      btn(() => { c.flush = { appt: (Math.floor(hvNow() / 86400) + 1) * 86400 + 8 * 3600, st: 'wait', need: flHours() * 3600, done: 0, auto: false, drain: false }; log('📞 นัดทีมฉีดเลน พรุ่งนี้ 08:00 น.'); toast('📞 นัดแล้ว ทีมฉีดเลนเข้าพรุ่งนี้ 08:00 น.'); o.remove(); saveGame(true); refreshSim(); }).textContent = '📞 นัดทีมฉีดเลน';
+      btn(() => o.remove(), true).textContent = 'ยกเลิก';
+    } else {
+      const bD = btn(() => { const f = c.flush; if (!f) return; if (!f.drain && !(state.water > 0.005)) { toast('ยังไม่มีน้ำขังให้ดูด'); return; } f.drain = !f.drain; if (!f.drain) f.auto = false; log(f.drain ? '🟢 ติดเครื่องดูดน้ำก้นบ่อ' : '🔴 ดับเครื่องดูดน้ำก้นบ่อ'); saveGame(true); paint(); });
+      const bA = btn(() => { const f = c.flush; if (!f) return; f.auto = !f.auto; if (!f.auto) f.drain = false; saveGame(true); paint(); });
+      btn(() => o.remove(), true).textContent = 'ปิดหน้าต่าง';
+      const paint = () => { const f = c.flush; if (!o.isConnected || !f) { o.remove(); return; }
+        const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขังเยอะ ดูดออกก่อน' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
+        info.textContent = head + '\nคืบหน้า ' + Math.round(100 * f.done / f.need) + '% • น้ำขัง ' + (state.water * 100).toFixed(0) + ' ซม. • เครื่องดูด' + (f.drain ? 'ทำงาน' : 'ดับ');
+        bD.textContent = f.drain ? '⏹ ดับเครื่องดูดน้ำ' : '▶ ติดเครื่องดูดน้ำ'; bA.textContent = f.auto ? '🤖 อัตโนมัติ: เปิดอยู่' : '🤖 อัตโนมัติ: ปิดอยู่ (แตะเพื่อเปิด)'; };
+      o.paint = paint;
+    }
+    ($('stage') || document.body).appendChild(o); if (o.paint) { o.paint(); const iv = setInterval(() => { if (!o.isConnected) clearInterval(iv); else o.paint(); }, 500); }
+  }
+  window.__onFlushTap = flushCard;
   const PREP_LIME = [['caco3', 'ปูนผง (หินปูนบด)'], ['dolo', 'โดโลไมท์'], ['caco3', 'ปูนมาร์ล'], ['caoh2', 'ปูนขาว'], ['cao', 'ปูนร้อน (แคลเซียมออกไซด์)']];
-  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && state.water <= 0.05 && !(state.cfg.prep && state.cfg.prep.water));
+  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && (state.cfg.flush || state.water <= 0.05) && !(state.cfg.prep && state.cfg.prep.water));
   function prepMenu(limeForm) {
-    let o = document.getElementById('prepBox'); if (o) o.remove(); if (!prepOn()) return;
+    let o = document.getElementById('prepBox'); if (o) o.remove(); if (!prepOn()) return; if (state.cfg.flush) { flushCard(); return; }
     o = document.createElement('div'); o.id = 'prepBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;width:340px;max-width:92vw;max-height:80%;overflow:auto;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc;text-align:center';
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     const btn = (txt, fn, ghost) => { const x = el('button', 'width:100%;min-height:52px', txt); x.type = 'button'; x.className = ghost ? 'btn small ghost' : 'btn'; x.addEventListener('click', fn); return x; };
@@ -239,7 +292,7 @@
       const back = btn('กลับ', () => prepMenu(false), true); back.style.marginTop = '8px'; o.appendChild(back);
     } else {
       const g = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px'); o.appendChild(g);
-      if (!done.flush) g.appendChild(btn('💦 ฉีดเลนล้างบ่อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
+      if (!done.flush) g.appendChild(btn('💦 ฉีดเลนล้างบ่อ', () => { o.remove(); flushCard(); }));
       if (!done.lime) g.appendChild(btn('⚪ หว่านปูน', () => prepMenu(true)));
       if (!done.spray) g.appendChild(btn('🧴 สเปรย์ยาฆ่าเชื้อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
       g.appendChild(btn('🚰 เอาน้ำเข้าบ่อ', () => { (state.cfg.prep || (state.cfg.prep = {})).water = true; saveGame(true); o.remove(); openPump('culture'); }));
@@ -258,12 +311,12 @@
     if (!Object.keys(c.floorLime).length) c.floorLime = null;
   }, 500);
   setInterval(() => {
-    if (!window.__p3HarvestScene || window.__spectate) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
+    if (!window.__p3HarvestScene || window.__spectate || !state.cfg) return; const h = hvActive() ? state.cfg.harvest : null, t = h ? hvNow() : 0, drag = !!(h && h.tow && t >= h.tow.at), appt = !!(h && h.appt && t >= h.appt);
     if (appt && !h.cold) h.cold = hvPond().kg > 3000 ? 'cold10' : 'cold6';
     const nA = !!(h && t - h.appt < 3600), nD = !!(h && h.tow && t - h.tow.at < 3600);   // เพิ่งถึงเวลา (≤1 ชม.เกม) = ให้เห็นรถวิ่งเข้า ; เกินกว่านั้น (โหลดเกมทีหลัง) = จอดอยู่แล้ว
     const gone = !!(h && h.dragGone);
     if (h && h.appt) hvBye = false;
-    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye } });
+    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, flushCrew: !!(state.cfg.flush && state.cfg.flush.st === 'run'), flushSpray: !!(state.cfg.flush && state.cfg.flush.st === 'run' && state.water < FL_MAX && state.speed > 0), drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA, flushCrew: !!(state.cfg.flush && hvNow() - state.cfg.flush.appt < 3600) }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye, flushCrew: true } });
     // อุปกรณ์ (ถังน็อค ถัง 200 ล.) เตรียมหลังรถทีมคัดมาจอดแล้วเท่านั้น (เจ้าของสั่ง 2026-12-20) ; ถ้าไม่ได้เปิดฉาก 3 มิติ ถือว่าถึงแล้วหลังเวลานัด 15 นาที
     if (appt && !h.crewReady && ((sc && sc.arrived) || t >= h.appt + 900)) { h.crewReady = 1; saveGame(true); log('🧰 ทีมคัดเตรียมถังน็อคและถัง 200 ลิตรเรียบร้อย'); toast('🧰 ทีมคัดเตรียมอุปกรณ์เรียบร้อย ลากกุ้งได้แล้ว'); }
     const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
@@ -365,7 +418,7 @@
   }, 500);
   window.__onDragCrewTap = openDragCard;
   setInterval(hvHaulTick, 500);
-  window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
+  window.__onHvPumpTap = () => { if (state.cfg && state.cfg.flush) { flushCard(); return true; } if (!hvActive()) return false; openHvPump(); return true; };
   // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
   function perfNow() {
     const c = state.cfg, pop = window.__shrimpPop || state.pop; if (!c || !state.stocked || !pop || !window.Shrimp) return null; let sm; try { sm = Shrimp.summary(pop); } catch (e) { return null; }
@@ -2484,6 +2537,7 @@
       else if (state.stocked) { bd.classList.add('s-grow'); $('stageMain').textContent = '🦐 กำลังเลี้ยง'; let wt = ''; if (state.pop && window.Shrimp) { const nw = performance.now(); if (!refreshSim._sw || nw - refreshSim._sw.t > 3000) { try { const sm = Shrimp.summary(state.pop); refreshSim._sw = { t: nw, mean: sm.mean, kg: sm.biomassKg }; } catch (e) { refreshSim._sw = null; } } const q = refreshSim._sw; if (q && q.mean > 0) wt = '⚖️ ' + q.mean.toFixed(q.mean < 1 ? 3 : 2) + ' ก./ตัว' + ((window.__simAdminUi || window.__simAdmin) ? ' • ' + Math.round(1000 / q.mean).toLocaleString('th-TH') + ' ตัว/กก.' : ''); }   /* ป้ายแสดงเฉพาะน้ำหนักเฉลี่ยต่อตัว (เจ้าของสั่ง 2026-12-16: ไม่เอายอดปล่อย/น้ำหนักรวม) */ $('stageSub').textContent = wt || '—'; }
       else if (state.water > 0.01) { bd.classList.add('s-water'); $('stageMain').textContent = '💧 กำลังเตรียมน้ำ'; $('stageSub').textContent = state.water >= cfg.level - 0.005 ? 'ถึงระดับที่ตั้งไว้แล้ว (' + cfg.level.toFixed(1) + ' ม.) — พร้อมปล่อยกุ้ง' : 'ระดับน้ำ ' + state.water.toFixed(2) + ' / เป้าหมาย ' + cfg.level.toFixed(1) + ' ม.'; }
       else { const dry = !!(cfg.harvestLog || []).length; bd.classList.add('s-pond'); $('stageMain').textContent = dry ? '☀️ ตากบ่อ' : '🏗️ กำลังเตรียมบ่อ'; $('stageSub').textContent = 'บ่อยังไม่มีน้ำ'; } }
+      const fl_ = state.cfg && state.cfg.flush; if (fl_ && !state.stocked) { $('stageMain').textContent = fl_.st === 'wait' ? '📞 รอทีมฉีดเลน' : fl_.st === 'run' ? '💦 กำลังฉีดเลน' : '🚰 ดูดน้ำล้างบ่อ'; $('stageSub').textContent = fl_.st === 'wait' ? hvWhen(fl_.appt) : 'แตะรถทีมฉีดเลนเพื่อสั่งดูดน้ำ'; }
     qsa('.gear-btn').forEach((g) => g.classList.toggle('run', !!state.pumps[g.dataset.pump]));
     qsa('.pump-btn').forEach((b) => { const run = !!state.pumps[b.dataset.pump]; b.classList.toggle('run', run); b.textContent = run ? '🚰 สูบอยู่…' : '🚰 สูบน้ำ'; });
     if (!$('pumpBox').hidden && state.pumpPond && state.pumps[state.pumpPond]) updatePumpStatus();
