@@ -752,6 +752,7 @@
   function openPump(k) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
     if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
+    if (k === 'culture' && state.cfg && !state.pumps.culture && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { $('pumpBox').hidden = true; lowResAlert(); return; }
     state.pumpPond = k; $('pumpBox').hidden = false; renderPump();
   }
   function renderPump() {
@@ -796,6 +797,17 @@
     log('[' + clockText().hhmm + '] เริ่มสูบเข้า ' + PNAME[k] + ' ด้วย ' + eq.label + (eq.lph ? ' (เครื่องยนต์)' : ' (ไฟฟ้า)') + ' • เป้าหมาย ' + pondTarget(k).toFixed(1) + ' ม.');
     $('pumpBox').hidden = true; refreshSim();   // กดเริ่มสูบแล้วปิดหน้าต่าง ไม่ขึ้นหน้าต่างที่สอง — ผู้เล่นจัดการหยุดเอง (เจ้าของสั่ง 2026-12-10)
   }
+  function lowResAlert() {
+    if (window.__spectate || document.getElementById('lowResBox')) return;
+    const o = document.createElement('div'); o.id = 'lowResBox'; o.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(5,10,24,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    const card = document.createElement('div'); card.className = 'card pick-card'; card.style.maxWidth = '380px';
+    const t = document.createElement('div'); t.className = 'card-t'; t.textContent = '⚠️ น้ำบ่อพักต่ำ'; card.appendChild(t);
+    const m = document.createElement('div'); m.textContent = 'น้ำบ่อพักเหลือ ' + state.cfg.reservoir.level.toFixed(2) + ' ม. สูบเข้าบ่อเลี้ยงไม่ได้ (ต้องสูงกว่า ' + SRC_MIN + ' ม.) กรุณาสูบน้ำจากคลองเข้าบ่อพักก่อนครับ'; card.appendChild(m);
+    const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.style.cssText = 'width:100%;margin-top:8px'; b.addEventListener('click', () => { o.remove(); if (fn) fn(); }); card.appendChild(b); };
+    if (!state.pumps.reservoir) btn('🚰 สูบน้ำเข้าบ่อพัก', 'btn primary', () => openPump('reservoir'));
+    btn('ปิด', 'btn');
+    o.appendChild(card); document.body.appendChild(o);
+  }
   function stopPump(k, why) {
     const p = state.pumps[k]; if (!p) return; const eq = eqOf(p.mode, p.idx);
     state.pumps[k] = null;
@@ -819,7 +831,7 @@
       setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes(); bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol, k === 'culture' && window.__p3PortToward ? window.__p3PortToward('reservoir') : null);
       const sec = vol / qs; if (eq.lph) state.cost.fuelL += eq.lph * sec / 3600; else state.cost.kwh += eq.kw * sec / 3600;
       if (k === 'reservoir') { const C = state.cost.can || (state.cost.can = { kwh: 0, fuelL: 0 }); if (eq.lph) C.fuelL += eq.lph * sec / 3600; else C.kwh += eq.kw * sec / 3600; }   // สูบจากคลอง = ต้นทุนคลอง
-      p.vol += vol; p.sec += sec; if (why) stopPump(k, why);
+      p.vol += vol; p.sec += sec; if (why) { stopPump(k, why); if (k === 'culture' && why.indexOf('น้ำในบ่อพัก') === 0) lowResAlert(); }
     });
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====
@@ -2566,7 +2578,7 @@
   qsa('[data-pm]').forEach((b) => b.addEventListener('click', () => { state.pumpSel = { mode: b.dataset.pm, idx: 0 }; renderPump(); }));
   $('pumpClose').addEventListener('click', () => { $('pumpBox').hidden = true; });
   $('pumpBox').addEventListener('click', (e) => { if (e.target === $('pumpBox')) $('pumpBox').hidden = true; });
-  $('pumpGo').addEventListener('click', () => { const k = state.pumpPond; if (state.pumps[k]) stopPump(k, 'ผู้เล่นสั่งหยุด'); else if (k === 'culture' && !state.cfg.flush && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) openPump('reservoir'); else startPump(k); });
+  $('pumpGo').addEventListener('click', () => { const k = state.pumpPond; if (state.pumps[k]) { stopPump(k, 'ผู้เล่นสั่งหยุด'); $('pumpBox').hidden = true; } else if (k === 'culture' && !state.cfg.flush && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) openPump('reservoir'); else startPump(k); });
   // ===== เตือนงานตามเวลาเกม: กดป้ายเวลา → ตั้งเวลา/หัวข้อ/ข้อความ (หว่านอาหาร • เช็คยอ • ลงปูน/สารเคมี • ลงจุลินทรีย์ • เตือนเฉยๆ • อื่นๆ) ติ๊ก "ทุกวัน" หรือเฉพาะวันนี้ ถึงเวลาเกมหยุด + ข้อความขึ้นกลางจอด้านบน =====
   const AL_TYPES = [['feed', '🍤 หว่านอาหาร'], ['tray', '🔍 เช็คยอ'], ['lime', '🧂 ลงปูน/สารเคมี'], ['micro', '🧫 ลงจุลินทรีย์'], ['note', '📝 เตือนเฉยๆ'], ['other', '✏️ อื่นๆ']], alType = (k) => (AL_TYPES.find((q) => q[0] === k) || AL_TYPES[4])[1];
   const alTod = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null; }, alNow = () => { const t = 6 * 3600 + state.simSec; return { day: Math.floor(t / 86400), sec: t % 86400 }; };
