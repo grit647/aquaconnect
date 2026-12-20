@@ -763,6 +763,9 @@
     qsa('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === state.pumpSel.mode));
     const go = $('pumpGo');
     if (run) { updatePumpStatus(); go.textContent = '⏹ หยุดสูบ'; go.disabled = false; return; }
+    const lowRes = k === 'culture' && !(state.cfg.reservoir.level > SRC_MIN + 0.005);
+    if (lowRes) $('pumpInfo').textContent = '⚠️ น้ำบ่อพักเหลือ ' + state.cfg.reservoir.level.toFixed(2) + ' ม. ต้องสูงกว่า ' + SRC_MIN + ' ม. จึงสูบเข้าบ่อเลี้ยงได้ — กดปุ่มด้านล่างเพื่อสูบจากคลองเข้าบ่อพักก่อน';
+    setTimeout(() => { if (state.pumpPond === k && !state.pumps[k]) go.textContent = lowRes ? '🚰 สูบเข้าบ่อพักก่อน' : '▶ เริ่มสูบ'; if (lowRes) go.disabled = false; }, 0);
     const list = $('pumpList'); list.textContent = '';
     PUMPS[state.pumpSel.mode].forEach((eq, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pick-opt' + (i === state.pumpSel.idx ? ' on' : '');
@@ -2563,7 +2566,7 @@
   qsa('[data-pm]').forEach((b) => b.addEventListener('click', () => { state.pumpSel = { mode: b.dataset.pm, idx: 0 }; renderPump(); }));
   $('pumpClose').addEventListener('click', () => { $('pumpBox').hidden = true; });
   $('pumpBox').addEventListener('click', (e) => { if (e.target === $('pumpBox')) $('pumpBox').hidden = true; });
-  $('pumpGo').addEventListener('click', () => { const k = state.pumpPond; if (state.pumps[k]) stopPump(k, 'ผู้เล่นสั่งหยุด'); else startPump(k); });
+  $('pumpGo').addEventListener('click', () => { const k = state.pumpPond; if (state.pumps[k]) stopPump(k, 'ผู้เล่นสั่งหยุด'); else if (k === 'culture' && !state.cfg.flush && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) openPump('reservoir'); else startPump(k); });
   // ===== เตือนงานตามเวลาเกม: กดป้ายเวลา → ตั้งเวลา/หัวข้อ/ข้อความ (หว่านอาหาร • เช็คยอ • ลงปูน/สารเคมี • ลงจุลินทรีย์ • เตือนเฉยๆ • อื่นๆ) ติ๊ก "ทุกวัน" หรือเฉพาะวันนี้ ถึงเวลาเกมหยุด + ข้อความขึ้นกลางจอด้านบน =====
   const AL_TYPES = [['feed', '🍤 หว่านอาหาร'], ['tray', '🔍 เช็คยอ'], ['lime', '🧂 ลงปูน/สารเคมี'], ['micro', '🧫 ลงจุลินทรีย์'], ['note', '📝 เตือนเฉยๆ'], ['other', '✏️ อื่นๆ']], alType = (k) => (AL_TYPES.find((q) => q[0] === k) || AL_TYPES[4])[1];
   const alTod = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null; }, alNow = () => { const t = 6 * 3600 + state.simSec; return { day: Math.floor(t / 86400), sec: t % 86400 }; };
