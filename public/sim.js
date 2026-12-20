@@ -130,7 +130,7 @@
     try { const sm = Shrimp.summary(window.__shrimpPop || state.pop), pop = window.__shrimpPop || state.pop, vol = Math.max(5, state.water * hvArea()); if (!state.cfg.harvest.started) return ''; return '🦐 โหมดจับ: หยุดกินอาหาร/ลอกคราบ • แน่น ' + Math.round((pop.alive || 0) / vol).toLocaleString('en-US') + ' ตัว/ลบ.ม. (' + (sm.biomassKg / vol).toFixed(2) + ' กก./ลบ.ม.)'; } catch (e) { return ''; }
   }
   function openHvPump() {
-    hvCloseOthers(); let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:90px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:72vh;overflow:auto';
+    hvCloseOthers(); let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:165px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:calc(100% - 230px);overflow:auto';   // ยกขึ้นพ้นแถวปุ่มด้านล่าง (เจ้าของแจ้ง: ทับปุ่ม)
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     o.appendChild(el('div', 'font-weight:800', '🚰 เครื่องสูบน้ำจับกุ้ง')); o.appendChild(el('div', 'font-size:12px;opacity:.75;margin-bottom:8px', 'ท่อ 12 นิ้ว • เครื่องยนต์ดีเซล 185 แรงม้า'));
     const stat = el('div', 'font-size:13px;line-height:1.7;margin-bottom:8px'); o.appendChild(stat);
@@ -148,6 +148,8 @@
     ab.addEventListener('change', () => { hvData().auto = ab.checked; saveGame(true); paint(); });
     cl.addEventListener('click', () => { clearInterval(tm); o.remove(); });
     ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
+    // แตะที่ว่างบนหน้าจอ = ปิดหน้าต่าง (เหมือนกดปุ่มปิด) ; ลากเพื่อหมุนมุมกล้องไม่ปิด
+    const born = Date.now(); let down = null; const onDown = (e) => { down = [e.clientX, e.clientY]; }, onUp = (e) => { if (!o.isConnected) { off(); return; } if (o.contains(e.target) || Date.now() - born < 400 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; off(); clearInterval(tm); o.remove(); }, off = () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); }; document.addEventListener('pointerdown', onDown, true); document.addEventListener('pointerup', onUp, true);
   }
   window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
   // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
