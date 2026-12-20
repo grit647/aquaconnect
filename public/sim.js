@@ -2549,6 +2549,10 @@
     { cat: 'item', own: 'veh', img: 'item-teampickup.png', name: 'รถกระบะทีมลาก (ตอนจับกุ้ง)', d: 'รถกระบะมีคอกท้าย จอดข้างโรงคัด เป็นรถของทีมลากตอนจับกุ้ง แตะเพื่อขับ (หน้าที่ในขั้นตอนจับกุ้งจะเพิ่มในโหมดจับกุ้ง)', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
     { cat: 'item', own: 'veh', img: 'item-teamtruck.png', name: 'รถ 6 ล้อมีคอก (ทีมงานคัดกุ้ง)', d: 'รถ 6 ล้อมีคอก เป็นรถของทีมงานคัดกุ้ง จอดข้างโรงคัด แตะเพื่อขับ (หน้าที่ในขั้นตอนจับกุ้งจะเพิ่มในโหมดจับกุ้ง)', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
     { cat: 'item', own: 'veh', img: 'item-tractor.png', name: 'รถไถ', d: 'รถไถสำหรับงานฟาร์ม แตะเพื่อขับ และใช้ลากรถคันอื่นได้ (เข้าใกล้หน้า/ท้ายรถแล้วกด "ลากรถ")', s: 'มีอยู่ในเกมแล้ว • ขับเล่นรอบฟาร์ม', on: true },
+    { cat: 'item', hm: true, tag: 'อุปกรณ์จับกุ้ง', img: 'item-barrel.png', name: 'ถัง 200 ลิตร (ขนกุ้ง)', d: 'ถังพลาสติก 200 ลิตร วางท้ายรถฟาร์ม ไปรับกุ้งที่ขอบบ่อ เที่ยวละ 1–6 ใบ', s: 'บรรจุกุ้งได้ 150 กก./ใบ • ใช้ในโหมดจับกุ้ง', on: true },
+    { cat: 'item', hm: true, tag: 'อุปกรณ์จับกุ้ง', img: 'item-icetub.png', name: 'ถังน็อคน้ำเย็น (โรงคัด)', d: 'ถังใหญ่ที่โรงคัด เทกุ้งลงน็อคน้ำเย็น รอนำไปคัด', s: 'บรรจุกุ้งได้ 300 กก./ใบ • ใช้ในโหมดจับกุ้ง', on: true },
+    { cat: 'item', hm: true, tag: 'อุปกรณ์จับกุ้ง', img: 'item-basket.png', name: 'ตะกร้าคัดกุ้ง', d: 'ตะกร้าใส่กุ้งที่คัดแล้ว วางรอชั่งน้ำหนัก', s: 'ใช้ในโหมดจับกุ้ง', on: true },
+    { cat: 'item', hm: true, tag: 'อุปกรณ์จับกุ้ง', img: 'item-rack.png', name: 'ชั้นวางตะกร้า', d: 'โครงวางตะกร้า ส่วนล่างวางตะกร้ารอชั่ง', s: 'ใช้ในโหมดจับกุ้ง', on: true },
     { cat: 'air', add: 'blower', on: true, img: 'eq-blower.png', name: 'รูทส์โบลเวอร์ (เครื่องเป่าลม)', d: 'เป่าลมผ่านท่อกระจายอากาศใต้น้ำ เติมออกซิเจนทั่วบ่อ', s: 'ยังไม่กำหนดตัวเลขกำลัง/ประสิทธิภาพ • ยังไม่เปิดใช้ในเกม', on: false },
     { cat: 'pump', add: 'pump_d', img: 'eq-pump-engine.png', name: 'เครื่องสูบน้ำเครื่องยนต์ดีเซล', d: 'สูบน้ำเข้าบ่อพัก/บ่อเลี้ยง ปริมาณมาก', s: pumpSpec(PUMPS.engine), on: true },
     { cat: 'pump', add: 'pump_e', img: 'eq-pump-electric.png', name: 'ปั๊มน้ำมอเตอร์ไฟฟ้า', d: 'สูบน้ำเข้าบ่อ ใช้ไฟฟ้า เสียงเบากว่า ต้นทุนต่อลูกบาศก์เมตรถูกกว่า', s: pumpSpec(PUMPS.electric), on: true },
@@ -2578,7 +2582,7 @@
     const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air' && catSel !== 'pump') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
     Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air' || k === 'pump').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
+    ITEMS.filter((it) => !it.hidden && (!it.hm || window.__harvestModeOn) && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
@@ -2586,7 +2590,7 @@
       const t = document.createElement('b'); t.textContent = it.name; t.title = it.name;
       const d = document.createElement('div'); d.className = 'ci-d'; d.textContent = it.d;
       const sp = document.createElement('div'); sp.className = 'ci-s'; sp.textContent = it.priceKey ? (Number(ITEMP[it.priceKey]) > 0 ? 'ราคา ' + Number(ITEMP[it.priceKey]).toLocaleString('en') + ' บาท/' + it.unit : 'ใช้ฟรี (ช่วงเปิดตัว) — ต่อไปจะต้องซื้อ') : it.s;
-      const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.own ? '✔ มีอยู่ในเกมแล้ว' : it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
+      const tag = document.createElement('span'); tag.className = 'ci-tag' + (it.on ? '' : ' soon'); tag.textContent = it.tag ? it.tag : it.own ? '✔ มีอยู่ในเกมแล้ว' : it.on ? 'ใช้ในเกมแล้ว' : 'เร็วๆ นี้';
       // การ์ดสั้น: รูป + ชื่อ 1 บรรทัด + ป้ายสถานะ ; รายละเอียด (คำอธิบาย/สเปก) เปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10)
       const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'btn small ghost ci-info'; ib.textContent = 'ℹ️ รายละเอียด'; ib.addEventListener('click', () => showCatDetail(it, im, d, sp, tag));
       c.append(im, t, tag, ib);
