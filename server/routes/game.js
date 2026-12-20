@@ -243,6 +243,9 @@ const WELCOME = 'ขอบคุณที่มาร่วมเป็นส่
 const ADS_ENABLED = false;   // เมนู "ลงโฆษณาในเกม" ปิดไว้ก่อน (เจ้าของสั่ง 2026-12-11) — กด/พิมพ์แล้วไม่ตอบ ; ตั้ง true + แก้ปุ่มใน gameRichMenu.js กลับเป็น message เมื่อพร้อมเปิด
 const AD_INFO = 'สนใจลงโฆษณาในเกม Aqua Farm Simulator 📣\nโฆษณาจะแสดงให้ผู้เล่นเห็นตามช่วงอายุกุ้งและเวลาในเกม (ตรงกลุ่ม เช่น อาหารกุ้ง โปรไบโอติก แร่ธาตุ)\n\nส่งชื่อธุรกิจ สินค้า และช่วงอายุกุ้งที่ต้องการให้แสดง ทิ้งไว้ในแชทนี้ ทีมงานจะติดต่อกลับครับ';
 const FALLBACK = 'กดเมนูด้านล่างเพื่อ "เข้าเล่นเกม" "อัปโหลดโปรไฟล์" "ติชม/เสนอแนะ" หรือ "ลงโฆษณาในเกม" ได้เลยครับ';
+// พิมพ์ "1" = ขอลิงก์เข้าเกม (เจ้าของสั่ง 2026-12-20): สำหรับ iPad/คอมพิวเตอร์ที่ไม่เห็นริชเมนู
+const GAME_URL = () => String(process.env.RENDER_EXTERNAL_URL || 'https://aquaconnect-sg.onrender.com').replace(/\/+$/, '') + '/sim';
+const LINK_MSG = () => 'ลิงก์เข้าเกม Aqua Farm Simulator 🦐\n' + GAME_URL() + '\n\nถ้าเปิดในเบราว์เซอร์ (iPad/คอมพิวเตอร์) ระบบจะให้กรอก Code ID 6 หลัก — ดูได้จากเมนู "อัปโหลดโปรไฟล์" ใน LINE บนมือถือ แล้วกด "ดู Code ID ของฉัน"';
 async function handleEvent(ev) {
   if (alreadySeen(ev.webhookEventId)) return;
   const token = cfg().token; if (!token || !ev.replyToken) return;
@@ -250,6 +253,7 @@ async function handleEvent(ev) {
   if (ev.type === 'message' && ev.message && ev.message.type === 'text') {
     const text = String(ev.message.text || '').trim();
     if (/โฆษณา|ads?\b|advert/i.test(text)) return ADS_ENABLED ? line.replyText(ev.replyToken, AD_INFO, token) : undefined;   // ปิดฟีเจอร์ลงโฆษณาชั่วคราว: ไม่ตอบอะไร
+    if (text === '1' || text === '๑') return line.replyText(ev.replyToken, LINK_MSG(), token);
     return line.replyText(ev.replyToken, FALLBACK, token);
   }
 }
