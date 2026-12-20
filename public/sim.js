@@ -2508,18 +2508,18 @@
   }
   function buildSaveData(light) { return { v: 1, savedAt: Date.now(), form: readForm(), game: state.started ? { speed: state.speed, cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: light ? null : (window.__p3Export ? window.__p3Export() : null), pop: light ? null : (state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null)) } : null }; }
   function saveGame(silent) {
-    if (window.__spectate) return;   // โหมดเข้าชม: ไม่เขียนทับเกมของผู้เข้าชม
+    if (window.__spectate || window.__noSave) return;   // โหมดเข้าชม: ไม่เขียนทับเกมของผู้เข้าชม ; __noSave = กำลังโหลดฟาร์มจากบัญชี/ลบ
     const data = buildSaveData();
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (silent === true) { $('hSave').title = 'บันทึกล่าสุด ' + new Date().toLocaleTimeString('th-TH'); return; } toast(state.started ? '💾 บันทึกเกมแล้ว (' + clockText().hhmm + ' ระดับน้ำบ่อเลี้ยง ' + state.water.toFixed(2) + ' ม.)' : '💾 บันทึกค่าที่ตั้งไว้แล้ว'); }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (window.__cloudSaved) window.__cloudSaved(); if (silent === true) { $('hSave').title = 'บันทึกล่าสุด ' + new Date().toLocaleTimeString('th-TH'); return; } toast(state.started ? '💾 บันทึกเกมแล้ว (' + clockText().hhmm + ' ระดับน้ำบ่อเลี้ยง ' + state.water.toFixed(2) + ' ม.)' : '💾 บันทึกค่าที่ตั้งไว้แล้ว'); }
     catch (e) { toast('บันทึกไม่ได้ — เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล'); }
   }
   function askDelete() {
     $('cfTitle').textContent = '🗑 ลบเกมที่บันทึกไว้?';
-    $('cfMsg').textContent = 'จะลบข้อมูลที่บันทึกไว้ในเครื่องนี้ แล้วเริ่มใหม่ทั้งหมด (ระดับน้ำ ค่าน้ำมัน/ค่าไฟที่สะสมไว้จะหาย กู้คืนไม่ได้)';
+    $('cfMsg').textContent = 'จะลบข้อมูลฟาร์มที่บันทึกไว้ (ทั้งในเครื่องและบนบัญชี) แล้วเริ่มใหม่ทั้งหมด (ระดับน้ำ ค่าน้ำมัน/ค่าไฟที่สะสมไว้จะหาย กู้คืนไม่ได้)';
     $('confirmBox').hidden = false;
   }
   $('cfNo').addEventListener('click', () => { $('confirmBox').hidden = true; });
-  $('cfYes').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ข้าม */ } location.reload(); });
+  $('cfYes').addEventListener('click', async () => { window.__noSave = true; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ข้าม */ } if (window.__cloudDelete) await window.__cloudDelete(); location.reload(); });
   ['saveBtn', 'hSave'].forEach((id) => $(id).addEventListener('click', () => saveGame()));
   // ===== ชื่อฟาร์มจำไว้ข้ามเกมใหม่ + ปุ่มแก้ไข/ยืนยัน • บันทึกกระพริบ → กดแล้วไปกระพริบที่เริ่มเกม (เจ้าของสั่ง 2026-12-14) =====
   (() => {
@@ -2675,6 +2675,7 @@
     if (n) { window.__birdEaten = (window.__birdEaten || 0) + n; if (window.__birdEaten === n || Math.floor(window.__birdEaten / 20) !== Math.floor((window.__birdEaten - n) / 20)) log('🐦 นกกาน้ำกินกุ้งในบ่อไปแล้วรวม ' + window.__birdEaten + ' ตัว (ตั้งปิดได้ที่หลังบ้าน)'); }
     return n;
   };
+  window.__simToast = (t) => toast(t);
   function loadSaved() {
     if (window.__spectate) return;
     let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; }

@@ -39,6 +39,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/line', lineRouter);
 app.use('/api/game/social', require('./routes/gameSocial'));   // ผู้เล่นออนไลน์ + ขอเข้าเยี่ยมฟาร์ม (ในหน่วยความจำ ไม่แตะ DB)
+app.use('/api/game/save', require('./routes/gameSave'));   // เซฟฟาร์มตามบัญชี (เล่นต่อได้ทุกเครื่อง)
 app.use('/api/game', require('./routes/game'));   // ผู้เล่นเกมผ่าน OA เกม (แยกจากเลขา: ตาราง/คุกกี้/กุญแจแยก)
 app.use('/api/credits', creditsRouter);
 app.use('/api/connect', connectRouter);
