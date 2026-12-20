@@ -282,7 +282,7 @@
   }
   window.__onFlushTap = flushCard;
   const PREP_LIME = [['caco3', 'ปูนผง (หินปูนบด)'], ['dolo', 'โดโลไมท์'], ['caco3', 'ปูนมาร์ล'], ['caoh2', 'ปูนขาว'], ['cao', 'ปูนร้อน (แคลเซียมออกไซด์)']];
-  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && (state.cfg.flush || state.water <= 0.05) && !(state.cfg.prep && state.cfg.prep.water));
+  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && (state.cfg.flush || state.water <= 0.05) && !(state.pumps && state.pumps.culture));
   function prepMenu(limeForm) {
     let o = document.getElementById('prepBox'); if (o) o.remove(); if (!prepOn()) return; if (state.cfg.flush) { flushCard(); return; }
     o = document.createElement('div'); o.id = 'prepBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;width:340px;max-width:92vw;max-height:80%;overflow:auto;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc;text-align:center';
@@ -305,7 +305,7 @@
       if (!done.flush) g.appendChild(btn('💦 ฉีดเลนล้างบ่อ', () => { o.remove(); flushCard(); }));
       if (!done.lime) g.appendChild(btn('⚪ หว่านปูน', () => prepMenu(true)));
       if (!done.spray) g.appendChild(btn('🧴 สเปรย์ยาฆ่าเชื้อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
-      g.appendChild(btn('🚰 เอาน้ำเข้าบ่อ', () => { (state.cfg.prep || (state.cfg.prep = {})).water = true; saveGame(true); o.remove(); openPump('culture'); }));
+      g.appendChild(btn('🚰 เอาน้ำเข้าบ่อ', () => { o.remove(); openPump('culture'); }));
       const cl = btn('ปิด', () => o.remove(), true); cl.style.cssText += ';margin-top:8px;min-height:36px'; o.appendChild(cl);
     }
     ($('stage') || document.body).appendChild(o);
@@ -787,6 +787,7 @@
     const sel = state.pumpSel, eq = eqOf(sel.mode, sel.idx);
     if (state.pumps[k]) return;
     if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
+    if (k === 'culture' && state.cfg && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { toast('⚠️ น้ำบ่อพักไม่พอ (ต้องสูงกว่า ' + SRC_MIN + ' ม.) — สูบจากคลองเข้าบ่อพักก่อนครับ'); return; }
     state.pumps[k] = { mode: sel.mode, idx: sel.idx, vol: 0, sec: 0 };
     if (!state.speed) setSpeed(1);
     log('[' + clockText().hhmm + '] เริ่มสูบเข้า ' + PNAME[k] + ' ด้วย ' + eq.label + (eq.lph ? ' (เครื่องยนต์)' : ' (ไฟฟ้า)') + ' • เป้าหมาย ' + pondTarget(k).toFixed(1) + ' ม.');
