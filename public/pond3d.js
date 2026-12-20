@@ -2342,7 +2342,8 @@
         if (txt !== q.last) { q.last = txt; const g3 = q.cc.getContext('2d'); g3.setTransform(2, 0, 0, 2, 0, 0); g3.clearRect(0, 0, 160, 44); g3.fillStyle = 'rgba(11,15,30,.4)'; g3.beginPath(); g3.rect ? g3.rect(58, 6, 98, 32) : 0; g3.fill(); g3.strokeStyle = '#3b4766'; g3.lineWidth = 2; g3.strokeRect(58, 6, 98, 32); g3.fillStyle = '#ffd24a'; g3.font = 'bold 22px sans-serif'; g3.textAlign = 'left'; g3.fillText(txt, 66, 30); q.ctx2.needsUpdate = true; }
       }
     });
-    const drawLbl = (lb, lines, warn, bar, bar2) => {   // ป้ายหลายบรรทัดเหนือถัง + แถบระดับน้ำ (ย่อตัวอักษรอัตโนมัติไม่ให้ล้นกรอบ)
+    const drawLbl = (lb, lines, warn, bar, bar2) => {
+      if (lb === S.tankLbl || lb === S.ptankLbl || lb === S.tankLblR || lb === S.ptankLblR) { lines = []; bar = bar2 = null; warn = false; }   // ซ่อนป้ายเหนือถังปูน/จุลินทรีย์ (เจ้าของสั่ง 2026-12-20) ; ฟันเฟืองเตือนปั๊มยังอยู่   // ป้ายหลายบรรทัดเหนือถัง + แถบระดับน้ำ (ย่อตัวอักษรอัตโนมัติไม่ให้ล้นกรอบ)
       const key = lines.join('|') + (warn ? '!' : '') + (bar ? '|' + Math.round(bar.frac * 200) + bar.text : '') + (bar2 ? '|' + Math.round(bar2.frac * 200) + bar2.text : ''); if (key === lb.last) return; lb.last = key; const g = lb.c.getContext('2d'), W = lb.c.width, H = lb.c.height; g.clearRect(0, 0, W, H);
       if (!lines.length) { lb.tx.needsUpdate = true; return; }
       g.fillStyle = 'rgba(11,15,30,.4)'; g.fillRect(3, 3, W - 6, H - 6); g.strokeStyle = warn ? '#ff9a3c' : '#3b4766'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
