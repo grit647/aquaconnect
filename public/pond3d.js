@@ -1174,15 +1174,15 @@
           const pickM = new THREE.Mesh(new THREE.BoxGeometry((len + 2) / kk, 4.6 / kk, 4.2 / kk), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.8 / kk, 0); hold.add(pickM);
           const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((op.icon || '🚚') + ' แตะเพื่อขับ', 256, 68); }
           const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: false })); label.scale.set(5.2, 1.3, 1); label.position.set(wx, groundY(wx, wz) + 5.6, wz); label.renderOrder = 46; label.visible = false; group.add(label);
-          { const nv = { hold, wx, wz, rot: psi, flip, len, pick: pickM, label, lh: op.tractor ? 4.6 : 5.6, tractor: !!op.tractor, maxv: op.maxv || 0 }; (S.vehicles || (S.vehicles = [])).push(nv); vehApply(nv, url); }
+          { const nv = { hold, wx, wz, rot: psi, flip, len, pick: pickM, label, lh: op.tractor ? 4.6 : 5.6, tractor: !!op.tractor, maxv: op.maxv || 0 }; (S.vehicles || (S.vehicles = [])).push(nv); if (op.temp) { nv.key = url; if (op.at) { const p = op.at(); nv.wx = p.x; nv.wz = p.z; nv.rot = p.r; nv.hold.position.set(p.x, groundY(p.x, p.z) - 0.03, p.z); nv.hold.rotation.y = p.r + flip; nv.label.position.set(p.x, groundY(p.x, p.z) + nv.lh, p.z); } } else vehApply(nv, url); }
         }, undefined, () => { /* ข้าม */ });
         const VX = typeof window.__coldX === 'number' ? window.__coldX : 11.8;
         // รถทีมงาน/รถห้องเย็น: ไม่จอดในฟาร์มแล้ว (เจ้าของสั่ง 2026-12-20 — มาเฉพาะในโฟลจับกุ้ง) ; ฟาร์มเหลือแค่รถกระบะฟาร์มกับรถไถ. เรียกใช้ภายหลังด้วย S.harvestVeh.<ชื่อ>()
         S.harvestVeh = {};
-        S.harvestVeh.cold10 = () => addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI, { sign: 1 });
-        S.harvestVeh.cold6 = () => addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI, { sign: 1 });
-        S.harvestVeh.sortCrew = () => addVeh('/sim-assets/team-cage-truck.glb', 7.6, VX + 7.6, 0.6, typeof window.__cageFlip === 'number' ? window.__cageFlip : Math.PI, { icon: '🚚' });   // รถ 6 ล้อมีคอก = รถทีมงานคัดกุ้ง (เจ้าของสั่ง 2026-12-20)
-        S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🚚' });   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
+        S.harvestVeh.cold10 = () => addVeh('/sim-assets/truck-10w-cold.glb', 10.5, VX, -1.0, typeof window.__cold10Flip === 'number' ? window.__cold10Flip : Math.PI, { sign: 1, temp: 1 });
+        S.harvestVeh.cold6 = () => addVeh('/sim-assets/truck-6w-cold.glb', 8.4, VX + 3.8, 1.2, typeof window.__cold6Flip === 'number' ? window.__cold6Flip : Math.PI, { sign: 1, temp: 1 });
+        S.harvestVeh.sortCrew = () => addVeh('/sim-assets/team-cage-truck.glb', 7.6, VX + 7.6, 0.6, typeof window.__cageFlip === 'number' ? window.__cageFlip : Math.PI, { icon: '🚚', temp: 1 });   // รถ 6 ล้อมีคอก = รถทีมงานคัดกุ้ง (เจ้าของสั่ง 2026-12-20)
+        S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🚚', temp: 1, at: () => ({ x: PIT.sx * dxAt(RAMP + TOP * 0.55), z: PIT.sz * B() * 0.3, r: -PIT.sz * Math.PI / 2 }) });   // ทีมลาก: บนคันข้างบ่อฝั่งท่อสูบ ห่างหลุมจับพอให้จุดขึ้นกุ้งว่าง (เจ้าของสั่ง 2026-12-20)   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
         addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 4.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9 });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
        }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
@@ -2148,7 +2148,7 @@
     return g;
   }
   window.__p3HarvestScene = (want) => {
-    if (!S || !S.harvestVeh || !S.vehicles) return false; const have = S.hvHave || (S.hvHave = {}), KEY = { dragCrew: '/sim-assets/team-pickup.glb', sortCrew: '/sim-assets/team-cage-truck.glb', cold6: '/sim-assets/truck-6w-cold.glb', cold10: '/sim-assets/truck-10w-cold.glb' };
+    if (!S || !S.harvestVeh || !S.vehicles || !(S.bldObj && S.bldObj.shed && S.bldObj.shed.done)) return false; const have = S.hvHave || (S.hvHave = {}), KEY = { dragCrew: '/sim-assets/team-pickup.glb', sortCrew: '/sim-assets/team-cage-truck.glb', cold6: '/sim-assets/truck-6w-cold.glb', cold10: '/sim-assets/truck-10w-cold.glb' };
     Object.keys(KEY).forEach((k) => {
       if (want[k] && !have[k]) { have[k] = 1; S.harvestVeh[k](); }
       else if (!want[k] && have[k]) { const i = S.vehicles.findIndex((v) => v.key === KEY[k]); if (i < 0) return; const v = S.vehicles[i]; if (DR.on && S.parkTruck === v) return; if (v.hold.parent) v.hold.parent.remove(v.hold); if (v.label && v.label.parent) v.label.parent.remove(v.label); S.vehicles.splice(i, 1); if (S.parkTruck === v) S.parkTruck = S.vehicles[0]; have[k] = 0; }
