@@ -95,6 +95,40 @@
   const hvWhen = (abs) => { const d = Math.floor(abs / 86400) - Math.floor(hvNow() / 86400), h = Math.floor((abs % 86400) / 3600), mm = Math.floor((abs % 3600) / 60); return (d === 0 ? 'วันนี้' : d === 1 ? 'พรุ่งนี้' : d > 1 ? 'อีก ' + d + ' วัน' : 'เลยมาแล้ว') + ' เวลา ' + String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' น.'; };
   function hvPond() { let kg = 0, g = 0; try { const pop = window.__shrimpPop || state.pop; if (state.stocked && pop && window.Shrimp) { const sm = Shrimp.summary(pop); kg = sm.biomassKg || 0; g = sm.mean || 0; } } catch (e) { /* ข้าม */ } return { kg, g, ok: kg >= HV_MIN_KG || g >= HV_MIN_G }; }
   function hvApptTime() { const hr = HV_APPT_HOURS[Math.floor(Math.random() * HV_APPT_HOURS.length)]; let t = Math.floor(hvNow() / 86400) * 86400 + hr * 3600; while (t < hvNow() + 6 * 3600) t += 86400; return t; }
+  // ===== เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): โหมดรอจับ → แตะเครื่องสูบ → ติดเครื่อง/ปิดเครื่อง + คันเร่ง ≤100% ; ท่อ 12 นิ้ว เครื่อง 185 แรงม้า
+  // ค่าประมาณ: ที่ 100% สูบ ~1,000 ลบ.ม./ชม. (ท่อ 12" ความเร็วน้ำ ~3.8 ม./วิ) ; อัตราไหลแปรตามคันเร่ง ; ดีเซล ≈ 4 + 28×คันเร่ง³ ลิตร/ชม. (กำลังแปรตามรอบยกกำลังสาม)
+  const HV_Q_MAX = 1000, HV_MIN_WATER = 0.1;
+  const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
+  const hvSpeedLimit = () => (hvActive() && state.cfg.harvest.appt && hvNow() >= state.cfg.harvest.appt ? (state.cfg.harvest.auto ? 2 : 1) : 0);   // ถึงเวลานัดแพแล้ว: เร่งได้แค่ ×2 (Auto) / ×1 (เล่นเอง) ; 0 = ไม่จำกัด
+  const hvArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));   // พื้นบ่อลาด 60 ซม. → น้ำต่ำ ผิวน้ำแคบลง
+  const hvPumpState = () => { const h = hvData(); return h.pump || (h.pump = { on: false, thr: 0.7 }); };
+  function hvPumpTick(dt) {
+    const lim = hvSpeedLimit(); if (lim && state.speed > lim) { setSpeed(lim); toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); }
+    if (!hvActive() || !(dt > 0)) return; const q = state.cfg.harvest.pump; if (!q || !q.on) return;
+    state.water = Math.max(HV_MIN_WATER, state.water - (HV_Q_MAX * q.thr * dt / 3600) / hvArea());
+    state.cost.fuelL = (state.cost.fuelL || 0) + (4 + 28 * q.thr * q.thr * q.thr) * dt / 3600;
+    if (state.water <= HV_MIN_WATER + 1e-6) { q.on = false; log('เครื่องสูบจับกุ้งดับเอง: น้ำเหลือติดหลุม (' + HV_MIN_WATER + ' ม.)'); toast('💧 น้ำแห้งถึงหลุมจับแล้ว ปิดเครื่องสูบ'); }
+  }
+  function openHvPump() {
+    let o = document.getElementById('hvPumpBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvPumpBox'; o.style.cssText = 'position:absolute;right:12px;bottom:90px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:72vh;overflow:auto';
+    const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
+    o.appendChild(el('div', 'font-weight:800', '🚰 เครื่องสูบน้ำจับกุ้ง')); o.appendChild(el('div', 'font-size:12px;opacity:.75;margin-bottom:8px', 'ท่อ 12 นิ้ว • เครื่องยนต์ดีเซล 185 แรงม้า'));
+    const stat = el('div', 'font-size:13px;line-height:1.7;margin-bottom:8px'); o.appendChild(stat);
+    const row = el('div', 'display:flex;gap:8px'), on = el('button', 'flex:1', '▶ ติดเครื่อง'), off = el('button', 'flex:1', '⏹ ปิดเครื่อง'); on.type = off.type = 'button'; on.className = 'btn'; off.className = 'btn ghost'; row.append(on, off); o.appendChild(row);
+    const tl = el('div', 'margin-top:10px;font-weight:700'), sl = el('input', 'width:100%'); sl.type = 'range'; sl.min = '10'; sl.max = '100'; sl.step = '5'; sl.value = String(Math.round(hvPumpState().thr * 100)); o.append(tl, sl);
+    const al = el('label', 'display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px'), ab = el('input'); ab.type = 'checkbox'; ab.checked = !!hvData().auto; al.append(ab, document.createTextNode('Auto (ให้เกมจัดการ) — หลังเวลานัดเร่งเกมได้ ×2')); o.appendChild(al);
+    const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
+    const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const q = hvPumpState(), flow = HV_Q_MAX * q.thr, fuel = 4 + 28 * Math.pow(q.thr, 3), vol = Math.max(0, state.water - HV_MIN_WATER) * (Number(state.cfg.rai) || 1.5) * 1600, hrs = vol / flow;
+      stat.textContent = ''; [(q.on ? '🟢 เครื่องทำงาน' : '⚪ ดับเครื่อง'), '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.', 'สูบ ' + Math.round(flow).toLocaleString('en-US') + ' ลบ.ม./ชม. • ดีเซล ~' + fuel.toFixed(1) + ' ลิตร/ชม.', vol > 0 ? 'ถึงก้นบ่ออีกราว ' + hrs.toFixed(1) + ' ชม. (เวลาเกม)' : 'น้ำเหลือติดหลุมแล้ว'].forEach((t) => stat.appendChild(el('div', '', t)));
+      tl.textContent = 'คันเร่ง ' + Math.round(q.thr * 100) + '%'; on.disabled = q.on || state.water <= HV_MIN_WATER + 1e-6; off.disabled = !q.on; };
+    on.addEventListener('click', () => { hvPumpState().on = true; log('ติดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
+    off.addEventListener('click', () => { hvPumpState().on = false; log('ปิดเครื่องสูบจับกุ้ง'); saveGame(true); paint(); });
+    sl.addEventListener('input', () => { hvPumpState().thr = Number(sl.value) / 100; paint(); });
+    ab.addEventListener('change', () => { hvData().auto = ab.checked; saveGame(true); paint(); });
+    cl.addEventListener('click', () => { clearInterval(tm); o.remove(); });
+    ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
+  }
+  window.__onHvPumpTap = () => { if (!hvActive()) return false; openHvPump(); return true; };
   function openHarvest() {
     if (window.__spectate || !state.cfg) return;
     let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
@@ -141,7 +175,7 @@
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
@@ -361,6 +395,7 @@
   }
   function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone' && !t.rel)); }   // ห้ามเร่งเวลาเฉพาะช่วงรถขนส่งยังไม่ปล่อย/ยังไม่จ่ายค่ารถ — จ่ายค่ารถคันนั้นแล้ว (rel) ถือว่าจบ เร่งเวลาได้ตามปกติเมื่อครบทุกคัน (เจ้าของสั่ง 2026-12-14)
   function setSpeed(n) {
+    { const lim = hvSpeedLimit(); if (lim && n > lim) { n = lim; toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); } }
     if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เล่นได้แค่ ×1 ก่อน (ปล่อยกุ้งต้องตีน้ำ เปิดเครื่องตีน้ำไว้ด้วยครับ) — จ่ายค่ารถครบแล้วเร่งเวลาได้ตามปกติ'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
@@ -2138,6 +2173,7 @@
     updateBars(); updateParams();
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
+    { const lb = $('p3Lv'); if (lb) lb.style.visibility = hvActive() ? 'hidden' : ''; }   // โหมดรอจับ: ซ่อนหลอดระดับน้ำมุมซ้าย (เจ้าของสั่ง — ดูระดับน้ำจากแถบกลางบนแทน)
     { const lv0 = state.water || 0, pc = Math.min(100, lv0 / 3 * 100) + '%', tk = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%', tx = 'ระดับน้ำ ' + lv0.toFixed(3) + ' / 3.0 ม.'; if ($('p3LvFill')) { $('p3LvFill').style.width = pc; $('p3LvTick').style.left = tk; $('p3LvTxt').textContent = tx; } }   // แถบระดับน้ำชุดใหม่ใต้ปุ่มมองรอบบ่อ
     { const lv = state.water || 0; $('stageFill').style.width = Math.min(100, lv / 3 * 100) + '%'; $('stageTick').style.left = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%'; $('stageBarTxt').textContent = 'ระดับน้ำ ' + lv.toFixed(3) + ' / 3.0 ม.'; }
     $('kvResv').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม. (สูงสุด 3 ม.)';
@@ -2270,7 +2306,7 @@
     const dt = dtReal * state.speed; state.simSec += dt;
     if (window.__spectate) { truckTick(dt); pumpTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     if (resDepth) { resDepth = 1; resLeave(); }   /* กันค้างบริบทบ่อพัก (เหตุการณ์ที่ถูกหยุดส่งต่อ) */
-    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', autoFeedTick); pt('boat', () => boatTick(dt)); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => chemTick(dt)); pt('bio', () => bioTick(dt)); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', riskTick); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
+    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', autoFeedTick); pt('boat', () => boatTick(dt)); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => chemTick(dt)); pt('bio', () => bioTick(dt)); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', riskTick); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
   }
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 

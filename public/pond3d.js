@@ -1435,6 +1435,7 @@
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); sp.scale.set(2.6, 2.6, 1); sp.position.set(hc[0], Math.max(-MAXD + cfg.water, 0) + 1.6, hc[1]); sp.renderOrder = 45; S.pitSprite = sp; S.pumpG.add(sp); }
         S.primTall.add(gp); }
       // มุมมองจากบนตรงๆ (มือถือ/แนวราบ): ใช้ภาพมองจากด้านบนของเครื่องสูบ (เดิมเป็นแท่งสี่เหลี่ยมสีฟ้า) ยาวเท่าโมเดล 3 มิติ (8.5×1.18 ม.) ปลายกรองที่ศูนย์หลุมจับ
+      { const pk = new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(hc[0] + ux * 4, 1.0, hc[1] + uz * 4); S.pumpG.add(pk); S.hvPumpPick = pk; }   // กล่องแตะเครื่องสูบจับกุ้ง
       { const Wt = 8.5 * 1.18, Ht = Wt * 149 / 521, tm = new THREE.MeshBasicMaterial({ map: loadAsset('harvest-pump-top.png'), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide, depthWrite: false }); S.dimMats.push(tm);
         const tp = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht).rotateX(-Math.PI / 2), tm); tp.position.set(hc[0] + ux * Wt / 2, y1 + 0.3, hc[1] + uz * Wt / 2); tp.rotation.y = -Math.atan2(uz, ux); tp.renderOrder = 6; S.decalsTall.add(tp); S.pumpTopFlat = tp; } }
     // โรงสูบน้ำ 2 จุด (ภาพจาก Gemini 2026-12-03): ริมคลองธรรมชาติ (คลอง→บ่อพัก) และมุมบ่อพักด้านบ่อเลี้ยง (บ่อพัก→บ่อเลี้ยง) — แตะเพื่อเลือกเครื่องสูบ (เหมือนปุ่มเฟืองหน้าภาพรวม) และมีฟันเฟืองหมุนตอนสูบทำงาน
@@ -2591,6 +2592,7 @@
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     if (!DR.on && window.__driveOn === true && !window.__spectate && S.vehicles && S.vehicles.length && !window.__p3RitualPick && !window.__p3TruckPick) { const vv = S.vehicles.find((v) => v.pick && tapRay.intersectObject(v.pick, false)[0]); if (vv) { driveEnter(vv); return; } }   // แตะที่ตัวรถกระบะ = ขึ้นรถขับ (เจ้าของสั่ง 2026-12-17)
+    if (S.hvPumpPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onHvPumpTap) { S.hvPumpPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.hvPumpPick, false)[0] && window.__onHvPumpTap()) return; }   // โหมดรอจับ: แตะเครื่องสูบ = หน้าต่างคุมเครื่อง
     if (S.whPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onWarehouseTap) { S.whPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.whPick, false)[0]) { window.__onWarehouseTap(); return; } }   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
     if (S.shedPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onShedTap) { gh_update: { S.shedPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.shedPick, false)[0]) { window.__onShedTap(); return; } } }   // แตะที่โรงคัด = เปิด/ปิดไฟโรงคัด (เจ้าของสั่ง 2026-12-18)
     if (window.__p3RitualPick) { ritualFromTap(); return; }
