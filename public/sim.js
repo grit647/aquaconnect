@@ -296,7 +296,7 @@
   }
   window.__onFlushTap = flushCard;
   const PREP_LIME = [['caco3', 'ปูนผง (หินปูนบด)'], ['dolo', 'โดโลไมท์'], ['caco3', 'ปูนมาร์ล'], ['caoh2', 'ปูนขาว'], ['cao', 'ปูนร้อน (แคลเซียมออกไซด์)']];
-  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && !state.stocked && !state.pop && (state.cfg.flush || state.water <= 0.05) && !(state.pumps && state.pumps.culture) && !(state.cfg.flush && state.cfg.flush.st !== 'wait'));
+  const prepOn = () => !!(window.__harvestModeOn && !window.__spectate && state.started && state.cfg && ((state.cfg.harvestLog || []).length || state.cfg.flush) && !state.stocked && !state.pop && (state.cfg.flush || state.water <= 0.05) && !(state.pumps && state.pumps.culture) && !(state.cfg.flush && state.cfg.flush.st !== 'wait'));
   function prepMenu(limeForm) {
     let o = document.getElementById('prepBox'); if (o) o.remove(); if (!prepOn()) return; if (state.cfg.flush) { flushCard(); return; }
     o = document.createElement('div'); o.id = 'prepBox'; o.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:58;width:340px;max-width:92vw;max-height:80%;overflow:auto;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:16px;padding:14px;color:#e8eefc;text-align:center';
