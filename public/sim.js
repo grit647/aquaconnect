@@ -622,7 +622,7 @@
   // ----- ตัวเลือกที่วาดเอง แทน <select> ของระบบ (ป๊อปอัประบบไม่หมุนตามภาพตอนถือแนวตั้ง) -----
   qsa('select', $('setup')).forEach((sel) => {
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'selbtn';
-    const sync = () => { btn.textContent = sel.options[sel.selectedIndex].text; };
+    const sync = () => { const o = sel.options[sel.selectedIndex]; btn.textContent = o ? o.text : '— เลือก —'; };
     sync(); sel.addEventListener('change', sync); sel.parentNode.appendChild(btn);
     btn.addEventListener('click', () => {
       const label = sel.parentNode.firstChild.textContent.trim();
