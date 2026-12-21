@@ -1531,7 +1531,7 @@
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false })); cone.position.copy(pa.clone().add(pb).multiplyScalar(0.5)); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pb.clone().sub(pa).normalize()); wg.add(cone);
         const cv = document.createElement('canvas'); cv.width = 190; cv.height = 50; const tx = new THREE.CanvasTexture(cv), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(4.4, 1.16, 1); sp.position.set(r.x, yw + 2.6, r.z); sp.renderOrder = 42; sp.visible = false; wg.add(sp); S.relLbls.push({ kind: id, r, sp, cv, tx, last: '' });
       };
-      mkMark(cfg.rel.chem, 0x3ab8ff, false, '__relC', 0, 'rel:C', new THREE.Vector3(0.3, 0.8, 1.0)); mkMark(cfg.rel.mic, 0xff8a1f, true, '__relM', 7, 'rel:M', new THREE.Vector3(1.0, 0.6, 0.2));
+      if (cfg.water > 0.35) mkMark(cfg.rel.chem, 0x3ab8ff, false, '__relC', 0, 'rel:C', new THREE.Vector3(0.3, 0.8, 1.0));  if (cfg.water > 0.35) mkMark(cfg.rel.mic, 0xff8a1f, true, '__relM', 7, 'rel:M', new THREE.Vector3(1.0, 0.6, 0.2));
       // จุดดูดเลนของปั๊มดูดเลนแต่ละตัว: วงสีน้ำตาลทองรัศมี 0.5 ม. + เส้นสายดูดจากตัวปั๊ม (ลาก/ย้ายได้จากแท็บ "ย้าย" ของปั๊ม)
       (cfg.equip || []).filter((q) => q.type === 'sludgepump').forEach((q) => {
         const sx = q.sx != null ? q.sx : q.x, sz = q.sz != null ? q.sz : q.z, col = 0xd9a441, g = new THREE.Group(), mt = (o) => new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: o });
