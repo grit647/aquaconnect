@@ -26,7 +26,7 @@
   const slopeT = (x, z) => { const s = PIT.sx * x / A() + PIT.sz * z / B(); return Math.max(0, Math.min(1, (1.45 - s) / 2.9)); };
   const floorY = (x, z) => {
     const n = nrm(x, z), t = slopeT(x, z), w = Math.max(sstep((1 - n) / 0.18), pitProx(x, z));
-    return pitCarve(-2.4 - 0.6 * (1 - t) * w - 0.30 * pitShape(Math.hypot(x, z), 0.75, 1.5), x, z);
+    return pitCarve(-2.4 - 0.6 * (1 - t) * w - 0.45 * pitShape(Math.hypot(x, z), 0.9, 3.8), x, z);
   };
   window.__p3Floor = (x, z) => ({ y: floorY(x, z), pit: pitCtr(), k: PIT.k });   // (ทดสอบ) ความสูงพื้นบ่อ + ตำแหน่งหลุมจับ
   // โหมดจับกุ้ง: วาดกุ้งให้อยู่เฉพาะในน้ำ — ตัวที่อยู่บนพื้นแห้งถูกดึงเข้าหาหลุมจับ (กระจายเต็มพื้นที่น้ำที่เหลือ ไม่เรียงอยู่แค่ขอบ) ; เปลี่ยนเฉพาะภาพ ใช้ได้กับเครื่องยนต์กุ้งทั้งสองแบบ
@@ -1084,6 +1084,7 @@
       wAttr[i * 4] = 1 - toSand; wAttr[i * 4 + 1] = toSand * (1 - toGrass); wAttr[i * 4 + 2] = toGrass;
       // เงา/ความชื้น: ขอบน้ำในบ่อเข้มขึ้น (ดินเปียก) • ลาดคันไล่แสงจากล่างขึ้นบน • หลังคันสว่าง
       let sh = 1; if (d < 0) sh = 1 - 0.28 * sstep((d + 6) / 6); else if (d < RAMP) sh = 0.72 + 0.28 * sstep(d / RAMP); else if (d > RAMP + TOP) sh = 1 - 0.08 * sstep((d - RAMP - TOP) / OUT);
+      if (n <= 1) sh *= 1 - 0.45 * pitShape(Math.hypot(x, z), 0.9, 3.8);   // หลุมกลางบ่อ (เจ้าของส่งภาพจริง 2026-12-21)
       wAttr[i * 4 + 3] = sh;
     }
     g.setAttribute('aW', new THREE.BufferAttribute(wAttr, 4)); g.computeVertexNormals();
@@ -1101,6 +1102,13 @@
           diffuseColor.rgb *= (cf * vW.x + cs * vW.y + cg * vW.z) * vW.w;`);
     };
     group.add(new THREE.Mesh(g, tmat));
+    {   // หลุมกลางบ่อ: กรวยปูสีเข้มมีขอบปาก Ø8 ม. แนบตามพื้น (เจ้าของส่งภาพจริง 2026-12-21)
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const q = cv.getContext('2d'), gr = q.createRadialGradient(128, 128, 0, 128, 128, 126);
+      gr.addColorStop(0, 'rgba(15,12,8,0.9)'); gr.addColorStop(0.3, 'rgba(30,26,18,0.8)'); gr.addColorStop(0.88, 'rgba(70,58,40,0.55)'); gr.addColorStop(0.93, 'rgba(225,205,160,0.75)'); gr.addColorStop(1, 'rgba(225,205,160,0)');
+      q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
+      const cg = new THREE.PlaneGeometry(8.4, 8.4, 32, 32); cg.rotateX(-Math.PI / 2); const cp = cg.attributes.position; for (let i = 0; i < cp.count; i++) cp.setY(i, floorY(cp.getX(i), cp.getZ(i)) + 0.1);
+      const cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); cone.renderOrder = 4.5; group.add(cone);
+    }
     { // ภูมิประเทศหยาบทั้งฟาร์ม (เซลล์ 2.5 ม.) ต่ำกว่าพื้นละเอียด 3 ซม. ให้พื้นละเอียดของบ่อเลี้ยงเด่นกว่า
       const cw = F.x1 - F.x0, cd = F.z1 - F.z0, gc = new THREE.PlaneGeometry(cw, cd, Math.ceil(cw / 2.5), Math.ceil(cd / 2.5)); gc.rotateX(-Math.PI / 2); gc.translate((F.x0 + F.x1) / 2, 0, (F.z0 + F.z1) / 2);
       const pc = gc.attributes.position, wc = new Float32Array(pc.count * 4);
@@ -2202,13 +2210,14 @@
       const g = new THREE.Group(); v.hold.parent.add(g);
       const floor = (x, z) => (window.__p3Floor ? window.__p3Floor(x, z).y : groundY(x, z));
       const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'), r = q.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(245,252,255,1)'); r.addColorStop(1, 'rgba(150,205,235,0)'); q.fillStyle = r; q.fillRect(0, 0, 32, 32); const tex = new THREE.CanvasTexture(c);
-      const NX = 90, NZ = 60, hx = A() * 0.84, hz = Math.abs(trRingPt(Math.PI / 2, 0).z) * 0.74;
+      const NX = 90, NZ = 60, hx = A() * 0.95, hz = B() * 0.95;
       const pg = new THREE.PlaneGeometry(2 * hx, 2 * hz, NX, NZ); pg.rotateX(-Math.PI / 2); const P = pg.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, floor(P.getX(i), P.getZ(i)) + 0.07);
       const col = new Float32Array(P.count * 4); pg.setAttribute('color', new THREE.BufferAttribute(col, 4));
       const wet = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); wet.frustumCulled = false; wet.renderOrder = 4; g.add(wet);
       const jets = [0, 1, 2].map((i) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)); const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 0.65, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; g.add(water);
         const hose = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0x1f6fe0, emissive: 0x0a2a55 })); hose.frustumCulled = false; g.add(hose); return { water, hose, i, hx: 1e9, hz: 1e9 }; });
-      const fx = { g, wet, jets, frac: -1 }; S.flFx = fx;
+      const ctr = new THREE.Mesh(new THREE.CircleGeometry(2.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6b5a3c, transparent: true, opacity: 0.75, depthWrite: false })); ctr.position.set(0, -MAXD - 0.03, 0); ctr.renderOrder = 5; g.add(ctr);   // น้ำค้างหลุมกลาง
+      const fx = { g, wet, jets, ctr, frac: -1 }; S.flFx = fx;
       const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gq = gc.getContext('2d'); gq.translate(64, 64); gq.fillStyle = '#ffd24a'; gq.strokeStyle = '#1a2440'; gq.lineWidth = 6; gq.beginPath();
       for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, r = (i % 4 < 2) ? 56 : 42; gq[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } gq.closePath(); gq.stroke(); gq.fill(); gq.beginPath(); gq.arc(0, 0, 17, 0, Math.PI * 2); gq.fillStyle = '#1a2440'; gq.fill();
       const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false, depthWrite: false })); gear.scale.set(2.4, 2.4, 1); gear.renderOrder = 60; g.add(gear);
@@ -2220,22 +2229,30 @@
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
         let s0 = 1e9, s1 = -1e9; [[-hx, -hz], [-hx, hz], [hx, -hz], [hx, hz]].forEach(([x, z]) => { const s = (x - tx) * ix + (z - tz) * iz; s0 = Math.min(s0, s); s1 = Math.max(s1, s); });
         const front = s0 + (s1 - s0) * f;
+        fx.ctr.visible = (u.want.water || 0) <= 0.12; fx.ctr.material.color.setHex(f < 0.66 ? 0x6b5a3c : 0x2f8f86);
         gear.visible = !!u.want.on; if (u.want.on) { gear.position.set(tx, u.v.hold.position.y + 3.6, tz); gear.material.rotation = -performance.now() / 500; }
         if (Math.abs(f - fx.frac) > 0.004 || u.moved) { fx.frac = f; const C = pg.attributes.color;
-          for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob - s, edge = Math.min(1, Math.min(hx - Math.abs(x), hz - Math.abs(z)) / 2.5);
+          for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob - s, edge = Math.max(0, Math.min(1, (0.97 - nrm(x, z)) / 0.08));
             if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.56 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.29 * edge); } }
           C.needsUpdate = true; }
         jets.forEach((m) => {
           const lane = (m.i - 1) * hz * 0.55, fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1)) + (m.i === 1 ? 2 : 0) + Math.sin(t * 0.23 + m.i * 2) * 1.2, side = lane + Math.sin(t * 0.31 + m.i) * 2.2;
-          let x = tx + ix * fwd - iz * side, z = tz + iz * fwd + ix * side; x = Math.max(-hx, Math.min(hx, x)); z = Math.max(-hz, Math.min(hz, z));
+          let x = tx + ix * fwd - iz * side, z = tz + iz * fwd + ix * side;
+          const inside = (px, pz) => nrm(px, pz) <= 0.9;
+          if (m.i !== 1) {   // คนนอก 2 ข้าง เดินกวาดไปมาจนถึงเชิงคันบ่อ (เจ้าของสั่ง 2026-12-21)
+            const px = tx + ix * fwd, pz = tz + iz * fwd, dr = m.i - 1; if (inside(px, pz)) { let lo = 0, hi = 80; for (let k = 0; k < 10; k++) { const md = (lo + hi) / 2; if (inside(px - iz * md * dr, pz + ix * md * dr)) lo = md; else hi = md; } const q = lo * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.35 + m.i * 2))); x = px - iz * q * dr; z = pz + ix * q * dr; } }
+          const nr = nrm(x, z); if (nr > 0.9) { x *= 0.9 / nr; z *= 0.9 / nr; }
+          // น้ำค้างหลุมกลาง: 1 คนยืนฉีดล้างสักพัก (ช่วง 60–68% แล้วกลับไปฉีดแนวเดิมต่อ)
+          const ck0 = m.i === 1 ? Math.max(0, Math.min(1, (f - 0.6) / 0.02, (0.68 - f) / 0.02)) : 0, ck = ck0 * ck0 * (3 - 2 * ck0), ca = Math.atan2(-iz, -ix) + Math.sin(t * 0.25) * 1.3;
+          if (ck > 0) { x += (4.2 * Math.cos(ca) - x) * ck; z += (4.2 * Math.sin(ca) - z) * ck; }
           // ช่วงท้าย (เกิน 75%): ทุกคนมารวมกันรอบหลุมจับ ฉีดไล่ตะกอนลงก้นหลุม (เจ้าของสั่ง 2026-12-21 ตามวิธีล้างเลนจริง)
           const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(t * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
           // 2 คนล้างที่ตูดท่อ ; อีกคน (ฝั่งล่าง) ไปเริ่มมุมขวาล่าง ค่อยๆ ฉีดไล่เลนลงหลุม (เจ้าของสั่ง 2026-12-21)
           let gx = pit[0] + R * (cx * Math.cos(ang) - cz * Math.sin(ang)), gz = pit[1] + R * (cz * Math.cos(ang) + cx * Math.sin(ang));
           const chaser = m.i === (ix * -pit[1] >= 0 ? 2 : 0);
-          if (chaser) { const go = Math.max(0, Math.min(1, (f - 0.82) / 0.18)), sx = Math.sign(pit[0]) * hx * 0.95, sz = -Math.sign(pit[1]) * hz, ex = pit[0] + cx * 9, ez = pit[1] + cz * 9; gx = sx + (ex - sx) * go + Math.sin(t * 0.21) * 1.2 * (1 - go); gz = sz + (ez - sz) * go; }
+          if (chaser) { const go = Math.max(0, Math.min(1, (f - 0.82) / 0.18)), sx = Math.sign(pit[0]) * A() * 0.86, sz = -Math.sign(pit[1]) * B() * 0.86, ex = pit[0] + cx * 9, ez = pit[1] + cz * 9, weave = Math.sign(pit[0]) * A() * 0.16 * (0.5 - 0.5 * Math.cos(t * 0.4)) * (1 - go); gx = sx + (ex - sx) * go - weave; gz = sz + (ez - sz) * go; }   // ส่ายจากชิดคันเข้าด้านในให้ทั่ว
           if (gat > 0) { x += (gx - x) * gat; z += (gz - z) * gat; }
-          const toPit = Math.atan2(pit[1] - z, pit[0] - x), free = Math.atan2(iz, ix), turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(t * 0.9 + m.i * 2.1) * (0.6 - 0.32 * gat);
+          const toPit = Math.atan2(pit[1] - z, pit[0] - x), f0 = Math.atan2(iz, ix), toC = Math.atan2(-z, -x), free = f0 + Math.atan2(Math.sin(toC - f0), Math.cos(toC - f0)) * ck, turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(t * 0.9 + m.i * 2.1) * (0.6 - (chaser ? 0 : 0.32 * gat) - 0.3 * ck * (1 - gat));
           const y = floor(x, z), dx = Math.cos(aim), dz = Math.sin(aim);
           // แรงน้ำช่วงท้าย: ดูดก้นหลุมไม่ทัน (น้ำขังสูง) บางสายอ่อนลง
           const wl = u.want.water || 0, pw = 1 - gat * (1 - (chaser || m.i === 1 && ix * -pit[1] < 0 || m.i === 0 ? 1 : Math.max(m.i === 1 ? 0.55 : 0.35, 1 - (wl - 0.06) * (m.i === 1 ? 2.5 : 4))));
