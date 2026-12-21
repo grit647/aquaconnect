@@ -246,7 +246,9 @@
     (c.equip || []).forEach((e) => { if (e.on && e.dst === 'culture' && EQ_KINDS[e.type] && EQ_KINDS[e.type].pump) { e.on = false; log('หยุด ' + EQ_KINDS[e.type].name + ' (' + e.id + '): นัดฉีดเลนไว้'); toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); } });
     const now = hvNow(), dt = Math.max(0, Math.min(3600, now - (f.t == null ? now : f.t))); f.t = now;
     if (f.st === 'wait') { if (now < f.appt) return; f.st = 'run'; log('🚚 ทีมฉีดเลนมาถึงแล้ว เริ่มฉีดเลน'); toast('🚚 ทีมฉีดเลนมาถึงแล้ว — แตะรถหรือเครื่องดูดเพื่อสั่งดูดน้ำ'); }
+    if (state.speed > 60) setSpeed(60);
     const full = state.water >= FL_MAX;
+    if (f.st === 'run' && full && !f.drain && !f.auto) { if (!f.warned) { f.warned = 1; toast('⚠️ หยุดฉีด: น้ำขังเยอะ ติดเครื่องดูดน้ำก่อนครับ'); flushCard(); } } else if (state.water < FL_SOFT) f.warned = 0;   // งานหยุดต้องบอกให้รู้ ไม่ใช่เหมือนเกมค้าง
     if (f.need < 7 * 3600) { const n = flHours() * 3600; f.done = f.done * n / f.need; f.need = n; }   // นัดเก่าที่สั้นเกินจริง
     const noRes = f.st === 'run' && !(c.reservoir.level > FL_SRC + 0.005); if (noRes && !f.noRes) toast('⚠️ น้ำบ่อพักไม่พอฉีดเลน (ต้องสูงกว่า ' + FL_SRC + ' ม.) — สูบเข้าบ่อพักก่อน'); f.noRes = noRes;
     for (let left = dt; left > 0 && c.flush; left -= 60) flStep(f, Math.min(60, left));
@@ -755,6 +757,7 @@
   function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone' && !t.rel)); }   // ห้ามเร่งเวลาเฉพาะช่วงรถขนส่งยังไม่ปล่อย/ยังไม่จ่ายค่ารถ — จ่ายค่ารถคันนั้นแล้ว (rel) ถือว่าจบ เร่งเวลาได้ตามปกติเมื่อครบทุกคัน (เจ้าของสั่ง 2026-12-14)
   function setSpeed(n) {
     { const lim = hvSpeedLimit(); if (lim && n > lim) { n = lim; toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); } }
+    if (n > 60 && state.cfg && state.cfg.flush && state.cfg.flush.st !== 'wait') { n = 60; toast('💦 กำลังฉีดเลน เร่งได้แค่ ×60'); }   // เจ้าของสั่ง 2026-12-21
     if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เล่นได้แค่ ×1 ก่อน (ปล่อยกุ้งต้องตีน้ำ เปิดเครื่องตีน้ำไว้ด้วยครับ) — จ่ายค่ารถครบแล้วเร่งเวลาได้ตามปกติ'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
