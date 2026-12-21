@@ -235,6 +235,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
           <option>จันทบุรี</option><option>ตราด</option><option>สุราษฎร์ธานี</option><option>นครศรีธรรมราช</option><option>สงขลา</option>
         </select>
       </label>
+      <div><input type="hidden" id="fPin"><button type="button" class="btn small ghost" id="fPinBtn" style="width:100%;margin-top:18px">📍 ปักหมุดบ่อ (อากาศใกล้เคียงขึ้น)</button></div>
       <label>⑧ อุณหภูมิรอบวัน
         <select id="fTemp"><option value="real">1 เรียลไทม์ — ตามอากาศจริงของจังหวัด (แบบเดิม)</option><option value="fixed">2 คงที่ 28–34 °C — ทดสอบการโตในสภาพเหมาะสม</option></select>
       </label>
@@ -580,12 +581,13 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <div id="wxModeBox" class="modal" hidden style="z-index:59">
   <div class="card pick-card">
     <div class="card-t">🌤 โหมดอุณหภูมิ</div>
-    <div class="muted tiny">เปลี่ยนได้ระหว่างเล่น — น้ำเท่ากับอุณหภูมิอากาศ −1 °C</div>
+    <div class="muted tiny">เปลี่ยนได้ระหว่างเล่น — น้ำในบ่อเก็บความร้อน เปลี่ยนช้ากว่าอากาศ</div>
     <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">
       <button class="btn" id="wxmReal" type="button">1 เรียลไทม์ — ตามอากาศจริงของจังหวัด</button>
       <button class="btn" id="wxmFixed" type="button">2 คงที่ 28–34 °C — จำลองสภาพเหมาะสม</button>
     </div>
-    <button class="btn ghost" id="wxmClose" type="button">✕ ปิด</button>
+    <button class="btn ghost" id="wxmPin" type="button">📍 ปักหมุดบ่อ (เรียลไทม์)</button>
+      <button class="btn ghost" id="wxmClose" type="button">✕ ปิด</button>
   </div>
 </div>
 <div id="birdPop" class="modal" hidden style="z-index:59">
@@ -841,7 +843,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio-mods/floc.js"></script>
 <script src="/bio-mods/recycle.js?v=1"></script>
 <script src="/bio-mods/core.js?v=4"></script>
-<script src="/bio-parts/weather.js"></script>
+<script src="/bio-parts/weather.js?v=2"></script>
 <script src="/bio-parts/brucite.js"></script>
 <script src="/bio-parts/display.js"></script>
 <script src="/bio.js?v=5"></script>
@@ -852,7 +854,8 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=386"></script>
+<script src="/pin.js?v=1"></script>
+<script src="/sim.js?v=387"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>

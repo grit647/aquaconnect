@@ -682,7 +682,7 @@
     if (!(i.v >= 100000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 100,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
-    state.cfg = { pit: 'tr', name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
+    state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
     state.started = true; gameEvent('start', { species: state.cfg.species, rai: state.cfg.rai, stock: state.cfg.stock });
     state.alMsg = null; state.pop = null; state.popSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();
@@ -990,15 +990,16 @@
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
-    if (!force && c.wx && c.wx.prov === prov && Date.now() - (c.wx.at || 0) < 6 * 3600e3) return; if (!force && Date.now() - (wxEnsure._try || 0) < 10 * 60e3) return;
+    const pinKey = c.pin ? c.pin.lat + ',' + c.pin.lon : '';
+    if (!force && c.wx && c.wx.prov === prov && (c.wx.pin || '') === pinKey && Date.now() - (c.wx.at || 0) < 6 * 3600e3) return; if (!force && Date.now() - (wxEnsure._try || 0) < 10 * 60e3) return;
     wxEnsure._busy = true; wxEnsure._try = Date.now();
-    try { const d = await Bio.wxFetch(prov); c.wx = d; log('☁️ ดึงสภาพอากาศจริง ' + prov + ' (5 วัน) สำเร็จ'); toast('☁️ ดึงสภาพอากาศจริง ' + prov + ' แล้ว'); } catch (e) { if (!c.wx) log('ดึงสภาพอากาศจริงไม่ได้ — ใช้ค่าจำลองรายวันแทน'); } finally { wxEnsure._busy = false; }
+    try { const d = await Bio.wxFetch(prov, c.pin); c.wx = d; log('☁️ ดึงสภาพอากาศจริง ' + prov + ' (5 วัน) สำเร็จ'); toast('☁️ ดึงสภาพอากาศจริง ' + prov + ' แล้ว'); } catch (e) { if (!c.wx) log('ดึงสภาพอากาศจริงไม่ได้ — ใช้ค่าจำลองรายวันแทน'); } finally { wxEnsure._busy = false; }
   }
   // ===== รายงานอากาศ: แตะป้าย "กำลังเตรียมน้ำ" =====
   function wxRender() {
     const c = state.cfg, body = $('wxBody'); if (!c || !window.Bio) { body.textContent = 'ยังไม่เริ่มเกม'; return; }
-    const hrs = (6 * 3600 + state.simSec) / 3600, hr = hrs % 24, day = Math.floor(hrs / 24), cur = Bio.wxAt(c.wx, hrs), real = c.wx && c.wx.t ? (() => { const bh = (Date.now() / 3600000 + 7) % 24, i = Math.min(c.wx.t.length - 1, 48 + Math.floor(bh)); return { T: c.wx.t[i], sw: c.wx.sw[i] || 0, hh: Math.floor(bh) }; })() : null;
-    const hh = []; for (let i = 0; i < 24; i++) hh.push(Bio.wxAt(c.wx, day * 24 + i)); const mx = Math.max(...hh.map((x) => x.T)), mn = Math.min(...hh.map((x) => x.T)), pad = (n) => String(n).padStart(2, '0');
+    const hrs = (6 * 3600 + state.simSec) / 3600, hr = hrs % 24, day = Math.floor(hrs / 24), cur = wxGame(c, hrs), real = c.wx && c.wx.t ? (() => { const bh = (Date.now() / 3600000 + 7) % 24, i = Math.min(c.wx.t.length - 1, 48 + Math.floor(bh)); return { T: c.wx.t[i], sw: c.wx.sw[i] || 0, hh: Math.floor(bh) }; })() : null;
+    const hh = []; for (let i = 0; i < 24; i++) hh.push(wxGame(c, day * 24 + i)); const mx = Math.max(...hh.map((x) => x.T)), mn = Math.min(...hh.map((x) => x.T)), pad = (n) => String(n).padStart(2, '0');
     $('wxTitle').textContent = '☁️ รายงานอากาศ — ' + (c.province || '');
     const sunTxt = (sw) => (sw < 20 ? 'ไม่มีแดด (กลางคืน/มืด)' : sw < 250 ? 'แดดอ่อน/เมฆมาก' : sw < 600 ? 'แดดปานกลาง' : 'แดดแรง');
     body.innerHTML = '';
@@ -1007,7 +1008,7 @@
     const g1 = mk('', 'wx-now'); [[cur.T.toFixed(1) + '°C', 'อุณหภูมิอากาศ'], [wTc(state.cfg).toFixed(1) + '°C', 'อุณหภูมิน้ำ (เก็บความร้อน ตามอากาศช้าๆ)'], [Math.round(cur.sw) + ' W/ตร.ม.', sunTxt(cur.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g1.appendChild(d); });
     { const wsp = cur.ws == null ? 0 : cur.ws, wd = cur.wd == null ? 0 : cur.wd, dirs = ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'ตะวันออก', 'ตะวันออกเฉียงใต้', 'ใต้', 'ตะวันตกเฉียงใต้', 'ตะวันตก', 'ตะวันตกเฉียงเหนือ'], hs = 0.012 * wsp, sub = 0.02 * Math.pow(Math.max(0, wsp - 2), 2);
       mk('ลมและคลื่น (ในเกมตอนนี้)', 'sec-t'); const g3 = mk('', 'wx-now'); [[wsp.toFixed(1) + ' ม./วิ', 'ลมพัดมาจากทิศ' + dirs[Math.round(wd / 45) % 8]], [(hs * 100).toFixed(0) + ' ซม.', 'ความสูงคลื่น (ประมาณ)'], [(sub * 100).toFixed(0) + '%/ชม.', 'เม็ดลอยจมก่อนเวลา (ถ้าใช้เม็ดลอย)']].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g3.appendChild(d); }); }
-    if (real) { mk('อากาศจริงตอนนี้ (' + pad(real.hh) + ':00 น.)', 'sec-t'); const g2 = mk('', 'wx-now'); [[real.T.toFixed(1) + '°C', 'อุณหภูมิอากาศจริง'], [wTc(state.cfg).toFixed(1) + '°C', 'น้ำ (เก็บความร้อน)'], [Math.round(real.sw) + ' W/ตร.ม.', sunTxt(real.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g2.appendChild(d); }); }
+    if (real) { mk('อากาศจริงตอนนี้ (' + pad(real.hh) + ':00 น.)', 'sec-t'); const g2 = mk('', 'wx-now'); [[real.T.toFixed(1) + '°C', 'อุณหภูมิอากาศจริง'], [wTc(state.cfg).toFixed(1) + '°C', 'น้ำในบ่อ (ในเกมตอนนี้)'], [Math.round(real.sw) + ' W/ตร.ม.', sunTxt(real.sw)]].forEach(([v, l]) => { const d = document.createElement('div'); d.innerHTML = '<b></b><small></small>'; d.firstChild.textContent = v; d.lastChild.textContent = l; g2.appendChild(d); }); }
     mk('อุณหภูมิอากาศตลอดวันนี้ในเกม (ต่ำสุด ' + mn.toFixed(1) + ' • สูงสุด ' + mx.toFixed(1) + '°C)', 'sec-t');
     const bars = mk('', 'wx-bars'); hh.forEach((x, i) => { const b = document.createElement('i'); b.style.height = Math.max(4, (x.T - (mn - 2)) / (mx - mn + 3) * 100) + '%'; b.title = pad(i) + ':00 — ' + x.T.toFixed(1) + '°C'; if (i === Math.floor(hr)) b.className = 'now'; bars.appendChild(b); });
     const ax = mk('', 'wx-axis'); ['00', '06', '12', '18', '24'].forEach((t) => { const s2 = document.createElement('span'); s2.textContent = t + ':00'; ax.appendChild(s2); });
@@ -1617,8 +1618,12 @@
   // อุณหภูมิน้ำ (เจ้าของสั่งเขียนใหม่ 2026-12-02): น้ำเก็บความร้อนได้ — ตามอุณหภูมิอากาศช้าๆ (ค่าเฉลี่ยน้ำ Tm ไล่ตาม อากาศ−2 ด้วยค่าคงที่เวลา ~30 ชม. → ถ้าอากาศเย็นลงจริง 2–3 วัน น้ำถึงค่อยเย็นลง)
   // + แกว่งรอบวันเล็กน้อย (30% ของส่วนต่างอากาศกับ Tm) และจำกัดให้ต่างจากค่าเฉลี่ยไม่เกิน ±3.5 °C → ช่วงรอบวันไม่เกิน 7 °C จากค่าสูงสุดของวัน
   function wTc(c) { return c && c.waterT != null ? c.waterT : (c && c.airT != null ? c.airT : 28.5) - 1; }   // อุณหภูมิน้ำ = อากาศจริง −1 °C (เจ้าของสั่ง 2026-12-14 แทนสูตรน้ำเก็บความร้อนช้าๆ เดิม)
-  function stepWaterT(c, airT, dt) {
-    c.waterTm = airT - 1; c.waterT = airT - 1;   // เจ้าของสั่ง 2026-12-14: น้ำ = อากาศ −1 °C ตรง ๆ (ไม่มีความหน่วงเวลา)
+  // วันแรกในเกม = อากาศ "วันนี้" : ข้อมูลเริ่มย้อนหลัง 2 วัน จึงเลื่อนไป 48 ชม. (เจ้าของสั่ง 2026-12-21)
+  const wxGame = (c, hrs) => Bio.wxAt(c.wx, hrs + (c.wx && c.wx.t && c.wx.t.length >= 96 ? 48 : 0));
+  // น้ำเก็บความร้อน (เจ้าของเลือก 2026-12-21 แทนกฎ อากาศ −1): น้ำ = ค่าเฉลี่ยอากาศรอบ 24 ชม. + 35% ของส่วนแกว่ง ตามหลัง 2 ชม. → แกว่งวันละราว 2–3 °C
+  function stepWaterT(c, hrs) {
+    let sum = 0; for (let k = -12; k < 12; k += 2) sum += wxGame(c, hrs + k).T;
+    const mean = sum / 12; c.waterTm = mean; c.waterT = mean + 0.35 * (wxGame(c, hrs - 2).T - mean);
   }
   // อุณหภูมิน้ำโหมดทดสอบ (สุ่มรายวัน อยู่ใน 28–34 °C): วัน d เริ่ม 06:00 → ขึ้นจาก min(d) ถึง max(d) ที่ชั่วโมงสูงสุด pk(d) (13–15 น.) แล้วลงไปหา min(d+1) ตอน 06:00 วันถัดไป (ต่อเนื่องไม่กระโดด)
   function fixedWaterT(seed, hrs) {
@@ -1627,6 +1632,15 @@
     const frac = ph < rise ? 0.5 - 0.5 * Math.cos(Math.PI * ph / rise) : 0.5 + 0.5 * Math.cos(Math.PI * (ph - rise) / (24 - rise));
     return ph < rise ? mn(di) + (mx(di) - mn(di)) * frac : mn(di + 1) + (mx(di) - mn(di + 1)) * frac;
   }
+  // ===== ปักหมุดบ่อ (เจ้าของสั่ง 2026-12-21) =====
+  const provCenter = (name) => { const ll = Bio.provLatLon(name || 'สมุทรสาคร'); return { lat: ll[0], lon: ll[1] }; };
+  function pinLabel() { const b = $('fPinBtn'), i = $('fPin'); if (b && i) b.textContent = i.value ? '📍 ปักหมุดแล้ว ' + i.value + ' (แตะแก้)' : '📍 ปักหมุดบ่อ (อากาศใกล้เคียงขึ้น)'; }
+  function pinGame() {
+    const c = state.cfg; if (!c || window.__spectate) return;
+    PinMap.open(c.pin, c.pin || provCenter(c.province), (p) => { c.pin = p; if ($('fPin')) $('fPin').value = p ? p.lat + ',' + p.lon : ''; pinLabel(); log(p ? '📍 ปักหมุดบ่อ ' + p.lat + ', ' + p.lon : '📍 เอาหมุดออก ใช้ค่าจังหวัด ' + c.province); wxEnsure._busy = false; wxEnsure(true); saveGame(true); });
+  }
+  if ($('fPinBtn')) { $('fPinBtn').addEventListener('click', () => { const i = $('fPin'); PinMap.open(PinMap.parse(i.value), PinMap.parse(i.value) || provCenter($('fProvince').value), (p) => { i.value = p ? p.lat + ',' + p.lon : ''; pinLabel(); }); }); $('fProvince').addEventListener('change', () => { $('fPin').value = ''; pinLabel(); }); setInterval(() => { if (!$('setup').hidden) pinLabel(); }, 700); }
+  if ($('wxmPin')) $('wxmPin').addEventListener('click', () => { $('wxModeBox').hidden = true; pinGame(); });
   function openWxMode() {   // แตะชิปอากาศ → เลือกโหมดอุณหภูมิระหว่างเล่น (เจ้าของสั่ง 2026-12-14) เหมือนตอนตั้งค่าฟาร์ม
     const c = state.cfg, box = $('wxModeBox'); if (!c || !box || window.__spectate) return; const cur = c.tempMode === 'fixed' ? 'fixed' : 'real';
     [['real', 'wxmReal'], ['fixed', 'wxmFixed']].forEach((q) => { const b = $(q[1]); b.classList.toggle('on', q[0] === cur); b.onclick = () => { c.tempMode = q[0]; if (q[0] === 'real') { c.wxSynth = false; } box.hidden = true; log('🌤 เปลี่ยนโหมดอุณหภูมิเป็น ' + (q[0] === 'fixed' ? 'คงที่ 28–34 °C (จำลอง)' : 'เรียลไทม์ (อากาศจริงของจังหวัด)')); toast(q[0] === 'fixed' ? '🌤 โหมดอุณหภูมิ: จำลอง 28–34 °C' : '🌤 โหมดอุณหภูมิ: เรียลไทม์'); refreshSim(); }; });
@@ -1635,8 +1649,8 @@
   $('wxmClose').addEventListener('click', () => { $('wxModeBox').hidden = true; });
   function bioTick(dt) {
     const c = state.cfg; if (!window.Bio || !c) return; bioInit(c); if (!c.bio) return;
-    const hrs = (6 * 3600 + state.simSec) / 3600, wx = Bio.wxAt(c.wx, hrs), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
-    c.airT = wx.T; stepWaterT(c, wx.T, dt);
+    const hrs = (6 * 3600 + state.simSec) / 3600, wx = wxGame(c, hrs), par = Bio.parFromSw(wx.sw), hour = hrs % 24;
+    c.airT = wx.T; stepWaterT(c, hrs);
     if (c.tempMode === 'fixed') {
       // โหมดทดสอบ: น้ำอยู่ในช่วง 28–34 °C เสมอ แต่ "ไม่เหมือนกันทุกวัน" (เจ้าของสั่ง 2026-12-06) — ต่ำสุดประจำวัน 28–29.6, สูงสุด 32.4–34, เวลาที่ร้อนสุด 13–15 น. สุ่มจาก seed ของเกม+เลขวัน (เซฟ/โหลดแล้วได้ค่าเดิม); ไม่มีความเฉื่อย/ไม่ตามอากาศจริง
       const Tw = fixedWaterT(c.bseed || 1, hrs);
@@ -2711,7 +2725,7 @@
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====
-  const SAVE_KEY = 'simSave1', FORM_IDS = ['fName', 'fSpecies', 'fSystem', 'fSalinity', 'fSize', 'fStock', 'fLevel', 'fProvince', 'fMode'];
+  const SAVE_KEY = 'simSave1', FORM_IDS = ['fName', 'fSpecies', 'fSystem', 'fSalinity', 'fSize', 'fStock', 'fLevel', 'fProvince', 'fPin', 'fMode'];
   const readForm = () => { const o = {}; FORM_IDS.forEach((id) => { o[id] = $(id).value; }); return o; };
   function applyForm(o) {
     FORM_IDS.forEach((id) => { if (o[id] != null) { $(id).value = o[id]; $(id).dispatchEvent(new Event('change')); } });

@@ -14,7 +14,7 @@
     const ws = h.wind_speed_10m ? fillA(h.wind_speed_10m, 2).map((v) => +v.toFixed(1)) : null, wd = h.wind_direction_10m ? fillA(h.wind_direction_10m, 225).map((v) => Math.round(v)) : null;   // ลม: ความเร็ว ม./วิ • ทิศที่ลมพัดมาจาก (องศา จากทิศเหนือตามเข็ม)
     const out = { t: fix.map((v) => +v.toFixed(1)), sw: sw.slice(0, L).map((v) => Math.round(v)), at: Date.now() }; if (ws && wd) { out.ws = ws; out.wd = wd; } return out;
   }
-  async function wxFetch(prov) { const [la, lo] = provLatLon(prov), r = await fetch(wxUrl(la, lo)); if (!r.ok) throw new Error('wx ' + r.status); const d = wxParse(await r.json()); if (!d) throw new Error('wx parse'); d.prov = prov; return d; }
+  async function wxFetch(prov, pin) { const [la, lo] = pin ? [pin.lat, pin.lon] : provLatLon(prov), r = await fetch(wxUrl(la, lo)); if (!r.ok) throw new Error('wx ' + r.status); const d = wxParse(await r.json()); if (!d) throw new Error('wx parse'); d.prov = prov; if (pin) d.pin = pin.lat + ',' + pin.lon; return d; }
   // อากาศ ณ เวลาในเกม: วันที่ d ในเกมวนซ้ำข้อมูล 5 วัน (d mod 5) ชั่วโมงไล่ตามนาฬิกาเกม ประมาณค่าระหว่างชั่วโมง; ไม่มีข้อมูล → ค่าจำลองรายวัน
   function wxAt(wx, hoursSinceStart) {
     const day = Math.floor(hoursSinceStart / 24), hr = hoursSinceStart - day * 24;
