@@ -2229,21 +2229,28 @@
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
         let s0 = 1e9, s1 = -1e9; [[-hx, -hz], [-hx, hz], [hx, -hz], [hx, hz]].forEach(([x, z]) => { const s = (x - tx) * ix + (z - tz) * iz; s0 = Math.min(s0, s); s1 = Math.max(s1, s); });
         const front = s0 + (s1 - s0) * f;
+        // คนฉีดเดินเร็วช้าไม่เท่ากัน ไม่เรียงหน้ากระดาน (เจ้าของสั่ง 2026-12-21) ; heavy = คนฝั่งล่าง (พื้นที่เยอะ) ที่คนกลางมาช่วย
+        const heavy = ix >= 0 ? 2 : 0, hd = heavy - 1, env = Math.max(0, Math.min(1, f / 0.08, (0.95 - f) / 0.2));
+        const leadL = (3.5 * Math.sin(f * 9 + 0.6) + 1.5) * env, leadM = (3 * Math.sin(f * 13 + 2.4) + 0.5) * env, leadH = (2.5 * Math.sin(f * 11 + 4.2) - 2) * env;
+        const sm = (a) => { const u = Math.max(0, Math.min(1, a)); return u * u * (3 - 2 * u); };
+        const leadAt = (w) => { const n = w * hd / hz; return n < 0.2 ? leadL + (leadM - leadL) * sm((n + 0.4) / 0.6) : leadM + (leadH - leadM) * sm((n - 0.2) / 0.5); };
         fx.ctr.visible = (u.want.water || 0) <= 0.12; fx.ctr.material.color.setHex(f < 0.66 ? 0x6b5a3c : 0x2f8f86);
         gear.visible = !!u.want.on; if (u.want.on) { gear.position.set(tx, u.v.hold.position.y + 3.6, tz); gear.material.rotation = -performance.now() / 500; }
         if (Math.abs(f - fx.frac) > 0.004 || u.moved) { fx.frac = f; const C = pg.attributes.color;
-          for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob - s, edge = Math.max(0, Math.min(1, (0.97 - nrm(x, z)) / 0.08));
+          for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob + leadAt((z - tz) * ix - (x - tx) * iz) - s, edge = Math.max(0, Math.min(1, (0.97 - nrm(x, z)) / 0.08));
             if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.48 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.25 * edge); } }
           C.needsUpdate = true; }
         jets.forEach((m) => {
-          const lane = (m.i - 1) * hz * 0.55, fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1)) + (m.i === 1 ? 2 : 0) + Math.sin(t * 0.23 + m.i * 2) * 1.2, side = lane + Math.sin(t * 0.31 + m.i) * 2.2;
-          let x = tx + ix * fwd - iz * side, z = tz + iz * fwd + ix * side;
+          const role = m.i === 1 ? 'mid' : m.i === heavy ? 'heavy' : 'light', lead = role === 'mid' ? leadM : role === 'heavy' ? leadH : leadL, dr = role === 'light' ? -hd : hd;
+          const lane = dr * hz * (role === 'mid' ? 0.25 : 0.55), fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1 + lead)) + Math.sin(t * (0.17 + m.i * 0.05) + m.i * 2) * 1.2;
+          let x = tx + ix * fwd - iz * lane, z = tz + iz * fwd + ix * lane;
           const inside = (px, pz) => nrm(px, pz) <= 0.9;
-          if (m.i !== 1) {   // คนนอก 2 ข้าง เดินกวาดไปมาจนถึงเชิงคันบ่อ (เจ้าของสั่ง 2026-12-21)
-            const px = tx + ix * fwd, pz = tz + iz * fwd, dr = m.i - 1; if (inside(px, pz)) { let lo = 0, hi = 80; for (let k = 0; k < 10; k++) { const md = (lo + hi) / 2; if (inside(px - iz * md * dr, pz + ix * md * dr)) lo = md; else hi = md; } const q = lo * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.35 + m.i * 2))); x = px - iz * q * dr; z = pz + ix * q * dr; } }
+          { const px = tx + ix * fwd, pz = tz + iz * fwd;   // กวาดตามแถบของตัวเอง: เบา = ฝั่งบนทั้งแถบ ; กลาง = ครึ่งในของฝั่งล่าง ; หนัก = ครึ่งติดคันฝั่งล่าง
+            if (inside(px, pz)) { let lo = 0, hi = 80; for (let k = 0; k < 10; k++) { const md = (lo + hi) / 2; if (inside(px - iz * md * dr, pz + ix * md * dr)) lo = md; else hi = md; }
+              const sw = 0.5 + 0.5 * Math.sin(t * (role === 'mid' ? 0.33 : role === 'heavy' ? 0.24 : 0.35) + m.i * 2), q = lo * (role === 'light' ? -0.1 + 1.1 * sw : role === 'mid' ? 0.05 + 0.45 * sw : 0.55 + 0.45 * sw); x = px - iz * q * dr; z = pz + ix * q * dr; } }
           const nr = nrm(x, z); if (nr > 0.9) { x *= 0.9 / nr; z *= 0.9 / nr; }
-          // น้ำค้างหลุมกลาง: 1 คนยืนฉีดล้างสักพัก (ช่วง 60–68% แล้วกลับไปฉีดแนวเดิมต่อ)
-          const ck0 = m.i === 1 ? Math.max(0, Math.min(1, (f - 0.6) / 0.02, (0.68 - f) / 0.02)) : 0, ck = ck0 * ck0 * (3 - 2 * ck0), ca = Math.atan2(-iz, -ix) + Math.sin(t * 0.25) * 1.3;
+          // คนกลางถึงหลุมกลางแล้วยืนฉีดล้างสักพัก จากนั้นกลับไปช่วยฝั่งล่างต่อ
+          const reach = front - 1 + leadM - d, ck0 = m.i === 1 ? Math.max(0, Math.min(1, (reach + 3) / 2, (8 - reach) / 2)) : 0, ck = ck0 * ck0 * (3 - 2 * ck0), ca = Math.atan2(-iz, -ix) + Math.sin(t * 0.25) * 1.3;
           if (ck > 0) { x += (4.2 * Math.cos(ca) - x) * ck; z += (4.2 * Math.sin(ca) - z) * ck; }
           // ช่วงท้าย (เกิน 75%): ทุกคนมารวมกันรอบหลุมจับ ฉีดไล่ตะกอนลงก้นหลุม (เจ้าของสั่ง 2026-12-21 ตามวิธีล้างเลนจริง)
           const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(t * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
@@ -2289,7 +2296,7 @@
     const now = performance.now(), dt = Math.min(0.35, Math.max(0, (now - (hvDrvT || now)) / 1000)); hvDrvT = now; if (!S || !S.vehicles) return; hvCargoTick(); if (!(((window.__pond3dCfg || {}).speed || 0) > 0)) return;
     S.vehicles.forEach((v) => {
       const P = v.path; if (!P) return; if (P.wait > 0) { P.wait -= dt; return; }
-      const left = P.len - P.s; P.s = Math.min(P.len, P.s + dt * (v.key === 'flushCrew' && !P.leaving ? 2.5 : 1) * Math.max(3, Math.min(11, left * 0.5)));
+      const left = P.len - P.s; P.s = Math.min(P.len, P.s + dt * (v.key === 'flushCrew' && !P.leaving ? 3.5 : 1) * Math.max(3, Math.min(11, left * 0.5)));
       let i = 1; while (i < P.acc.length - 1 && P.acc[i] < P.s) i++; const a = P.pts[i - 1], b = P.pts[i], L = P.acc[i] - P.acc[i - 1] || 1, u = Math.max(0, Math.min(1, (P.s - P.acc[i - 1]) / L)), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, bx = a.x + (b.x - a.x) * u, bz = a.z + (b.z - a.z) * u;
       let want = 0; if (left > 9) for (const o of S.vehicles) { if (o === v || (o.path && o.path.wait > 0)) continue; const ox = o.wx - bx, oz = o.wz - bz, ahead = ox * dx + oz * dz, side = -ox * dz + oz * dx; if (ahead > -3 && ahead < 14 && Math.abs(side) < 3.4) want = side > 0 ? -3.6 : 3.6; }   // เบี่ยงไปฝั่งตรงข้ามกับรถที่ขวาง
       P.off += (want - P.off) * Math.min(1, dt * 2.5); const x = bx - dz * P.off, z = bz + dx * P.off, ex = x - v.wx, ez = z - v.wz;
