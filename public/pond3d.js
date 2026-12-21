@@ -2286,10 +2286,10 @@
   function hvPlace(v, x, z, r) { v.wx = x; v.wz = z; v.rot = r; v.hold.position.set(x, groundY(x, z) - 0.03, z); v.hold.rotation.set(0, r + (v.flip || 0), 0); if (v.label) v.label.position.set(x, groundY(x, z) + (v.lh || 5.6), z); }
   let hvDrvT = 0;
   function hvDriveTick() {
-    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (hvDrvT || now)) / 1000)); hvDrvT = now; if (!S || !S.vehicles) return; hvCargoTick(); if (!(((window.__pond3dCfg || {}).speed || 0) > 0)) return;
+    const now = performance.now(), dt = Math.min(0.35, Math.max(0, (now - (hvDrvT || now)) / 1000)); hvDrvT = now; if (!S || !S.vehicles) return; hvCargoTick(); if (!(((window.__pond3dCfg || {}).speed || 0) > 0)) return;
     S.vehicles.forEach((v) => {
       const P = v.path; if (!P) return; if (P.wait > 0) { P.wait -= dt; return; }
-      const left = P.len - P.s; P.s = Math.min(P.len, P.s + dt * Math.max(3, Math.min(11, left * 0.5)));
+      const left = P.len - P.s; P.s = Math.min(P.len, P.s + dt * (v.key === 'flushCrew' && !P.leaving ? 2.5 : 1) * Math.max(3, Math.min(11, left * 0.5)));
       let i = 1; while (i < P.acc.length - 1 && P.acc[i] < P.s) i++; const a = P.pts[i - 1], b = P.pts[i], L = P.acc[i] - P.acc[i - 1] || 1, u = Math.max(0, Math.min(1, (P.s - P.acc[i - 1]) / L)), dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, bx = a.x + (b.x - a.x) * u, bz = a.z + (b.z - a.z) * u;
       let want = 0; if (left > 9) for (const o of S.vehicles) { if (o === v || (o.path && o.path.wait > 0)) continue; const ox = o.wx - bx, oz = o.wz - bz, ahead = ox * dx + oz * dz, side = -ox * dz + oz * dx; if (ahead > -3 && ahead < 14 && Math.abs(side) < 3.4) want = side > 0 ? -3.6 : 3.6; }   // เบี่ยงไปฝั่งตรงข้ามกับรถที่ขวาง
       P.off += (want - P.off) * Math.min(1, dt * 2.5); const x = bx - dz * P.off, z = bz + dx * P.off, ex = x - v.wx, ez = z - v.wz;

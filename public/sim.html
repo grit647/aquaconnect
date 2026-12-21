@@ -84,7 +84,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="edge-group"><span class="chip hchip" id="chipTimeBtn" role="button" tabindex="0" title="ตั้งเวลาแจ้งเตือนงาน (เกมจะหยุดระหว่างตั้งค่า)" style="cursor:pointer">🕒 เวลา <b id="chipTime">–</b> ⏰</span><button class="btn ghost small" id="hSave" title="บันทึกเกม" type="button">💾 บันทึก</button><button class="btn ghost small danger" id="hDel" title="ลบเกมที่บันทึก/เริ่มใหม่" type="button">🗑 ลบ</button><button class="edge r" id="edgeR" type="button" title="ค่า/ต้นทุน"><span class="ico">📊</span><span class="lb"> ค่า/ต้นทุน</span></button></div>
     <!-- ซ้าย: เลือกบ่อ + ปุ่มจัดการ -->
     <aside class="left">
-      <div class="title side-title">🦐 <span id="farmName">ฟาร์มกุ้งจำลอง</span> <span class="proto">ต้นแบบหน้าจอ</span></div>
+      <div class="title side-title">🦐 <span id="farmName">ฟาร์มกุ้งจำลอง</span></div>
       <nav class="ponds" id="pondTabs">
         <button class="pond" data-pond="canal">① คลอง<small>แหล่งน้ำธรรมชาติ</small></button>
         <div class="pondrow"><button class="pond" data-pond="reservoir">② บ่อพัก<small>เตรียมน้ำ/เติมน้ำ</small></button><button class="pump-btn" data-pump="reservoir" type="button">🚰 สูบน้ำ</button></div>
@@ -204,7 +204,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <!-- หน้าตั้งค่าเริ่มเกม -->
 <div id="setup" class="modal">
   <div class="card">
-    <div class="card-t"><span id="setupAv" class="av-sm">🦐</span> เริ่มเลี้ยงกุ้ง <span class="proto">ต้นแบบ</span></div>
+    <div class="card-t"><span id="setupAv" class="av-sm">🦐</span> เริ่มเลี้ยงกุ้ง</div>
     <div class="form">
       <label class="wide">① ชื่อฟาร์ม
         <span class="nm-row"><input id="fName" type="text" maxlength="40" placeholder="เช่น ฟาร์มกุ้งบ้านสวน" value="ฟาร์มของฉัน"><button type="button" class="btn ghost small" id="fNameEdit" hidden>✏️ แก้ไข</button><button type="button" class="btn small" id="fNameOk">✓ ยืนยัน</button></span>
@@ -253,7 +253,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <span class="row-mid"><button class="btn ghost" id="saveBtn" type="button">💾 บันทึก</button><button class="btn ghost danger" id="delBtn" type="button">🗑 ลบ</button></span>
       <button class="btn" id="startBtn">▶ เริ่มเกม</button>
     </div>
-    <div class="muted tiny">หน้านี้เป็นต้นแบบเพื่อดูการจัดวาง ยังไม่มีการคำนวณจริง</div>
   </div>
 </div>
 
@@ -848,12 +847,12 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio.js?v=5"></script>
 <script src="/shrimp.js?v=12"></script>
 <script src="/shrimp_pop.js?v=12"></script>
-<script src="/pond3d.js?v=395"></script>
+<script src="/pond3d.js?v=396"></script>
 <script src="/music.js?v=3"></script>
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
-<script src="/sim.js?v=385"></script>
+<script src="/sim.js?v=386"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>

@@ -272,6 +272,7 @@
       btn(() => o.remove(), true).textContent = 'ยกเลิก';
     } else {
       if (c.flush.fee == null) { const fee = feeInput(); const bF = btn(() => { const f = c.flush; if (!f) return; const v = readFee(fee); if (v == null) return; f.fee = v; payFee(v); fee.remove(); bF.remove(); saveGame(true); refreshSim(); }); bF.textContent = '💰 บันทึกค่าจ้าง'; }
+      o.dataset.dock = '1';
       o.style.cssText = 'position:absolute;right:12px;bottom:165px;z-index:59;width:300px;max-width:86vw;background:rgba(16,26,51,.97);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:calc(100% - 230px);overflow:auto';
       const row = el('display:flex;gap:8px;margin-top:8px', ''), mk = (txt, cls, css) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.style.cssText = css; x.textContent = txt; return x; };
       const on = mk('▶ ติดเครื่อง', 'btn', 'flex:1'), off = mk('⏹ ปิดเครื่อง', 'btn ghost', 'flex:1'); row.append(on, off);
@@ -339,7 +340,7 @@
     const nA = !!(h && t - h.appt < 3600), nD = !!(h && h.tow && t - h.tow.at < 3600);   // เพิ่งถึงเวลา (≤1 ชม.เกม) = ให้เห็นรถวิ่งเข้า ; เกินกว่านั้น (โหลดเกมทีหลัง) = จอดอยู่แล้ว
     const gone = !!(h && h.dragGone);
     if (h && h.appt) hvBye = false;
-    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, flushCrew: !!(state.cfg.flush && state.cfg.flush.st === 'run'), flushSpray: state.cfg.flush && state.cfg.flush.st === 'run' ? { water: state.water, soft: state.water >= FL_SOFT, frac: state.cfg.flush.done / state.cfg.flush.need, on: state.water < FL_MAX && !state.cfg.flush.noRes && state.speed > 0 } : null, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA, flushCrew: !!(state.cfg.flush && hvNow() - state.cfg.flush.appt < 3600) }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye, flushCrew: true } });
+    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, flushCrew: !!(state.cfg.flush && (state.cfg.flush.st === 'run' || (state.cfg.flush.st === 'wait' && hvNow() >= state.cfg.flush.appt - 3600))), flushSpray: state.cfg.flush && state.cfg.flush.st === 'run' ? { water: state.water, soft: state.water >= FL_SOFT, frac: state.cfg.flush.done / state.cfg.flush.need, on: state.water < FL_MAX && !state.cfg.flush.noRes && state.speed > 0 } : null, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA, flushCrew: !!(state.cfg.flush && hvNow() - state.cfg.flush.appt < 3600) }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye, flushCrew: true } });
     // อุปกรณ์ (ถังน็อค ถัง 200 ล.) เตรียมหลังรถทีมคัดมาจอดแล้วเท่านั้น (เจ้าของสั่ง 2026-12-20) ; ถ้าไม่ได้เปิดฉาก 3 มิติ ถือว่าถึงแล้วหลังเวลานัด 15 นาที
     if (appt && !h.crewReady && ((sc && sc.arrived) || t >= h.appt + 900)) { h.crewReady = 1; saveGame(true); log('🧰 ทีมคัดเตรียมถังน็อคและถัง 200 ลิตรเรียบร้อย'); toast('🧰 ทีมคัดเตรียมอุปกรณ์เรียบร้อย ลากกุ้งได้แล้ว'); }
     const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
@@ -1465,6 +1466,15 @@
   // วิธีแก้: ภายใน 450 ms หลังนิ้วยกจากฉาก 3 มิติ ทิ้ง click ที่ตกบน .modal/.eqcard (คลิกจริงของผู้เล่นต้องแตะใหม่ ซึ่งช้ากว่านั้น)
   { let lastUp = 0; const cv3 = document.getElementById('pond3dCanvas'); if (cv3) { cv3.addEventListener('pointerup', () => { lastUp = performance.now(); }, true); cv3.addEventListener('pointercancel', () => { lastUp = performance.now(); }, true); }
     document.addEventListener('click', (e) => { if (performance.now() - lastUp < 450 && e.target && e.target.closest && e.target.closest('.modal, .eqcard')) { e.stopPropagation(); e.preventDefault(); } }, true); }
+  // ===== แตะที่ว่าง = ปิดหน้าต่าง (เจ้าของสั่ง 2026-12-21) ; ไม่รวมช่องยืนยัน/ค่าขนส่งที่ต้องเลือกก่อน =====
+  { const BACK = { spBox: ['spClose', 'spCancel'], wxModeBox: ['wxmClose'], birdPop: ['birdClose'], ritualBox: ['ritualCancel'], ritualRes: ['ritualResClose'], recBox: ['recClose'] };
+    document.addEventListener('click', (e) => { const m = e.target; if (!m || !m.id) return;   // หน้าต่างมีฉากหลังเต็มจอ: แตะโดนฉากหลังตรง ๆ
+      if (BACK[m.id]) { const b = BACK[m.id].map((id) => document.getElementById(id)).find((x) => x && x.offsetParent && !x.disabled); if (b) b.click(); } else if (m.id === 'lowResBox' || m.id === 'dangerBox') m.remove(); });
+    let pre = [], at = null;   // หน้าต่างลอยกลางจอ: ปิดเฉพาะตัวที่เปิดอยู่ก่อนนิ้วแตะ และไม่ใช่การลากหมุนกล้อง
+    document.addEventListener('pointerdown', (e) => { at = [e.clientX, e.clientY]; pre = ['prepBox', 'flushBox', 'cropEditBox', 'hvDragBox'].map((id) => document.getElementById(id)).filter((o) => o && !o.dataset.dock); }, true);
+    document.addEventListener('pointerup', (e) => { const t = e.target; if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10 || (t.closest && t.closest('.modal, #numKb, #toast'))) return; pre.forEach((o) => { if (o.isConnected && !o.contains(t)) o.remove(); }); pre = []; }, true);
+    // แผงคุมเครื่องดูดเลนค้างไว้ได้ แต่หลบเมื่อมีหน้าต่างอื่นเปิด
+    setInterval(() => { const p = document.getElementById('flushBox'); if (!p || !p.dataset.dock) return; const busy = [...document.querySelectorAll('.modal, .eqcard, .info-pop, #bldCard, #lowResBox, #dangerBox, #prepBox, #cropEditBox')].some((x) => x.id !== 'closedBox' && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'); p.style.visibility = busy ? 'hidden' : ''; }, 200); }
   window.__onTruckTap = (id) => {
     const tr = trFind(id); if (!tr) return;
     if (tr.st === 'fee') showNextFee(); else if (tr.st === 'parked') openTruckBox(tr); else if (tr.st === 'wait') { window.__p3TruckPick = tr.id; toast('แตะที่ผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยของรถคันที่ ' + ((tr.q || 0) + 1)); } else if (tr.st === 'drive_in' || tr.st === 'to_spot') toast('รถกำลังเดินทาง รอสักครู่'); 
