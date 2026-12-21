@@ -2206,9 +2206,12 @@
       const pg = new THREE.PlaneGeometry(2 * hx, 2 * hz, NX, NZ); pg.rotateX(-Math.PI / 2); const P = pg.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, floor(P.getX(i), P.getZ(i)) + 0.07);
       const col = new Float32Array(P.count * 4); pg.setAttribute('color', new THREE.BufferAttribute(col, 4));
       const wet = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); wet.frustumCulled = false; wet.renderOrder = 4; g.add(wet);
-      const jets = [0, 1, 2].map((i) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)); const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 1.25, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; g.add(water);
+      const jets = [0, 1, 2].map((i) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)); const water = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, size: 0.65, transparent: true, depthWrite: false })); water.frustumCulled = false; water.renderOrder = 46; g.add(water);
         const hose = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ color: 0x1f6fe0, emissive: 0x0a2a55 })); hose.frustumCulled = false; g.add(hose); return { water, hose, i, hx: 1e9, hz: 1e9 }; });
       const fx = { g, wet, jets, frac: -1 }; S.flFx = fx;
+      const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gq = gc.getContext('2d'); gq.translate(64, 64); gq.fillStyle = '#ffd24a'; gq.strokeStyle = '#1a2440'; gq.lineWidth = 6; gq.beginPath();
+      for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, r = (i % 4 < 2) ? 56 : 42; gq[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } gq.closePath(); gq.stroke(); gq.fill(); gq.beginPath(); gq.arc(0, 0, 17, 0, Math.PI * 2); gq.fillStyle = '#1a2440'; gq.fill();
+      const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false, depthWrite: false })); gear.scale.set(2.4, 2.4, 1); gear.renderOrder = 60; g.add(gear);
       // คนฉีดเลน 3D (โมเดลจากเจ้าของ 2026-12-21, ตัดก้อนน้ำออก) ไม่มีกระดูก = ยืนถือหัวฉีด หันส่าย และเลื่อนตามแนวที่ฉีด
       if (THREE.GLTFLoader) new THREE.GLTFLoader().load('/sim-assets/flush-man.glb', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
         const bx = new THREE.Box3().setFromObject(src), H = (typeof window.__flushManH === 'number' ? window.__flushManH : 2.9), k = H / Math.max(0.01, bx.max.y - bx.min.y);
@@ -2217,6 +2220,7 @@
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
         let s0 = 1e9, s1 = -1e9; [[-hx, -hz], [-hx, hz], [hx, -hz], [hx, hz]].forEach(([x, z]) => { const s = (x - tx) * ix + (z - tz) * iz; s0 = Math.min(s0, s); s1 = Math.max(s1, s); });
         const front = s0 + (s1 - s0) * f;
+        gear.visible = !!u.want.on; if (u.want.on) { gear.position.set(tx, u.v.hold.position.y + 3.6, tz); gear.material.rotation = -performance.now() / 500; }
         if (Math.abs(f - fx.frac) > 0.004 || u.moved) { fx.frac = f; const C = pg.attributes.color;
           for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob - s, edge = Math.min(1, Math.min(hx - Math.abs(x), hz - Math.abs(z)) / 2.5);
             if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.8 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.42 * edge); } }
@@ -2227,9 +2231,9 @@
           const y = floor(x, z), aim = Math.sin(t * 0.9 + m.i * 2.1) * 0.6, dx = ix * Math.cos(aim) - iz * Math.sin(aim), dz = iz * Math.cos(aim) + ix * Math.sin(aim);
           m.water.visible = !!u.want.on; const mk = m.mk || 3.1, nx = x + dx * 0.26 * mk - dz * 0.054 * mk, nz = z + dz * 0.26 * mk + dx * 0.054 * mk, ny = y + 0.4 * mk;   // ปลายหัวฉีดของโมเดล (หน้าตัว)
           if (m.man) { m.man.position.set(x, y, z); m.man.rotation.y = Math.atan2(dx, dz); }
-          if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 1.5 + m.i * 0.3) % 1, L = 6 * a, w = ((k % 7) - 3) * 0.16 * a; p.setXYZ(k, nx + dx * L - dz * w, ny + 0.9 * a - (ny - y + 0.8) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
+          if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 3.2 + m.i * 0.3) % 1, L = 7.5 * a, w = ((k % 7) - 3) * (0.008 + 0.13 * a * a * a * a); p.setXYZ(k, nx + dx * L - dz * w, ny + 0.45 * a - (ny - y + 0.4) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
           if (Math.hypot(x - m.hx, z - m.hz) > 0.3 || u.moved) { m.hx = x; m.hz = z; const at = (k) => { const px = tx + (x - tx) * k, pz = tz + (z - tz) * k, bow = Math.sin(k * Math.PI) * lane * 0.3; const qx = px - iz * bow, qz = pz + ix * bow; return new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz); };
-            const pts = [new THREE.Vector3(tx + ix * 1.2, u.v.hold.position.y + 1.3, tz + iz * 1.2)]; for (let k = 1; k <= 5; k++) pts.push(at(k / 7)); pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
+            const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
             m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.14, 6, false); }
         }); u.moved = false; };
       requestAnimationFrame(tick); }
