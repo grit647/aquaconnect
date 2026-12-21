@@ -2228,10 +2228,17 @@
         jets.forEach((m) => {
           const lane = (m.i - 1) * hz * 0.55, fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1)) + (m.i === 1 ? 2 : 0) + Math.sin(t * 0.23 + m.i * 2) * 1.2, side = lane + Math.sin(t * 0.31 + m.i) * 2.2;
           let x = tx + ix * fwd - iz * side, z = tz + iz * fwd + ix * side; x = Math.max(-hx, Math.min(hx, x)); z = Math.max(-hz, Math.min(hz, z));
-          const y = floor(x, z), aim = Math.sin(t * 0.9 + m.i * 2.1) * 0.6, dx = ix * Math.cos(aim) - iz * Math.sin(aim), dz = iz * Math.cos(aim) + ix * Math.sin(aim);
+          // ช่วงท้าย (เกิน 75%): ทุกคนมารวมกันรอบหลุมจับ ฉีดไล่ตะกอนลงก้นหลุม (เจ้าของสั่ง 2026-12-21 ตามวิธีล้างเลนจริง)
+          const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(t * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
+          if (gat > 0) { x += (pit[0] + R * (cx * Math.cos(ang) - cz * Math.sin(ang)) - x) * gat; z += (pit[1] + R * (cz * Math.cos(ang) + cx * Math.sin(ang)) - z) * gat; }
+          const toPit = Math.atan2(pit[1] - z, pit[0] - x), free = Math.atan2(iz, ix), turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(t * 0.9 + m.i * 2.1) * (0.6 - 0.32 * gat);
+          const y = floor(x, z), dx = Math.cos(aim), dz = Math.sin(aim);
+          // แรงน้ำช่วงท้าย: ดูดก้นหลุมไม่ทัน (น้ำขังสูง) บางสายอ่อนลง
+          const wl = u.want.water || 0, pw = 1 - gat * (1 - (m.i === 0 ? 1 : Math.max(m.i === 1 ? 0.55 : 0.35, 1 - (wl - 0.06) * (m.i === 1 ? 2.5 : 4))));
+          const pow = Math.min(1, pw) * (u.want.soft ? 0.55 : 1);
           m.water.visible = !!u.want.on; const mk = m.mk || 3.1, nx = x + dx * 0.26 * mk - dz * 0.054 * mk, nz = z + dz * 0.26 * mk + dx * 0.054 * mk, ny = y + 0.4 * mk;   // ปลายหัวฉีดของโมเดล (หน้าตัว)
           if (m.man) { m.man.position.set(x, y, z); m.man.rotation.y = Math.atan2(dx, dz); }
-          if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 3.2 + m.i * 0.3) % 1, L = 7.5 * a, w = ((k % 7) - 3) * (0.008 + 0.13 * a * a * a * a); p.setXYZ(k, nx + dx * L - dz * w, ny + 0.45 * a - (ny - y + 0.4) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
+          if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 3.2 + m.i * 0.3) % 1, L = 7.5 * pow * a, w = ((k % 7) - 3) * (0.008 + 0.13 * a * a * a * a); p.setXYZ(k, nx + dx * L - dz * w, ny + 0.45 * pow * a - (ny - y + 0.45 * pow - 0.05) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
           if (Math.hypot(x - m.hx, z - m.hz) > 0.3 || u.moved) { m.hx = x; m.hz = z; const at = (k) => { const px = tx + (x - tx) * k, pz = tz + (z - tz) * k, bow = Math.sin(k * Math.PI) * lane * 0.3; const qx = px - iz * bow, qz = pz + ix * bow; return new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz); };
             const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
             m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.055, 6, false); }

@@ -220,21 +220,21 @@
   // ===== ปุ่มเตรียมพื้นบ่อกลางบ่อ แบบเดอะซิม (เจ้าของสั่ง 2026-12-20): เลือกแล้วเมนูนั้นหายไป ; เอาน้ำเข้า = ซ่อนปุ่มทั้งหมด =====
   // ===== ฉีดเลนล้างบ่อ (เจ้าของสั่ง 2026-12-20): ทีมมากับรถกระบะ+เครื่องฉีดเลน 08:00 วันถัดไป ; ใช้น้ำบ่อพัก น้ำขังในบ่อเลี้ยง ต้องติดเครื่องดูดออก (หรือให้ทำงานเอง) =====
   // อัตราเป็นค่าประมาณ: ฉีด 120 ลบ.ม./ชม. • เครื่องดูดก้นบ่อ 300 ลบ.ม./ชม. • น้ำขังถึง 0.30 ม. = หยุดฉีดรอดูดออก • อัตโนมัติ: ดูดเมื่อ ≥0.15 ม. หยุดเมื่อ ≤0.03 ม.
-  const FL_IN = 90, FL_OUT = 300, FL_ON = 0.15, FL_OFF = 0.03, FL_MAX = 0.3, FL_SRC = 0.2;   // 3 หัวฉีดสาย 2 นิ้ว ~30 ลบ.ม./ชม./หัว ; สายดูดของทีมดูดบ่อพักได้ต่ำถึง 0.2 ม.
+  const FL_IN = 90, FL_OUT = 300, FL_ON = 0.1, FL_OFF = 0.03, FL_SOFT = 0.12, FL_MAX = 0.22, FL_SRC = 0.2;   // 3 หัวฉีดสาย 2 นิ้ว ~30 ลบ.ม./ชม./หัว ; สายดูดของทีมดูดบ่อพักได้ต่ำถึง 0.2 ม.
   const flHours = () => Math.min(9, Math.max(7, Math.round((7 + ((Number(state.cfg.rai) || 1.5) - 1.5) * 0.5 + (state.cfg.sludge == null ? 15 : state.cfg.sludge) / 30) * 2) / 2));   // วันเดียวเสร็จ 15:00–17:00 (เจ้าของสั่ง)
   const flArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));
   const flThr = (f) => Math.min(1, Math.max(0.1, f.thr || 0.6)), flFuel = (t) => 4 + 10 * Math.pow(t / 0.6, 2);
   function flStep(f, h) {   // h = วินาทีเวลาเกม (ไม่เกิน 60)
     const c = state.cfg;
     if (f.st === 'run' && state.water < FL_MAX) {
-      const w = Math.min(h, f.need - f.done), vol = Math.max(0, Math.min(FL_IN * w / 3600, (c.reservoir.level - FL_SRC) * aRes()));
+      const w = Math.min(h * (state.water < FL_SOFT ? 1 : 0.5), f.need - f.done), vol = Math.max(0, Math.min(FL_IN * w / 3600, (c.reservoir.level - FL_SRC) * aRes()));
       if (vol > 0) { const wr = vol / (FL_IN * w / 3600), ws = w * wr, k0 = 1 - 0.95 * f.done / f.need; f.done += ws; const k = (1 - 0.95 * f.done / f.need) / k0;
         state.water += vol / flArea(); c.reservoir.level -= vol / aRes(); bioFlow('reservoir', 'culture', vol);
         c.sludge = Math.max(0, (c.sludge == null ? 15 : c.sludge) * k); if (window.__p3MudScale) window.__p3MudScale(k); }
     }
     if (f.auto) { if (state.water >= FL_ON) f.drain = true; else if (state.water <= FL_OFF) f.drain = false; }
     if (f.drain) {
-      const thr = f.auto ? (state.water >= 0.2 ? 1 : 0.6) : flThr(f); const vol = Math.min(FL_OUT * thr / 0.6 * h / 3600, state.water * flArea());
+      const thr = f.auto ? (state.water >= FL_SOFT ? 1 : 0.6) : flThr(f); const vol = Math.min(FL_OUT * thr / 0.6 * h / 3600, state.water * flArea());
       if (vol > 0) { bioFlow('culture', 'waste', vol); state.water = Math.max(0, state.water - vol / flArea()); c.wasteLevel = Math.min(2.5, (c.wasteLevel || 0) + vol / 3900); state.cost.fuelL += flFuel(thr) * h / 3600; }
       else if (!f.auto) f.drain = false;
     }
@@ -283,8 +283,8 @@
       sl.addEventListener('input', () => setThr(Number(sl.value)));
       ab.addEventListener('change', () => { const f = c.flush; if (!f) return; f.auto = ab.checked; if (!f.auto) f.drain = false; saveGame(true); paint(); });
       const paint = () => { const f = c.flush; if (!o.isConnected || !f) { o.remove(); return; }
-        const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : f.noRes ? '⚠️ หยุดฉีด: น้ำบ่อพักไม่พอ สูบเข้าบ่อพักก่อน' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขังเยอะ ดูดออกก่อน' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
-        const thr = f.auto ? (state.water >= 0.2 ? 1 : 0.6) : flThr(f);
+        const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : f.noRes ? '⚠️ หยุดฉีด: น้ำบ่อพักไม่พอ สูบเข้าบ่อพักก่อน' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขึ้นถึงจุดฉีด เลนจะย้อนกลับ ดูดออกก่อน' : state.water >= FL_SOFT ? '⚠️ ฉีดเบาลง (ดูดไม่ทัน) • เหลือ ' + ((f.need - f.done) / 1800).toFixed(1) + ' ชม.' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
+        const thr = f.auto ? (state.water >= FL_SOFT ? 1 : 0.6) : flThr(f);
         info.textContent = head + '\nคืบหน้า ' + Math.round(100 * f.done / f.need) + '% • น้ำขัง ' + (state.water * 100).toFixed(0) + ' ซม.\n' + (f.drain ? '🟢 เครื่องดูดทำงาน' : '⚪ ดับเครื่อง') + ' • ดูด ' + Math.round(FL_OUT * thr / 0.6) + ' ลบ.ม./ชม. • ดีเซล ~' + flFuel(thr).toFixed(1) + ' ลิตร/ชม.';
         tl.textContent = 'คันเร่ง ' + Math.round(thr * 100) + '%'; if (f.auto) sl.value = String(Math.round(thr * 100)); on.disabled = !!f.drain; off.disabled = !f.drain; on.style.opacity = on.disabled ? '.4' : ''; off.style.opacity = off.disabled ? '.4' : ''; };
       o.paint = paint;
@@ -337,7 +337,7 @@
     const nA = !!(h && t - h.appt < 3600), nD = !!(h && h.tow && t - h.tow.at < 3600);   // เพิ่งถึงเวลา (≤1 ชม.เกม) = ให้เห็นรถวิ่งเข้า ; เกินกว่านั้น (โหลดเกมทีหลัง) = จอดอยู่แล้ว
     const gone = !!(h && h.dragGone);
     if (h && h.appt) hvBye = false;
-    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, flushCrew: !!(state.cfg.flush && state.cfg.flush.st === 'run'), flushSpray: state.cfg.flush && state.cfg.flush.st === 'run' ? { frac: state.cfg.flush.done / state.cfg.flush.need, on: state.water < FL_MAX && !state.cfg.flush.noRes && state.speed > 0 } : null, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA, flushCrew: !!(state.cfg.flush && hvNow() - state.cfg.flush.appt < 3600) }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye, flushCrew: true } });
+    const sc = window.__p3HarvestScene({ dragCrew: drag && !gone, sortCrew: appt, cold6: appt && h.cold === 'cold6', cold10: appt && h.cold === 'cold10', props: appt && !!h.crewReady, flushCrew: !!(state.cfg.flush && state.cfg.flush.st === 'run'), flushSpray: state.cfg.flush && state.cfg.flush.st === 'run' ? { water: state.water, soft: state.water >= FL_SOFT, frac: state.cfg.flush.done / state.cfg.flush.need, on: state.water < FL_MAX && !state.cfg.flush.noRes && state.speed > 0 } : null, drive: { dragCrew: nD, sortCrew: nA, cold6: nA, cold10: nA, flushCrew: !!(state.cfg.flush && hvNow() - state.cfg.flush.appt < 3600) }, leave: { dragCrew: gone || hvBye, sortCrew: hvBye, cold6: hvBye, cold10: hvBye, flushCrew: true } });
     // อุปกรณ์ (ถังน็อค ถัง 200 ล.) เตรียมหลังรถทีมคัดมาจอดแล้วเท่านั้น (เจ้าของสั่ง 2026-12-20) ; ถ้าไม่ได้เปิดฉาก 3 มิติ ถือว่าถึงแล้วหลังเวลานัด 15 นาที
     if (appt && !h.crewReady && ((sc && sc.arrived) || t >= h.appt + 900)) { h.crewReady = 1; saveGame(true); log('🧰 ทีมคัดเตรียมถังน็อคและถัง 200 ลิตรเรียบร้อย'); toast('🧰 ทีมคัดเตรียมอุปกรณ์เรียบร้อย ลากกุ้งได้แล้ว'); }
     const say = (k, on, msg) => { if (on && !hvSaid[k]) { hvSaid[k] = 1; log(msg); toast(msg); } else if (!on) hvSaid[k] = 0; };
