@@ -302,7 +302,7 @@
       const back = btn('กลับ', () => prepMenu(false), true); back.style.marginTop = '8px'; o.appendChild(back);
     } else {
       const g = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px'); o.appendChild(g);
-      if (!done.flush) g.appendChild(btn('💦 ฉีดเลนล้างบ่อ', () => { o.remove(); flushCard(); }));
+      g.appendChild(btn(done.flush ? '💦 ฉีดเลนอีกรอบ' : '💦 ฉีดเลนล้างบ่อ', () => { o.remove(); flushCard(); }));   // ฉีดซ้ำได้ (เจ้าของสั่ง 2026-12-21)
       if (!done.lime) g.appendChild(btn('⚪ หว่านปูน', () => prepMenu(true)));
       if (!done.spray) g.appendChild(btn('🧴 สเปรย์ยาฆ่าเชื้อ', () => toast('กำลังสร้างภาพ 3 มิติ — เร็ว ๆ นี้ครับ')));
       g.appendChild(btn('🚰 เอาน้ำเข้าบ่อ', () => { o.remove(); openPump('culture'); }));
