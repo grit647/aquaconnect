@@ -2241,25 +2241,26 @@
             if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.48 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.25 * edge); } }
           C.needsUpdate = true; }
         jets.forEach((m) => {
+          const tm = t * 0.4;   // เดิน/กวาดหัวฉีดช้าลง 60% (ต้องลากสายน้ำ) ; สายน้ำยังพุ่งความเร็วเดิม (เจ้าของสั่ง 2026-12-21)
           const role = m.i === 1 ? 'mid' : m.i === heavy ? 'heavy' : 'light', lead = role === 'mid' ? leadM : role === 'heavy' ? leadH : leadL, dr = role === 'light' ? -hd : hd;
-          const lane = dr * hz * (role === 'mid' ? 0.25 : 0.55), fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1 + lead)) + Math.sin(t * (0.17 + m.i * 0.05) + m.i * 2) * 1.2;
+          const lane = dr * hz * (role === 'mid' ? 0.25 : 0.55), fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1 + lead)) + Math.sin(tm * (0.17 + m.i * 0.05) + m.i * 2) * 1.2;
           let x = tx + ix * fwd - iz * lane, z = tz + iz * fwd + ix * lane;
           const inside = (px, pz) => nrm(px, pz) <= 0.9;
           { const px = tx + ix * fwd, pz = tz + iz * fwd;   // กวาดตามแถบของตัวเอง: เบา = ฝั่งบนทั้งแถบ ; กลาง = ครึ่งในของฝั่งล่าง ; หนัก = ครึ่งติดคันฝั่งล่าง
             if (inside(px, pz)) { let lo = 0, hi = 80; for (let k = 0; k < 10; k++) { const md = (lo + hi) / 2; if (inside(px - iz * md * dr, pz + ix * md * dr)) lo = md; else hi = md; }
-              const sw = 0.5 + 0.5 * Math.sin(t * (role === 'mid' ? 0.33 : role === 'heavy' ? 0.24 : 0.35) + m.i * 2), q = lo * (role === 'light' ? -0.1 + 1.1 * sw : role === 'mid' ? 0.05 + 0.45 * sw : 0.55 + 0.45 * sw); x = px - iz * q * dr; z = pz + ix * q * dr; } }
+              const sw = 0.5 + 0.5 * Math.sin(tm * (role === 'mid' ? 0.33 : role === 'heavy' ? 0.24 : 0.35) + m.i * 2), q = lo * (role === 'light' ? -0.1 + 1.1 * sw : role === 'mid' ? 0.05 + 0.45 * sw : 0.55 + 0.45 * sw); x = px - iz * q * dr; z = pz + ix * q * dr; } }
           const nr = nrm(x, z); if (nr > 0.9) { x *= 0.9 / nr; z *= 0.9 / nr; }
           // คนกลางถึงหลุมกลางแล้วยืนฉีดล้างสักพัก จากนั้นกลับไปช่วยฝั่งล่างต่อ
-          const reach = front - 1 + leadM - d, ck0 = m.i === 1 ? Math.max(0, Math.min(1, (reach + 3) / 2, (8 - reach) / 2)) : 0, ck = ck0 * ck0 * (3 - 2 * ck0), ca = Math.atan2(-iz, -ix) + Math.sin(t * 0.25) * 1.3;
+          const reach = front - 1 + leadM - d, ck0 = m.i === 1 ? Math.max(0, Math.min(1, (reach + 3) / 2, (8 - reach) / 2)) : 0, ck = ck0 * ck0 * (3 - 2 * ck0), ca = Math.atan2(-iz, -ix) + Math.sin(tm * 0.25) * 1.3;
           if (ck > 0) { x += (4.2 * Math.cos(ca) - x) * ck; z += (4.2 * Math.sin(ca) - z) * ck; }
           // ช่วงท้าย (เกิน 75%): ทุกคนมารวมกันรอบหลุมจับ ฉีดไล่ตะกอนลงก้นหลุม (เจ้าของสั่ง 2026-12-21 ตามวิธีล้างเลนจริง)
-          const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(t * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
+          const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(tm * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
           // 2 คนล้างที่ตูดท่อ ; อีกคน (ฝั่งล่าง) ไปเริ่มมุมขวาล่าง ค่อยๆ ฉีดไล่เลนลงหลุม (เจ้าของสั่ง 2026-12-21)
           let gx = pit[0] + R * (cx * Math.cos(ang) - cz * Math.sin(ang)), gz = pit[1] + R * (cz * Math.cos(ang) + cx * Math.sin(ang));
           const chaser = m.i === (ix * -pit[1] >= 0 ? 2 : 0);
-          if (chaser) { const go = Math.max(0, Math.min(1, (f - 0.82) / 0.18)), sx = Math.sign(pit[0]) * A() * 0.86, sz = -Math.sign(pit[1]) * B() * 0.86, ex = pit[0] + cx * 9, ez = pit[1] + cz * 9, weave = Math.sign(pit[0]) * A() * 0.16 * (0.5 - 0.5 * Math.cos(t * 0.4)) * (1 - go); gx = sx + (ex - sx) * go - weave; gz = sz + (ez - sz) * go; }   // ส่ายจากชิดคันเข้าด้านในให้ทั่ว
+          if (chaser) { const go = Math.max(0, Math.min(1, (f - 0.82) / 0.18)), sx = Math.sign(pit[0]) * A() * 0.86, sz = -Math.sign(pit[1]) * B() * 0.86, ex = pit[0] + cx * 9, ez = pit[1] + cz * 9, weave = Math.sign(pit[0]) * A() * 0.16 * (0.5 - 0.5 * Math.cos(tm * 0.4)) * (1 - go); gx = sx + (ex - sx) * go - weave; gz = sz + (ez - sz) * go; }   // ส่ายจากชิดคันเข้าด้านในให้ทั่ว
           if (gat > 0) { x += (gx - x) * gat; z += (gz - z) * gat; }
-          const toPit = Math.atan2(pit[1] - z, pit[0] - x), f0 = Math.atan2(iz, ix), toC = Math.atan2(-z, -x), free = f0 + Math.atan2(Math.sin(toC - f0), Math.cos(toC - f0)) * ck, turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(t * 0.9 + m.i * 2.1) * (0.6 - (chaser ? 0 : 0.32 * gat) - 0.3 * ck * (1 - gat));
+          const toPit = Math.atan2(pit[1] - z, pit[0] - x), f0 = Math.atan2(iz, ix), toC = Math.atan2(-z, -x), free = f0 + Math.atan2(Math.sin(toC - f0), Math.cos(toC - f0)) * ck, turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(tm * 0.9 + m.i * 2.1) * (0.6 - (chaser ? 0 : 0.32 * gat) - 0.3 * ck * (1 - gat));
           const y = floor(x, z), dx = Math.cos(aim), dz = Math.sin(aim);
           // แรงน้ำช่วงท้าย: ดูดก้นหลุมไม่ทัน (น้ำขังสูง) บางสายอ่อนลง
           const wl = u.want.water || 0, pw = 1 - gat * (1 - (chaser || m.i === 1 && ix * -pit[1] < 0 || m.i === 0 ? 1 : Math.max(m.i === 1 ? 0.55 : 0.35, 1 - (wl - 0.06) * (m.i === 1 ? 2.5 : 4))));
