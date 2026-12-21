@@ -2230,11 +2230,15 @@
           let x = tx + ix * fwd - iz * side, z = tz + iz * fwd + ix * side; x = Math.max(-hx, Math.min(hx, x)); z = Math.max(-hz, Math.min(hz, z));
           // ช่วงท้าย (เกิน 75%): ทุกคนมารวมกันรอบหลุมจับ ฉีดไล่ตะกอนลงก้นหลุม (เจ้าของสั่ง 2026-12-21 ตามวิธีล้างเลนจริง)
           const gk = Math.max(0, Math.min(1, (f - 0.75) / 0.07)), gat = gk * gk * (3 - 2 * gk), pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz], pl = Math.hypot(pit[0], pit[1]) || 1, ang = (m.i - 1) * 0.7 + Math.sin(t * 0.17 + m.i * 2) * 0.12, R = 7 - 2.5 * Math.max(0, f - 0.82) / 0.18, cx = -pit[0] / pl, cz = -pit[1] / pl;
-          if (gat > 0) { x += (pit[0] + R * (cx * Math.cos(ang) - cz * Math.sin(ang)) - x) * gat; z += (pit[1] + R * (cz * Math.cos(ang) + cx * Math.sin(ang)) - z) * gat; }
+          // 2 คนล้างที่ตูดท่อ ; อีกคน (ฝั่งล่าง) ไปเริ่มมุมขวาล่าง ค่อยๆ ฉีดไล่เลนลงหลุม (เจ้าของสั่ง 2026-12-21)
+          let gx = pit[0] + R * (cx * Math.cos(ang) - cz * Math.sin(ang)), gz = pit[1] + R * (cz * Math.cos(ang) + cx * Math.sin(ang));
+          const chaser = m.i === (ix * -pit[1] >= 0 ? 2 : 0);
+          if (chaser) { const go = Math.max(0, Math.min(1, (f - 0.82) / 0.18)), sx = Math.sign(pit[0]) * hx * 0.95, sz = -Math.sign(pit[1]) * hz, ex = pit[0] + cx * 9, ez = pit[1] + cz * 9; gx = sx + (ex - sx) * go + Math.sin(t * 0.21) * 1.2 * (1 - go); gz = sz + (ez - sz) * go; }
+          if (gat > 0) { x += (gx - x) * gat; z += (gz - z) * gat; }
           const toPit = Math.atan2(pit[1] - z, pit[0] - x), free = Math.atan2(iz, ix), turn = Math.atan2(Math.sin(toPit - free), Math.cos(toPit - free)), aim = free + turn * gat + Math.sin(t * 0.9 + m.i * 2.1) * (0.6 - 0.32 * gat);
           const y = floor(x, z), dx = Math.cos(aim), dz = Math.sin(aim);
           // แรงน้ำช่วงท้าย: ดูดก้นหลุมไม่ทัน (น้ำขังสูง) บางสายอ่อนลง
-          const wl = u.want.water || 0, pw = 1 - gat * (1 - (m.i === 0 ? 1 : Math.max(m.i === 1 ? 0.55 : 0.35, 1 - (wl - 0.06) * (m.i === 1 ? 2.5 : 4))));
+          const wl = u.want.water || 0, pw = 1 - gat * (1 - (chaser || m.i === 1 && ix * -pit[1] < 0 || m.i === 0 ? 1 : Math.max(m.i === 1 ? 0.55 : 0.35, 1 - (wl - 0.06) * (m.i === 1 ? 2.5 : 4))));
           const pow = Math.min(1, pw) * (u.want.soft ? 0.55 : 1);
           m.water.visible = !!u.want.on; const mk = m.mk || 3.1, nx = x + dx * 0.26 * mk - dz * 0.054 * mk, nz = z + dz * 0.26 * mk + dx * 0.054 * mk, ny = y + 0.4 * mk;   // ปลายหัวฉีดของโมเดล (หน้าตัว)
           if (m.man) { m.man.position.set(x, y, z); m.man.rotation.y = Math.atan2(dx, dz); }
