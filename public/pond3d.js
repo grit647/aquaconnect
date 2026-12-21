@@ -2227,7 +2227,7 @@
         jets.forEach((m) => { const man = new THREE.Group(), body = src.clone(); body.position.y = -bx.min.y; man.add(body); man.scale.setScalar(k); g.add(man); m.man = man; m.mk = k; }); g.userData.moved = true; });
       // คนที่ 4 คอยลากสายยางให้ (เจ้าของสั่ง 2026-12-21: สายยิ่งยาวยิ่งหนัก) — โมเดลของเจ้าของ 2 ท่า: ลากสาย / ก้มยกสาย
       const helper = fx.helper = { man: new THREE.Group(), pose: {}, x: null, z: 0, idx: 2, held: 0, last: 0 }; helper.man.visible = false; g.add(helper.man);
-      if (THREE.GLTFLoader) [['pull', 2.6], ['lift', 2.1]].forEach(([name, H]) => new THREE.GLTFLoader().load('/sim-assets/flush-helper-' + name + '.glb?v=2', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
+      if (THREE.GLTFLoader) [['pull', 2.6], ['lift', 2.1], ['walk1', 2.6], ['walk2', 2.6]].forEach(([name, H]) => new THREE.GLTFLoader().load('/sim-assets/flush-helper-' + name + '.glb?v=2', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
         const bx = new THREE.Box3().setFromObject(src), body = new THREE.Group(); src.position.y = -bx.min.y; body.add(src); body.scale.setScalar((typeof window.__flushManH === 'number' ? window.__flushManH : H) / Math.max(0.01, bx.max.y - bx.min.y)); body.visible = false; body.userData.k = body.scale.x; helper.man.add(body); helper.pose[name] = body; }));
       const tick = () => { if (S.flFx !== fx || !g.parent) return; requestAnimationFrame(tick); if (!g.visible) return; const u = g.userData; if (!u.v) return;
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
@@ -2279,7 +2279,7 @@
         });
         { // คนช่วยลากสาย: จับสายจริงของคนฉีดทีละคน (สายพาดผ่านมือ) เดินช้าๆ ตามไป ถึงแล้วก้มยกสาย
           const now = performance.now(), dt = Math.min(0.2, (now - (helper.last || now)) / 1000); helper.last = now;
-          if (u.want.on) helper.held += dt; if (helper.held > 30) { helper.held = 0; helper.idx = (helper.idx + 2) % 3; }
+          if (u.want.on) helper.held += dt; if (helper.held > 30) { helper.held = 0; helper.idx = (helper.idx + 2) % 3; helper.on = false; }
           const m = jets[helper.idx], plain = (o) => { o.held = ''; o.hose.geometry.dispose(); o.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(o.pts), 36, 0.055, 6, false); };
           jets.forEach((o) => { if (o !== m && o.held) plain(o); });
           if (m.pts && m.pts.length > 4) {
@@ -2289,9 +2289,11 @@
             if (helper.x == null || u.moved) { helper.x = qx; helper.z = qz; }
             const ex = qx - helper.x, ez = qz - helper.z, dist = Math.hypot(ex, ez), walking = dist > (helper.walking ? 0.15 : 1.2); helper.walking = walking;
             if (walking && u.want.on) { const step = Math.min(dist, 1.1 * dt); helper.x += ex / dist * step; helper.z += ez / dist * step; }
-            const name = walking ? 'pull' : 'lift', body = helper.pose[name];
+            // ย้ายไปสายใหม่ = เดินมือเปล่า สลับ 2 ท่าขา (เจ้าของสั่ง 2026-12-21) ; ถึงสายแล้วค่อยจับ
+            const onHose = helper.on = dist < (helper.on ? 6 : 1.5); if (walking && u.want.on) helper.step = (helper.step || 0) + dt;
+            const name = !onHose ? (Math.floor((helper.step || 0) / 0.52) % 2 ? 'walk2' : 'walk1') : walking ? 'pull' : 'lift', body = helper.pose[name];
             if (body) { for (const n in helper.pose) helper.pose[n].visible = n === name;
-              const onHose = dist < 6, K = body.userData.k;
+              const K = body.userData.k;
               // มือในโมเดล (หน่วยโมเดล x, สูง, หน้า) : ท่าลาก = มือหลัง,มือหน้า ; ท่ายก = มือซ้าย,ขวา
               const hands = name === 'pull' ? [[-0.075, 0.43, 0.05], [-0.015, 0.355, 0.115]] : [[-0.11, 0.215, 0.135], [0.11, 0.215, 0.135]];
               const ry = !onHose ? Math.atan2(ex, ez) : name === 'pull' ? Math.atan2(ux, uz) : Math.atan2(-uz, ux), cs = Math.cos(ry), sn = Math.sin(ry);
