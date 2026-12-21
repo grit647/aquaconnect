@@ -1472,9 +1472,9 @@
     document.addEventListener('click', (e) => { const m = e.target; if (!m || !m.id) return;   // หน้าต่างมีฉากหลังเต็มจอ: แตะโดนฉากหลังตรง ๆ
       if (BACK[m.id]) { const b = BACK[m.id].map((id) => document.getElementById(id)).find((x) => x && x.offsetParent && !x.disabled); if (b) b.click(); } else if (m.id === 'lowResBox' || m.id === 'dangerBox') m.remove(); });
     let pre = [], at = null;   // หน้าต่างลอยกลางจอ: ปิดเฉพาะตัวที่เปิดอยู่ก่อนนิ้วแตะ และไม่ใช่การลากหมุนกล้อง
-    document.addEventListener('pointerdown', (e) => { at = [e.clientX, e.clientY]; pre = ['prepBox', 'flushBox', 'cropEditBox', 'hvDragBox'].map((id) => document.getElementById(id)).filter((o) => o && !o.dataset.dock); }, true);
+    document.addEventListener('pointerdown', (e) => { at = [e.clientX, e.clientY]; pre = ['prepBox', 'flushBox', 'cropEditBox', 'hvDragBox'].map((id) => document.getElementById(id)).filter((o) => o); }, true);
     document.addEventListener('pointerup', (e) => { const t = e.target; if (!at || Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 10 || (t.closest && t.closest('.modal, #numKb, #toast'))) return; pre.forEach((o) => { if (o.isConnected && !o.contains(t)) o.remove(); }); pre = []; }, true);
-    // แผงคุมเครื่องดูดเลนค้างไว้ได้ แต่หลบเมื่อมีหน้าต่างอื่นเปิด
+    // แผงคุมเครื่องดูดเลน: แตะที่ว่างปิดได้ (แตะรถเปิดใหม่) และหลบเมื่อมีหน้าต่างอื่นเปิด
     setInterval(() => { const p = document.getElementById('flushBox'); if (!p || !p.dataset.dock) return; const busy = [...document.querySelectorAll('.modal, .eqcard, .info-pop, #bldCard, #lowResBox, #dangerBox, #prepBox, #cropEditBox')].some((x) => x.id !== 'closedBox' && !x.hidden && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden'); p.style.visibility = busy ? 'hidden' : ''; }, 200); }
   window.__onTruckTap = (id) => {
     const tr = trFind(id); if (!tr) return;
