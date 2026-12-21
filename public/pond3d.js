@@ -2226,8 +2226,8 @@
         const bx = new THREE.Box3().setFromObject(src), H = (typeof window.__flushManH === 'number' ? window.__flushManH : 2.6), k = H / Math.max(0.01, bx.max.y - bx.min.y);
         jets.forEach((m) => { const man = new THREE.Group(), body = src.clone(); body.position.y = -bx.min.y; man.add(body); man.scale.setScalar(k); g.add(man); m.man = man; m.mk = k; }); g.userData.moved = true; });
       // คนที่ 4 คอยลากสายยางให้ (เจ้าของสั่ง 2026-12-21: สายยิ่งยาวยิ่งหนัก) — โมเดลของเจ้าของ 2 ท่า: ลากสาย / ก้มยกสาย
-      const helper = fx.helper = { man: new THREE.Group(), pose: {}, x: null, z: 0, idx: 2, held: 0, last: 0 }; helper.man.visible = false; g.add(helper.man);
-      if (THREE.GLTFLoader) [['pull', 2.6], ['lift', 2.1], ['walk1', 2.6], ['walk2', 2.6]].forEach(([name, H]) => new THREE.GLTFLoader().load('/sim-assets/flush-helper-' + name + '.glb?v=2', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
+      const helper = fx.helper = { man: new THREE.Group(), pose: {}, x: null, z: 0, st: 'rest', job: null, t: 0, wait: 3, tired: [0, 0, 0], side: 1, last: 0, step: 0 }; helper.man.visible = false; g.add(helper.man);
+      if (THREE.GLTFLoader) [['pull', 2.6], ['lift', 2.1], ['walk1', 2.6], ['walk2', 2.6], ['sit', 2.25]].forEach(([name, H]) => new THREE.GLTFLoader().load('/sim-assets/flush-helper-' + name + '.glb?v=2', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
         const bx = new THREE.Box3().setFromObject(src), body = new THREE.Group(); src.position.y = -bx.min.y; body.add(src); body.scale.setScalar((typeof window.__flushManH === 'number' ? window.__flushManH : H) / Math.max(0.01, bx.max.y - bx.min.y)); body.visible = false; body.userData.k = body.scale.x; helper.man.add(body); helper.pose[name] = body; }));
       const tick = () => { if (S.flFx !== fx || !g.parent) return; requestAnimationFrame(tick); if (!g.visible) return; const u = g.userData; if (!u.v) return;
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
@@ -2273,40 +2273,78 @@
           if (m.man) { m.man.position.set(x, y, z); m.man.rotation.y = Math.atan2(dx, dz); }
           if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 3.2 + m.i * 0.3) % 1, L = 7.5 * pow * a, w = ((k % 7) - 3) * (0.008 + 0.13 * a * a * a * a); p.setXYZ(k, nx + dx * L - dz * w, ny + 0.45 * pow * a - (ny - y + 0.45 * pow - 0.05) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
           if (Math.hypot(x - m.hx, z - m.hz) > 0.3 || u.moved) { m.hx = x; m.hz = z; const at = (k) => { const px = tx + (x - tx) * k, pz = tz + (z - tz) * k, bow = Math.sin(k * Math.PI) * lane * 0.3; const qx = px - iz * bow, qz = pz + ix * bow; return new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz); };
-            const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
+            const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } { const tl = Math.hypot(tx - x, tz - z) || 1; let bx = (tx - x) / tl - dx, bz = (tz - z) / tl - dz; const bl = Math.hypot(bx, bz); if (bl < 0.3) { bx = -dx; bz = -dz; } else { bx /= bl; bz /= bl; } const qx = x + bx * 2.2, qz = z + bz * 2.2; pts.push(new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz)); }
+            pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
             m.pts = pts; m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.055, 6, false); m.held = ''; }
           m.px = x; m.pz = z; m.lane = lane;
         });
-        { // คนช่วยลากสาย: จับสายจริงของคนฉีดทีละคน (สายพาดผ่านมือ) เดินช้าๆ ตามไป ถึงแล้วก้มยกสาย
-          const now = performance.now(), dt = Math.min(0.2, (now - (helper.last || now)) / 1000); helper.last = now;
-          if (u.want.on) helper.held += dt; if (helper.held > 30) { helper.held = 0; helper.idx = (helper.idx + 2) % 3; helper.on = false; }
-          const m = jets[helper.idx], plain = (o) => { o.held = ''; o.hose.geometry.dispose(); o.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(o.pts), 36, 0.055, 6, false); };
-          jets.forEach((o) => { if (o !== m && o.held) plain(o); });
-          if (m.pts && m.pts.length > 4) {
-            const ln = m.pts.slice(0, -2), acc = [0]; for (let i = 1; i < ln.length; i++) acc.push(acc[i - 1] + Math.hypot(ln[i].x - ln[i - 1].x, ln[i].z - ln[i - 1].z));
-            const want = acc[acc.length - 1] * 0.65; let i = 1; while (i < ln.length - 1 && acc[i] < want) i++;
-            const a = ln[i - 1], b = ln[i], L = acc[i] - acc[i - 1] || 1, w = Math.max(0, Math.min(1, (want - acc[i - 1]) / L)), qx = a.x + (b.x - a.x) * w, qz = a.z + (b.z - a.z) * w, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
-            if (helper.x == null || u.moved) { helper.x = qx; helper.z = qz; }
-            const ex = qx - helper.x, ez = qz - helper.z, dist = Math.hypot(ex, ez), walking = dist > (helper.walking ? 0.15 : 1.2); helper.walking = walking;
-            if (walking && u.want.on) { const step = Math.min(dist, 1.1 * dt); helper.x += ex / dist * step; helper.z += ez / dist * step; }
-            // ย้ายไปสายใหม่ = เดินมือเปล่า สลับ 2 ท่าขา (เจ้าของสั่ง 2026-12-21) ; ถึงสายแล้วค่อยจับ
-            const onHose = helper.on = dist < (helper.on ? 6 : 1.5); if (walking && u.want.on) helper.step = (helper.step || 0) + dt;
-            const name = !onHose ? (Math.floor((helper.step || 0) / 0.52) % 2 ? 'walk2' : 'walk1') : walking ? 'pull' : 'lift', body = helper.pose[name];
-            if (body) { for (const n in helper.pose) helper.pose[n].visible = n === name;
-              const K = body.userData.k;
-              // มือในโมเดล (หน่วยโมเดล x, สูง, หน้า) : ท่าลาก = มือหลัง,มือหน้า ; ท่ายก = มือซ้าย,ขวา
-              const hands = name === 'pull' ? [[-0.075, 0.43, 0.05], [-0.015, 0.355, 0.115]] : [[-0.11, 0.215, 0.135], [0.11, 0.215, 0.135]];
-              const ry = !onHose ? Math.atan2(ex, ez) : name === 'pull' ? Math.atan2(ux, uz) : Math.atan2(-uz, ux), cs = Math.cos(ry), sn = Math.sin(ry);
-              const mx = (hands[0][0] + hands[1][0]) / 2 * K, mz = (hands[0][2] + hands[1][2]) / 2 * K;
-              const px = helper.x - (onHose ? mx * cs + mz * sn : 0), pz = helper.z - (onHose ? -mx * sn + mz * cs : 0), py = floor(helper.x, helper.z) + (walking && u.want.on ? Math.abs(Math.sin(now / 260)) * 0.07 : 0);
-              helper.man.visible = true; helper.man.position.set(px, py, pz); helper.man.rotation.y = ry;
-              const key = onHose ? name + ' ' + px.toFixed(2) + ' ' + pz.toFixed(2) + ' ' + py.toFixed(2) : '';
-              if (!onHose) { if (m.held) plain(m); }
-              else if (key !== m.held) { m.held = key;
-                const hp = hands.map((h) => new THREE.Vector3(px + h[0] * K * cs + h[2] * K * sn, py + h[1] * K, pz - h[0] * K * sn + h[2] * K * cs)).sort((p, q) => (p.x - q.x) * ux + (p.z - q.z) * uz);
-                const along = (p) => (p.x - helper.x) * ux + (p.z - helper.z) * uz, ground = (d) => { const x = helper.x + ux * d, z = helper.z + uz * d; return new THREE.Vector3(x, floor(x, z) + 0.2, z); };
-                const before = ln.filter((p) => along(p) < -3.6), after = ln.filter((p) => along(p) > 3.6), path = before.concat([ground(-2.4)], hp, [ground(2.4)], after, m.pts.slice(-2));
-                m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), 90, 0.055, 6, false); }
+        { // คนช่วยลากสาย (เจ้าของออกแบบ 2026-12-21): ไม่ได้ลากตลอด — ลากสายไปกองเผื่อเป็นวงกว้างหลังแนวฉีด แล้วนั่งพัก ;
+          // ราวทุก 2 ชม.เกม เดินไปเปลี่ยนมือกับคนฉีดที่เหนื่อยสุด ; เปิด Auto = เดินไปดูเครื่องดูดน้ำที่หลุม
+          const H = helper, now = performance.now(), dt = Math.min(0.6, (now - (H.last || now)) / 1000); H.last = now;
+          const run = ((window.__pond3dCfg || {}).speed || 0) > 0, gh = u.want.h || 0;
+          if (H.gh == null || gh < H.gh - 0.1 || u.moved) { H.gh = gh; H.swapH = gh; H.pumpH = gh; H.x = null; H.wasOn = !!u.want.on; H.st = 'rest'; H.job = null; H.t = 0; H.wait = 3; jets.forEach((o) => { o.slack = null; }); }
+          const dh = Math.max(0, gh - H.gh); H.gh = gh; if (u.want.on) jets.forEach((o) => { H.tired[o.i] += dh * (o.i === heavy ? 1.25 : o.i === 1 ? 1 : 0.8); });
+          const tube = (o, path, seg) => { o.hose.geometry.dispose(); o.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, false, 'centripetal'), seg, 0.055, 6, false); };
+          const G = (x, z) => new THREE.Vector3(x, floor(x, z) + 0.2, z);
+          const anchor = (o) => {   // จุดบนสายถอยจากคนฉีดไป 5 หน่วย + ทิศของสายตรงนั้น (ชี้ไปหาหัวฉีด)
+            const ln = o.pts.slice(0, Math.max(2, o.pts.length - 2)), acc = [0]; for (let i = 1; i < ln.length; i++) acc.push(acc[i - 1] + Math.hypot(ln[i].x - ln[i - 1].x, ln[i].z - ln[i - 1].z));
+            const tot = acc[acc.length - 1], want = tot > 8 ? tot - 5 : tot * 0.6; let i = 1; while (i < ln.length - 1 && acc[i] < want) i++;
+            const a = ln[i - 1], b = ln[i], L = acc[i] - acc[i - 1] || 1, w = Math.max(0, Math.min(1, (want - acc[i - 1]) / L));
+            return { x: a.x + (b.x - a.x) * w, z: a.z + (b.z - a.z) * w, ux: (b.x - a.x) / L, uz: (b.z - a.z) / L, ln };
+          };
+          const shape = (o, A0, cx, cz, via) => {   // ดัดสายให้โค้งกว้างผ่านจุด via รอบตำแหน่ง (cx,cz) ; ไม่หักมุม
+            const along = (p) => (p.x - cx) * A0.ux + (p.z - cz) * A0.uz;
+            tube(o, A0.ln.filter((p) => along(p) < -3.6).concat(via, A0.ln.filter((p) => along(p) > 3.6), o.pts.slice(-2)), 90);
+          };
+          const ready = jets.every((o) => o.pts && o.pts.length >= 2);   // ช่วงต้นสายยังสั้นก็ต้องเห็นคน
+          if (ready) {
+            const m1 = jets[1], seatBack = () => { let x = m1.px - ix * 7 - iz * 2.5 * H.side, z = m1.pz - iz * 7 + ix * 2.5 * H.side; const n = nrm(x, z); if (n > 0.85) { x *= 0.85 / n; z *= 0.85 / n; } return { x, z }; };
+            if (H.x == null) { const q = seatBack(); H.x = q.x; H.z = q.z; }
+            const walk = (gx, gz) => { const ex = gx - H.x, ez = gz - H.z, d0 = Math.hypot(ex, ez); if (d0 < 0.25) return true; if (run) { const k = Math.min(1, 1.8 * dt / d0); H.x += ex * k; H.z += ez * k; H.step += dt; H.dir = Math.atan2(ex, ez); } return false; };
+            const next = (st) => { H.st = st; H.t = 0; };
+            if (run) H.t += dt;
+            const amp = (o) => (o.slack ? Math.max(0, Math.min(1, 1 - (Math.hypot(o.px - o.slack.sx, o.pz - o.slack.sz) - 2) / 7)) : 0);
+            jets.forEach((o) => { if (o.slack && (amp(o) <= 0.05 || f > 0.75)) o.slack = null; });
+            if (H.st === 'rest' && H.t > H.wait && run) {
+              const pit = window.__p3Floor ? window.__p3Floor(0, 0).pit : [hx, -hz];
+              if (u.want.auto && (gh - H.pumpH >= 1.5 || H.wasOn !== !!u.want.on)) { H.job = { type: 'pump', x: pit[0] * 0.86, z: pit[1] * 0.86 }; next('go'); }
+              else if (u.want.on && f < 0.75 && gh - H.swapH >= 2) { const o = jets.slice().sort((p, q) => H.tired[q.i] - H.tired[p.i])[0]; H.job = { type: 'swap', m: o }; next('go'); }
+              else if (f < 0.75) { const long = (p) => { let L = 0; for (let i = 1; i < p.pts.length; i++) L += Math.hypot(p.pts[i].x - p.pts[i - 1].x, p.pts[i].z - p.pts[i - 1].z); return L >= 12; }; const o = jets.slice().sort((p, q) => amp(p) - amp(q) || (p.i === heavy ? -1 : q.i === heavy ? 1 : 0)).sort((p, q) => long(q) - long(p) || amp(p) - amp(q))[0]; if (amp(o) < 0.35 && long(o)) { H.job = { type: 'haul', m: o }; o.slack = null; next('go'); } }
+              H.wasOn = !!u.want.on;
+            }
+            const J = H.job, o = J && J.m;
+            if (H.st === 'go') {
+              if (J.type === 'pump') { if (walk(J.x, J.z)) next('check'); }
+              else if (J.type === 'swap') { if (walk(o.px - ix * 1.3, o.pz - iz * 1.3)) { H.tired[o.i] = 0; H.swapH = gh; H.wait = 12; const q = seatBack(); H.seat = q; next('leave'); } }   // เปลี่ยนมือ: คนฉีดเดิมเดินออกมาพัก
+              else { const A0 = anchor(o); if (walk(A0.x, A0.z)) {
+                const ok = (sd) => ({ x: A0.x - A0.uz * 4.5 * sd, z: A0.z + A0.ux * 4.5 * sd }); H.side = -H.side; let q = ok(H.side); if (nrm(q.x, q.z) > 0.85) { H.side = -H.side; q = ok(H.side); }
+                J.x = q.x; J.z = q.z; next('drag'); } }
+            }
+            else if (H.st === 'drag') { if (walk(J.x, J.z) || H.t > 20) next('place'); }
+            else if (H.st === 'place') { if (H.t > 2.5) { o.slack = { x: H.x, z: H.z, sx: o.px, sz: o.pz }; o.held = ''; H.wait = 6; H.seat = { x: H.x + (H.x - anchor(o).x) * 0.4 - ix * 1.5, z: H.z + (H.z - anchor(o).z) * 0.4 - iz * 1.5 }; next('leave'); } }
+            else if (H.st === 'check') { if (H.t > 4) { H.pumpH = gh; H.wait = 6; H.seat = seatBack(); next('leave'); } }
+            else if (H.st === 'leave') { const q = H.seat, n = nrm(q.x, q.z), k = n > 0.85 ? 0.85 / n : 1; if (walk(q.x * k, q.z * k)) { H.job = null; next('rest'); } }
+            const hauling = H.st === 'drag' || H.st === 'place';
+            jets.forEach((p) => {
+              if (hauling && p === H.job.m) return;
+              const k = amp(p);
+              if (k > 0.05) { const key = 's ' + k.toFixed(2); if (p.held !== key) { const A0 = anchor(p), x = A0.x + (p.slack.x - A0.x) * k, z = A0.z + (p.slack.z - A0.z) * k; shape(p, A0, A0.x, A0.z, [G(x, z)]); p.held = key; } }
+              else if (p.held) { p.held = ''; tube(p, p.pts, 36); }
+            });
+            const moving = run && (H.st === 'go' || H.st === 'leave' || H.st === 'drag');
+            const name = H.st === 'rest' ? 'sit' : H.st === 'drag' ? 'pull' : H.st === 'place' || H.st === 'check' ? 'lift' : (Math.floor(H.step / 0.45) % 2 ? 'walk2' : 'walk1'), body = H.pose[name];
+            if (body) { for (const n in H.pose) H.pose[n].visible = n === name;
+              const K = body.userData.k; let px = H.x, pz = H.z, ry = H.st === 'rest' ? Math.atan2(ix, iz) : H.st === 'check' ? Math.atan2(H.x, H.z) : H.dir || 0; const py = floor(H.x, H.z) + (moving ? Math.abs(Math.sin(now / 260)) * 0.06 : 0);
+              if (hauling) { const p = H.job.m, A0 = anchor(p);
+                // มือในโมเดล (หน่วยโมเดล x, สูง, หน้า) : ท่าลาก = มือหลัง,มือหน้า ; ท่ายก = มือซ้าย,ขวา
+                const hands = name === 'pull' ? [[-0.075, 0.43, 0.05], [-0.015, 0.355, 0.115]] : [[-0.11, 0.215, 0.135], [0.11, 0.215, 0.135]];
+                ry = name === 'pull' ? Math.atan2(A0.ux, A0.uz) : Math.atan2(-A0.uz, A0.ux); const cs = Math.cos(ry), sn = Math.sin(ry), mx = (hands[0][0] + hands[1][0]) / 2 * K, mz = (hands[0][2] + hands[1][2]) / 2 * K;
+                px = H.x - (mx * cs + mz * sn); pz = H.z - (-mx * sn + mz * cs);
+                const key = 'h ' + name + px.toFixed(2) + ' ' + pz.toFixed(2);
+                if (key !== p.held) { p.held = key; const hp = hands.map((h) => new THREE.Vector3(px + h[0] * K * cs + h[2] * K * sn, py + h[1] * K, pz - h[0] * K * sn + h[2] * K * cs)).sort((a, b) => (a.x - b.x) * A0.ux + (a.z - b.z) * A0.uz);
+                  shape(p, A0, H.x, H.z, [G(H.x - A0.ux * 2.4, H.z - A0.uz * 2.4)].concat(hp, [G(H.x + A0.ux * 2.4, H.z + A0.uz * 2.4)])); }
+              }
+              H.man.visible = true; H.man.position.set(px, py, pz); H.man.rotation.y = ry;
             }
           }
         }
