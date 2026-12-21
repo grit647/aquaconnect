@@ -223,6 +223,7 @@
   const FL_IN = 90, FL_OUT = 300, FL_ON = 0.15, FL_OFF = 0.03, FL_MAX = 0.3, FL_SRC = 0.2;   // 3 หัวฉีดสาย 2 นิ้ว ~30 ลบ.ม./ชม./หัว ; สายดูดของทีมดูดบ่อพักได้ต่ำถึง 0.2 ม.
   const flHours = () => Math.min(9, Math.max(7, Math.round((7 + ((Number(state.cfg.rai) || 1.5) - 1.5) * 0.5 + (state.cfg.sludge == null ? 15 : state.cfg.sludge) / 30) * 2) / 2));   // วันเดียวเสร็จ 15:00–17:00 (เจ้าของสั่ง)
   const flArea = () => (Number(state.cfg.rai) || 1.5) * 1600 * Math.min(1, Math.max(0.25, state.water / 0.6));
+  const flThr = (f) => Math.min(1, Math.max(0.1, f.thr || 0.6)), flFuel = (t) => 4 + 10 * Math.pow(t / 0.6, 2);
   function flStep(f, h) {   // h = วินาทีเวลาเกม (ไม่เกิน 60)
     const c = state.cfg;
     if (f.st === 'run' && state.water < FL_MAX) {
@@ -233,8 +234,8 @@
     }
     if (f.auto) { if (state.water >= FL_ON) f.drain = true; else if (state.water <= FL_OFF) f.drain = false; }
     if (f.drain) {
-      const vol = Math.min(FL_OUT * h / 3600, state.water * flArea());
-      if (vol > 0) { bioFlow('culture', 'waste', vol); state.water = Math.max(0, state.water - vol / flArea()); c.wasteLevel = Math.min(2.5, (c.wasteLevel || 0) + vol / 3900); state.cost.fuelL += 14 * h / 3600; }
+      const thr = f.auto ? (state.water >= 0.2 ? 1 : 0.6) : flThr(f); const vol = Math.min(FL_OUT * thr / 0.6 * h / 3600, state.water * flArea());
+      if (vol > 0) { bioFlow('culture', 'waste', vol); state.water = Math.max(0, state.water - vol / flArea()); c.wasteLevel = Math.min(2.5, (c.wasteLevel || 0) + vol / 3900); state.cost.fuelL += flFuel(thr) * h / 3600; }
       else if (!f.auto) f.drain = false;
     }
     if (f.st === 'run' && f.done >= f.need - 0.5) { f.st = 'drain'; (c.prep || (c.prep = {})).flush = true; log('💦 ทีมฉีดเลนล้างบ่อเสร็จแล้ว'); toast('💦 ฉีดเลนเสร็จแล้ว ทีมกลับ' + (state.water > 0.05 ? ' — ดูดน้ำก้นบ่อให้แห้ง' : '')); saveGame(true); refreshSim(); }
@@ -269,13 +270,23 @@
       btn(() => o.remove(), true).textContent = 'ยกเลิก';
     } else {
       if (c.flush.fee == null) { const fee = feeInput(); const bF = btn(() => { const f = c.flush; if (!f) return; const v = readFee(fee); if (v == null) return; f.fee = v; payFee(v); fee.remove(); bF.remove(); saveGame(true); refreshSim(); }); bF.textContent = '💰 บันทึกค่าจ้าง'; }
-      const bD = btn(() => { const f = c.flush; if (!f) return; if (!f.drain && !(state.water > 0.005)) { toast('ยังไม่มีน้ำขังให้ดูด'); return; } f.drain = !f.drain; if (!f.drain) f.auto = false; log(f.drain ? '🟢 ติดเครื่องดูดน้ำก้นบ่อ' : '🔴 ดับเครื่องดูดน้ำก้นบ่อ'); saveGame(true); paint(); });
-      const bA = btn(() => { const f = c.flush; if (!f) return; f.auto = !f.auto; if (!f.auto) f.drain = false; saveGame(true); paint(); });
+      o.style.cssText = 'position:absolute;right:12px;bottom:165px;z-index:59;width:300px;max-width:86vw;background:rgba(16,26,51,.97);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:calc(100% - 230px);overflow:auto';
+      const row = el('display:flex;gap:8px;margin-top:8px', ''), mk = (txt, cls, css) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.style.cssText = css; x.textContent = txt; return x; };
+      const on = mk('▶ ติดเครื่อง', 'btn', 'flex:1'), off = mk('⏹ ปิดเครื่อง', 'btn ghost', 'flex:1'); row.append(on, off);
+      const tl = el('margin-top:10px;font-weight:700', ''), thrRow = el('display:flex;gap:8px;align-items:center', ''), sl = document.createElement('input'); sl.type = 'range'; sl.min = '10'; sl.max = '100'; sl.step = '5'; sl.value = String(Math.round(flThr(c.flush) * 100)); sl.style.cssText = 'flex:1;min-width:0';
+      const setThr = (v) => { const f = c.flush; if (!f) return; v = Math.max(10, Math.min(100, v)); f.thr = v / 100; f.auto = false; ab.checked = false; sl.value = String(v); paint(); };
+      const step = (txt, d) => { const x = mk(txt, 'btn small ghost', 'flex:none;min-width:44px;font-size:18px;font-weight:800'); x.addEventListener('click', () => setThr(Math.round(flThr(c.flush || {}) * 100) + d)); return x; }; thrRow.append(step('−', -10), sl, step('+', 10));
+      const al = document.createElement('label'); al.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px'; const ab = document.createElement('input'); ab.type = 'checkbox'; ab.checked = !!c.flush.auto; al.append(ab, document.createTextNode('Auto (ให้เกมจัดการ)')); o.appendChild(al);
       btn(() => o.remove(), true).textContent = 'ปิดหน้าต่าง';
+      on.addEventListener('click', () => { const f = c.flush; if (!f) return; if (!(state.water > 0.005)) { toast('ยังไม่มีน้ำขังให้ดูด'); return; } f.drain = true; log('🟢 ติดเครื่องดูดน้ำก้นบ่อ'); saveGame(true); paint(); });
+      off.addEventListener('click', () => { const f = c.flush; if (!f) return; f.drain = false; f.auto = false; ab.checked = false; log('🔴 ดับเครื่องดูดน้ำก้นบ่อ'); saveGame(true); paint(); });
+      sl.addEventListener('input', () => setThr(Number(sl.value)));
+      ab.addEventListener('change', () => { const f = c.flush; if (!f) return; f.auto = ab.checked; if (!f.auto) f.drain = false; saveGame(true); paint(); });
       const paint = () => { const f = c.flush; if (!o.isConnected || !f) { o.remove(); return; }
         const head = f.st === 'wait' ? 'รอทีมเข้า ' + hvWhen(f.appt) : f.st === 'drain' ? 'ฉีดเสร็จแล้ว เหลือดูดน้ำออก' : f.noRes ? '⚠️ หยุดฉีด: น้ำบ่อพักไม่พอ สูบเข้าบ่อพักก่อน' : state.water >= FL_MAX ? '⚠️ หยุดฉีด: น้ำขังเยอะ ดูดออกก่อน' : 'กำลังฉีด • เหลือ ' + ((f.need - f.done) / 3600).toFixed(1) + ' ชม.';
-        info.textContent = head + '\nคืบหน้า ' + Math.round(100 * f.done / f.need) + '% • น้ำขัง ' + (state.water * 100).toFixed(0) + ' ซม. • เครื่องดูด' + (f.drain ? 'ทำงาน' : 'ดับ');
-        bD.textContent = f.drain ? '⏹ ดับเครื่องดูดน้ำ' : '▶ ติดเครื่องดูดน้ำ'; bA.textContent = f.auto ? '🤖 อัตโนมัติ: เปิดอยู่' : '🤖 อัตโนมัติ: ปิดอยู่ (แตะเพื่อเปิด)'; };
+        const thr = f.auto ? (state.water >= 0.2 ? 1 : 0.6) : flThr(f);
+        info.textContent = head + '\nคืบหน้า ' + Math.round(100 * f.done / f.need) + '% • น้ำขัง ' + (state.water * 100).toFixed(0) + ' ซม.\n' + (f.drain ? '🟢 เครื่องดูดทำงาน' : '⚪ ดับเครื่อง') + ' • ดูด ' + Math.round(FL_OUT * thr / 0.6) + ' ลบ.ม./ชม. • ดีเซล ~' + flFuel(thr).toFixed(1) + ' ลิตร/ชม.';
+        tl.textContent = 'คันเร่ง ' + Math.round(thr * 100) + '%'; if (f.auto) sl.value = String(Math.round(thr * 100)); on.disabled = !!f.drain; off.disabled = !f.drain; on.style.opacity = on.disabled ? '.4' : ''; off.style.opacity = off.disabled ? '.4' : ''; };
       o.paint = paint;
     }
     ($('stage') || document.body).appendChild(o); if (o.paint) { o.paint(); const iv = setInterval(() => { if (!o.isConnected) clearInterval(iv); else o.paint(); }, 500); }

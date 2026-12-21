@@ -2214,7 +2214,7 @@
       const gear = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false, depthWrite: false })); gear.scale.set(2.4, 2.4, 1); gear.renderOrder = 60; g.add(gear);
       // คนฉีดเลน 3D (โมเดลจากเจ้าของ 2026-12-21, ตัดก้อนน้ำออก) ไม่มีกระดูก = ยืนถือหัวฉีด หันส่าย และเลื่อนตามแนวที่ฉีด
       if (THREE.GLTFLoader) new THREE.GLTFLoader().load('/sim-assets/flush-man.glb', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
-        const bx = new THREE.Box3().setFromObject(src), H = (typeof window.__flushManH === 'number' ? window.__flushManH : 2.9), k = H / Math.max(0.01, bx.max.y - bx.min.y);
+        const bx = new THREE.Box3().setFromObject(src), H = (typeof window.__flushManH === 'number' ? window.__flushManH : 2.6), k = H / Math.max(0.01, bx.max.y - bx.min.y);
         jets.forEach((m) => { const man = new THREE.Group(), body = src.clone(); body.position.y = -bx.min.y; man.add(body); man.scale.setScalar(k); g.add(man); m.man = man; m.mk = k; }); g.userData.moved = true; });
       const tick = () => { if (S.flFx !== fx || !g.parent) return; requestAnimationFrame(tick); if (!g.visible) return; const u = g.userData; if (!u.v) return;
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
@@ -2223,7 +2223,7 @@
         gear.visible = !!u.want.on; if (u.want.on) { gear.position.set(tx, u.v.hold.position.y + 3.6, tz); gear.material.rotation = -performance.now() / 500; }
         if (Math.abs(f - fx.frac) > 0.004 || u.moved) { fx.frac = f; const C = pg.attributes.color;
           for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), s = (x - tx) * ix + (z - tz) * iz, wob = Math.sin((x * iz - z * ix) * 0.55) * 1.4 + Math.sin((x * iz - z * ix) * 1.7) * 0.6, k = front + wob - s, edge = Math.min(1, Math.min(hx - Math.abs(x), hz - Math.abs(z)) / 2.5);
-            if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.8 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.42 * edge); } }
+            if (!(k > 0) || f <= 0.002) C.setXYZW(i, 0, 0, 0, 0); else if (k < 1.6) C.setXYZW(i, 0.93, 0.97, 1, 0.56 * edge); else { const n = Math.sin(x * 0.9) * Math.sin(z * 1.1); C.setXYZW(i, 0.42 + n * 0.05, 0.66 + n * 0.05, 0.74 + n * 0.05, 0.29 * edge); } }
           C.needsUpdate = true; }
         jets.forEach((m) => {
           const lane = (m.i - 1) * hz * 0.55, fwd = Math.max(s0 + 2, Math.min(s1 - 3, front - 1)) + (m.i === 1 ? 2 : 0) + Math.sin(t * 0.23 + m.i * 2) * 1.2, side = lane + Math.sin(t * 0.31 + m.i) * 2.2;
@@ -2234,7 +2234,7 @@
           if (u.want.on) { const p = m.water.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = (k / p.count + t * 3.2 + m.i * 0.3) % 1, L = 7.5 * a, w = ((k % 7) - 3) * (0.008 + 0.13 * a * a * a * a); p.setXYZ(k, nx + dx * L - dz * w, ny + 0.45 * a - (ny - y + 0.4) * a * a, nz + dz * L + dx * w); } p.needsUpdate = true; }
           if (Math.hypot(x - m.hx, z - m.hz) > 0.3 || u.moved) { m.hx = x; m.hz = z; const at = (k) => { const px = tx + (x - tx) * k, pz = tz + (z - tz) * k, bow = Math.sin(k * Math.PI) * lane * 0.3; const qx = px - iz * bow, qz = pz + ix * bow; return new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz); };
             const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
-            m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.14, 6, false); }
+            m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.055, 6, false); }
         }); u.moved = false; };
       requestAnimationFrame(tick); }
     const g = S.flFx.g, u = g.userData; if (u.v !== v || !g.visible) u.moved = true; u.v = v; u.want = want; g.visible = true;
