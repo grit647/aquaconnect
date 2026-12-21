@@ -315,6 +315,11 @@ router.post('/perf', rl('perf', 40), async (req, res) => {
     await require('../perfStats').recordClient(pid, req.body); res.json({ ok: true }); }
   catch (err) { console.error('POST /api/game/perf error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });
+// ปัญหาจากเครื่องผู้เล่น (เปิด 3 มิติไม่ได้/หลุด/โหลดไม่เสร็จ) — รับได้แม้ยังไม่ล็อกอิน เพราะบางเคสคือเข้าเกมไม่ได้ ; จำกัดความถี่ต่อเครื่อง
+router.post('/client-error', rl('client-error', 30), async (req, res) => {
+  try { const t = readPlayer(req); await require('../clientErrors').record(t && t.pid, req.body); res.json({ ok: true }); }
+  catch (err) { console.error('POST /api/game/client-error:', err.message); res.json({ ok: false }); }
+});
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
 router.readCap = readCap; router.setCookie = setCookie; router.countNew = countNew; router.ensureStats = ensureStats; router.SPECIES = SPECIES;

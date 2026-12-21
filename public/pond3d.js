@@ -2640,7 +2640,7 @@
   function openPond() {
     if (typeof THREE === 'undefined') { alert('โหลดตัวแสดงผล 3 มิติไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
     $('pond3d').hidden = false; open = true; setBack(true); { const fb = document.getElementById('p3Flow'); if (fb) fb.classList.add('vis'); }
-    try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; alert('เครื่อง/เบราว์เซอร์นี้เปิด 3 มิติไม่ได้'); return; }
+    try { const cfg = getCfg(); if (!S || keyOf(cfg) !== staticKey) buildStatic(cfg); else buildWater(cfg); } catch (e) { console.error(e); $('pond3d').hidden = true; open = false; const why = String((e && e.message) || e).slice(0, 160), g = window.__gpuCheck ? window.__gpuCheck() : { ok: true }, gl = !g.ok || /WebGL context/i.test(why); if (window.__report) window.__report('3d-open', why, { stack: String((e && e.stack) || '').slice(0, 700), hadRenderer: !!R }); alert('เปิด 3 มิติไม่ได้\n' + (gl ? 'เครื่องไม่ยอมเปิดระบบภาพ 3 มิติ (หน่วยความจำอาจเต็ม) — ลองปิดแอปแล้วเปิดใหม่' : 'โปรแกรมเกมผิดพลาด') + '\nรายละเอียด: ' + why); return; }
     resize(); setMode(btnKey); cancelAnimationFrame(raf); frameT = 0; raf = requestAnimationFrame(frame);
   }
   function setBack(on) { const b = document.getElementById('backBtn'); if (b) b.innerHTML = on ? '← <span class="lbl">กลับหน้าเดิม</span>' : '← <span class="lbl">กลับ</span>'; }

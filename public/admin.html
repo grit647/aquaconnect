@@ -146,6 +146,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>ประสิทธิภาพเกม</h2>
     <div style="margin:6px 0 10px"><button class="act" id="pfDownload" type="button">⬇️ ดาวน์โหลดข้อมูลทั้งหมด (ส่งไฟล์ให้พี่ใหญ่อ่าน)</button> <span class="muted" id="pfDlNote"></span></div>
     <div class="box" id="pfVerdict" style="line-height:1.8"></div>
+    <h2>ปัญหาจากเครื่องผู้เล่น (14 วันล่าสุด)</h2>
+    <div class="muted" style="margin:6px 0">เปิด 3 มิติไม่ได้ • หน้าเกมปิดเอง • โหลดไม่เสร็จ • โปรแกรมผิดพลาด — รายการใหม่อยู่บน</div>
+    <div class="box tablewrap gp-scroll"><table id="pfErrors"></table></div>
     <h2>เซิร์ฟเวอร์ตอนนี้</h2>
     <div class="cards" id="pfCards"></div>
     <div class="muted" id="pfNote" style="margin:6px 0"></div>
@@ -477,6 +480,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   $('pfDownload').addEventListener('click', async () => {
     const b = $('pfDownload'); b.disabled = true; try {
       const d = await api('GET', '/api/admin/perf?full=1'), now = new Date(), pad = (n) => String(n).padStart(2, '0');
+      d.playerErrors = (await api('GET', '/api/admin/client-errors')).errors.map((e) => ({ at: e.at, kind: e.kind, message: e.message, info: e.info }));
       const file = { readme: { about: 'ข้อมูลประสิทธิภาพเกม AquaConnect (หลังบ้านเมนู 8) — ส่งให้ผู้ช่วยอ่านเพื่อวิเคราะห์ความช้า', generatedAt: now.toISOString(), generatedAtBangkok: now.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }),
         units: { cpu: '% ของ 1 แกน CPU (แผน Starter มี 0.5 แกน ≈ เพดาน 50%)', rss: 'MB หน่วยความจำ (เพดาน 512)', loopP95_loopMax: 'มิลลิวินาที ความหน่วงของ event loop', routes: 'เวลาตอบบนเซิร์ฟเวอร์ มิลลิวินาที: n=จำนวนคำขอ p50=กลาง(ค่าสูงสุดของแต่ละช่วง) p95 max', clientApi: 'เวลาตอบที่เครื่องผู้เล่นเห็น มิลลิวินาที (รวมเวลาเดินทางของเน็ต)', fps: 'เฟรมต่อวินาที fps3d_med = ตอนเปิดฉากบ่อ 3 มิติ', load_ms: 'มิลลิวินาที เวลาโหลดหน้าเกม', visit: 'มิลลิวินาที reqSeen=เจ้าของเห็นคำขอ acceptSeen=ผู้ขอเห็นว่าอนุญาต snapReady=ได้ข้อมูลฟาร์มครั้งแรก', hist: 'สรุปเซิร์ฟเวอร์ทุก 10 นาที 24 ชม. (cpu_pct, cpu_max, rss_mb, loop_p95, online)' } }, ...d };
       const blob = new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -484,7 +488,17 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       $('pfDlNote').textContent = 'ดาวน์โหลดแล้ว: ' + a.download + ' (' + Math.round(blob.size / 1024) + ' KB)'; toast('ดาวน์โหลดไฟล์แล้ว');
     } catch (e) { toast(e.message); } finally { b.disabled = false; }
   });
+  async function loadErrors() {
+    const list = (await api('GET', '/api/admin/client-errors')).errors, t = $('pfErrors'); t.textContent = '';
+    const KN = { '3d-open': '🔴 เปิด 3 มิติไม่ได้', '3d-lost': '🔴 ภาพ 3 มิติถูกตัด', died: '🔴 หน้าเกมปิดเอง', 'slow-load': '🟡 โหลดไม่เสร็จ', 'load-file': '🟡 โหลดไฟล์ไม่ได้', 'js-error': '⚪ โปรแกรมผิดพลาด' };
+    const dev = (ua) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'คอมพิวเตอร์') + ((/OS (\d+[_.]\d+)/.exec(ua) || /Android (\d+)/.exec(ua)) ? ' ' + (/OS (\d+[_.]\d+)/.exec(ua) || /Android (\d+)/.exec(ua))[1].replace('_', '.') : '') + (/Line\//.test(ua) ? ' • ใน LINE' : '');
+    const row = (cells, tag) => { const tr = el('tr'); cells.forEach((v) => tr.appendChild(el(tag, String(v)))); t.appendChild(tr); };
+    row(['เวลา', 'ผู้เล่น', 'ปัญหา', 'รายละเอียด', 'เครื่อง', 'ตอนนั้นทำอะไร'], 'th');
+    list.forEach((e) => { const i = e.info || {}, g = i.gpu || {}; row([fmtDT(e.at), e.name || '–', KN[e.kind] || e.kind, (e.message || '') + (i.at ? ' (' + i.at + ')' : ''), dev(i.ua || '') + ' • เปิด 3 มิติ' + (g.ok ? 'ได้' : 'ไม่ได้'), (i.before || i.doing || '–') + ' • ' + Math.round((i.playedSec || i.sec || 0) / 60) + ' นาที'], 'td'); });
+    if (!list.length) row(['ยังไม่มีรายการ', '', '', '', '', ''], 'td');
+  }
   async function loadPerf() {
+    loadErrors().catch((e) => toast(e.message));
     const d = await api('GET', '/api/admin/perf'), n1 = (v, s) => (v == null ? '–' : (Math.round(v * 10) / 10) + (s || '')), cur = d.now || {};
     const cards = $('pfCards'); cards.textContent = ''; cards.append(card(n1(cur.cpu, '%'), 'CPU ล่าสุด (ของ 1 แกน)'), card(n1(cur.rss, ' MB'), 'หน่วยความจำ (เพดาน 512)'), card(n1(cur.loopP95, ' ms'), 'ความหน่วงของระบบ p95'), card(cur.online == null ? '–' : cur.online, 'ผู้เล่นออนไลน์ตอนนี้'), card(cur.inflight == null ? '–' : cur.inflight, 'คำขอซ้อนกันสูงสุด'));
     $('pfNote').textContent = 'เริ่มเก็บตั้งแต่เซิร์ฟเวอร์ตื่นรอบล่าสุด (ทุกครั้งที่ deploy ตัวเลขสดเริ่มใหม่ แต่สรุปรายชั่วโมงเก็บไว้ 14 วัน) • บันทึกสรุปทุก 10 นาที';

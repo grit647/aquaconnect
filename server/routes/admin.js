@@ -544,6 +544,7 @@ router.delete('/karaoke/:id', async (req, res) => {
   catch (err) { console.error('admin karaoke delete error:', err); res.status(500).json({ error: 'ลบไม่สำเร็จ' }); }
 });
 // ประสิทธิภาพเกม: เวลาตอบเซิร์ฟเวอร์/CPU/หน่วยความจำ + รายงานจากเครื่องผู้เล่น (หน้า "8. ประสิทธิภาพเกม")
+router.get('/client-errors', async (req, res) => { try { res.json({ errors: await require('../clientErrors').list() }); } catch (err) { console.error('admin client-errors:', err.message); res.status(500).json({ error: 'อ่านรายการปัญหาไม่สำเร็จ' }); } });
 router.get('/perf', async (req, res) => { try { res.json(await require('../perfStats').adminSummary(req.query.full === '1')); } catch (err) { console.error('admin perf error:', err); res.status(500).json({ error: 'อ่านข้อมูลประสิทธิภาพไม่สำเร็จ' }); } });
 // สถิติการเลือกชนิดกุ้ง/สายพันธุ์ + ออนไลน์พร้อมกันสูงสุดต่อวัน (หน้า "6. สถิติการเล่น")
 router.get('/game-stats', async (req, res) => {
