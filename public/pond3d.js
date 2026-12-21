@@ -2225,6 +2225,10 @@
       if (THREE.GLTFLoader) new THREE.GLTFLoader().load('/sim-assets/flush-man.glb', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
         const bx = new THREE.Box3().setFromObject(src), H = (typeof window.__flushManH === 'number' ? window.__flushManH : 2.6), k = H / Math.max(0.01, bx.max.y - bx.min.y);
         jets.forEach((m) => { const man = new THREE.Group(), body = src.clone(); body.position.y = -bx.min.y; man.add(body); man.scale.setScalar(k); g.add(man); m.man = man; m.mk = k; }); g.userData.moved = true; });
+      // คนที่ 4 คอยลากสายยางให้ (เจ้าของสั่ง 2026-12-21: สายยิ่งยาวยิ่งหนัก) — โมเดลของเจ้าของ 2 ท่า: ลากสาย / ก้มยกสาย
+      const helper = fx.helper = { man: new THREE.Group(), pose: {}, x: null, z: 0, idx: 2, held: 0, last: 0 }; helper.man.visible = false; g.add(helper.man);
+      if (THREE.GLTFLoader) [['pull', 2.6], ['lift', 2.1]].forEach(([name, H]) => new THREE.GLTFLoader().load('/sim-assets/flush-helper-' + name + '.glb', (gl) => { if (S.flFx !== fx) return; const src = gl.scene; src.traverse((o) => { if (o.isMesh && o.material) { const map = o.material.map || null; o.material = new THREE.MeshLambertMaterial({ map, emissive: 0x333333, emissiveMap: map, side: THREE.DoubleSide }); } });
+        const bx = new THREE.Box3().setFromObject(src), body = new THREE.Group(); src.position.y = -bx.min.y; body.add(src); body.scale.setScalar((typeof window.__flushManH === 'number' ? window.__flushManH : H) / Math.max(0.01, bx.max.y - bx.min.y)); body.visible = false; helper.man.add(body); helper.pose[name] = body; }));
       const tick = () => { if (S.flFx !== fx || !g.parent) return; requestAnimationFrame(tick); if (!g.visible) return; const u = g.userData; if (!u.v) return;
         const t = u.want.on ? (u.t = performance.now() / 1000) : (u.t || 0), tx = u.v.wx, tz = u.v.wz, d = Math.hypot(tx, tz) || 1, ix = -tx / d, iz = -tz / d, f = Math.max(0, Math.min(1, u.want.frac || 0));
         let s0 = 1e9, s1 = -1e9; [[-hx, -hz], [-hx, hz], [hx, -hz], [hx, hz]].forEach(([x, z]) => { const s = (x - tx) * ix + (z - tz) * iz; s0 = Math.min(s0, s); s1 = Math.max(s1, s); });
@@ -2271,7 +2275,25 @@
           if (Math.hypot(x - m.hx, z - m.hz) > 0.3 || u.moved) { m.hx = x; m.hz = z; const at = (k) => { const px = tx + (x - tx) * k, pz = tz + (z - tz) * k, bow = Math.sin(k * Math.PI) * lane * 0.3; const qx = px - iz * bow, qz = pz + ix * bow; return new THREE.Vector3(qx, floor(qx, qz) + 0.2, qz); };
             const pts = []; for (let k = 1; k <= 12; k++) { const q = at(k / 15); if (Math.abs(q.x) <= hx && Math.abs(q.z) <= hz) pts.push(q); } pts.push(new THREE.Vector3(x - dx * 1.3, floor(x - dx * 1.3, z - dz * 1.3) + 0.2, z - dz * 1.3)); pts.push(new THREE.Vector3(x + dx * 0.25, y + 0.38 * mk, z + dz * 0.25));
             m.hose.geometry.dispose(); m.hose.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.055, 6, false); }
-        }); u.moved = false; };
+          m.px = x; m.pz = z; m.lane = lane;
+        });
+        { // คนช่วยลากสาย: ยืนราวกลางสายของคนฉีดทีละคน เดินช้าๆ ตามไป ถึงแล้วก้มยกสาย
+          const now = performance.now(), dt = Math.min(0.2, (now - (helper.last || now)) / 1000); helper.last = now;
+          if (u.want.on) helper.held += dt; if (helper.held > 30) { helper.held = 0; helper.idx = (helper.idx + 2) % 3; }
+          const m = jets[helper.idx];
+          if (m.px != null) {
+            const at = (k) => { const bow = Math.sin(k * Math.PI) * m.lane * 0.3; return [tx + (m.px - tx) * k - iz * bow, tz + (m.pz - tz) * k + ix * bow]; };
+            let k = 0.7, q = at(k); while (k < 0.85 && nrm(q[0], q[1]) > 0.88) { k += 0.05; q = at(k); }
+            if (helper.x == null || u.moved) { helper.x = q[0]; helper.z = q[1]; }
+            const ex = q[0] - helper.x, ez = q[1] - helper.z, dist = Math.hypot(ex, ez), walking = dist > (helper.walking ? 0.15 : 1.2); helper.walking = walking;
+            if (walking && u.want.on) { const step = Math.min(dist, 1.1 * dt); helper.x += ex / dist * step; helper.z += ez / dist * step; }
+            const name = walking ? 'pull' : 'lift', body = helper.pose[name];
+            if (body) { for (const n in helper.pose) helper.pose[n].visible = n === name;
+              const bob = walking && u.want.on ? Math.abs(Math.sin(now / 260)) * 0.07 : 0; helper.man.visible = true; helper.man.position.set(helper.x, floor(helper.x, helper.z) + bob, helper.z);
+              const hx2 = walking ? ex : m.px - helper.x, hz2 = walking ? ez : m.pz - helper.z; helper.man.rotation.y = Math.atan2(hx2, hz2); }
+          }
+        }
+        u.moved = false; };
       requestAnimationFrame(tick); }
     const g = S.flFx.g, u = g.userData; if (u.v !== v || !g.visible) u.moved = true; u.v = v; u.want = want; g.visible = true;
   }
