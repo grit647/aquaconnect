@@ -31,8 +31,14 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <style>
 #gfxLog { margin-top: 4px; }
 .pf-tabs { display: flex; gap: 6px; margin: 8px 0; }
-.pf-tab { flex: 1; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: rgba(255,255,255,.06); color: #9fb3d6; border: 1px solid rgba(127,227,255,.25); border-radius: 12px; padding: 6px 2px; font: 800 13px sans-serif; cursor: pointer; }
+.pf-tab { flex: 1; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: rgba(255,255,255,.06); color: #9fb3d6; border: 1px solid rgba(127,227,255,.25); border-radius: 12px; padding: 6px 2px; font: 800 12px sans-serif; cursor: pointer; }
 .pf-tab.on { color: #7fe3ff; border-color: #7fe3ff; background: rgba(127,227,255,.12); }
+.rk-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0; }
+.rk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 9px 12px; }
+.rk-row .rk-t { font-weight: 800; font-size: 14px; }
+.rk-row small { display: block; font-size: 11px; opacity: .7; font-weight: 600; }
+.rk-row .rk-n { font: 800 22px sans-serif; color: #ffb454; min-width: 64px; text-align: right; }
+.rk-row .rk-n.none { color: #7a89a8; font-size: 15px; }
 .pf-pane[hidden] { display: none !important; }
 #gfxLog .lg-grid { display: flex; gap: 8px; margin: 8px 0 4px; }
 #gfxLog .lg-grid > div { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 6px; text-align: center; }
@@ -830,7 +836,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <div id="gfxBox" class="modal" hidden style="z-index:54">
   <div class="card pick-card gfx-card">
     <div class="cat-head"><div class="card-t">👤 โปรไฟล์ · Graphics</div><button class="btn small" id="gfxClose" type="button">✕ ปิด</button></div>
-    <div class="pf-tabs" id="pfTabs"><button class="pf-tab on" data-pf="gfx" type="button">🖼️ กราฟิก</button><button class="pf-tab" data-pf="log" type="button">📒 ประวัติการเล่น</button><button class="pf-tab" data-pf="mis" type="button">🏆 มิชชัน</button></div>
+    <div class="pf-tabs" id="pfTabs"><button class="pf-tab on" data-pf="gfx" type="button">🖼️ กราฟิก</button><button class="pf-tab" data-pf="log" type="button">📒 ประวัติการเล่น</button><button class="pf-tab" data-pf="mis" type="button">🏆 มิชชัน</button><button class="pf-tab" data-pf="rank" type="button">📊 Ranking</button></div>
     <div class="pf-pane" data-pfp="gfx">
     <div class="muted tiny">ความละเอียดภาพ 3 มิติ (เลือกให้เหมาะกับเครื่อง) — จำค่าไว้ในเครื่องนี้</div>
     <button class="btn" type="button" data-gfx="auto"><b>Auto</b> <small class="muted">ปรับเองตามความแรงของเครื่อง (ลดความละเอียดให้เองถ้าภาพช้า)</small></button>
@@ -842,6 +848,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <div class="lg-grid"><div><b id="lgVisits">–</b><small>ครั้งที่เข้าเกม</small></div><div><b id="lgTime">–</b><small>เวลาเล่นรวม</small></div><div><b id="lgDays">–</b><small>วันที่เล่น</small></div></div>
       <div class="muted tiny" id="lgSince"></div>
     </div></div>
+    <div class="pf-pane" data-pfp="rank" hidden><div id="rankList" class="rk-list"><div class="muted tiny">กำลังโหลด…</div></div><div class="muted tiny" id="rankNote"></div></div>
     <div class="pf-pane" data-pfp="mis" hidden><div class="lg-miss"><b>🏆 มิชชันและอันดับ</b><div class="muted tiny" id="lgMiss">เร็วๆ นี้ — แต่ละมิชชันจะบอกอันดับของคุณเทียบกับผู้เล่นคนอื่น</div></div></div>
     <div class="gfx-acct" id="gfxAcct">
       <div class="muted tiny" id="gfxAcctTxt">ยังไม่ได้เข้าสู่ระบบเกม — เล่นแบบทดลองได้</div>
@@ -884,7 +891,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=401"></script>
+<script src="/sim.js?v=402"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>

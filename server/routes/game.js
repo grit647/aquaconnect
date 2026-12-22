@@ -277,6 +277,7 @@ function ensureStats() {
     .then(() => query('ALTER TABLE game_play_time ENABLE ROW LEVEL SECURITY'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_online_peak (day date PRIMARY KEY, peak int NOT NULL, at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS last_status jsonb, ADD COLUMN IF NOT EXISTS last_status_at timestamptz'))
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS best_age int, ADD COLUMN IF NOT EXISTS best_biomass_kg numeric'))   /* สถิติสูงสุดตลอดกาลของผู้เล่น (Ranking: อายุกุ้งสูงสุด / น้ำหนักกุ้งในบ่อสูงสุด) */
     .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { statsEnsured = null; throw e; });
   return statsEnsured;
@@ -310,6 +311,17 @@ router.get('/logbook', async (req, res) => {
     const x = r.rows[0] || {}; res.json({ visits: x.visits || 0, playSec: x.sec || 0, days: x.days || 0, firstDay: x.first_day || null, lastDay: x.last_day || null, missions: [] });
   } catch (e) { console.error('GET /api/game/logbook error:', e.message); res.status(500).json({ error: 'โหลดประวัติการเล่นไม่สำเร็จ' }); }
 });
+// Ranking (เจ้าของสั่ง 2026-12-22): อันดับของผู้เล่นเองในแต่ละหัวข้อ — คะแนนเท่ากันนับเป็นอันดับเดียวกัน และอันดับถัดไปไม่ข้าม (1,1,2) ; ค่า 0 = ยังไม่มีสถิติ (ไม่จัดอันดับ) ; เพิ่มหัวข้อ = เพิ่มคอลัมน์ใน CTE a แล้วเพิ่มบรรทัดใน TOPICS
+const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['bestBiomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.']];
+router.get('/ranking', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; await ensureStats();
+    const r = await query("WITH vis AS (SELECT player_id, sum(n)::bigint v FROM game_visit_counts GROUP BY 1), pt AS (SELECT player_id, sum(sec)::bigint s FROM game_play_time GROUP BY 1), a AS (SELECT p.id, COALESCE(vis.v, 0) AS visits, COALESCE(pt.s, 0) AS sec, COALESCE(p.best_age, 0) AS age, COALESCE(p.best_biomass_kg, 0) AS kg FROM game_players p LEFT JOIN vis ON vis.player_id = p.id LEFT JOIN pt ON pt.player_id = p.id WHERE p.status = 'active') SELECT me.visits, me.sec, me.age, me.kg, (SELECT 1 + count(DISTINCT visits) FROM a WHERE visits > me.visits)::int AS r_visits, (SELECT 1 + count(DISTINCT sec) FROM a WHERE sec > me.sec)::int AS r_sec, (SELECT 1 + count(DISTINCT age) FROM a WHERE age > me.age)::int AS r_age, (SELECT 1 + count(DISTINCT kg) FROM a WHERE kg > me.kg)::int AS r_kg, (SELECT count(*) FROM a)::int AS total FROM a me WHERE me.id = $1", [t.pid]);
+    const x = r.rows[0]; if (!x) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' });
+    const val = { visits: Number(x.visits), playSec: Number(x.sec), bestAge: Number(x.age), bestBiomassKg: Number(x.kg) }, rk = { visits: x.r_visits, playSec: x.r_sec, bestAge: x.r_age, bestBiomassKg: x.r_kg };
+    res.json({ total: x.total || 0, topics: RANK_TOPICS.map(([key, title, unit]) => ({ key, title, unit, value: val[key], rank: val[key] > 0 ? rk[key] : null })) });
+  } catch (e) { console.error('GET /api/game/ranking error:', e.message); res.status(500).json({ error: 'โหลดอันดับไม่สำเร็จ' }); }
+});
 router.post('/event', rl('event', 80), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, kind = b.kind === 'stock' ? 'stock' : b.kind === 'start' ? 'start' : null;
@@ -323,8 +335,8 @@ router.post('/event', rl('event', 80), async (req, res) => {
 router.post('/status', rl('status', 80), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, clip = (v, n) => String(v == null ? '' : v).slice(0, n), num = (v, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(max, Math.round(x * 100) / 100) : null; };
-    const st = { farm: clip(b.farm, 40), species: Object.prototype.hasOwnProperty.call(SPECIES, b.species) ? b.species : null, strain: clip(b.strain, 20), rai: num(b.rai, 1000), stock: num(b.stock, 1e9), age: num(b.age, 9999), alive: num(b.alive, 1e9), water: num(b.water, 20), spent: num(b.spent, 1e10), stocked: !!b.stocked, gameDays: num(b.gameDays, 99999) };
-    await ensureStats(); await query("UPDATE game_players SET last_status = $2::jsonb, last_status_at = now() WHERE id = $1 AND status = 'active'", [t.pid, JSON.stringify(st)]);
+    const st = { farm: clip(b.farm, 40), species: Object.prototype.hasOwnProperty.call(SPECIES, b.species) ? b.species : null, strain: clip(b.strain, 20), rai: num(b.rai, 1000), stock: num(b.stock, 1e9), age: num(b.age, 9999), alive: num(b.alive, 1e9), water: num(b.water, 20), spent: num(b.spent, 1e10), stocked: !!b.stocked, gameDays: num(b.gameDays, 99999) }, bioKg = num(b.biomassKg, 1e7) || 0;
+    await ensureStats(); await query("UPDATE game_players SET last_status = $2::jsonb, last_status_at = now(), best_age = GREATEST(COALESCE(best_age, 0), $3::int), best_biomass_kg = GREATEST(COALESCE(best_biomass_kg, 0), $4::numeric) WHERE id = $1 AND status = 'active'", [t.pid, JSON.stringify(st), Math.round(st.age || 0), bioKg]);
     res.json({ ok: true });
   } catch (err) { console.error('POST /api/game/status error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });

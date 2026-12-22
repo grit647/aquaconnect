@@ -2852,7 +2852,7 @@
   function pushStatus(force) {
     if (!statsOk() || !state.started || !state.cfg) return; const now = Date.now(); if (!force && now - lastStatusAt < 150000) return; lastStatusAt = now;
     try { const c = state.cfg, pop = state.pop, k = state.cost || {}, spent = Math.round((k.fuelL || 0) * PRICE.diesel + (k.kwh || 0) * PRICE.kwh + (k.feedBaht || 0) + (k.otherBaht || 0) + (k.plBaht || 0) + (k.matBaht || 0) + (k.micBaht || 0));
-      fetch('/api/game/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ farm: c.name, species: c.species, strain: pop ? pop.strain : (c.stockPlan ? c.stockPlan.strain : ''), rai: c.rai, stock: c.stock, age: pop ? Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) : null, alive: pop ? Math.round(pop.alive) : null, water: state.water, spent, stocked: !!(pop || state.stocked), gameDays: Math.floor(state.simSec / 86400) }) }).catch(() => {}); } catch (e) { /* ข้าม */ }
+      fetch('/api/game/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ farm: c.name, species: c.species, strain: pop ? pop.strain : (c.stockPlan ? c.stockPlan.strain : ''), rai: c.rai, stock: c.stock, age: pop ? Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) : null, alive: pop ? Math.round(pop.alive) : null, biomassKg: (pop && window.Shrimp ? (() => { try { return Shrimp.summary(pop).biomassKg || 0; } catch (e) { return 0; } })() : 0), water: state.water, spent, stocked: !!(pop || state.stocked), gameDays: Math.floor(state.simSec / 86400) }) }).catch(() => {}); } catch (e) { /* ข้าม */ }
   }
   setInterval(() => { if (!document.hidden) pushStatus(false); }, 60000); document.addEventListener('visibilitychange', () => { if (document.hidden) pushStatus(true); });
   const AUTOSAVE_MS = 3 * 60 * 1000;
@@ -3224,12 +3224,21 @@
     tagUp();
     const lgT = (s) => { const m = Math.floor(s / 60), h = Math.floor(m / 60); return h > 0 ? h + ' ชม. ' + (m % 60) + ' น.' : m + ' นาที'; };
     const lgD = (s) => { if (!s) return ''; const p = s.split('-'); return Number(p[2]) + '/' + Number(p[1]) + '/' + (Number(p[0]) + 543); };
+    function rankLoad() {
+      const box2 = $('rankList'), note = $('rankNote'); if (!box2) return; const pl = window.__simPlayer;
+      if (!pl || pl.admin || window.__simAdmin || window.__spectate) { box2.innerHTML = ''; note.textContent = !pl || window.__simAdmin ? (window.__simAdmin ? 'บัญชีแอดมิน/ทดสอบ ไม่อยู่ในการจัดอันดับ' : 'เข้าสู่ระบบด้วย LINE เพื่อดูอันดับของคุณ') : 'ดูอันดับได้เมื่อเข้าสู่ระบบด้วย LINE'; return; }
+      fetch('/api/game/ranking', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j) return; const fv = (t) => (t.key === 'playSec' ? lgT(t.value) : t.key === 'bestBiomassKg' ? (Math.round(t.value * 10) / 10).toLocaleString('th-TH') + ' กก.' : t.value.toLocaleString('th-TH') + ' ' + t.unit);
+        box2.innerHTML = ''; j.topics.forEach((t) => { const row = document.createElement('div'); row.className = 'rk-row'; const l = document.createElement('div'); l.className = 'rk-t'; l.textContent = t.title; const s = document.createElement('small'); s.textContent = t.value > 0 ? 'ของคุณ ' + fv(t) : 'ยังไม่มีสถิติ'; l.appendChild(s); const n = document.createElement('div'); n.className = 'rk-n' + (t.rank ? '' : ' none'); n.textContent = t.rank ? '#' + t.rank : '–'; row.append(l, n); box2.appendChild(row); });
+        note.textContent = 'ผู้เล่นทั้งหมด ' + (j.total || 0).toLocaleString('th-TH') + ' คน • คะแนนเท่ากันนับเป็นอันดับเดียวกัน';
+      }).catch(() => {});
+    }
     function logbookLoad() {
       const sec = $('gfxLog'); if (!sec) return; const pl = window.__simPlayer; sec.hidden = false;
       if (!pl || pl.admin || window.__simAdmin || window.__spectate) { $('lgVisits').textContent = $('lgTime').textContent = $('lgDays').textContent = '–'; $('lgSince').textContent = !pl || window.__simAdmin ? (window.__simAdmin ? 'บัญชีแอดมิน/ทดสอบ ไม่นับประวัติการเล่น' : 'เข้าสู่ระบบด้วย LINE เพื่อเริ่มสะสมประวัติการเล่น') : 'ประวัติการเล่นเริ่มนับเมื่อเข้าสู่ระบบด้วย LINE'; return; }
       fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
     }
-    const pfShow = (k) => { qsa('.pf-tab', box).forEach((t) => t.classList.toggle('on', t.dataset.pf === k)); qsa('.pf-pane', box).forEach((p) => { p.hidden = p.dataset.pfp !== k; }); if (k === 'log') logbookLoad(); };
+    const pfShow = (k) => { qsa('.pf-tab', box).forEach((t) => t.classList.toggle('on', t.dataset.pf === k)); qsa('.pf-pane', box).forEach((p) => { p.hidden = p.dataset.pfp !== k; }); if (k === 'log') logbookLoad(); if (k === 'rank') rankLoad(); };
     qsa('.pf-tab', box).forEach((t) => t.addEventListener('click', () => pfShow(t.dataset.pf)));
     cr.addEventListener('click', () => { paint(); box.hidden = false; pfShow('gfx'); });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
