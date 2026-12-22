@@ -1620,10 +1620,10 @@
      ความแรงคงที่ = rainMm ÷ ชั่วโมงที่ตก ; น้ำฝนเติมระดับบ่อเลี้ยงโดยตรง (มม. ÷ 1000 เมตร) แล้วท่อน้ำล้นระบายส่วนเกิน */
   function rainNow() {
     const f = window.__simFlags || {}, c = state.cfg; if (!f.rainMode || !state.started || !c) return { k: 0, mmh: 0, on: false };
-    const s = Number(f.rainStart), e = Number(f.rainEnd), mm = Number(f.rainMm); if (!(isFinite(s) && isFinite(e) && mm > 0)) return { k: 0, mmh: 0, on: false };
+    const s = Number(f.rainStart), e = Number(f.rainEnd), lv = Number(f.rainLevel), mm = [1, 2, 3, 4].includes(lv) ? null : Number(f.rainMm); if (!(isFinite(s) && isFinite(e) && (mm == null || mm > 0))) return { k: 0, mmh: 0, on: false };
     const dur = ((e - s) % 24 + 24) % 24; if (!(dur > 0)) return { k: 0, mmh: 0, on: false };
     const h = ((6 + state.simSec / 3600) % 24 + 24) % 24, pos = ((h - s) % 24 + 24) % 24; if (pos >= dur) return { k: 0, mmh: 0, on: false };
-    const mmh = mm / dur; return { k: Math.max(0.2, Math.min(1, 0.2 + mmh / 25)), mmh, on: true };
+    const mmh = mm == null ? [1.5, 7, 25, 50][lv - 1] : mm / dur; return { k: Math.max(0.2, Math.min(1, 0.2 + mmh / 25)), mmh, on: true };
   }
   function rainTick(dt) {
     const c = state.cfg; if (!c || resDepth) return; const r = rainNow();
@@ -3419,7 +3419,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['rainMode', 'rainStart', 'rainEnd', 'rainMm'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
