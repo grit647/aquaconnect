@@ -1550,7 +1550,8 @@
     h += '<div class="card-t" style="margin-top:8px">🚛 ไปรับน้ำเค็ม</div><div class="muted tiny">เหมาะกับฟาร์มที่เลี้ยงความเค็มต่ำ (0–5 ppt) แล้วต้องเติมความเค็ม</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + BRINE.types[brSel.ppt].prov.map((p) => '<button class="btn ghost" data-brv="' + p + '" type="button" style="' + (brSel.prov === p ? 'outline:2px solid #7fe3ff' : '') + '">📍 ' + p + '</button>').join('') + '</div>';
-    h += '<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><label class="tiny">ราคา (บาท/ลบ.ม.) <input id="brPrice" type="number" min="0" step="1" style="width:90px"></label><label class="tiny">ปริมาตร (ลบ.ม.) <input id="brVol" type="number" min="1" step="0.1" style="width:80px"></label></div>';
+    const brIn = 'display:block;width:100%;box-sizing:border-box;margin-top:4px;height:48px;font-size:22px;font-weight:800;padding:4px 10px;border-radius:10px;border:2px solid #7fe3ff;background:#fff;color:#0e1a38';
+    h += '<div style="display:flex;gap:12px;margin-top:8px"><label style="flex:1;font-size:15px;font-weight:700">ราคา (บาท/ลบ.ม.)<input id="brPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="เช่น 300" style="' + brIn + '"></label><label style="flex:1;font-size:15px;font-weight:700">ปริมาตร (ลบ.ม.)<input id="brVol" type="number" inputmode="decimal" min="1" step="0.1" style="' + brIn + '"></label></div>';
     h += '<div class="muted tiny" id="brSum" style="margin:6px 0"></div><div class="row"><button class="btn" id="brGo" type="button">🚛 ส่งรถไปรับ</button></div>';
     body.innerHTML = h; const pl = brPlan(); $('brVol').value = pl.cap; saltSum();
   }
