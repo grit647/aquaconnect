@@ -1532,7 +1532,7 @@
 
   // ===== รถน้ำเค็ม (เจ้าของสั่ง 2026-12-22): แตะรถ → ขับรถ / ไปรับน้ำเค็ม ; เลือกความเค็ม+จังหวัด+กรอกราคา → รถออกไปรับเอง (ใช้เวลาเกม + น้ำมันตามระยะทางจริง) ; ถึงแล้วรถกลับมาพร้อมน้ำเต็มถัง
   // ค่าแร่น้ำเค็มจากนาเกลือ (ไม่ขึ้นกับความเค็ม): Ca 250 • Mg 400–600 • ด่าง 80–120 • K 40/50/60 (80/100/200 ppt) ; ⚠ น้ำหนักรถ/ถัง/ความเร็วเป็นค่าประมาณ ปรับตามจริงทีหลังได้
-  const BRINE = { types: { 80: { k: 40, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 100: { k: 50, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 200: { k: 60, prov: ['สมุทรสงคราม'] } }, ca: 250, mgLo: 400, mgHi: 600, alkLo: 80, alkHi: 120, tank: { t: 15, r: 15 }, mass: { t: 15, r: 13.5 }, kmh: 50, roadK: 1.3, loadSec: 3600, kmPerL: 3 };
+  const BRINE = { types: { 80: { k: 40, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 100: { k: 50, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 200: { k: 60, prov: ['สมุทรสงคราม'] }, 300: { k: 60, prov: ['สมุทรสงคราม'] } }, ca: 250, mgLo: 400, mgHi: 600, alkLo: 80, alkHi: 120, tank: { t: 15, r: 15 }, mass: { t: 15, r: 13.5 }, kmh: 50, roadK: 1.3, loadSec: 3600, kmPerL: 3 };
   const brSel = { ppt: 80, prov: 'ชลบุรี' };
   const brXY = (n) => { const p = (window.Bio && Bio.PROV ? Bio.PROV : []).find((q) => q[0] === n); return p ? [p[1], p[2]] : null; };
   function brKm(a0, b0) { const a = brXY(a0), b = brXY(b0); if (!a || !b) return 60; const rd = Math.PI / 180, dLa = (b[0] - a[0]) * rd, dLo = (b[1] - a[1]) * rd, h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * rd) * Math.cos(b[0] * rd) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return Math.max(15, 2 * 6371 * Math.asin(Math.sqrt(h)) * BRINE.roadK); }
@@ -1553,7 +1553,7 @@
       body.innerHTML = h; return;
     }
     h += '<div class="card-t" style="margin-top:8px">🚛 ไปรับน้ำเค็ม</div><div class="muted tiny">เหมาะกับฟาร์มที่เลี้ยงความเค็มต่ำ (0–5 ppt) แล้วต้องเติมความเค็ม</div>';
-    h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
+    h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200, 300].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + BRINE.types[brSel.ppt].prov.map((p) => '<button class="btn ghost" data-brv="' + p + '" type="button" style="' + (brSel.prov === p ? 'outline:2px solid #7fe3ff' : '') + '">📍 ' + p + '</button>').join('') + '</div>';
     const brIn = 'display:block;width:100%;box-sizing:border-box;margin-top:4px;height:48px;font-size:22px;font-weight:800;padding:4px 10px;border-radius:10px;border:2px solid #7fe3ff;background:#fff;color:#0e1a38';
     h += '<div style="display:flex;gap:12px;margin-top:8px"><label style="flex:1;font-size:15px;font-weight:700">ราคา (บาท/ลบ.ม.)<input id="brPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="เช่น 300" style="' + brIn + '"></label><label style="flex:1;font-size:15px;font-weight:700">ปริมาตร (ลบ.ม.)<input id="brVol" type="number" inputmode="decimal" min="1" step="0.1" style="' + brIn + '"></label></div>';
