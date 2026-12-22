@@ -44,6 +44,9 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 .pf-body::-webkit-scrollbar { width: 7px; } .pf-body::-webkit-scrollbar-thumb { background: #7fe3ff; border-radius: 4px; } .pf-body::-webkit-scrollbar-track { background: rgba(255,255,255,.12); border-radius: 4px; }
 @keyframes pfBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,180,84,0); border-color: rgba(127,227,255,.25); filter: none; } 50% { box-shadow: 0 0 14px 4px rgba(255,180,84,.95); border-color: #ffb454; filter: brightness(1.25); } }
 .pf-blink { animation: pfBlink 1s infinite; border-radius: 14px; }
+.stage-truck { margin-top: 4px; padding: 3px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(20,40,80,.85); color: #bfe9ff; border: 1px solid rgba(127,227,255,.35); }
+.p3-truck { width: 172px; box-sizing: border-box; font-size: 11px; }
+.stage-truck.near { animation: pfBlink 1s infinite; color: #ffe2b0; }
 .pf-pane[hidden] { display: none !important; }
 #gfxLog .lg-grid { display: flex; gap: 8px; margin: 8px 0 4px; }
 #gfxLog .lg-grid > div { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 6px; text-align: center; }
@@ -142,7 +145,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
           <path d="M375 122H440"/><text x="408" y="94" text-anchor="middle" class="lbl">เติม/ถ่าย</text>
           <g id="flow_res" class="flow-run"><path class="flow-anim" d="M160 122H225"/><text x="192" y="143" text-anchor="middle" class="fi" id="flow_res_a"></text><text x="192" y="155" text-anchor="middle" class="fi" id="flow_res_b"></text></g><g id="flow_cul" class="flow-run"><path class="flow-anim" d="M375 122H440"/><text x="408" y="143" text-anchor="middle" class="fi" id="flow_cul_a"></text><text x="408" y="155" text-anchor="middle" class="fi" id="flow_cul_b"></text></g><g class="gear-btn" data-pump="reservoir" id="gear_reservoir" transform="translate(192 122) scale(0.8)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g><g class="gear-btn" data-pump="culture" id="gear_culture" transform="translate(408 122) scale(0.8)"><title>แตะเพื่อสูบน้ำ</title><circle class="gear-hit" r="19"/><g class="gear-spin"><path d="M-2.0 -10.3L-1.6 -13.4L1.6 -13.4L2.0 -10.3L5.9 -8.7L8.3 -10.6L10.6 -8.3L8.7 -5.9L10.3 -2.0L13.4 -1.6L13.4 1.6L10.3 2.0L8.7 5.9L10.6 8.3L8.3 10.6L5.9 8.7L2.0 10.3L1.6 13.4L-1.6 13.4L-2.0 10.3L-5.9 8.7L-8.3 10.6L-10.6 8.3L-8.7 5.9L-10.3 2.0L-13.4 1.6L-13.4 -1.6L-10.3 -2.0L-8.7 -5.9L-10.6 -8.3L-8.3 -10.6L-5.9 -8.7Z"/><circle r="4.5"/></g></g>
         </svg>
-        <div class="stage-badge" id="stageBadge" hidden><b id="stageMain"></b><small id="stageSub"></small><div class="stage-bar"><i id="stageFill"></i><u id="stageTick"></u><span id="stageBarTxt"></span></div></div>
+        <div class="stage-badge" id="stageBadge" hidden><b id="stageMain"></b><small id="stageSub"></small><div class="stage-bar"><i id="stageFill"></i><u id="stageTick"></u><span id="stageBarTxt"></span></div><div class="stage-truck" id="stageTruck" hidden></div></div>
         <div class="watch-hud" id="watchHud" hidden></div>
         <div class="spec-hud" id="specHud" hidden><span class="sh-ic">👀</span><span class="sh-t"><span class="sh-lbl">ชมฟาร์ม </span><b id="specName"></b></span><span class="sh-time" id="specTime">เหลือ --:--</span><button class="btn small" id="specChat" type="button" title="แชทกับเจ้าของฟาร์ม">💬 <i class="chat-dot" id="specChatDot" hidden></i></button><button class="btn small" id="specExit" type="button">⏏ <span class="sh-long">ออกจากโหมดนี้</span><span class="sh-short">ออก</span></button><div class="sh-msg" id="specMsg" hidden></div></div>
         <div class="soc" id="soc" hidden><button class="soc-t" id="socTotal" type="button" title="ผู้เล่นทั้งหมดที่ลงทะเบียนในเกม" hidden>👥 <b id="socTN">0</b></button><button class="soc-o" id="socOnline" type="button" title="ผู้เล่นออนไลน์ตอนนี้ (รวมคุณ)"><i class="soc-dot"></i>Online <b class="soc-n" id="socN">0</b></button><button class="soc-w" id="socWatch" type="button" title="มีผู้ชมฟาร์มของคุณ"></button><button class="soc-c" id="socChat" type="button" title="แชทกับผู้ชมฟาร์ม" hidden>💬<i class="chat-dot" id="chatDot" hidden></i></button><button class="soc-c" id="socVisit" type="button" title="เข้าเยี่ยมฟาร์มของผู้เล่นที่ออนไลน์">🏡</button></div>
@@ -808,6 +811,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="p3-modes" id="p3Modes">
       <button class="btn ghost p3-main" id="p3ModeMain" data-p3="top" type="button"><b>🔭 มองรอบบ่อ</b><small>แตะเพื่อเปลี่ยนมุมมอง ▾</small></button>
       <div class="stage-bar p3-lv" id="p3Lv"><i id="p3LvFill"></i><u id="p3LvTick"></u><span id="p3LvTxt"></span></div>
+      <div class="stage-truck p3-truck" id="p3Truck" hidden></div>
       <div class="p3-more" id="p3More">
         <button class="btn ghost" data-p3="farm" type="button">🗺️ ทั้งฟาร์ม</button>
         <button class="btn ghost" data-p3="explore" type="button">🤿 สำรวจพื้นบ่อ</button>
@@ -892,13 +896,13 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio.js?v=5"></script>
 <script src="/shrimp.js?v=12"></script>
 <script src="/shrimp_pop.js?v=12"></script>
-<script src="/pond3d.js?v=414"></script>
+<script src="/pond3d.js?v=415"></script>
 <script src="/music.js?v=3"></script>
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=412"></script>
+<script src="/sim.js?v=415"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>

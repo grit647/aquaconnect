@@ -2115,12 +2115,20 @@
   function rigUncouple(tk) { const tr = tk && tk.cpl; if (!tr) return; tk.cpl = null; tr.cplTo = null; tk.passThru = tr; vehPersist(); }
   /* รถน้ำเค็มออกไปรับน้ำ (เจ้าของสั่ง 2026-12-22): ซ่อนรถหัวลาก (+พวงถ้าต่ออยู่) ออกจากฉากและจากรายการรถ แล้วคืนกลับที่เดิมเมื่อถึงเวลา */
   window.__p3SaltRig = () => { const T = S && S.vehicles && S.vehicles.find((v) => v.rig === 't'); if (!T) return { coupled: false }; const dr = DR.on && S.parkTruck === T; return { coupled: !!T.cpl, x: dr ? DR.x : T.wx, z: dr ? DR.z : T.wz }; };
+  function saltHide(T) { T.leave = null; (T.awayList || []).forEach((v) => { v.hold.visible = false; if (v.label) v.label.visible = false; }); S.vehicles = S.vehicles.filter((v) => (T.awayList || []).indexOf(v) < 0); }
+  function saltLeaveStep(dt) {   /* รถน้ำเค็มค่อยๆ ขับออกจากฟาร์มตามถนน แล้วค่อยหายไป (เจ้าของสั่ง 2026-12-22) */
+    const T = window.__p3AwayT; if (!S || !T || !T.leave) return; const L = T.leave; let left = 9 * Math.min(dt || 0.016, 0.1);
+    while (left > 0 && L.i < L.pts.length) { const t = L.pts[L.i], dx = t.x - T.wx, dz = t.z - T.wz, d = Math.hypot(dx, dz); if (d < 1e-6) { L.i++; continue; } T.rot = Math.atan2(dz, -dx); const a = Math.min(left, d); T.wx += dx / d * a; T.wz += dz / d * a; left -= a; if (a >= d - 1e-9) L.i++; }
+    rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); } if (L.i >= L.pts.length) saltHide(T);
+  }
   window.__p3SaltTrip = (on) => {
     if (!S) return; if (on) {
       const T = (S.vehicles || []).find((v) => v.rig === 't'); if (!T || T.awayList) return; if (DR.on && S.parkTruck === T) driveExit();
-      T.awayList = [T].concat(T.cpl ? [T.cpl] : []); T.awayList.forEach((v) => { v.hold.visible = false; if (v.label) v.label.visible = false; }); S.vehicles = S.vehicles.filter((v) => T.awayList.indexOf(v) < 0); window.__p3AwayT = T;
+      T.awayList = [T].concat(T.cpl ? [T.cpl] : []); window.__p3AwayT = T;
+      let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - T.wx, p.z - T.wz); if (d < bd) { bd = d; bi = i; } });
+      T.leave = { pts: [{ x: T.wx, z: T.wz }].concat(F.roadPts.slice(bi)), i: 1 }; T.awayList.forEach((v) => { if (v.label) v.label.visible = false; });
     } else {
-      const T = window.__p3AwayT; if (!T || !T.awayList) return; T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); rigPlace(v); }); T.awayList = null; window.__p3AwayT = null;
+      const T = window.__p3AwayT; if (!T || !T.awayList) return; T.leave = null; T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); rigPlace(v); }); T.awayList = null; window.__p3AwayT = null;
     }
   };
   function driveEnter(veh) {
@@ -2939,7 +2947,7 @@
     });
   }
   function syncTrucks(dt) {
-    if (!S || !S.scene) return;
+    if (!S || !S.scene) return; saltLeaveStep(dt);
     const cfg = window.__pond3dCfg || {}, list = Array.isArray(cfg.trucks) ? cfg.trucks : [];
     if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
     TR.group.visible = mode !== 'explore'; syncRitual(); syncRitualRing();
