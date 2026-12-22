@@ -951,7 +951,7 @@
   function tanLed(c) { const dayN = Math.floor((6 * 3600 + state.simSec) / 86400); let l = c.tanLed; if (!l) l = c.tanLed = { day: dayN, today: {}, yest: {}, tot: {} }; if (l.day !== dayN) { l.yest = l.today; l.today = {}; l.day = dayN; } return l; }   // บัญชีแอมโมเนีย (กก.N) — เจ้าของสั่ง 2026-12-16 ให้ผู้สร้างเห็นความจริงของโมเดล
   function bioFlow(sk, dk, vol, port) {   // น้ำไหลจากแหล่ง sk เข้า dk (ลบ.ม.) → ผสมเคมี+สิ่งมีชีวิตตามปริมาตร (ต้องเรียกหลังปรับระดับน้ำแล้ว)
     const c = state.cfg; if (!window.Bio || !c || !c.bio || !(vol > 0) || (dk !== 'culture' && dk !== 'reservoir')) return;
-    const sB = sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
+    const sB = sk === 'brine' ? c.brineBio : sk === 'culture' ? c.bio : sk === 'reservoir' ? c.rbio : c.cbio, sW = sk === 'brine' ? c.brineWq : sk === 'culture' ? c.wq : sk === 'reservoir' ? c.rwq : c.cwq; if (!sB || !sW) return;
     const dB = dk === 'culture' ? c.bio : c.rbio, dW = dk === 'culture' ? c.wq : c.rwq, area = dk === 'culture' ? c.rai * 1600 : aRes(), lvl = dk === 'culture' ? state.water : c.reservoir.level, Vd = Math.max(0, lvl * area - vol);
     const tan0 = dB.tan; Bio.mix(dB, sB, Vd, vol, dk === 'culture' ? area : 0); if (dk === 'culture') { const led = tanLed(c), kg = (dB.tan - tan0) * (Vd + vol) * 1000 / 1e6; led.today['in_' + sk] = (led.today['in_' + sk] || 0) + kg; led.tot['in_' + sk] = (led.tot['in_' + sk] || 0) + kg; }   // TAN ที่เข้ามากับน้ำสูบเข้าบ่อเลี้ยง   // ชีวภาพ (DO สารอาหาร แพลงก์ตอน) ผสมทั้งบ่อ — โมเดลชีวภาพยังเป็นบ่อเดียวผสมเท่ากัน
     // ไอออนละลาย (Ca Mg ด่าง คาร์บอน ความเค็ม) ที่ต่างกันระหว่างน้ำเข้ากับน้ำในบ่อ: เข้าที่ปลายท่อเป็นก้อนน้ำ แล้วกระจายตามกระแส/การแพร่ (เจ้าของสั่ง 2026-12-02 — กฎ 3 ข้อ: สมจริง/ตามเวลาเกม/ไม่มีราคาเครื่องนอกจากค่าไฟ-น้ำมันที่คิดอยู่แล้ว)
@@ -1546,8 +1546,12 @@
     if (b && b.st === 'away') { body.innerHTML = '<div class="muted">🚛 รถออกไปรับน้ำเค็ม ' + b.ppt + ' ppt จาก ' + b.prov + ' (' + fmt(b.vol) + ' ลบ.ม.) — อีกประมาณ ' + brFmtT(b.dur - (state.simSec - b.t0)) + ' (เวลาเกม)</div>'; return; }
     const load = b && b.load && b.load.vol > 0.01 ? b.load : null;
     let h = '<div class="row" style="flex-wrap:wrap;margin-bottom:6px">' + driveBtn + '</div>';
-    if (load) h += '<div class="muted" style="margin:6px 0">💧 น้ำเค็มในถัง: <b>' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</b> ความเค็ม ' + load.ppt + ' ppt (Ca ' + load.ca + ' • Mg ' + load.mg + ' • K ' + load.k + ' • ด่าง ' + load.alk + ' มก./ล.) — ปุ่มปล่อยน้ำลงบ่อกำลังทำต่อ — ปล่อยหมดถังก่อนจึงสั่งรอบใหม่ได้</div>';
-    if (load) { body.innerHTML = h; return; }
+    if (load) h += '<div class="muted" style="margin:6px 0">💧 น้ำเค็มในถัง: <b>' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</b> ความเค็ม ' + load.ppt + ' ppt (Ca ' + load.ca + ' • Mg ' + load.mg + ' • K ' + load.k + ' • ด่าง ' + load.alk + ' มก./ล.)</div>';
+    if (load) {
+      if (b.rel) h += '<div class="muted" style="margin:6px 0">💧 กำลังปล่อยลงบ่อผ่านสายยาง ' + BR_RATE + ' ลบ.ม./ชม. (เวลาเกม) — เหลือ ' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</div><div class="row"><button class="btn ghost" id="brStop" type="button">⏸ หยุดปล่อย</button></div>';
+      else h += '<div class="row" style="margin-top:6px"><button class="btn" id="brRel" type="button">💧 ปล่อยน้ำลงบ่อเลี้ยง</button></div><div class="muted tiny" style="margin-top:4px">รถขึ้นคันบ่อไม่ได้ — จอดรถใกล้คันบ่อ (สายยางยาว ' + HOSE_M + ' ม.) แล้วแตะผิวน้ำเลือกจุดปล่อย • ปล่อยหมดถังก่อนจึงสั่งรอบใหม่ได้</div>';
+      body.innerHTML = h; return;
+    }
     h += '<div class="card-t" style="margin-top:8px">🚛 ไปรับน้ำเค็ม</div><div class="muted tiny">เหมาะกับฟาร์มที่เลี้ยงความเค็มต่ำ (0–5 ppt) แล้วต้องเติมความเค็ม</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + BRINE.types[brSel.ppt].prov.map((p) => '<button class="btn ghost" data-brv="' + p + '" type="button" style="' + (brSel.prov === p ? 'outline:2px solid #7fe3ff' : '') + '">📍 ' + p + '</button>').join('') + '</div>';
@@ -1569,23 +1573,52 @@
     if (window.__p3SaltTrip) window.__p3SaltTrip(true); $('saltBox').hidden = true;
     log('🚛 ส่งรถไปรับน้ำเค็ม ' + brSel.ppt + ' ppt จาก' + brSel.prov + ' ' + fmt(v) + ' ลบ.ม. ราคา ' + fmt(pr) + ' บาท/ลบ.ม. (ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' + น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร) — ถึงฟาร์มอีก ~' + brFmtT(pl.sec)); saveGame(true);
   }
-  function brineTick() {
+  /* ปล่อยน้ำเค็มลงบ่อเลี้ยง (เจ้าของสั่ง 2026-12-22): ลากสายยางจากรถไปจุดที่เลือกบนผิวน้ำ ปล่อยทีละน้อยตามเวลาเกม ผสมด้วย bioFlow (แหล่ง 'brine': แร่ตามที่สุ่มได้ ไม่มีแพลงก์ตอน) */
+  const HOSE_M = 45, BR_RATE = 30;   /* ม. / ลบ.ม.ต่อชม. — ค่าประมาณเอง (ปั๊มรถขนน้ำทั่วไป ~20–40 ลบ.ม./ชม.) */
+  Object.defineProperty(window, '__saltRel', { configurable: true, get: () => (state.cfg && state.cfg.brine && state.cfg.brine.load && state.cfg.brine.rel) || null });
+  function brineSrc(load) {
+    const c = state.cfg, sal = load.ppt, k = wqK(sal), H = 1e-8, d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d, A = load.alk / 50000;
+    c.brineWq = { ca: load.ca / 40078, mg: load.mg / 24305, alk: A, ct: A / (a1 + 2 * a2), sal, k: load.k, mic: {} };
+    if (window.Bio && !c.brineBio) { const w = Bio.newWater((c.bseed || 1) + 777, { sal, T: 28 }); Object.keys(w.phy || {}).forEach((q) => { w.phy[q] = 0; }); Object.keys(w.zoo || {}).forEach((q) => { w.zoo[q] = 0; }); w.tan = 0; w.no2 = 0; w.no3 = 0.05; w.po4 = 0; w.det = 0; w.turb = 0; c.brineBio = w; }
+  }
+  function brStop(msg) { const c = state.cfg, b = c && c.brine; if (b) b.rel = null; if (c) { delete c.brineBio; delete c.brineWq; } if (msg) { toast('💧 ' + msg); log('💧 หยุดปล่อยน้ำเค็ม — ' + msg); } }
+  window.__onSaltSpot = (x, z, why) => {
+    const c = state.cfg, b = c && c.brine; if (!b || !b.load || !(b.load.vol > 0.01)) { window.__p3SaltPick = false; return; }
+    if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — เลือกใกล้ขอบน้ำกว่านี้' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะผิวน้ำใกล้คันบ่อ'); return; }
+    const r = window.__p3SaltRig ? window.__p3SaltRig() : null, d = r && r.x != null ? Math.hypot(x - r.x, z - r.z) : null;
+    if (d != null && d > HOSE_M) { toast('สายยางยาว ' + HOSE_M + ' ม. แต่จุดนี้ห่างรถ ' + Math.round(d) + ' ม. — ขับรถเข้าใกล้คันบ่อก่อน หรือเลือกจุดที่ใกล้กว่า'); return; }
+    window.__p3SaltPick = false; brineSrc(b.load); b.rel = { x, z, t0: state.simSec };
+    toast('💧 ต่อสายยางแล้ว กำลังปล่อยน้ำเค็มลงบ่อ ~' + brFmtT(b.load.vol / BR_RATE * 3600) + ' (เวลาเกม)'); log('💧 เริ่มปล่อยน้ำเค็ม ' + b.load.ppt + ' ppt ' + fmt(Math.round(b.load.vol * 10) / 10) + ' ลบ.ม. ลงบ่อเลี้ยง');
+  };
+  function brineRelease(dt) {
+    const c = state.cfg, b = c && c.brine; if (!b || !b.rel || !b.load) return;
+    if (!c.brineWq) brineSrc(b.load);   /* โหลดเกมที่บันทึกไว้ระหว่างปล่อย */
+    const r = window.__p3SaltRig ? window.__p3SaltRig() : null; if (r && r.x != null && Math.hypot(b.rel.x - r.x, b.rel.z - r.z) > HOSE_M + 3) { brStop('สายยางตึง — รถห่างจากจุดปล่อยเกินไป (ขับกลับเข้าใกล้แล้วเลือกจุดปล่อยใหม่)'); return; }
+    const ar = pondArea('culture'), room = Math.max(0, (pondTarget('culture') - state.water) * ar), vol = Math.min(BR_RATE * dt / 3600, b.load.vol, room);
+    if (!(vol > 1e-6)) { brStop('บ่อถึงระดับน้ำเป้าหมายแล้ว ปล่อยต่อไม่ได้ — ระบายน้ำออกบางส่วนก่อนแล้วปล่อยใหม่'); return; }
+    setLevel('culture', state.water + vol / ar); bioFlow('brine', 'culture', vol, { x: b.rel.x, z: b.rel.z }); b.load.vol -= vol;
+    if (b.load.vol <= 0.01) { log('💧 ปล่อยน้ำเค็มหมดถังแล้ว — ความเค็มบ่อ ' + (c.wq && c.wq.sal != null ? c.wq.sal.toFixed(1) : '–') + ' ppt'); toast('💧 ปล่อยน้ำเค็มหมดถังแล้ว'); delete c.brineBio; delete c.brineWq; c.brine = null; if (!$('saltBox').hidden) saltRender(); saveGame(true); }
+  }
+  function brineTick(dt) {
+    brineRelease(dt);
     const c = state.cfg, b = c && c.brine; if (!b || b.st !== 'away' || state.simSec - b.t0 < b.dur) return;
     b.st = 'back'; if (window.__p3SaltTrip) window.__p3SaltTrip(false); log('🚛 รถน้ำเค็มกลับถึงฟาร์มแล้ว — น้ำเค็ม ' + b.ppt + ' ppt ' + fmt(b.vol) + ' ลบ.ม. (Ca ' + b.load.ca + ' • Mg ' + b.load.mg + ' • K ' + b.load.k + ' • ด่าง ' + b.load.alk + ' มก./ล.)'); toast('🚛 รถน้ำเค็มกลับถึงฟาร์มแล้ว'); saveGame(true);
   }
-  window.__onSaltTap = (i) => { if (!state.cfg) return; window.__saltIdx = i; saltRender(); $('saltBox').hidden = false; };
+  window.__onSaltTap = (i) => { if (!state.cfg) return; window.__p3SaltPick = false; window.__saltIdx = i; saltRender(); $('saltBox').hidden = false; };
   $('saltClose').addEventListener('click', () => { $('saltBox').hidden = true; });
   $('saltBox').addEventListener('click', (ev) => {
     if (ev.target === $('saltBox')) { $('saltBox').hidden = true; return; }
     const t = ev.target.closest('button'); if (!t) return;
     if (t.id === 'saltDrive') { $('saltBox').hidden = true; if (window.__p3DriveEnter) window.__p3DriveEnter(window.__saltIdx); return; }
     if (t.id === 'brGo') { saltOrder(); return; }
+    if (t.id === 'brRel') { $('saltBox').hidden = true; window.__p3SaltPick = true; toast('📍 แตะผิวน้ำใกล้คันบ่อเพื่อเลือกจุดปล่อยน้ำเค็ม (แตะที่รถ = ยกเลิก)'); return; }
+    if (t.id === 'brStop') { brStop('หยุดปล่อยตามสั่ง (น้ำที่เหลืออยู่ในถัง)'); saltRender(); return; }
     if (t.dataset.brp) { brSel.ppt = Number(t.dataset.brp); if (BRINE.types[brSel.ppt].prov.indexOf(brSel.prov) < 0) brSel.prov = BRINE.types[brSel.ppt].prov[0]; saltRender(); return; }
     if (t.dataset.brv) { brSel.prov = t.dataset.brv; saltRender(); }
   });
   $('saltBox').addEventListener('input', (ev) => { if (ev.target.id === 'brPrice' || ev.target.id === 'brVol') saltSum(); });
   function truckTick(dt) {
-    ritualTick(); brineTick();
+    ritualTick(); brineTick(dt);
     const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
     c.trucks.forEach((tr) => { if (!tr.accOn || tr.accDone || tr.st === 'gone') return; const T = wTc(c), d = T - tr.accT, step = dt / TRUCK_ACC_SEC_PER_C; if (Math.abs(d) <= step) { tr.accT = T; tr.accDone = true; toast('🌡️ รถคันที่ ' + ((tr.q || 0) + 1) + ' ปรับอุณหภูมิถังเท่าน้ำบ่อแล้ว'); } else tr.accT += Math.sign(d) * step; if (!$('truckBox').hidden && truckSel === tr.id) renderTruckAcc(tr); });
     c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;

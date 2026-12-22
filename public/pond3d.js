@@ -2114,7 +2114,7 @@
   }
   function rigUncouple(tk) { const tr = tk && tk.cpl; if (!tr) return; tk.cpl = null; tr.cplTo = null; tk.passThru = tr; vehPersist(); }
   /* รถน้ำเค็มออกไปรับน้ำ (เจ้าของสั่ง 2026-12-22): ซ่อนรถหัวลาก (+พวงถ้าต่ออยู่) ออกจากฉากและจากรายการรถ แล้วคืนกลับที่เดิมเมื่อถึงเวลา */
-  window.__p3SaltRig = () => { const T = S && S.vehicles && S.vehicles.find((v) => v.rig === 't'); return T ? { coupled: !!T.cpl } : { coupled: false }; };
+  window.__p3SaltRig = () => { const T = S && S.vehicles && S.vehicles.find((v) => v.rig === 't'); if (!T) return { coupled: false }; const dr = DR.on && S.parkTruck === T; return { coupled: !!T.cpl, x: dr ? DR.x : T.wx, z: dr ? DR.z : T.wz }; };
   window.__p3SaltTrip = (on) => {
     if (!S) return; if (on) {
       const T = (S.vehicles || []).find((v) => v.rig === 't'); if (!T || T.awayList) return; if (DR.on && S.parkTruck === T) driveExit();
@@ -2944,7 +2944,7 @@
     if (!TR.group || TR.scene !== S.scene) { TR.group = new THREE.Group(); S.scene.add(TR.group); TR.scene = S.scene; TR.objs = {}; TR.picks = []; TR.cacheMap = {}; TR.paths = new WeakMap(); }
     TR.group.visible = mode !== 'explore'; syncRitual(); syncRitualRing();
     Object.keys(TR.objs).forEach((id) => { if (!list.some((t) => t.id === id && t.st !== 'gone')) { const o = TR.objs[id]; TR.group.remove(o.g); disposeObj(o.g); if (o.ring) { TR.group.remove(o.ring); disposeObj(o.ring); } if (o.hose) { TR.group.remove(o.hose.g); disposeObj(o.hose.g); } TR.picks = TR.picks.filter((p) => p !== o.pick); delete TR.objs[id]; } });
-    const yw = -MAXD + (S.cfg ? S.cfg.water : 0);
+    const yw = -MAXD + (S.cfg ? S.cfg.water : 0); syncSaltHose(yw);
     list.forEach((tr) => {
       if (tr.st === 'gone') return;
       let o = TR.objs[tr.id];
@@ -3000,6 +3000,31 @@
     const smoke = []; for (let k = 0; k < 8; k++) { const sm = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xd1d5db, transparent: true, opacity: 0.4, depthWrite: false })); sm.scale.set(0.35, 0.35, 1); g.add(sm); smoke.push(sm); }
     S.scene.add(g); TR.rit = { g, r, scene: S.scene, smoke };
   }
+  Object.defineProperty(window, '__p3SaltHose', { configurable: true, get: () => !!TR.sh });   /* ไว้ตรวจว่าสายยางน้ำเค็มถูกสร้างในฉากแล้ว (ใช้ทดสอบ) */
+  window.__p3SaltPick = false;   /* sim.js ตั้งเป็น true ตอนให้เลือกจุดปล่อยน้ำเค็ม (แตะผิวน้ำ) */
+  function saltSpotFromTap() {
+    if (!S || !S.cfg) return;
+    const yw = -MAXD + S.cfg.water, pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -yw), pt)) return;
+    const nw = waterN(yw), n = nrm(pt.x, pt.z), ref = REF(); let x = pt.x, z = pt.z, ok = true, why = '';
+    if (n >= nw) { const dOut = (n - nw) * ref; if (dOut > 10) { ok = false; why = 'far'; } else { const k = (nw - 2.5 / ref) / n; x = pt.x * k; z = pt.z * k; } }
+    else { const dIn = (nw - n) * ref; if (dIn > 15) { ok = false; why = 'deep'; } }
+    if (window.__onSaltSpot) window.__onSaltSpot(ok ? x : null, ok ? z : null, why);
+  }
+  function syncSaltHose(yw) {   /* สายยางน้ำเค็ม: จากท้ายรถ (ปลายพวงถ้าต่ออยู่) ไปจุดปล่อยบนผิวน้ำ ขณะกำลังปล่อย */
+    const rel = window.__saltRel, T = S.vehicles && S.vehicles.find((v) => v.rig === 't');
+    if (!rel || !T) { if (TR.sh) { TR.group.remove(TR.sh.g); disposeObj(TR.sh.g); TR.sh = null; } return; }
+    let tail = T; while (tail.cpl) tail = tail.cpl; const dr = DR.on && S.parkTruck === T && tail === T, px = dr ? DR.x : tail.wx, pz = dr ? DR.z : tail.wz, F = rigF(dr ? DR.psi : tail.rot), hl = (tail.len || 5.4) / 2 + 0.3, rx = px - F.x * hl, rz = pz - F.z * hl, key = [rx.toFixed(1), rz.toFixed(1), rel.x.toFixed(1), rel.z.toFixed(1)].join();
+    if (!TR.sh || TR.sh.key !== key) {
+      if (TR.sh) { TR.group.remove(TR.sh.g); disposeObj(TR.sh.g); }
+      const gy = groundY(rx, rz) + 1.0, sx = rel.x, sz = rel.z, dl = Math.hypot(sx - rx, sz - rz) || 1, np = Math.max(8, Math.ceil(dl / 0.8)), pts = [new THREE.Vector3(rx, gy, rz)];
+      for (let i = 1; i <= np; i++) { const u = i / np, x = rx + (sx - rx) * u, z = rz + (sz - rz) * u, hy = Math.max(groundY(x, z), yw) + 0.2; pts.push(new THREE.Vector3(x, i === 1 ? Math.max(hy, gy - 0.5) : hy, z)); }
+      const cur = new THREE.CatmullRomCurve3(pts), g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, Math.max(40, np * 4), 0.05, 8, false), new THREE.MeshLambertMaterial({ color: 0x1f6fe0, emissive: 0x0a2a55 })));
+      const dm = new THREE.MeshBasicMaterial({ color: 0xe8fbff }), dg = new THREE.SphereGeometry(0.07, 6, 5), drops = []; for (let k = 0; k < 18; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
+      TR.group.add(g); TR.sh = { g, cur, drops, key, nextRip: 0 };
+    }
+    const now = performance.now(), h = TR.sh; h.drops.forEach((d, k) => { const u = ((now / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
+    if (now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(rel.x, yw + 0.12, rel.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
+  }
   window.__p3TruckPick = null;   // sim.js ตั้ง id รถที่กำลังให้เลือกจุดปล่อย (แล้วแตะผิวน้ำ)
   function trSpotFromTap(e) {
     if (!S || !S.cfg) return;
@@ -3040,6 +3065,7 @@
     if (S.whPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onWarehouseTap) { S.whPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.whPick, false)[0]) { window.__onWarehouseTap(); return; } }   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
     if (S.shedPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onShedTap) { gh_update: { S.shedPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.shedPick, false)[0]) { window.__onShedTap(); return; } } }   // แตะที่โรงคัด = เปิด/ปิดไฟโรงคัด (เจ้าของสั่ง 2026-12-18)
     if (window.__p3RitualPick) { ritualFromTap(); return; }
+    if (window.__p3SaltPick) { saltSpotFromTap(); return; }
     if (window.__p3TruckPick) { const ch = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (ch && ch.object.userData.truckId === window.__p3TruckPick && window.__onTruckPickCancel) { window.__onTruckPickCancel(); return; } trSpotFromTap(e); return; }
     { const th = TR.picks && TR.picks.length ? tapRay.intersectObjects(TR.picks, false)[0] : null; if (th) { if (window.__onTruckTap) window.__onTruckTap(th.object.userData.truckId); return; } }
     // (เจ้าของสั่ง 2026-12-15) ตัดการแตะที่ตัวนกกาน้ำ — แตะอุปกรณ์แล้วไปติดไล่นก ; ไล่นกใช้ปุ่ม "ไล่นก" ที่กะพริบด้านล่างจอแทน (ฟังก์ชัน birdTapAt ยังอยู่ ไม่ถูกเรียกจากการแตะ)
