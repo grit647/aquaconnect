@@ -1590,6 +1590,7 @@
     if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — เลือกใกล้ขอบน้ำกว่านี้' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะผิวน้ำใกล้คันบ่อ'); return; }
     const r = window.__p3SaltRig ? window.__p3SaltRig() : null, d = r && r.x != null ? Math.hypot(x - r.x, z - r.z) : null;
     if (d != null && d > HOSE_M) { toast('สายยางยาว ' + HOSE_M + ' ม. แต่จุดนี้ห่างรถ ' + Math.round(d) + ' ม. — ขับรถเข้าใกล้คันบ่อก่อน หรือเลือกจุดที่ใกล้กว่า'); return; }
+    const room0 = (pondTarget('culture') - state.water) * pondArea('culture'); if (!(room0 > 0.05)) { window.__p3SaltPick = false; toast('⚠️ บ่อเลี้ยงถึงระดับน้ำเป้าหมายแล้ว (' + state.water.toFixed(2) + ' / ' + pondTarget('culture').toFixed(2) + ' ม.) ปล่อยน้ำเค็มเพิ่มไม่ได้ — ระบายน้ำออกบางส่วนก่อน หรือเพิ่มระดับน้ำเป้าหมาย'); return; }
     window.__p3SaltPick = false; brineSrc(b.load); b.rel = { x, z, t0: state.simSec };
     toast('💧 ต่อสายยางแล้ว กำลังปล่อยน้ำเค็มลงบ่อ ~' + brFmtT(b.load.vol / BR_RATE * 3600) + ' (เวลาเกม)'); log('💧 เริ่มปล่อยน้ำเค็ม ' + b.load.ppt + ' ppt ' + fmt(Math.round(b.load.vol * 10) / 10) + ' ลบ.ม. ลงบ่อเลี้ยง');
   };

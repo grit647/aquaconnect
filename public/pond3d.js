@@ -3026,7 +3026,7 @@
   }
   function syncSaltHose(yw) {   /* สายยางน้ำเค็ม: จากท้ายรถ (ปลายพวงถ้าต่ออยู่) ไปจุดปล่อยบนผิวน้ำ ขณะกำลังปล่อย */
     const rel = window.__saltRel, T = S.vehicles && S.vehicles.find((v) => v.rig === 't');
-    if (!rel || !T) { if (TR.sh) { TR.group.remove(TR.sh.g); disposeObj(TR.sh.g); TR.sh = null; } return; }
+    if (!rel || !T) { if (TR.sh) { TR.group.remove(TR.sh.g); disposeObj(TR.sh.g); TR.sh = null; } if (TR.shGear) TR.shGear.visible = false; return; }
     let tail = T; while (tail.cpl) tail = tail.cpl; const dr = DR.on && S.parkTruck === T && tail === T, px = dr ? DR.x : tail.wx, pz = dr ? DR.z : tail.wz, F = rigF(dr ? DR.psi : tail.rot), hl = (tail.len || 5.4) / 2 + 0.3, rx = px - F.x * hl, rz = pz - F.z * hl, key = [rx.toFixed(1), rz.toFixed(1), rel.x.toFixed(1), rel.z.toFixed(1)].join();
     if (!TR.sh || TR.sh.key !== key) {
       if (TR.sh) { TR.group.remove(TR.sh.g); disposeObj(TR.sh.g); }
@@ -3036,6 +3036,8 @@
       const dm = new THREE.MeshBasicMaterial({ color: 0xe8fbff }), dg = new THREE.SphereGeometry(0.07, 6, 5), drops = []; for (let k = 0; k < 18; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
       TR.group.add(g); TR.sh = { g, cur, drops, key, nextRip: 0 };
     }
+    if (!TR.shGear || TR.shGear.parent !== TR.group) { TR.shGear = new THREE.Sprite(gearMat()); TR.shGear.scale.set(1.44, 1.44, 1); TR.group.add(TR.shGear); }   /* เครื่องหมายเฟืองเหนือรถตอนปล่อย เหมือนรถปล่อยลูกกุ้ง */
+    TR.shGear.visible = true; TR.shGear.position.set(px, groundY(px, pz) + 4.6, pz);
     const now = performance.now(), h = TR.sh, run = ((window.__pond3dCfg || {}).speed || 0) > 0; h.clk = (h.clk || 0) + (run ? Math.min(100, now - (h.last || now)) : 0); h.last = now;   /* เวลาหยุด = น้ำไม่ไหล (เจ้าของสั่ง 2026-12-22) */
     h.drops.forEach((d, k) => { const u = ((h.clk / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
     if (run && now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(rel.x, yw + 0.12, rel.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
