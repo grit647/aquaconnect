@@ -6,6 +6,12 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  // ลดหน่วยความจำ (เจ้าของสั่ง 2026-12-22): โมเดล .glb มีภาพ normal/metal-rough ที่เกมไม่ใช้ (สลับเป็นวัสดุ Lambert ใช้แค่ภาพสี) → หลังโหลดเสร็จและโค้ดผู้เรียกสลับวัสดุแล้ว ปล่อยภาพที่ไม่มีใครใช้ทิ้งทันที ภาพที่ใช้วาดไม่ถูกแตะ
+  (function () { const GL = window.THREE && THREE.GLTFLoader; if (!GL || GL.prototype.__lean) return; GL.prototype.__lean = true; const orig = GL.prototype.load, KEYS = ['map', 'alphaMap', 'bumpMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'displacementMap'], EXTRA = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'lightMap', 'displacementMap'];
+    const mats = (scene) => { const out = []; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => out.push(m)); }); return out; };
+    GL.prototype.load = function (url, onLoad) { const rest = Array.prototype.slice.call(arguments, 2);
+      return orig.apply(this, [url, function (g) { let junk = new Set(); try { mats(g.scene).forEach((m) => EXTRA.forEach((k) => { if (m[k]) junk.add(m[k]); })); } catch (e) { junk = new Set(); }
+        try { onLoad.apply(this, arguments); } finally { try { const used = new Set(); mats(g.scene).forEach((m) => KEYS.forEach((k) => { if (m[k]) used.add(m[k]); })); junk.forEach((t) => { if (used.has(t)) return; if (t.dispose) t.dispose(); const im = t.image; if (im && typeof im.close === 'function') im.close(); t.image = null; }); } catch (e) { /* ข้าม */ } } }].concat(rest)); }; })();
   const SMOOTH_PR = 0.6;   // ความละเอียดของโหมด "ลื่นสุด"
   const MAXD = 3.0, P = 5, RAMP = 4, TOP = 5, OUT = 3, MARGIN = 14;   // ลึกสุด • ความโค้งมุม (superellipse) • ความกว้างลาดคัน/หลังคัน/ลาดนอก (ม.) • พื้นรอบนอก
   let L = 60, WD = 40;                                                // ยาว x กว้าง (ม.) — คำนวณจากไร่
