@@ -1605,6 +1605,19 @@
     setLevel('culture', state.water + vol / ar); bioFlow('brine', 'culture', vol, { x: b.rel.x, z: b.rel.z }); b.load.vol -= vol;
     if (b.load.vol <= 0.01) { log('💧 ปล่อยน้ำเค็มหมดถังแล้ว — ความเค็มบ่อ ' + (c.wq && c.wq.sal != null ? c.wq.sal.toFixed(1) : '–') + ' ppt'); toast('💧 ปล่อยน้ำเค็มหมดถังแล้ว'); delete c.brineBio; delete c.brineWq; c.brine = null; if (!$('saltBox').hidden) saltRender(); saveGame(true); }
   }
+  /* ท่อน้ำล้น 6 นิ้ว (เจ้าของสั่ง 2026-12-22): ปากท่ออยู่ที่ระดับน้ำที่ตั้งไว้ (cfg.level) ไหลลงคลองธรรมชาติ ;
+     น้ำสูงกว่า → ไหลออกตามหัวน้ำ Q = Cd·A·√(2gh) (Cd 0.6, ท่อ 0.1524 ม.) ≈ 169·√h ลบ.ม./ชม. ; ไหลไม่ทัน (ฝน/เติมเร็ว) ระดับจึงสูงกว่าเป้าได้ จนถึงสันคันบ่อ BR_MAXLV แล้วล้นข้ามคัน ;
+     ไม่มีน้ำเติม → ค่อยๆ ลดลงมาเท่าระดับท่อ ; น้ำที่ไหลออกไม่เปลี่ยนค่าน้ำที่เหลือ ; แก้สมการ d√h/dt เป็นเส้นตรงจึงไม่เพี้ยนตอนเร่งเวลา */
+  const OVF_K = 169 / 3600;
+  function overflowTick(dt) {
+    const c = state.cfg; if (!c || !state.started || resDepth || !(c.level > 0)) return;
+    const ar = c.rai * 1600; let h = state.water - c.level; if (!(h > 0)) { c.ovfOn = false; return; }
+    const was = state.water, s = Math.max(0, Math.sqrt(h) - OVF_K * dt / (2 * ar)); let w = c.level + s * s;
+    if (w > BR_MAXLV) { w = BR_MAXLV; if (!c.ovfSpill) { c.ovfSpill = true; log('🌊 น้ำล้นสันคันบ่อ — ระดับสูงเกินท่อน้ำล้นระบายไม่ทัน'); toast('🌊 น้ำล้นคันบ่อแล้ว! ท่อน้ำล้น 6 นิ้วระบายไม่ทัน'); } } else c.ovfSpill = false;
+    state.water = w; const out = (was - w) * ar;
+    if (!c.ovfOn && out > 0.5) { c.ovfOn = true; log('💧 น้ำเกินระดับที่ตั้งไว้ (' + c.level.toFixed(2) + ' ม.) — ไหลออกท่อน้ำล้น 6 นิ้ว ลงคลองธรรมชาติ'); }
+    c.ovfVol = (c.ovfVol || 0) + out;
+  }
   function brineTick(dt) {
     brineRelease(dt);
     const c = state.cfg, b = c && c.brine; if (!b || b.st !== 'away' || state.simSec - b.t0 < b.dur) return;
@@ -2816,9 +2829,9 @@
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
     const dt = dtReal * state.speed; state.simSec += dt;
-    if (window.__spectate) { truckTick(dt); pumpTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
+    if (window.__spectate) { truckTick(dt); pumpTick(dt); overflowTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     if (resDepth) { resDepth = 1; resLeave(); }   /* กันค้างบริบทบ่อพัก (เหตุการณ์ที่ถูกหยุดส่งต่อ) */
-    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
+    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('overflow', () => overflowTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
   }
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
