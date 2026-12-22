@@ -1221,7 +1221,7 @@
           const RK = 8.9, th0 = holder.rotation.y, c0 = Math.cos(th0), s0 = Math.sin(th0), psi0 = Math.atan2(dz, -dx), SZZ = SZ_[2], got = {};
           const WP = (lx, lz) => ({ x: holder.position.x + lx * c0 + lz * s0, z: holder.position.z - lx * s0 + lz * c0 });
           const rigInit = () => {
-            const T = got.t, R = got.r; if (!T || !R || T.inited) return; T.inited = R.inited = true; T.key = 'salt-truck'; R.key = 'salt-trailer';
+            const T = got.t, R = got.r; if (!T || !R || T.inited) return; if (window.__saltRigOn === false) return;   /* ความเค็มฟาร์ม > 5 ppt → ไม่มีรถน้ำเค็ม */ T.inited = R.inited = true; T.key = 'salt-truck'; R.key = 'salt-trailer';
             const st = window.__vehStore, ot = st && st[T.key], orr = st && st[R.key]; let coupled = true;
             if (ot && typeof ot.x === 'number' && orr && typeof orr.x === 'number') { T.wx = ot.x; T.wz = ot.z; T.rot = ot.r; R.wx = orr.x; R.wz = orr.z; R.rot = orr.r; coupled = !!orr.c; }
             else {

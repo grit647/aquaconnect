@@ -2368,6 +2368,7 @@
   window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
   Object.defineProperty(window, '__vehStore', { configurable: true, get: () => (state.cfg ? (state.cfg.veh || (state.cfg.veh = {})) : null) });   // ตำแหน่งรถที่จอด (เก็บในเซฟ)
+  Object.defineProperty(window, '__saltRigOn', { configurable: true, get: () => (state.cfg ? Number(state.cfg.salinity) <= 5 : undefined) });   /* รถน้ำเค็ม+พวงแสดงเฉพาะฟาร์มที่เลือกความเค็มไม่เกิน 5 ppt (เจ้าของสั่ง 2026-12-22) */
   window.__vehSaved = () => { try { if (state.started) saveGame(true); } catch (e) { /* ข้าม */ } };
   const shedLightToggle = () => { const c = state.cfg; if (!c) return; c.shedLight = !c.shedLight; toast(c.shedLight ? '💡 เปิดไฟโรงคัด (' + SHED_KW * 1000 + ' W) — ค่าไฟคิดตามเวลาที่เปิด' : '💡 ปิดไฟโรงคัดแล้ว'); log((c.shedLight ? 'เปิด' : 'ปิด') + 'ไฟโรงคัด'); };
   // การ์ดอาคาร (เจ้าของสั่ง 2026-12-18): แตะโรงคัด/โกดัง → ย้าย / หมุน 4 ทิศ (+ โรงคัด: สวิตช์ไฟ) ; ตำแหน่งเก็บใน state.cfg.bld
