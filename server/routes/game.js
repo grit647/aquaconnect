@@ -325,7 +325,7 @@ async function rankSnapshot() {
   })().finally(() => { rankBusy = null; });
   return rankBusy;
 }
-const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกโดนสูงสุด', 'ครั้ง'], ['birdKill', '💀 ยิงนกตายสูงสุด', 'ตัว']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
+const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกแม่นที่สุด', 'ครั้ง']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
 function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v) => { if (v[key] > mine) s.add(v[key]); }); return 1 + s.size; }   /* คะแนนเท่ากันอันดับเดียวกัน อันดับถัดไปไม่ข้าม */
 router.get('/ranking', async (req, res) => {
   try {
