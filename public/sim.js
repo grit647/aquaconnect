@@ -3229,7 +3229,9 @@
       if (!pl || pl.admin || window.__simAdmin || window.__spectate) { $('lgVisits').textContent = $('lgTime').textContent = $('lgDays').textContent = '–'; $('lgSince').textContent = !pl || window.__simAdmin ? (window.__simAdmin ? 'บัญชีแอดมิน/ทดสอบ ไม่นับประวัติการเล่น' : 'เข้าสู่ระบบด้วย LINE เพื่อเริ่มสะสมประวัติการเล่น') : 'ประวัติการเล่นเริ่มนับเมื่อเข้าสู่ระบบด้วย LINE'; return; }
       fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
     }
-    cr.addEventListener('click', () => { paint(); box.hidden = false; logbookLoad(); });
+    const pfShow = (k) => { qsa('.pf-tab', box).forEach((t) => t.classList.toggle('on', t.dataset.pf === k)); qsa('.pf-pane', box).forEach((p) => { p.hidden = p.dataset.pfp !== k; }); if (k === 'log') logbookLoad(); };
+    qsa('.pf-tab', box).forEach((t) => t.addEventListener('click', () => pfShow(t.dataset.pf)));
+    cr.addEventListener('click', () => { paint(); box.hidden = false; pfShow('gfx'); });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
     box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; });
     qsa('[data-gfx]', box).forEach((b) => b.addEventListener('click', () => {
