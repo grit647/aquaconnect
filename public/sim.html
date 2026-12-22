@@ -45,6 +45,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 @keyframes pfBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,180,84,0); border-color: rgba(127,227,255,.25); filter: none; } 50% { box-shadow: 0 0 14px 4px rgba(255,180,84,.95); border-color: #ffb454; filter: brightness(1.25); } }
 .pf-blink { animation: pfBlink 1s infinite; border-radius: 14px; }
 .stage-truck { margin-top: 4px; padding: 3px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: rgba(20,40,80,.85); color: #bfe9ff; border: 1px solid rgba(127,227,255,.35); }
+.p3-salt { --pc: 0%; background: linear-gradient(90deg, rgba(40,150,210,.75) var(--pc), rgba(20,40,80,.85) var(--pc)); }
 .p3-truck { width: 172px; box-sizing: border-box; font-size: 11px; }
 .stage-truck.near { animation: pfBlink 1s infinite; color: #ffe2b0; }
 .pf-pane[hidden] { display: none !important; }
@@ -812,6 +813,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <button class="btn ghost p3-main" id="p3ModeMain" data-p3="top" type="button"><b>🔭 มองรอบบ่อ</b><small>แตะเพื่อเปลี่ยนมุมมอง ▾</small></button>
       <div class="stage-bar p3-lv" id="p3Lv"><i id="p3LvFill"></i><u id="p3LvTick"></u><span id="p3LvTxt"></span></div>
       <div class="stage-truck p3-truck" id="p3Truck" hidden></div>
+      <div class="stage-truck p3-truck p3-salt" id="p3Salt" hidden></div>
       <div class="p3-more" id="p3More">
         <button class="btn ghost" data-p3="farm" type="button">🗺️ ทั้งฟาร์ม</button>
         <button class="btn ghost" data-p3="explore" type="button">🤿 สำรวจพื้นบ่อ</button>
@@ -902,7 +904,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=415"></script>
+<script src="/sim.js?v=416"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>
