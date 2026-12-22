@@ -2333,7 +2333,7 @@
   // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
   // ป๊อปอัพ/การ์ดกลางจอขึ้น → ซ่อนเมนูข้าง + ป้ายกำลังเลี้ยง (ไม่ให้ข้อความทับกัน) และเลื่อนป๊อปอัพลงมาอยู่ใต้แถบสถานะ (เล่น/น้ำ/pH) — เจ้าของสั่ง 2026-12-03; เมนูข้างกลับมาเองเมื่อปิดป๊อปอัพ (สถานะ open ไม่ถูกแตะ)
   (() => {
-    const ids = ['cycleBox', 'logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'picker'].map((id) => $(id)).filter(Boolean);
+    const ids = ['cycleBox', 'logBox', 'alBox', 'twBox', 'trayBox', 'spBox', 'pcBox', 'wxBox', 'bioBox', 'chemBox', 'probioBox', 'ptankCard', 'tankCard', 'feedBox', 'catalogBox', 'eqCard', 'journalBox', 'chemCfBox', 'confirmBox', 'pumpBox', 'musicBox', 'autoBox', 'gfxBox', 'saltBox', 'picker'].map((id) => $(id)).filter(Boolean);
     const upd = () => {
       const open = ids.some((e) => !e.hidden); document.body.classList.toggle('popup-open', open);
       if (open) { const pb = $('playBanner'), par = ids[0].offsetParent || ids[0].parentElement; if (pb && !pb.hidden && par) { let y = 0, e = pb; while (e && e !== par) { y += e.offsetTop; e = e.offsetParent; } document.documentElement.style.setProperty('--pbh', Math.max(0, Math.round(y + pb.offsetHeight + 6)) + 'px');   /* ใช้ตำแหน่งตามโครงหน้า (offsetTop) ไม่ใช่ getBoundingClientRect — มือถือแนวตั้งหน้าเกมถูกหมุน 90° ด้วย CSS ทำให้ค่าสลับแกน (--pbh ได้ ~500px แทน ~32px ป๊อปอัพถังปูนเลยหดจนเหลือแค่หัว) */ } }
