@@ -1528,8 +1528,62 @@
   });
   // โหลดเกมที่บันทึกไว้: รถที่ค้างกลางทางเริ่มใหม่จากถนน (สถานะรอ/จอด → วิ่งใหม่ไปจุดเดิม) ; กำลังปล่อย = ปล่อยเสร็จแล้ว
   const TRUCK_REL_BASE = 12, TRUCK_REL_PER100K = 8;   // ค่าออกแบบเกม (ประมาณการ ไม่ใช่ค่าจริง): วินาทีเกมต่อการปล่อย = 12 + 8 ต่อ 100,000 ตัว
+
+  // ===== รถน้ำเค็ม (เจ้าของสั่ง 2026-12-22): แตะรถ → ขับรถ / ไปรับน้ำเค็ม ; เลือกความเค็ม+จังหวัด+กรอกราคา → รถออกไปรับเอง (ใช้เวลาเกม + น้ำมันตามระยะทางจริง) ; ถึงแล้วรถกลับมาพร้อมน้ำเต็มถัง
+  // ค่าแร่น้ำเค็มจากนาเกลือ (ไม่ขึ้นกับความเค็ม): Ca 250 • Mg 400–600 • ด่าง 80–120 • K 40/50/60 (80/100/200 ppt) ; ⚠ น้ำหนักรถ/ถัง/ความเร็วเป็นค่าประมาณ ปรับตามจริงทีหลังได้
+  const BRINE = { types: { 80: { k: 40, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 100: { k: 50, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 200: { k: 60, prov: ['สมุทรสงคราม'] } }, ca: 250, mgLo: 400, mgHi: 600, alkLo: 80, alkHi: 120, tank: { t: 15, r: 15 }, mass: { t: 15, r: 13.5 }, kmh: 50, roadK: 1.3, loadSec: 3600, kmPerL: 3 };
+  const brSel = { ppt: 80, prov: 'ชลบุรี' };
+  const brXY = (n) => { const p = (window.Bio && Bio.PROV ? Bio.PROV : []).find((q) => q[0] === n); return p ? [p[1], p[2]] : null; };
+  function brKm(a0, b0) { const a = brXY(a0), b = brXY(b0); if (!a || !b) return 60; const rd = Math.PI / 180, dLa = (b[0] - a[0]) * rd, dLo = (b[1] - a[1]) * rd, h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * rd) * Math.cos(b[0] * rd) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return Math.max(15, 2 * 6371 * Math.asin(Math.sqrt(h)) * BRINE.roadK); }
+  function brCap(ppt, coupled) { const d = 1 + 0.00075 * ppt, one = (t) => Math.min(BRINE.tank[t], BRINE.mass[t] / d); return Math.floor((one('t') + (coupled ? one('r') : 0)) * 10) / 10; }
+  const brFmtT = (s) => { const m = Math.max(1, Math.ceil(s / 60)); return m >= 60 ? Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที' : m + ' นาที'; };
+  Object.defineProperty(window, '__saltAway', { configurable: true, get: () => !!(state.cfg && state.cfg.brine && state.cfg.brine.st === 'away') });
+  function brPlan() { const c = state.cfg, rig = window.__p3SaltRig ? window.__p3SaltRig() : null, coupled = !!(rig && rig.coupled), cap = brCap(brSel.ppt, coupled), km = brKm(c.province || 'สมุทรสาคร', brSel.prov), sec = 2 * km / BRINE.kmh * 3600 + BRINE.loadSec, fuel = 2 * km / BRINE.kmPerL; return { coupled, cap, km, sec, fuel }; }
+  function saltRender() {
+    const c = state.cfg, b = c && c.brine, body = $('saltBody'); if (!body || !c) return;
+    const driveBtn = '<button class="btn" id="saltDrive" type="button">🚗 ขับรถ</button>';
+    if (b && b.st === 'away') { body.innerHTML = '<div class="muted">🚛 รถออกไปรับน้ำเค็ม ' + b.ppt + ' ppt จาก ' + b.prov + ' (' + fmt(b.vol) + ' ลบ.ม.) — อีกประมาณ ' + brFmtT(b.dur - (state.simSec - b.t0)) + ' (เวลาเกม)</div>'; return; }
+    const load = b && b.load && b.load.vol > 0.01 ? b.load : null;
+    let h = '<div class="row" style="flex-wrap:wrap;margin-bottom:6px">' + driveBtn + '</div>';
+    if (load) h += '<div class="muted" style="margin:6px 0">💧 น้ำเค็มในถัง: <b>' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</b> ความเค็ม ' + load.ppt + ' ppt (Ca ' + load.ca + ' • Mg ' + load.mg + ' • K ' + load.k + ' • ด่าง ' + load.alk + ' มก./ล.) — ปุ่มปล่อยน้ำลงบ่อกำลังทำต่อ — ปล่อยหมดถังก่อนจึงสั่งรอบใหม่ได้</div>';
+    if (load) { body.innerHTML = h; return; }
+    h += '<div class="card-t" style="margin-top:8px">🚛 ไปรับน้ำเค็ม</div><div class="muted tiny">เหมาะกับฟาร์มที่เลี้ยงความเค็มต่ำ (0–5 ppt) แล้วต้องเติมความเค็ม</div>';
+    h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
+    h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + BRINE.types[brSel.ppt].prov.map((p) => '<button class="btn ghost" data-brv="' + p + '" type="button" style="' + (brSel.prov === p ? 'outline:2px solid #7fe3ff' : '') + '">📍 ' + p + '</button>').join('') + '</div>';
+    h += '<div class="row" style="flex-wrap:wrap;gap:6px;align-items:center"><label class="tiny">ราคา (บาท/ลบ.ม.) <input id="brPrice" type="number" min="0" step="1" style="width:90px"></label><label class="tiny">ปริมาตร (ลบ.ม.) <input id="brVol" type="number" min="1" step="0.1" style="width:80px"></label></div>';
+    h += '<div class="muted tiny" id="brSum" style="margin:6px 0"></div><div class="row"><button class="btn" id="brGo" type="button">🚛 ส่งรถไปรับ</button></div>';
+    body.innerHTML = h; const pl = brPlan(); $('brVol').value = pl.cap; saltSum();
+  }
+  function saltSum() {
+    const pl = brPlan(), v = Math.min(pl.cap, Math.max(0, Number($('brVol').value) || 0)), pr = Math.max(0, Number($('brPrice').value) || 0);
+    $('brSum').textContent = 'ระยะทาง ' + Math.round(pl.km) + ' กม. (ไป-กลับ ' + Math.round(2 * pl.km) + ') • ใช้เวลา ' + brFmtT(pl.sec) + ' เวลาเกม • น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร ≈ ' + fmt(Math.round(pl.fuel * PRICE.diesel)) + ' บาท • รับได้สูงสุด ' + pl.cap + ' ลบ.ม. (' + (pl.coupled ? 'ต่อพวงอยู่' : 'รถหัวลากอย่างเดียว — ต่อพวงรับได้มากขึ้น') + ') • ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' บาท';
+  }
+  function saltOrder() {
+    const c = state.cfg, pl = brPlan(), v = Math.min(pl.cap, Math.max(0, Number($('brVol').value) || 0)), pr = Math.max(0, Number($('brPrice').value) || 0);
+    if (!(v >= 1)) { toast('ใส่ปริมาตรอย่างน้อย 1 ลบ.ม. ครับ'); return; } if (!(pr > 0)) { toast('กรอกราคาน้ำเค็ม (บาท/ลบ.ม.) ก่อนครับ'); return; }
+    const st = BRINE.types[brSel.ppt], mg = Math.round(BRINE.mgLo + (BRINE.mgHi - BRINE.mgLo) * bioRnd(c)), alk = Math.round(BRINE.alkLo + (BRINE.alkHi - BRINE.alkLo) * bioRnd(c));
+    state.cost.matBaht = (state.cost.matBaht || 0) + Math.round(v * pr); state.cost.fuelL = (state.cost.fuelL || 0) + pl.fuel;
+    c.brine = { st: 'away', ppt: brSel.ppt, prov: brSel.prov, price: pr, vol: v, km: pl.km, t0: state.simSec, dur: pl.sec, load: { ppt: brSel.ppt, vol: v, ca: BRINE.ca, mg, k: st.k, alk } };
+    if (window.__p3SaltTrip) window.__p3SaltTrip(true); $('saltBox').hidden = true;
+    log('🚛 ส่งรถไปรับน้ำเค็ม ' + brSel.ppt + ' ppt จาก' + brSel.prov + ' ' + fmt(v) + ' ลบ.ม. ราคา ' + fmt(pr) + ' บาท/ลบ.ม. (ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' + น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร) — ถึงฟาร์มอีก ~' + brFmtT(pl.sec)); saveGame(true);
+  }
+  function brineTick() {
+    const c = state.cfg, b = c && c.brine; if (!b || b.st !== 'away' || state.simSec - b.t0 < b.dur) return;
+    b.st = 'back'; if (window.__p3SaltTrip) window.__p3SaltTrip(false); log('🚛 รถน้ำเค็มกลับถึงฟาร์มแล้ว — น้ำเค็ม ' + b.ppt + ' ppt ' + fmt(b.vol) + ' ลบ.ม. (Ca ' + b.load.ca + ' • Mg ' + b.load.mg + ' • K ' + b.load.k + ' • ด่าง ' + b.load.alk + ' มก./ล.)'); toast('🚛 รถน้ำเค็มกลับถึงฟาร์มแล้ว'); saveGame(true);
+  }
+  window.__onSaltTap = (i) => { if (!state.cfg) return; window.__saltIdx = i; saltRender(); $('saltBox').hidden = false; };
+  $('saltClose').addEventListener('click', () => { $('saltBox').hidden = true; });
+  $('saltBox').addEventListener('click', (ev) => {
+    if (ev.target === $('saltBox')) { $('saltBox').hidden = true; return; }
+    const t = ev.target.closest('button'); if (!t) return;
+    if (t.id === 'saltDrive') { $('saltBox').hidden = true; if (window.__p3DriveEnter) window.__p3DriveEnter(window.__saltIdx); return; }
+    if (t.id === 'brGo') { saltOrder(); return; }
+    if (t.dataset.brp) { brSel.ppt = Number(t.dataset.brp); if (BRINE.types[brSel.ppt].prov.indexOf(brSel.prov) < 0) brSel.prov = BRINE.types[brSel.ppt].prov[0]; saltRender(); return; }
+    if (t.dataset.brv) { brSel.prov = t.dataset.brv; saltRender(); }
+  });
+  $('saltBox').addEventListener('input', (ev) => { if (ev.target.id === 'brPrice' || ev.target.id === 'brVol') saltSum(); });
   function truckTick(dt) {
-    ritualTick();
+    ritualTick(); brineTick();
     const c = state.cfg; if (!c || !Array.isArray(c.trucks)) return;
     c.trucks.forEach((tr) => { if (!tr.accOn || tr.accDone || tr.st === 'gone') return; const T = wTc(c), d = T - tr.accT, step = dt / TRUCK_ACC_SEC_PER_C; if (Math.abs(d) <= step) { tr.accT = T; tr.accDone = true; toast('🌡️ รถคันที่ ' + ((tr.q || 0) + 1) + ' ปรับอุณหภูมิถังเท่าน้ำบ่อแล้ว'); } else tr.accT += Math.sign(d) * step; if (!$('truckBox').hidden && truckSel === tr.id) renderTruckAcc(tr); });
     c.trucks.forEach((tr) => { if (tr.st !== 'releasing') return; tr.relP = (tr.relP || 0) + dt / (tr.relDur || 20); if (tr.relP < 1) return;

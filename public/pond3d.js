@@ -1238,6 +1238,7 @@
               const cR = spot.zr + R.len / 2, cT = cR + gap, pr = WP(spot.lx, cR), pt = WP(spot.lx, cT); R.wx = pr.x; R.wz = pr.z; R.rot = psi0; T.wx = pt.x; T.wz = pt.z; T.rot = psi0; window.__saltSpot = { lx: spot.lx, zr: spot.zr };
             }
             [T, R].forEach((v) => { v.hold.visible = true; (S.vehicles || (S.vehicles = [])).push(v); rigPlace(v); }); if (coupled) rigCouple(T, R);
+            if (window.__saltAway) window.__p3SaltTrip(true);   /* โหลดเกมที่รถยังออกไปรับน้ำอยู่ */
           };
           const loadRig = (url, role) => new THREE.GLTFLoader().load(url, (gg) => {
             const tm = gg.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
@@ -2112,6 +2113,16 @@
     tr.wx = hx - fo.x * tr.eyeD; tr.wz = hz - fo.z * tr.eyeD; tk.cpl = tr; tr.cplTo = tk; tk.passThru = null; rigPlace(tr);
   }
   function rigUncouple(tk) { const tr = tk && tk.cpl; if (!tr) return; tk.cpl = null; tr.cplTo = null; tk.passThru = tr; vehPersist(); }
+  /* รถน้ำเค็มออกไปรับน้ำ (เจ้าของสั่ง 2026-12-22): ซ่อนรถหัวลาก (+พวงถ้าต่ออยู่) ออกจากฉากและจากรายการรถ แล้วคืนกลับที่เดิมเมื่อถึงเวลา */
+  window.__p3SaltRig = () => { const T = S && S.vehicles && S.vehicles.find((v) => v.rig === 't'); return T ? { coupled: !!T.cpl } : { coupled: false }; };
+  window.__p3SaltTrip = (on) => {
+    if (!S) return; if (on) {
+      const T = (S.vehicles || []).find((v) => v.rig === 't'); if (!T || T.awayList) return; if (DR.on && S.parkTruck === T) driveExit();
+      T.awayList = [T].concat(T.cpl ? [T.cpl] : []); T.awayList.forEach((v) => { v.hold.visible = false; if (v.label) v.label.visible = false; }); S.vehicles = S.vehicles.filter((v) => T.awayList.indexOf(v) < 0); window.__p3AwayT = T;
+    } else {
+      const T = window.__p3AwayT; if (!T || !T.awayList) return; T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); rigPlace(v); }); T.awayList = null; window.__p3AwayT = null;
+    }
+  };
   function driveEnter(veh) {
     if (DR.on || !S || !S.parkTruck) return; if (veh) S.parkTruck = veh; const pt = S.parkTruck; try { const sp = window.__simSpeed; if (sp && sp.get() !== 1) sp.set(1, '🚗 โหมดขับรถ: ล็อกความเร็วเกมเป็น ×1 (กันภาพกระตุก) — เวลาเกมนับต่อ'); } catch (e) { /* ข้าม */ } DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.len = pt.len || 5.4; DR.v = 0; DR.last = performance.now();
     DR.cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az, preset: orb.preset, set: orb.set }; orb.preset = null; orb.set = true; document.body.classList.add('p3driving');
@@ -3024,7 +3035,7 @@
     // รถทีมลาก: ไม่ใช่รถให้ขับ แตะ = สั่งงานลากกุ้ง (เจ้าของสั่ง 2026-12-20)
     if (!DR.on && !window.__spectate && S.vehicles && window.__onFlushTap && !window.__p3RitualPick && !window.__p3TruckPick) { const fc = S.vehicles.find((v) => v.key === 'flushCrew' && v.pick && tapRay.intersectObject(v.pick, false)[0]); if (fc) { window.__onFlushTap(); return; } }
     if (!DR.on && !window.__spectate && S.vehicles && window.__onDragCrewTap && !window.__p3RitualPick && !window.__p3TruckPick) { const dc = S.vehicles.find((v) => v.pick && /team-pickup/.test(v.key || '') && tapRay.intersectObject(v.pick, false)[0]); if (dc) { window.__onDragCrewTap(); return; } }
-    if (!DR.on && window.__driveOn === true && !window.__spectate && S.vehicles && S.vehicles.length && !window.__p3RitualPick && !window.__p3TruckPick) { const vv = S.vehicles.find((v) => v.pick && tapRay.intersectObject(v.pick, false)[0]); if (vv) { driveEnter(vv); return; } }   // แตะที่ตัวรถกระบะ = ขึ้นรถขับ (เจ้าของสั่ง 2026-12-17)
+    if (!DR.on && window.__driveOn === true && !window.__spectate && S.vehicles && S.vehicles.length && !window.__p3RitualPick && !window.__p3TruckPick) { const vv = S.vehicles.find((v) => v.pick && tapRay.intersectObject(v.pick, false)[0]); if (vv) { if (vv.rig === 't' && window.__onSaltTap) { window.__onSaltTap(S.vehicles.indexOf(vv)); return; } driveEnter(vv); return; } }   // แตะที่ตัวรถกระบะ = ขึ้นรถขับ (เจ้าของสั่ง 2026-12-17)
     if (S.hvPumpPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onHvPumpTap) { S.hvPumpPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.hvPumpPick, false)[0] && window.__onHvPumpTap()) return; }   // โหมดรอจับ: แตะเครื่องสูบ = หน้าต่างคุมเครื่อง
     if (S.whPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onWarehouseTap) { S.whPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.whPick, false)[0]) { window.__onWarehouseTap(); return; } }   // แตะโกดังอาหาร = เปิดหน้าต่างอาหารกุ้ง
     if (S.shedPick && !window.__p3RitualPick && !window.__p3TruckPick && !window.__spectate && window.__onShedTap) { gh_update: { S.shedPick.parent.updateMatrixWorld(true); if (tapRay.intersectObject(S.shedPick, false)[0]) { window.__onShedTap(); return; } } }   // แตะที่โรงคัด = เปิด/ปิดไฟโรงคัด (เจ้าของสั่ง 2026-12-18)
