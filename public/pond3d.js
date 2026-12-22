@@ -2597,6 +2597,34 @@
   }
 
   const P3T = window.__p3Prof = {}, p3t = (k, ms) => { const o = P3T[k] || (P3T[k] = { n: 0, sum: 0, max: 0, over30: 0 }); o.n++; o.sum += ms; if (ms > o.max) o.max = ms; if (ms > 30) o.over30++; }; let _pf0 = 0;   // วัดเวลา CPU ต่อเฟรม: ก่อนส่งภาพ (pre) / ส่งคำสั่งวาด (render) — ดูด้วย __perfTop() ในคอนโซล
+  /* ฝนตกลงพื้น (2026-12-22): (ก) น้ำขังเป็นแอ่งที่พื้น โตตามน้ำฝนสะสม (เริ่มขังที่ ~3 มม. เต็มที่ ~60 มม.) พร้อมวงน้ำกระเซ็นในแอ่ง (ข) น้ำหยดจากชายคาโรงคัด/โกดัง ถี่และเป็นสายขึ้นตามมม./ชม. */
+  function rainGround(sc, dt, yw, cfg0, mmh) {
+    const acc = cfg0.rainAcc || 0, wet = Math.max(0, Math.min(1, (acc - 3) / 57));
+    if (!RN.pd || RN.pd.parent !== sc) {
+      if (RN.pd && RN.pd.parent) RN.pd.parent.remove(RN.pd); RN.pd = new THREE.Group(); RN.pds = []; sc.add(RN.pd);
+      for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 22), new THREE.MeshBasicMaterial({ color: 0x6f93ad, transparent: true, opacity: 0.5, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; m.userData = { fx: Math.random(), fz: Math.random(), rx: 0.6 + Math.random() * 0.8, rz: 0.5 + Math.random() * 0.7, set: false }; RN.pd.add(m); RN.pds.push(m); }
+    }
+    const org = orb, spread = 90, hz = Math.max(8, Math.sqrt((cfg0.rai || 4) * 1600) / 2) * 1.95;
+    RN.pds.forEach((m) => { const u = m.userData; if (!u.set) { u.set = true; u.x = org.tx + (u.fx - 0.5) * spread * 2; u.z = org.tz + (u.fz - 0.5) * spread * 2; let ok = !(Math.abs(u.x) < hz && Math.abs(u.z) < hz); try { if (!ok) throw 0; const gy = groundY(u.x, u.z); if (gy < yw + 0.35) ok = false; u.y = gy + 0.05; } catch (e) { ok = false; } u.ok = ok; }
+      const r = u.ok ? wet * (1.6 + 3 * u.rx) : 0; if (r < 0.2) { m.visible = false; return; } m.visible = true; m.position.set(u.x, u.y, u.z); m.scale.set(r * u.rx, r * u.rz, 1); m.material.opacity = 0.2 + 0.35 * wet; });
+    if (wet > 0.05) { RN.pa = (RN.pa || 0) + dt * Math.min(14, 1 + mmh * 0.5) * wet; while (RN.pa >= 1) { RN.pa -= 1; const pm = RN.pds.filter((q) => q.visible); if (!pm.length) break; const p = pm[Math.floor(Math.random() * pm.length)], q = RN.rings.find((z) => z.userData.age >= 1); if (!q) break; q.userData.age = 0; q.position.set(p.position.x + (Math.random() - 0.5) * p.scale.x, p.position.y + 0.04, p.position.z + (Math.random() - 0.5) * p.scale.y); q.visible = true; } }
+    /* น้ำหยดจากชายคา */
+    if (!RN.dm) RN.dm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uDen: { value: 0 }, uH: { value: 3 } },
+      vertexShader: 'uniform float uT; uniform float uDen; uniform float uH; attribute float aEnd; attribute float aS; attribute float aPh; varying float vA; void main(){ float fr = fract(uT * (0.7 + aS * 0.5) + aPh); float y = uH * (1.0 - fr * fr); vA = (1.0 - aEnd * 0.8) * step(aS, uDen); gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, y + aEnd * 0.45, position.z, 1.0); }',
+      fragmentShader: 'uniform float uK; varying float vA; void main(){ gl_FragColor = vec4(0.85, 0.93, 1.0, 0.75 * uK * vA); }' });
+    RN.dm.uniforms.uT.value = RN.T; RN.dm.uniforms.uK.value = 1; RN.dm.uniforms.uDen.value = Math.max(0.1, Math.min(1, 0.1 + mmh / 22));
+    if (S.bldObj) for (const k of Object.keys(S.bldObj)) {
+      const o = S.bldObj[k]; if (!o || !o.holder || !o.size) continue;
+      if (!o.drip) {
+        const sx = o.size[0], sz = o.size[2], long = sx >= sz, L = long ? sx : sz, off = (long ? sz : sx) / 2 * 0.92, N = 36, pos = new Float32Array(N * 2 * 3), en = new Float32Array(N * 2), sd = new Float32Array(N * 2), ph = new Float32Array(N * 2);
+        for (let i = 0; i < N; i++) { const side = i % 2 ? 1 : -1, t = (Math.random() - 0.5) * L * 0.95; for (let j = 0; j < 2; j++) { pos.set(long ? [t, 0, side * off] : [side * off, 0, t], (i * 2 + j) * 3); en[i * 2 + j] = j; sd[i * 2 + j] = i / N; ph[i * 2 + j] = Math.random(); } }
+        const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gm.setAttribute('aEnd', new THREE.BufferAttribute(en, 1)); gm.setAttribute('aS', new THREE.BufferAttribute(sd, 1)); gm.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+        const mat = RN.dm.clone(); mat.uniforms = { uT: RN.dm.uniforms.uT, uK: RN.dm.uniforms.uK, uDen: RN.dm.uniforms.uDen, uH: { value: Math.max(1.8, o.size[1] * 0.55) } };
+        const ls = new THREE.LineSegments(gm, mat); ls.frustumCulled = false; ls.renderOrder = 6; const g = new THREE.Group(); g.add(ls); sc.add(g); o.drip = g;
+      }
+      if (o.drip.parent !== sc) sc.add(o.drip); o.drip.visible = mmh > 0.5; o.drip.position.copy(o.holder.position); o.drip.rotation.y = o.holder.rotation.y;
+    }
+  }
   function rainTick(dt, time) {
     const cfg0 = window.__pond3dCfg || {}; RN.tgt = Math.max(0, Math.min(1, cfg0.rain || 0)); RN.T += dt;
     RN.k += (RN.tgt - RN.k) * Math.min(1, dt * 0.8); if (RN.tgt === 0 && RN.k < 0.004) RN.k = 0;
@@ -2605,21 +2633,24 @@
       const N = 1100, pos = new Float32Array(N * 6), end = new Float32Array(N * 2), sd = new Float32Array(N * 2);
       for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 100, y = Math.random() * 45, z = (Math.random() - 0.5) * 100, s = Math.random(); for (let j = 0; j < 2; j++) { pos.set([x, y, z], (i * 2 + j) * 3); end[i * 2 + j] = j; sd[i * 2 + j] = s; } }
       const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gm.setAttribute('aEnd', new THREE.BufferAttribute(end, 1)); gm.setAttribute('aS', new THREE.BufferAttribute(sd, 1));
-      RN.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uT: { value: 0 }, uK: { value: 0 } },
-        vertexShader: 'uniform float uT; attribute float aEnd; attribute float aS; varying float vA; void main(){ vec3 p = position; float y = mod(p.y - uT * (38.0 + aS * 14.0), 45.0); vec3 q = vec3(p.x + y * 0.14 + aEnd * 0.9, y + aEnd * 6.0, p.z); vA = 1.0 - aEnd * 0.85; gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); }',
+      RN.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uDen: { value: 1 }, uLen: { value: 1 }, uSp: { value: 1 } },
+        vertexShader: 'uniform float uT; uniform float uDen; uniform float uLen; uniform float uSp; attribute float aEnd; attribute float aS; varying float vA; void main(){ vec3 p = position; float y = mod(p.y - uT * (38.0 + aS * 14.0) * uSp, 45.0); vec3 q = vec3(p.x + y * 0.14 + aEnd * 0.9 * uLen, y + aEnd * 6.0 * uLen, p.z); vA = (1.0 - aEnd * 0.85) * step(aS, uDen); gl_Position = projectionMatrix * modelViewMatrix * vec4(q, 1.0); }',
         fragmentShader: 'uniform float uK; varying float vA; void main(){ gl_FragColor = vec4(0.84, 0.92, 1.0, 0.5 * uK * vA); }' });
       RN.g = new THREE.LineSegments(gm, RN.mat); RN.g.frustumCulled = false; RN.g.renderOrder = 20; RN.g.visible = false;
     }
     if (RN.g.parent !== sc) { if (RN.g.parent) RN.g.parent.remove(RN.g); sc.add(RN.g); }
     RN.g.visible = show; if (!RN.rg || RN.rg.parent !== sc) { if (RN.rg && RN.rg.parent) RN.rg.parent.remove(RN.rg); RN.rg = new THREE.Group(); RN.rings = []; sc.add(RN.rg); for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 24), new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; m.userData.age = 9; RN.rg.add(m); RN.rings.push(m); } }
-    if (!show) { RN.rg.visible = false; return; }
-    RN.mat.uniforms.uT.value = RN.T; RN.mat.uniforms.uK.value = Math.min(1, 0.25 + RN.k * 0.75);
+    if (!show) { RN.rg.visible = false; if (RN.pd) RN.pd.visible = false; if (S.bldObj) for (const k of Object.keys(S.bldObj)) { const o = S.bldObj[k]; if (o && o.drip) o.drip.visible = false; } return; }
+    if (RN.pd) RN.pd.visible = true;
+    const mmh = Math.max(0, cfg0.rainMmh || 0); RN.m = RN.m == null ? mmh : RN.m + (mmh - RN.m) * Math.min(1, dt * 0.8);   /* ขนาด/ความหนาเม็ดฝนตามมม./ชม.: ละออง <2.5 • ปานกลาง ~5–10 • หนัก 20+ • หนักมาก 40+ */
+    RN.mat.uniforms.uT.value = RN.T; RN.mat.uniforms.uK.value = Math.min(1, 0.18 + Math.min(1, RN.m / 18) * 0.82); RN.mat.uniforms.uDen.value = Math.max(0.08, Math.min(1, 0.08 + RN.m / 24)); RN.mat.uniforms.uLen.value = 0.3 + Math.min(1.9, RN.m / 13); RN.mat.uniforms.uSp.value = 0.55 + Math.min(0.45, RN.m / 40);
     const yw = -MAXD + (S.cfg ? S.cfg.water : 1), W = Math.max(60, Math.min(170, orb.dist * 1.15));
     RN.g.position.set(orb.tx, yw - 2, orb.tz); RN.g.scale.set(W / 100, 1, W / 100);
     RN.rg.visible = !!(S.cfg && S.cfg.water > 0.05); if (!RN.rg.visible) return;
-    const half = Math.max(8, Math.sqrt((cfg0.rai || 4) * 1600) / 2 * 0.85); RN.acc += dt * (6 + 40 * RN.k);
+    const half = Math.max(8, Math.sqrt((cfg0.rai || 4) * 1600) / 2 * 0.85); RN.acc += dt * (3 + Math.min(40, RN.m * 1.8));
     while (RN.acc >= 1) { RN.acc -= 1; const m = RN.rings.find((q) => q.userData.age >= 1); if (!m) break; m.userData.age = 0; m.position.set((Math.random() * 2 - 1) * half, yw + 0.05, (Math.random() * 2 - 1) * half); m.visible = true; }
-    RN.rings.forEach((m) => { const u = m.userData; if (u.age >= 1) { m.visible = false; return; } u.age += dt / 0.9; const a = Math.min(1, u.age); m.scale.setScalar(0.3 + a * 2.0); m.material.opacity = (1 - a) * 0.7; });
+    RN.rings.forEach((m) => { const u = m.userData; if (u.age >= 1) { m.visible = false; return; } u.age += dt / 0.9; const a = Math.min(1, u.age); m.scale.setScalar((0.3 + a * 2.0) * (0.4 + Math.min(1, RN.m / 25) * 0.9)); m.material.opacity = (1 - a) * 0.7; });
+    rainGround(sc, dt, yw, cfg0, mmh);
   }
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame); _pf0 = performance.now();
