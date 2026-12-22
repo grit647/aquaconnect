@@ -3222,7 +3222,13 @@
     const tag = $('gfxTag'), tagUp = () => { const m = cur(); if (tag) { tag.textContent = 'Graphics: ' + NAMES[m]; tag.classList.toggle('hot', m !== 'sharp'); } };   // ป้ายเหนือโปรไฟล์บอกโหมดที่เลือกอยู่ (Auto เป็นสีเทา, Full/Smooth ไฮไลต์)
     const paint = () => { const m = cur(); qsa('[data-gfx]', box).forEach((b) => b.classList.toggle('on', b.dataset.gfx === m)); $('gfxNow').textContent = 'ตอนนี้: ' + NAMES[m]; tagUp(); };
     tagUp();
-    cr.addEventListener('click', () => { paint(); box.hidden = false; });
+    const lgT = (s) => { const m = Math.floor(s / 60), h = Math.floor(m / 60); return h > 0 ? h + ' ชม. ' + (m % 60) + ' น.' : m + ' นาที'; };
+    const lgD = (s) => { if (!s) return ''; const p = s.split('-'); return Number(p[2]) + '/' + Number(p[1]) + '/' + (Number(p[0]) + 543); };
+    function logbookLoad() {
+      const sec = $('gfxLog'); if (!sec) return; const pl = window.__simPlayer; if (!pl || pl.admin || window.__simAdmin || window.__spectate) { sec.hidden = true; return; }
+      fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; sec.hidden = false; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
+    }
+    cr.addEventListener('click', () => { paint(); box.hidden = false; logbookLoad(); });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
     box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; });
     qsa('[data-gfx]', box).forEach((b) => b.addEventListener('click', () => {
@@ -3729,6 +3735,7 @@
     function start() { if (timer) return; timer = true; pingLoop(); document.addEventListener('visibilitychange', () => { if (!document.hidden) window.__socKick(); }); }
     if (window.__simPlayer) start(); else window.addEventListener('sim-player', start, { once: true });
     // นับการเข้าเล่นเกม 1 ครั้งต่อการเปิดหน้า (ไว้ทำสถิติหลังบ้าน เมนูผู้เล่น) — ไม่นับแอดมิน/ผู้ชมฟาร์ม
+    { setInterval(() => { try { if (document.hidden || !state.started || window.__spectate || !window.__simPlayer || window.__simPlayer.admin || window.__simAdmin) return; fetch('/api/game/playtime', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sec: 60 }), keepalive: true }).catch(() => {}); } catch (e) { /* ข้าม */ } }, 60000); }   /* นับเวลาเล่นจริง: ทุก 60 วินาทีที่เปิดเกมอยู่ (แท็บไม่ถูกซ่อน เริ่มเกมแล้ว) */
     { const sendVisit = () => { try { if (window.__visitSent || window.__spectate || !window.__simPlayer || window.__simPlayer.admin || window.__simAdmin) return; window.__visitSent = true; fetch('/api/game/visit', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {}); } catch (e) { /* ข้าม */ } }; if (window.__simPlayer) sendVisit(); else window.addEventListener('sim-player', sendVisit, { once: true }); }
   })();
 

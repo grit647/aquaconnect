@@ -28,6 +28,14 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
 <link rel="stylesheet" href="/sim.css?v=114">
+<style>
+#gfxLog { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(127,227,255,.25); }
+#gfxLog .lg-grid { display: flex; gap: 8px; margin: 8px 0 4px; }
+#gfxLog .lg-grid > div { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 6px; text-align: center; }
+#gfxLog .lg-grid b { display: block; font-size: 20px; color: #7fe3ff; }
+#gfxLog .lg-grid small { font-size: 11px; opacity: .75; }
+#gfxLog .lg-miss { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,180,84,.08); border: 1px dashed rgba(255,180,84,.45); font-size: 13px; }
+</style>
 </head>
 <body>
 <!-- หน้าเปิดเกม (splash) — ควบคุมโดย /splash.js ; ที่ว่างโฆษณา #spAd ซ่อนอยู่จนกว่าจะมีโฆษณา -->
@@ -823,6 +831,12 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <button class="btn" type="button" data-gfx="sharp"><b>Full</b> <small class="muted">ความละเอียดเต็มของจอ คมสมจริงที่สุด ไม่ลดเอง (ค่าเริ่มต้น — เครื่องอ่อนอาจกระตุก)</small></button>
     <button class="btn" type="button" data-gfx="smooth"><b>Smooth</b> <small class="muted">ลดความละเอียดเหลือ 0.6 เท่า ลื่นที่สุด ภาพหยาบลงเล็กน้อย</small></button>
     <div class="muted tiny" id="gfxNow"></div>
+    <div class="gfx-log" id="gfxLog" hidden>
+      <div class="card-t" style="font-size:15px">📒 ประวัติการเล่น <small class="muted">(สมุดบันทึกชั่วโมงบิน)</small></div>
+      <div class="lg-grid"><div><b id="lgVisits">–</b><small>ครั้งที่เข้าเกม</small></div><div><b id="lgTime">–</b><small>เวลาเล่นรวม</small></div><div><b id="lgDays">–</b><small>วันที่เล่น</small></div></div>
+      <div class="muted tiny" id="lgSince"></div>
+      <div class="lg-miss"><b>🏆 มิชชันและอันดับ</b><div class="muted tiny" id="lgMiss">เร็วๆ นี้ — แต่ละมิชชันจะบอกอันดับของคุณเทียบกับผู้เล่นคนอื่น</div></div>
+    </div>
     <div class="gfx-acct" id="gfxAcct">
       <div class="muted tiny" id="gfxAcctTxt">ยังไม่ได้เข้าสู่ระบบเกม — เล่นแบบทดลองได้</div>
       <button class="btn small" id="gfxLogin" type="button">🟢 เข้าสู่ระบบด้วย LINE</button>
@@ -864,7 +878,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=397"></script>
+<script src="/sim.js?v=398"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>

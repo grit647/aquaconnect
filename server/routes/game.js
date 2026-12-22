@@ -273,6 +273,8 @@ function ensureStats() {
     .then(() => query('CREATE INDEX IF NOT EXISTS game_play_log_kind_idx ON game_play_log (kind, created_at DESC)'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_visit_counts (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, day date NOT NULL, n int NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day))'))   // จำนวนครั้งที่เข้าเกมต่อคนต่อวัน (เวลาไทย) — เริ่มนับ 2026-12-14 ; วันก่อนหน้ามีแค่ game_login_days (มาหรือไม่มา) นับเป็น 1 ครั้ง
     .then(() => query('ALTER TABLE game_visit_counts ENABLE ROW LEVEL SECURITY'))
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_play_time (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, day date NOT NULL, sec int NOT NULL DEFAULT 0, PRIMARY KEY (player_id, day))'))   /* เวลาที่เล่นจริง (วินาที) ต่อคนต่อวัน — สมุดบันทึกชั่วโมงบิน (เจ้าของสั่ง 2026-12-22) */
+    .then(() => query('ALTER TABLE game_play_time ENABLE ROW LEVEL SECURITY'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_online_peak (day date PRIMARY KEY, peak int NOT NULL, at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS last_status jsonb, ADD COLUMN IF NOT EXISTS last_status_at timestamptz'))
     .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
@@ -289,6 +291,24 @@ router.post('/visit', rl('visit', 60), async (req, res) => {
     await ensureStats(); await query("INSERT INTO game_visit_counts (player_id, day, n) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, 1) ON CONFLICT (player_id, day) DO UPDATE SET n = game_visit_counts.n + 1", [t.pid]);
     res.json({ ok: true, counted: true });
   } catch (e) { console.error('POST /api/game/visit error:', e.message); res.json({ ok: false }); }
+});
+// เวลาเล่นสะสม (สมุดบันทึกชั่วโมงบิน): เกมส่งทุก ~60 วินาทีขณะเปิดหน้าเกมและไม่ได้ซ่อนแท็บ ; กันโกง/กันรัว = ห่างกันอย่างน้อย 45 วินาที และบวกไม่เกิน 60 วินาทีต่อครั้ง
+const ptLast = new Map();
+router.post('/playtime', rl('playtime', 60), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const now = Date.now(), last = ptLast.get(t.pid) || 0; if (now - last < 45000) return res.json({ ok: true, counted: false });
+    ptLast.set(t.pid, now); if (ptLast.size > 5000) ptLast.clear(); const sec = Math.max(1, Math.min(60, Math.round(Number((req.body || {}).sec) || 60)));
+    await ensureStats(); await query("INSERT INTO game_play_time (player_id, day, sec) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, $2) ON CONFLICT (player_id, day) DO UPDATE SET sec = game_play_time.sec + $2", [t.pid, sec]);
+    res.json({ ok: true, counted: true });
+  } catch (e) { console.error('POST /api/game/playtime error:', e.message); res.json({ ok: false }); }
+});
+// ประวัติการเล่นของผู้เล่นเอง: จำนวนครั้งที่เข้าเกม • เวลารวม • จำนวนวันที่เล่น • วันแรก/ล่าสุด ; missions = อนาคต (แต่ละมิชชันจะบอกอันดับของผู้เล่น)
+router.get('/logbook', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; await ensureStats();
+    const r = await query("SELECT (SELECT COALESCE(sum(n), 0)::int FROM game_visit_counts WHERE player_id = $1) AS visits, (SELECT COALESCE(sum(sec), 0)::int FROM game_play_time WHERE player_id = $1) AS sec, (SELECT count(*)::int FROM game_login_days WHERE player_id = $1) AS days, (SELECT to_char(min(day), 'YYYY-MM-DD') FROM game_login_days WHERE player_id = $1) AS first_day, (SELECT to_char(max(day), 'YYYY-MM-DD') FROM game_login_days WHERE player_id = $1) AS last_day", [t.pid]);
+    const x = r.rows[0] || {}; res.json({ visits: x.visits || 0, playSec: x.sec || 0, days: x.days || 0, firstDay: x.first_day || null, lastDay: x.last_day || null, missions: [] });
+  } catch (e) { console.error('GET /api/game/logbook error:', e.message); res.status(500).json({ error: 'โหลดประวัติการเล่นไม่สำเร็จ' }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
   try {
