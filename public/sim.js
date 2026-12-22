@@ -3238,9 +3238,13 @@
       if (!pl || pl.admin || window.__simAdmin || window.__spectate) { $('lgVisits').textContent = $('lgTime').textContent = $('lgDays').textContent = '–'; $('lgSince').textContent = !pl || window.__simAdmin ? (window.__simAdmin ? 'บัญชีแอดมิน/ทดสอบ ไม่นับประวัติการเล่น' : 'เข้าสู่ระบบด้วย LINE เพื่อเริ่มสะสมประวัติการเล่น') : 'ประวัติการเล่นเริ่มนับเมื่อเข้าสู่ระบบด้วย LINE'; return; }
       fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
     }
-    const pfShow = (k) => { qsa('.pf-tab', box).forEach((t) => t.classList.toggle('on', t.dataset.pf === k)); qsa('.pf-pane', box).forEach((p) => { p.hidden = p.dataset.pfp !== k; }); if (k === 'log') logbookLoad(); if (k === 'rank') rankLoad(); };
+    /* เข้าเกมใหม่ (เป็นผู้เล่น LINE): กรอบปุ่มโปรไฟล์กะพริบ → เปิดแล้วแท็บ Ranking กะพริบ → กดแล้วหยุด (ชวนให้ไปเช็กอันดับตัวเอง — เจ้าของสั่ง 2026-12-22) ; ต่อหนึ่งการเข้าเกม 1 ครั้ง */
+    const rankTab = box.querySelector('[data-pf="rank"]'); let pfHint = 0;
+    const pfArm = () => { if (pfHint || !window.__simPlayer || window.__simPlayer.admin || window.__simAdmin || window.__spectate) return; pfHint = 1; cr.classList.add('pf-blink'); };
+    pfArm(); window.addEventListener('sim-player', pfArm);
+    const pfShow = (k) => { if (k === 'rank' && rankTab) rankTab.classList.remove('pf-blink'); qsa('.pf-tab', box).forEach((t) => t.classList.toggle('on', t.dataset.pf === k)); qsa('.pf-pane', box).forEach((p) => { p.hidden = p.dataset.pfp !== k; }); if (k === 'log') logbookLoad(); if (k === 'rank') rankLoad(); };
     qsa('.pf-tab', box).forEach((t) => t.addEventListener('click', () => pfShow(t.dataset.pf)));
-    cr.addEventListener('click', () => { paint(); box.hidden = false; pfShow('gfx'); });
+    cr.addEventListener('click', () => { paint(); box.hidden = false; pfShow('log'); if (pfHint === 1) { pfHint = 2; cr.classList.remove('pf-blink'); if (rankTab) rankTab.classList.add('pf-blink'); } else cr.classList.remove('pf-blink'); });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
     box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; });
     qsa('[data-gfx]', box).forEach((b) => b.addEventListener('click', () => {

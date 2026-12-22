@@ -42,6 +42,8 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 .gfx-card { max-height: 100%; min-height: 0; }
 .pf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7fe3ff rgba(255,255,255,.12); padding-right: 4px; display: flex; flex-direction: column; gap: 8px; }
 .pf-body::-webkit-scrollbar { width: 7px; } .pf-body::-webkit-scrollbar-thumb { background: #7fe3ff; border-radius: 4px; } .pf-body::-webkit-scrollbar-track { background: rgba(255,255,255,.12); border-radius: 4px; }
+@keyframes pfBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,180,84,0); border-color: rgba(127,227,255,.25); filter: none; } 50% { box-shadow: 0 0 14px 4px rgba(255,180,84,.95); border-color: #ffb454; filter: brightness(1.25); } }
+.pf-blink { animation: pfBlink 1s infinite; border-radius: 14px; }
 .pf-pane[hidden] { display: none !important; }
 #gfxLog .lg-grid { display: flex; gap: 8px; margin: 8px 0 4px; }
 #gfxLog .lg-grid > div { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 6px; text-align: center; }
@@ -839,16 +841,16 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <div id="gfxBox" class="modal" hidden style="z-index:54">
   <div class="card pick-card gfx-card">
     <div class="cat-head"><div class="card-t">👤 โปรไฟล์ · Graphics</div><button class="btn small" id="gfxClose" type="button">✕ ปิด</button></div>
-    <div class="pf-tabs" id="pfTabs"><button class="pf-tab on" data-pf="gfx" type="button">🖼️ กราฟิก</button><button class="pf-tab" data-pf="log" type="button">📒 ประวัติการเล่น</button><button class="pf-tab" data-pf="mis" type="button">🏆 มิชชัน</button><button class="pf-tab" data-pf="rank" type="button">📊 Ranking</button></div>
+    <div class="pf-tabs" id="pfTabs"><button class="pf-tab" data-pf="gfx" type="button">🖼️ กราฟิก</button><button class="pf-tab on" data-pf="log" type="button">📒 ประวัติการเล่น</button><button class="pf-tab" data-pf="mis" type="button">🏆 มิชชัน</button><button class="pf-tab" data-pf="rank" type="button">📊 Ranking</button></div>
     <div class="pf-body">
-    <div class="pf-pane" data-pfp="gfx">
+    <div class="pf-pane" data-pfp="gfx" hidden>
     <div class="muted tiny">ความละเอียดภาพ 3 มิติ (เลือกให้เหมาะกับเครื่อง) — จำค่าไว้ในเครื่องนี้</div>
     <button class="btn" type="button" data-gfx="auto"><b>Auto</b> <small class="muted">ปรับเองตามความแรงของเครื่อง (ลดความละเอียดให้เองถ้าภาพช้า)</small></button>
     <button class="btn" type="button" data-gfx="sharp"><b>Full</b> <small class="muted">ความละเอียดเต็มของจอ คมสมจริงที่สุด ไม่ลดเอง (ค่าเริ่มต้น — เครื่องอ่อนอาจกระตุก)</small></button>
     <button class="btn" type="button" data-gfx="smooth"><b>Smooth</b> <small class="muted">ลดความละเอียดเหลือ 0.6 เท่า ลื่นที่สุด ภาพหยาบลงเล็กน้อย</small></button>
     <div class="muted tiny" id="gfxNow"></div>
     </div>
-    <div class="pf-pane" data-pfp="log" hidden><div id="gfxLog"><div class="card-t" style="font-size:15px">📒 ประวัติการเล่น <small class="muted">(สมุดบันทึกชั่วโมงบิน)</small></div>
+    <div class="pf-pane" data-pfp="log"><div id="gfxLog"><div class="card-t" style="font-size:15px">📒 ประวัติการเล่น <small class="muted">(สมุดบันทึกชั่วโมงบิน)</small></div>
       <div class="lg-grid"><div><b id="lgVisits">–</b><small>ครั้งที่เข้าเกม</small></div><div><b id="lgTime">–</b><small>เวลาเล่นรวม</small></div><div><b id="lgDays">–</b><small>วันที่เล่น</small></div></div>
       <div class="muted tiny" id="lgSince"></div>
     </div></div>
@@ -896,7 +898,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=403"></script>
+<script src="/sim.js?v=405"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>
