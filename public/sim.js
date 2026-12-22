@@ -1591,16 +1591,17 @@
     const r = window.__p3SaltRig ? window.__p3SaltRig() : null, d = r && r.x != null ? Math.hypot(x - r.x, z - r.z) : null;
     if (d != null && d > HOSE_M) { toast('สายยางยาว ' + HOSE_M + ' ม. แต่จุดนี้ห่างรถ ' + Math.round(d) + ' ม. — ขับรถเข้าใกล้คันบ่อก่อน หรือเลือกจุดที่ใกล้กว่า'); return; }
     if (!(state.water > 0.8)) { window.__p3SaltPick = false; toast('⚠️ ระดับน้ำบ่อเลี้ยงต้องมากกว่า 80 ซม. ถึงจะปล่อยน้ำเค็มได้ (ตอนนี้ ' + Math.round(state.water * 100) + ' ซม.) — สูบน้ำเข้าบ่อก่อน'); return; }
-    const room0 = (pondTarget('culture') - state.water) * pondArea('culture'); if (!(room0 > 0.05)) { window.__p3SaltPick = false; toast('⚠️ บ่อเลี้ยงถึงระดับน้ำเป้าหมายแล้ว (' + state.water.toFixed(2) + ' / ' + pondTarget('culture').toFixed(2) + ' ม.) ปล่อยน้ำเค็มเพิ่มไม่ได้ — ระบายน้ำออกบางส่วนก่อน หรือเพิ่มระดับน้ำเป้าหมาย'); return; }
+    const room0 = (BR_MAXLV - state.water) * pondArea('culture'); if (!(room0 > 0.05)) { window.__p3SaltPick = false; toast('⚠️ บ่อเลี้ยงเต็มความลึกสูงสุดแล้ว (' + state.water.toFixed(2) + ' / ' + BR_MAXLV.toFixed(1) + ' ม.) ปล่อยน้ำเค็มเพิ่มไม่ได้ — ระบายน้ำออกบางส่วนก่อน'); return; }
     window.__p3SaltPick = false; brineSrc(b.load); b.rel = { x, z, t0: state.simSec };
     toast('💧 ต่อสายยางแล้ว กำลังปล่อยน้ำเค็มลงบ่อ ~' + brFmtT(b.load.vol / BR_RATE * 3600) + ' (เวลาเกม)'); log('💧 เริ่มปล่อยน้ำเค็ม ' + b.load.ppt + ' ppt ' + fmt(Math.round(b.load.vol * 10) / 10) + ' ลบ.ม. ลงบ่อเลี้ยง');
   };
+  const BR_MAXLV = 3.0;   /* ปล่อยน้ำเค็มได้จนบ่อลึกสูงสุด 3.0 ม. (ไม่ผูกกับระดับเป้าหมาย — เจ้าของสั่ง 2026-12-22) */
   function brineRelease(dt) {
     const c = state.cfg, b = c && c.brine; if (!b || !b.rel || !b.load) return;
     if (!c.brineWq) brineSrc(b.load);   /* โหลดเกมที่บันทึกไว้ระหว่างปล่อย */
     const r = window.__p3SaltRig ? window.__p3SaltRig() : null; if (r && r.x != null && Math.hypot(b.rel.x - r.x, b.rel.z - r.z) > HOSE_M + 3) { brStop('สายยางตึง — รถห่างจากจุดปล่อยเกินไป (ขับกลับเข้าใกล้แล้วเลือกจุดปล่อยใหม่)'); return; }
-    const ar = pondArea('culture'), room = Math.max(0, (pondTarget('culture') - state.water) * ar), vol = Math.min(BR_RATE * dt / 3600, b.load.vol, room);
-    if (!(vol > 1e-6)) { brStop('บ่อถึงระดับน้ำเป้าหมายแล้ว ปล่อยต่อไม่ได้ — ระบายน้ำออกบางส่วนก่อนแล้วปล่อยใหม่'); return; }
+    const ar = pondArea('culture'), room = Math.max(0, (BR_MAXLV - state.water) * ar), vol = Math.min(BR_RATE * dt / 3600, b.load.vol, room);
+    if (!(vol > 1e-6)) { brStop('บ่อเต็มความลึกสูงสุดแล้ว ปล่อยต่อไม่ได้ — ระบายน้ำออกบางส่วนก่อนแล้วปล่อยใหม่'); return; }
     setLevel('culture', state.water + vol / ar); bioFlow('brine', 'culture', vol, { x: b.rel.x, z: b.rel.z }); b.load.vol -= vol;
     if (b.load.vol <= 0.01) { log('💧 ปล่อยน้ำเค็มหมดถังแล้ว — ความเค็มบ่อ ' + (c.wq && c.wq.sal != null ? c.wq.sal.toFixed(1) : '–') + ' ppt'); toast('💧 ปล่อยน้ำเค็มหมดถังแล้ว'); delete c.brineBio; delete c.brineWq; c.brine = null; if (!$('saltBox').hidden) saltRender(); saveGame(true); }
   }
