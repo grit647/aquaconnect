@@ -1550,7 +1550,7 @@
     if (load) h += '<div class="muted" style="margin:6px 0">💧 น้ำเค็มในถัง: <b>' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</b> ความเค็ม ' + load.ppt + ' ppt (Ca ' + load.ca + ' • Mg ' + load.mg + ' • K ' + load.k + ' • ด่าง ' + load.alk + ' มก./ล.)</div>';
     if (load) {
       if (b.rel) h += '<div class="muted" style="margin:6px 0">💧 กำลังปล่อยลงบ่อผ่านสายยาง ' + BR_RATE + ' ลบ.ม./ชม. (เวลาเกม) — เหลือ ' + fmt(Math.round(load.vol * 10) / 10) + ' ลบ.ม.</div><div class="row"><button class="btn ghost" id="brStop" type="button">⏸ หยุดปล่อย</button></div>';
-      else h += '<div class="row" style="margin-top:6px"><button class="btn" id="brRel" type="button">💧 ปล่อยน้ำลงบ่อเลี้ยง</button></div><div class="muted tiny" style="margin-top:4px">รถขึ้นคันบ่อไม่ได้ — จอดรถใกล้คันบ่อ (สายยางยาว ' + HOSE_M + ' ม.) แล้วแตะผิวน้ำเลือกจุดปล่อย • ปล่อยหมดถังก่อนจึงสั่งรอบใหม่ได้</div>';
+      else h += '<div class="row" style="margin-top:6px"><button class="btn" id="brRel" type="button">💧 ปล่อยน้ำลงบ่อเลี้ยง</button></div><div class="muted tiny" style="margin-top:4px">รถขึ้นคันบ่อไม่ได้ — จอดรถใกล้คันบ่อ (สายยางยาว ' + HOSE_M + ' ม.) แล้วแตะผิวน้ำเลือกจุดปล่อย • ต้องมีน้ำในบ่อมากกว่า 80 ซม. (ตอนนี้ ' + Math.round((state.water || 0) * 100) + ' ซม.) • ความเค็มคำนวณตามปริมาณน้ำจริงในบ่อ • ปล่อยหมดถังก่อนจึงสั่งรอบใหม่ได้</div>';
       body.innerHTML = h; return;
     }
     h += '<div class="card-t" style="margin-top:8px">🚛 ไปรับน้ำเค็ม</div><div class="muted tiny">เหมาะกับฟาร์มที่เลี้ยงความเค็มต่ำ (0–5 ppt) แล้วต้องเติมความเค็ม</div>';
@@ -1590,6 +1590,7 @@
     if (x == null) { toast(why === 'deep' ? 'จุดนี้ลึกเข้าไปในบ่อมากเกินไป — เลือกใกล้ขอบน้ำกว่านี้' : 'จุดนี้อยู่ไกลจากบ่อเกินไป — แตะผิวน้ำใกล้คันบ่อ'); return; }
     const r = window.__p3SaltRig ? window.__p3SaltRig() : null, d = r && r.x != null ? Math.hypot(x - r.x, z - r.z) : null;
     if (d != null && d > HOSE_M) { toast('สายยางยาว ' + HOSE_M + ' ม. แต่จุดนี้ห่างรถ ' + Math.round(d) + ' ม. — ขับรถเข้าใกล้คันบ่อก่อน หรือเลือกจุดที่ใกล้กว่า'); return; }
+    if (!(state.water > 0.8)) { window.__p3SaltPick = false; toast('⚠️ ระดับน้ำบ่อเลี้ยงต้องมากกว่า 80 ซม. ถึงจะปล่อยน้ำเค็มได้ (ตอนนี้ ' + Math.round(state.water * 100) + ' ซม.) — สูบน้ำเข้าบ่อก่อน'); return; }
     const room0 = (pondTarget('culture') - state.water) * pondArea('culture'); if (!(room0 > 0.05)) { window.__p3SaltPick = false; toast('⚠️ บ่อเลี้ยงถึงระดับน้ำเป้าหมายแล้ว (' + state.water.toFixed(2) + ' / ' + pondTarget('culture').toFixed(2) + ' ม.) ปล่อยน้ำเค็มเพิ่มไม่ได้ — ระบายน้ำออกบางส่วนก่อน หรือเพิ่มระดับน้ำเป้าหมาย'); return; }
     window.__p3SaltPick = false; brineSrc(b.load); b.rel = { x, z, t0: state.simSec };
     toast('💧 ต่อสายยางแล้ว กำลังปล่อยน้ำเค็มลงบ่อ ~' + brFmtT(b.load.vol / BR_RATE * 3600) + ' (เวลาเกม)'); log('💧 เริ่มปล่อยน้ำเค็ม ' + b.load.ppt + ' ppt ' + fmt(Math.round(b.load.vol * 10) / 10) + ' ลบ.ม. ลงบ่อเลี้ยง');
