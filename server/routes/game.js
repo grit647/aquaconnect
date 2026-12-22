@@ -277,6 +277,8 @@ function ensureStats() {
     .then(() => query('ALTER TABLE game_play_time ENABLE ROW LEVEL SECURITY'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_online_peak (day date PRIMARY KEY, peak int NOT NULL, at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS last_status jsonb, ADD COLUMN IF NOT EXISTS last_status_at timestamptz'))
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS bird_hit int'))
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS bird_kill int'))   /* Ranking ยิงนก: นับโดน/ตาย สะสมสูงสุด (GREATEST) */
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS best_age int'))   /* สถิติอายุกุ้งสูงสุดตลอดกาลของผู้เล่น (Ranking) ; น้ำหนักกุ้งในบ่ออ่านจาก last_status.biomassKg (น้ำหนักปัจจุบัน) */
     .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { statsEnsured = null; throw e; });
@@ -317,13 +319,13 @@ async function rankSnapshot() {
   if (rankSnap && Date.now() - rankSnap.at < RANK_TTL) return rankSnap; if (rankBusy) return rankBusy;
   rankBusy = (async () => {
     await ensureStats();
-    const r = await query("WITH vis AS (SELECT player_id, sum(n)::bigint v FROM game_visit_counts GROUP BY 1), pt AS (SELECT player_id, sum(sec)::bigint s FROM game_play_time GROUP BY 1) SELECT p.id, COALESCE(vis.v, 0) AS visits, COALESCE(pt.s, 0) AS sec, COALESCE(p.best_age, 0) AS age, CASE WHEN jsonb_typeof(p.last_status->'biomassKg') = 'number' THEN (p.last_status->>'biomassKg')::numeric ELSE 0 END AS kg FROM game_players p LEFT JOIN vis ON vis.player_id = p.id LEFT JOIN pt ON pt.player_id = p.id WHERE p.status = 'active' LIMIT 50000");
-    const rows = new Map(); r.rows.forEach((x) => rows.set(String(x.id), { visits: Number(x.visits), playSec: Number(x.sec), bestAge: Number(x.age), biomassKg: Number(x.kg) }));
+    const r = await query("WITH vis AS (SELECT player_id, sum(n)::bigint v FROM game_visit_counts GROUP BY 1), pt AS (SELECT player_id, sum(sec)::bigint s FROM game_play_time GROUP BY 1) SELECT p.id, COALESCE(vis.v, 0) AS visits, COALESCE(pt.s, 0) AS sec, COALESCE(p.best_age, 0) AS age, COALESCE(p.bird_hit, 0) AS bhit, COALESCE(p.bird_kill, 0) AS bkill, CASE WHEN jsonb_typeof(p.last_status->'biomassKg') = 'number' THEN (p.last_status->>'biomassKg')::numeric ELSE 0 END AS kg FROM game_players p LEFT JOIN vis ON vis.player_id = p.id LEFT JOIN pt ON pt.player_id = p.id WHERE p.status = 'active' LIMIT 50000");
+    const rows = new Map(); r.rows.forEach((x) => rows.set(String(x.id), { visits: Number(x.visits), playSec: Number(x.sec), bestAge: Number(x.age), biomassKg: Number(x.kg), birdHit: Number(x.bhit), birdKill: Number(x.bkill) }));
     rankSnap = { at: Date.now(), rows }; return rankSnap;
   })().finally(() => { rankBusy = null; });
   return rankBusy;
 }
-const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
+const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกโดนสูงสุด', 'ครั้ง'], ['birdKill', '💀 ยิงนกตายสูงสุด', 'ตัว']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
 function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v) => { if (v[key] > mine) s.add(v[key]); }); return 1 + s.size; }   /* คะแนนเท่ากันอันดับเดียวกัน อันดับถัดไปไม่ข้าม */
 router.get('/ranking', async (req, res) => {
   try {
@@ -344,8 +346,8 @@ router.post('/event', rl('event', 80), async (req, res) => {
 router.post('/status', rl('status', 80), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, clip = (v, n) => String(v == null ? '' : v).slice(0, n), num = (v, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(max, Math.round(x * 100) / 100) : null; };
-    const st = { farm: clip(b.farm, 40), species: Object.prototype.hasOwnProperty.call(SPECIES, b.species) ? b.species : null, strain: clip(b.strain, 20), rai: num(b.rai, 1000), stock: num(b.stock, 1e9), age: num(b.age, 9999), alive: num(b.alive, 1e9), water: num(b.water, 20), spent: num(b.spent, 1e10), stocked: !!b.stocked, gameDays: num(b.gameDays, 99999), biomassKg: num(b.biomassKg, 1e7) || 0 };
-    await ensureStats(); await query("UPDATE game_players SET last_status = $2::jsonb, last_status_at = now(), best_age = GREATEST(COALESCE(best_age, 0), $3::int) WHERE id = $1 AND status = 'active'", [t.pid, JSON.stringify(st), Math.round(st.age || 0)]);
+    const st = { farm: clip(b.farm, 40), species: Object.prototype.hasOwnProperty.call(SPECIES, b.species) ? b.species : null, strain: clip(b.strain, 20), rai: num(b.rai, 1000), stock: num(b.stock, 1e9), age: num(b.age, 9999), alive: num(b.alive, 1e9), water: num(b.water, 20), spent: num(b.spent, 1e10), stocked: !!b.stocked, gameDays: num(b.gameDays, 99999), biomassKg: num(b.biomassKg, 1e7) || 0 }, bHit = Math.round(num(b.birdHit, 1e7) || 0), bKill = Math.round(num(b.birdKill, 1e7) || 0);
+    await ensureStats(); await query("UPDATE game_players SET last_status = $2::jsonb, last_status_at = now(), best_age = GREATEST(COALESCE(best_age, 0), $3::int), bird_hit = GREATEST(COALESCE(bird_hit, 0), $4::int), bird_kill = GREATEST(COALESCE(bird_kill, 0), $5::int) WHERE id = $1 AND status = 'active'", [t.pid, JSON.stringify(st), Math.round(st.age || 0), bHit, bKill]);
     res.json({ ok: true });
   } catch (err) { console.error('POST /api/game/status error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });

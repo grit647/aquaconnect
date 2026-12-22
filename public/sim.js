@@ -2931,7 +2931,7 @@
   function pushStatus(force) {
     if (!statsOk() || !state.started || !state.cfg) return; const now = Date.now(); if (!force && now - lastStatusAt < 150000) return; lastStatusAt = now;
     try { const c = state.cfg, pop = state.pop, k = state.cost || {}, spent = Math.round((k.fuelL || 0) * PRICE.diesel + (k.kwh || 0) * PRICE.kwh + (k.feedBaht || 0) + (k.otherBaht || 0) + (k.plBaht || 0) + (k.matBaht || 0) + (k.micBaht || 0));
-      fetch('/api/game/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ farm: c.name, species: c.species, strain: pop ? pop.strain : (c.stockPlan ? c.stockPlan.strain : ''), rai: c.rai, stock: c.stock, age: pop ? Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) : null, alive: pop ? Math.round(pop.alive) : null, biomassKg: (pop && window.Shrimp ? (() => { try { return Shrimp.summary(pop).biomassKg || 0; } catch (e) { return 0; } })() : 0), water: state.water, spent, stocked: !!(pop || state.stocked), gameDays: Math.floor(state.simSec / 86400) }) }).catch(() => {}); } catch (e) { /* ข้าม */ }
+      fetch('/api/game/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ farm: c.name, species: c.species, strain: pop ? pop.strain : (c.stockPlan ? c.stockPlan.strain : ''), rai: c.rai, stock: c.stock, age: pop ? Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) : null, alive: pop ? Math.round(pop.alive) : null, biomassKg: (pop && window.Shrimp ? (() => { try { return Shrimp.summary(pop).biomassKg || 0; } catch (e) { return 0; } })() : 0), birdHit: (c.bird && c.bird.hits) || 0, birdKill: (c.bird && c.bird.killed) || 0, water: state.water, spent, stocked: !!(pop || state.stocked), gameDays: Math.floor(state.simSec / 86400) }) }).catch(() => {}); } catch (e) { /* ข้าม */ }
   }
   setInterval(() => { if (!document.hidden) pushStatus(false); }, 60000); document.addEventListener('visibilitychange', () => { if (document.hidden) pushStatus(true); });
   const AUTOSAVE_MS = 3 * 60 * 1000;
@@ -2965,6 +2965,7 @@
     return day >= bd.skip;
   }
   window.__birdKilled = (k) => { const c = state.cfg; if (!c || window.__spectate) return 20; const bd = c.bird || (c.bird = { day: -1, vis: 0, got: 0, fails: 0, skip: -1, flock: 20 }); bd.flock = Math.max(0, (bd.flock == null ? 20 : bd.flock) - k); bd.killed = (bd.killed || 0) + k; return bd.flock; };   // ยิงตาย → ลดฝูง 20 ตัวถาวร (เซฟในเกม)
+  window.__birdHit = (n) => { const c = state.cfg; if (!c || window.__spectate || !n) return; const bd = c.bird || (c.bird = { day: -1, vis: 0, got: 0, fails: 0, skip: -1, flock: 20 }); bd.hits = (bd.hits || 0) + n; };   /* นับนกที่ยิงโดน (บาดเจ็บ+ตาย) สะสมในเซฟ → Ranking */
   const HEAL_SEC = 3 * 86400;   // นกที่บาดเจ็บหายดีเองหลัง 3 วันเกม (เลือดกลับเป็น 100%)
   function hurtNow() { const bd = state.cfg && state.cfg.bird; if (!bd || !bd.hurt) return []; const now = state.simSec || 0; bd.hurt = bd.hurt.filter((h) => h && typeof h === 'object' && now - h.t < HEAL_SEC); return bd.hurt.map((h) => h.i); }   // ค่าเก่าที่เป็นตัวเลขล้วน (เซฟรุ่นก่อน) ถือว่าหายแล้วและถูกล้างทิ้ง
   window.__birdWound = (idx) => { const c = state.cfg; if (!c || window.__spectate) return; const bd = c.bird || (c.bird = { day: -1, vis: 0, got: 0, fails: 0, skip: -1, flock: 20 }); bd.hurt = (bd.hurt || []).filter((h) => h && typeof h === 'object' && h.i !== idx); bd.hurt.push({ i: idx, t: state.simSec || 0 }); };   // นกที่ถูกยิงโดนตัวครั้งแรก (เลือดเหลือ 50%) จำไว้พร้อมเวลาเกมในเซฟ
@@ -3007,7 +3008,7 @@
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 700 || now - scope.openAt < 700) return;   // 700 มิลลิวินาทีแรกหลังเปิดโหมดไม่ยิง (กันคลิกที่ใช้เปิดโหมดกลายเป็นนัดยิง)
     scope.cd = now; sfx.shot(); itemUse('bird_ammo', 'กระสุนไล่นก', 'นัด'); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
-    const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, w: 0, s: 0, head: false }; if (r.k && window.__birdKilled) window.__birdKilled(r.k);
+    const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, w: 0, s: 0, head: false }; if (r.k && window.__birdKilled) window.__birdKilled(r.k); if ((r.w || 0) + (r.k || 0) > 0 && window.__birdHit) window.__birdHit((r.w || 0) + (r.k || 0));
     scMsg('', 'miss'); $('scMsg').className = 'sc-msg';
     if (r.k) { const mi = $('scMission'); void mi.offsetWidth; mi.classList.add('show'); }
     else scShot(r.w ? 'hit' : 'miss');
