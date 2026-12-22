@@ -621,8 +621,9 @@
 
   // ----- ตัวเลือกที่วาดเอง แทน <select> ของระบบ (ป๊อปอัประบบไม่หมุนตามภาพตอนถือแนวตั้ง) -----
   qsa('select', $('setup')).forEach((sel) => {
+    if (!sel || !sel.options) return;   /* บางเครื่อง (iOS+แปลภาษาอัตโนมัติ) แทนที่ select จนไม่มี .options → ข้ามแทนที่จะพังทั้งหน้า */
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'selbtn';
-    const sync = () => { const o = sel.options[sel.selectedIndex]; btn.textContent = o ? o.text : '— เลือก —'; };
+    const sync = () => { const o = sel.options && sel.options[sel.selectedIndex]; btn.textContent = o ? o.text : '— เลือก —'; };
     sync(); sel.addEventListener('change', sync); sel.parentNode.appendChild(btn);
     btn.addEventListener('click', () => {
       const label = sel.parentNode.firstChild.textContent.trim();
