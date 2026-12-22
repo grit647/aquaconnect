@@ -3225,8 +3225,9 @@
     const lgT = (s) => { const m = Math.floor(s / 60), h = Math.floor(m / 60); return h > 0 ? h + ' ชม. ' + (m % 60) + ' น.' : m + ' นาที'; };
     const lgD = (s) => { if (!s) return ''; const p = s.split('-'); return Number(p[2]) + '/' + Number(p[1]) + '/' + (Number(p[0]) + 543); };
     function logbookLoad() {
-      const sec = $('gfxLog'); if (!sec) return; const pl = window.__simPlayer; if (!pl || pl.admin || window.__simAdmin || window.__spectate) { sec.hidden = true; return; }
-      fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; sec.hidden = false; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
+      const sec = $('gfxLog'); if (!sec) return; const pl = window.__simPlayer; sec.hidden = false;
+      if (!pl || pl.admin || window.__simAdmin || window.__spectate) { $('lgVisits').textContent = $('lgTime').textContent = $('lgDays').textContent = '–'; $('lgSince').textContent = !pl || window.__simAdmin ? (window.__simAdmin ? 'บัญชีแอดมิน/ทดสอบ ไม่นับประวัติการเล่น' : 'เข้าสู่ระบบด้วย LINE เพื่อเริ่มสะสมประวัติการเล่น') : 'ประวัติการเล่นเริ่มนับเมื่อเข้าสู่ระบบด้วย LINE'; return; }
+      fetch('/api/game/logbook', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; $('lgVisits').textContent = (j.visits || 0).toLocaleString('th-TH'); $('lgTime').textContent = lgT(j.playSec || 0); $('lgDays').textContent = (j.days || 0).toLocaleString('th-TH'); $('lgSince').textContent = j.firstDay ? 'เริ่มเล่นเมื่อ ' + lgD(j.firstDay) + (j.lastDay && j.lastDay !== j.firstDay ? ' • เล่นล่าสุด ' + lgD(j.lastDay) : '') : ''; }).catch(() => {});
     }
     cr.addEventListener('click', () => { paint(); box.hidden = false; logbookLoad(); });
     $('gfxClose').addEventListener('click', () => { box.hidden = true; });
