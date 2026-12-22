@@ -1532,7 +1532,7 @@
 
   // ===== รถน้ำเค็ม (เจ้าของสั่ง 2026-12-22): แตะรถ → ขับรถ / ไปรับน้ำเค็ม ; เลือกความเค็ม+จังหวัด+กรอกราคา → รถออกไปรับเอง (ใช้เวลาเกม + น้ำมันตามระยะทางจริง) ; ถึงแล้วรถกลับมาพร้อมน้ำเต็มถัง
   // ค่าแร่น้ำเค็มจากนาเกลือ (ไม่ขึ้นกับความเค็ม): Ca 250 • Mg 400–600 • ด่าง 80–120 • K 40/50/60 (80/100/200 ppt) ; ⚠ น้ำหนักรถ/ถัง/ความเร็วเป็นค่าประมาณ ปรับตามจริงทีหลังได้
-  const BRINE = { types: { 80: { k: 40, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 100: { k: 50, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 200: { k: 60, prov: ['สมุทรสงคราม'] }, 300: { k: 60, prov: ['สมุทรสงคราม'] } }, ca: 250, mgLo: 400, mgHi: 600, alkLo: 80, alkHi: 120, tank: { t: 15, r: 15 }, mass: { t: 15, r: 13.5 }, kmh: 50, roadK: 1.3, loadSec: 3600, kmPerL: 3 };
+  const BRINE = { types: { 80: { k: 40, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 100: { k: 50, prov: ['ชลบุรี', 'ฉะเชิงเทรา'] }, 200: { k: 60, prov: ['สมุทรสงคราม'] }, 300: { k: 60, prov: ['เพชรบุรี'] } }, ca: 250, mgLo: 400, mgHi: 600, alkLo: 80, alkHi: 120, tank: { t: 15, r: 15 }, mass: { t: 15, r: 13.5 }, kmh: 50, roadK: 1.3, loadSec: 3600, kmPerL: 3 };
   const brSel = { ppt: 80, prov: 'ชลบุรี' };
   const brXY = (n) => { const p = (window.Bio && Bio.PROV ? Bio.PROV : []).find((q) => q[0] === n); return p ? [p[1], p[2]] : null; };
   function brKm(a0, b0) { const a = brXY(a0), b = brXY(b0); if (!a || !b) return 60; const rd = Math.PI / 180, dLa = (b[0] - a[0]) * rd, dLo = (b[1] - a[1]) * rd, h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * rd) * Math.cos(b[0] * rd) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return Math.max(15, 2 * 6371 * Math.asin(Math.sqrt(h)) * BRINE.roadK); }
