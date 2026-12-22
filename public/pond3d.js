@@ -61,6 +61,26 @@
     for (let i = 0; i < cnt; i++) { const t = i / cnt * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); pts.push(new THREE.Vector2(Math.sign(c) * Math.pow(Math.abs(c), 2 / P) * A() * n, Math.sign(s) * Math.pow(Math.abs(s), 2 / P) * B() * n)); }
     return pts;
   }
+  /* ลดขนาดรูปพื้นผิวของโมเดล GLB ตอนโหลด (2026-12-22): ไฟล์ 1–2 MB ต่อโมเดลฝังรูป 1024–2048 px รวม ~90 MB ในการ์ดจอ ทุกเครื่อง — มือถือ/iPhone ใน LINE โดนระบบปิดหน้า (รายงาน 'หน้าเกมปิดเอง' 22 ครั้ง/วัน ล้วน texMB ~95–107) ; มือถือจำกัด 512 px, เครื่องอื่น 1024 px ; ครอบ GLTFLoader.load ที่เดียว ไม่ต้องแก้ทุกจุดที่โหลด */
+  (function capGlbTextures() {
+    try {
+      if (!THREE.GLTFLoader || THREE.GLTFLoader.prototype.__capTex) return;
+      const mobile = !!((window.matchMedia && matchMedia('(pointer: coarse)').matches) || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)), CAP = mobile ? 512 : 1024, orig = THREE.GLTFLoader.prototype.load;
+      THREE.GLTFLoader.prototype.__capTex = true;
+      THREE.GLTFLoader.prototype.load = function (url, onLoad, onProg, onErr) {
+        return orig.call(this, url, function (g) {
+          try {
+            const seen = new Set();
+            g.scene.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (!m) return; ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach((k) => {
+              const t = m[k]; if (!t || !t.isTexture || seen.has(t)) return; seen.add(t); const im = t.image, w = im && (im.width || 0), h = im && (im.height || 0); if (!w || !h || Math.max(w, h) <= CAP) return;
+              const s = CAP / Math.max(w, h), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * s)); cv.height = Math.max(1, Math.round(h * s)); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+              try { if (im.close) im.close(); } catch (e) { /* ข้าม */ } t.image = cv; t.needsUpdate = true; }); }); });
+          } catch (e) { /* ย่อรูปไม่ได้ก็ใช้รูปเดิม */ }
+          if (onLoad) onLoad(g);
+        }, onProg, onErr);
+      };
+    } catch (e) { /* ข้าม */ }
+  })();
   const NOTES = {
     top: 'มองรอบบ่อ — ลากนิ้วเพื่อหมุน/เอียงมุม (เริ่มต้นเอียง 45°) • บีบสองนิ้ว/เลื่อนล้อเมาส์เพื่อซูม • เอียงลงมามากๆ จะเห็นอุปกรณ์เป็น 3 มิติ',
     farm: 'ทั้งฟาร์ม — เห็นคลอง บ่อพักน้ำ บ่อเลี้ยง บ่อน้ำทิ้ง และถนน • ลากหมุน/เอียง บีบนิ้วซูม • ตอนสูบ/ระบายน้ำจะเห็นน้ำวิ่งตามท่อ',
