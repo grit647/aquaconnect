@@ -1572,7 +1572,7 @@
     if (!(v >= 1)) { toast('ใส่ปริมาตรอย่างน้อย 1 ลบ.ม. ครับ'); return; } if (!(pr > 0)) { toast('กรอกราคาน้ำเค็ม (บาท/ลบ.ม.) ก่อนครับ'); return; }
     const st = BRINE.types[brSel.ppt], mg = Math.round(39.1 * brSel.ppt * (0.95 + 0.1 * bioRnd(c))), ca = Math.min(BRINE.caMax, Math.round(11.6 * brSel.ppt)), alk = Math.round(BRINE.alkLo + (BRINE.alkHi - BRINE.alkLo) * bioRnd(c));
     state.cost.matBaht = (state.cost.matBaht || 0) + Math.round(v * pr); state.cost.fuelL = (state.cost.fuelL || 0) + pl.fuel;
-    c.brine = { st: 'away', ppt: brSel.ppt, prov: brSel.prov, price: pr, vol: v, km: pl.km, t0: state.simSec, dur: pl.sec, load: { ppt: brSel.ppt, vol: v, ca, mg, k: st.k, alk } };
+    c.brine = { st: 'away', ppt: brSel.ppt, prov: brSel.prov, price: pr, vol: v, km: pl.km, t0: state.simSec, dur: pl.sec, load: { ppt: brSel.ppt, vol: v, ca, mg, k: Math.round(10.9 * brSel.ppt), alk } };
     if (window.__p3SaltTrip) window.__p3SaltTrip(true); $('saltBox').hidden = true;
     log('🚛 ส่งรถไปรับน้ำเค็ม ' + brSel.ppt + ' ppt จาก' + brSel.prov + ' ' + fmt(v) + ' ลบ.ม. ราคา ' + fmt(pr) + ' บาท/ลบ.ม. (ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' + น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร) — ถึงฟาร์มอีก ~' + brFmtT(pl.sec) + ' (ราว ' + brClock(state.simSec + pl.sec) + ')'); saveGame(true);
   }
