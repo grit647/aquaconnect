@@ -1216,6 +1216,44 @@
             const bx = new THREE.Box3().setFromObject(m), z = bx.getSize(new THREE.Vector3()), k = (typeof window.__flushLen === 'number' ? window.__flushLen : 2.3) / kk / Math.max(z.x, z.z), g = new THREE.Group(); m.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); g.add(m); if (z.z > z.x) g.rotation.y = Math.PI / 2; g.scale.setScalar(k); g.position.set(-L * 0.3, (typeof window.__flushY === 'number' ? window.__flushY : 1.05) / kk, 0); hold.add(g); }) });
         S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🚚', label: 'แตะสั่งลากกุ้ง', temp: 1, at: () => { const th = Math.atan2(PIT.sz * dzAt(RAMP + TOP * 0.6), PIT.sx * A() * 0.3), q = trRingPt(th, 2.2), q2 = trRingPt(th + 0.05, 2.2); return { x: q.x, z: q.z, r: Math.atan2(q2.z - q.z, -(q2.x - q.x)) }; } });   // ทีมลาก: บนคันข้างบ่อฝั่งท่อสูบ ห่างหลุมจับพอให้จุดขึ้นกุ้งว่าง (เจ้าของสั่ง 2026-12-20)   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
         addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 4.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9 });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
+        // รถ 10 ล้อวิ่งน้ำเค็ม + พวง (เจ้าของสั่ง 2026-12-22): 2 โมเดล (salt-truck / salt-trailer) ; จอดต่อพวงอยู่หลังโรงคัด/หน้าโรงคัด ที่แรกที่ว่าง ; ขับรถหัวลาก → ปุ่ม 🔗 ต่อพวง / ⛓️ ถอดพวง ; ตำแหน่ง+สถานะต่อพวงจำในเซฟ (salt-truck / salt-trailer)
+        {
+          const RK = 8.9, th0 = holder.rotation.y, c0 = Math.cos(th0), s0 = Math.sin(th0), psi0 = Math.atan2(dz, -dx), SZZ = SZ_[2], got = {};
+          const WP = (lx, lz) => ({ x: holder.position.x + lx * c0 + lz * s0, z: holder.position.z - lx * s0 + lz * c0 });
+          const rigInit = () => {
+            const T = got.t, R = got.r; if (!T || !R || T.inited) return; T.inited = R.inited = true; T.key = 'salt-truck'; R.key = 'salt-trailer';
+            const st = window.__vehStore, ot = st && st[T.key], orr = st && st[R.key]; let coupled = true;
+            if (ot && typeof ot.x === 'number' && orr && typeof orr.x === 'number') { T.wx = ot.x; T.wz = ot.z; T.rot = ot.r; R.wx = orr.x; R.wz = orr.z; R.rot = orr.r; coupled = !!orr.c; }
+            else {
+              const gap = R.eyeD + T.hookD, span = R.len + gap + T.len / 2 - R.len / 2;
+              const res = (lx, lz) => (Math.abs(lx + 3) < 5.5 && Math.abs(lz - (SZZ / 2 + 2.6)) < 4.5) || (Math.abs(lx - 5.2) < 4.5 && Math.abs(lz - (SZZ / 2 + 4.6)) < 4.5) || (lx > 8.5 && lz > -9 && lz < SZZ / 2 + 7);
+              const free = (lx, zr) => {
+                const cR = zr + R.len / 2, cT = cR + gap, z1 = cT + T.len / 2 + 1;
+                for (let z = zr - 1; z <= z1; z += 1.5) for (const o of [-2.8, 0, 2.8]) { const q = WP(lx + o, z); if (res(lx + o, z) || !drivable(q.x, q.z)) return false; for (const v of S.vehicles || []) { const ddx = q.x - v.wx, ddz = q.z - v.wz, fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot); if (Math.abs(ddx * fvx + ddz * fvz) < v.len * 0.5 + 1 && Math.abs(-ddx * fvz + ddz * fvx) < 2.6) return false; } }
+                return true;
+              };
+              let spot = null; const zrs = [SZZ / 2 + 11, -SZZ / 2 - 4 - span, -SZZ / 2 - 12 - span, SZZ / 2 + 22, -SZZ / 2 - 20 - span];
+              for (const zr of zrs) { for (const lx of [4, 8, 0, 12, -4, 16, -8]) if (free(lx, zr)) { spot = { lx, zr }; break; } if (spot) break; }
+              if (!spot) { console.warn('salt rig: ไม่พบที่จอดว่าง'); return; }
+              const cR = spot.zr + R.len / 2, cT = cR + gap, pr = WP(spot.lx, cR), pt = WP(spot.lx, cT); R.wx = pr.x; R.wz = pr.z; R.rot = psi0; T.wx = pt.x; T.wz = pt.z; T.rot = psi0; window.__saltSpot = { lx: spot.lx, zr: spot.zr };
+            }
+            [T, R].forEach((v) => { v.hold.visible = true; (S.vehicles || (S.vehicles = [])).push(v); rigPlace(v); }); if (coupled) rigCouple(T, R);
+          };
+          const loadRig = (url, role) => new THREE.GLTFLoader().load(url, (gg) => {
+            const tm = gg.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
+            const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), len = Math.max(sz.x, sz.z) * RK, hold = new THREE.Group();
+            tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); hold.add(tm); hold.scale.setScalar(RK); hold.visible = false; hold.userData.farm = true; group.add(hold);
+            const nv = { hold, wx: 0, wz: 0, rot: 0, flip: 0, len, rig: role, lh: 6.6 };
+            if (role === 't') {
+              const pickM = new THREE.Mesh(new THREE.BoxGeometry((len + 2) / RK, 4.6 / RK, 4.2 / RK), new THREE.MeshBasicMaterial({ visible: false })); pickM.position.set(0, 1.8 / RK, 0); hold.add(pickM);
+              const lc = document.createElement('canvas'); lc.width = 512; lc.height = 128; { const g = lc.getContext('2d'); g.fillStyle = 'rgba(14,26,56,.92)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 504, 120, 30); else g.rect(4, 4, 504, 120); g.fill(); g.lineWidth = 6; g.strokeStyle = '#ffb454'; g.stroke(); g.fillStyle = '#ffe3b0'; g.font = '800 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🚛 แตะเพื่อขับ', 256, 68); }
+              const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), transparent: true, depthTest: false })); label.scale.set(5.2, 1.3, 1); label.renderOrder = 46; label.visible = false; group.add(label);
+              nv.pick = pickM; nv.label = label; nv.maxv = 10; nv.steer = 0.5; nv.hookD = len / 2 - 0.25;
+            } else { nv.eyeD = len / 2 - 0.05; nv.axD = 1.8; }
+            got[role] = nv; rigInit();
+          }, undefined, () => { /* ข้าม */ });
+          loadRig('/sim-assets/salt-truck.glb?v=1', 't'); loadRig('/sim-assets/salt-trailer.glb?v=2', 'r');
+        }
        }, undefined, () => { /* ข้าม */ }); }).catch(() => {});
     }
 
@@ -1995,7 +2033,7 @@
     { const wo = S.bldObj && S.bldObj.wh; if (wo) { const hw = wo.holder, dx = x - hw.position.x, dz = z - hw.position.z, c = Math.cos(hw.rotation.y), s = Math.sin(hw.rotation.y), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < wo.size[0] / 2 + 2.5 && Math.abs(lz) < wo.size[2] / 2 + 2.0) return false; } }   // โกดังอาหารกันรถขับทะลุ
     const b = S.shedBox; if (b) { const dx = x - b.cx, dz = z - b.cz, c = Math.cos(b.th), s = Math.sin(b.th), lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < b.hx + 1.5 && Math.abs(lz) < b.hz + 1.0) return false; }
     if (S.obst) for (const o of S.obst) if (Math.hypot(x - o.x, z - o.z) < o.r + 1.6) return false;
-    if (S.vehicles) for (const v of S.vehicles) if (v !== S.parkTruck && v !== DR.towVeh) { const ddx = x - v.wx, ddz = z - v.wz, fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), al = ddx * fvx + ddz * fvz, sd = -ddx * fvz + ddz * fvx; if (Math.abs(al) < v.len * 0.5 + 0.8 && Math.abs(sd) < 2.1) return false; }   // ชนรถคันอื่นที่จอดอยู่ไม่ได้ (กล่องตามทิศรถ)
+    if (S.vehicles) for (const v of S.vehicles) if (v !== S.parkTruck && v !== DR.towVeh && v !== (S.parkTruck && (S.parkTruck.cpl || S.parkTruck.passThru))) { const ddx = x - v.wx, ddz = z - v.wz, fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), al = ddx * fvx + ddz * fvz, sd = -ddx * fvz + ddz * fvx; if (Math.abs(al) < v.len * 0.5 + 0.8 && Math.abs(sd) < 2.1) return false; }   // ชนรถคันอื่นที่จอดอยู่ไม่ได้ (กล่องตามทิศรถ)
     return true;
   }
   // ===== จำตำแหน่งรถที่จอด (เจ้าของสั่ง 2026-12-18): เก็บใน state.cfg.veh ผ่านเซฟเกม → อัปเดตเว็บแล้วรถจอดตรงที่เคยจอด =====
@@ -2013,7 +2051,7 @@
   function vehSeparate() {
     if (!S || !S.vehicles || DR.on || window.__spectate) return false; let moved = false;
     for (let i = 0; i < S.vehicles.length; i++) for (let j = i + 1; j < S.vehicles.length; j++) {
-      const a = S.vehicles[i], b = S.vehicles[j]; if (a === DR.towVeh || b === DR.towVeh || !vehOverlap(a, b)) continue;
+      const a = S.vehicles[i], b = S.vehicles[j]; if (a === DR.towVeh || b === DR.towVeh || a.cplTo === b || b.cplTo === a || !vehOverlap(a, b)) continue;
       let dx = b.wx - a.wx, dz = b.wz - a.wz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; if (L < 0.01) { dx = 1; dz = 0; }
       for (let k = 0; k < 60 && vehOverlap(a, b); k++) { b.wx += dx * 0.5; b.wz += dz * 0.5; moved = true; }
       b.hold.position.set(b.wx, groundY(b.wx, b.wz) - 0.03, b.wz); if (b.label) b.label.position.set(b.wx, groundY(b.wx, b.wz) + (b.lh || 4.2), b.wz);
@@ -2021,7 +2059,7 @@
     return moved;
   }
   function vehPersist(noSave) {
-    try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
+    try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) { st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; if (v.rig === 'r') st[v.key].c = v.cplTo ? 1 : 0; } }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
   }
   function driveUi() {
     if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
@@ -2036,7 +2074,8 @@
     const camB = mk('width:56px;height:56px;border-radius:50%;background:rgba(14,26,56,.92);border:3px solid #ffb454;color:#fff;font:800 26px/50px sans-serif;text-align:center;display:none;cursor:pointer;animation:p3spblink 1s infinite;', '🎥'); camB.title = 'กลับโหมดกล้องปกติ'; camB.id = 'p3CamBack';   /* ตำแหน่งอยู่ใน sim.css (#p3CamBack) */
     camB.addEventListener('pointerdown', (e) => e.stopPropagation()); camB.addEventListener('click', (e) => { e.stopPropagation(); const c = DR.camRest; DR.camRest = null; camB.style.display = 'none'; if (c) { orb.tx = c.tx; orb.tz = c.tz; orb.dist = c.dist; orb.pol = c.pol; orb.az = c.az; orb.preset = c.preset; orb.set = c.set; try { placeOrbit(); } catch (e2) { /* ข้าม */ } } });   // ปุ่มกระพริบ: โผล่เฉพาะหลังลงจากรถ → กดแล้วกลับมุมกล้องปกติ (ก่อนขึ้นรถ)
     const tow = mk('right:34px;bottom:350px;min-width:124px;text-align:center;background:rgba(20,80,40,.92);border:3px solid #b8ffd0;border-radius:16px;color:#fff;font:800 18px/54px sans-serif;display:none;cursor:pointer;', '🪢 ลากรถ'), relB = mk('right:34px;bottom:350px;min-width:124px;text-align:center;background:rgba(110,70,10,.92);border:3px solid #ffe3a0;border-radius:16px;color:#fff;font:800 18px/54px sans-serif;display:none;cursor:pointer;', '🔓 ปล่อยรถ');
-    [tow, relB].forEach((b) => b.addEventListener('pointerdown', (e) => e.stopPropagation())); tow.addEventListener('click', (e) => { e.stopPropagation(); towAttach(); }); relB.addEventListener('click', (e) => { e.stopPropagation(); towRelease(); });
+    const hitB = mk('right:34px;bottom:350px;min-width:124px;text-align:center;background:rgba(16,60,120,.92);border:3px solid #a8d4ff;border-radius:16px;color:#fff;font:800 18px/54px sans-serif;display:none;cursor:pointer;', '🔗 ต่อพวง'), unhB = mk('right:34px;bottom:350px;min-width:124px;text-align:center;background:rgba(120,50,20,.92);border:3px solid #ffc9a0;border-radius:16px;color:#fff;font:800 18px/54px sans-serif;display:none;cursor:pointer;', '⛓️ ถอดพวง');
+    [tow, relB, hitB, unhB].forEach((b) => b.addEventListener('pointerdown', (e) => e.stopPropagation())); hitB.addEventListener('click', (e) => { e.stopPropagation(); const tr = rigNear(); if (tr) { rigCouple(S.parkTruck, tr); vehPersist(true); } }); unhB.addEventListener('click', (e) => { e.stopPropagation(); if (Math.abs(DR.v) < 1) rigUncouple(S.parkTruck); }); tow.addEventListener('click', (e) => { e.stopPropagation(); towAttach(); }); relB.addEventListener('click', (e) => { e.stopPropagation(); towRelease(); });
     let pid = null; const setJ = (e) => { const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let dx = e.clientX - cx, dy = e.clientY - cy; if (portraitMq.matches) { const t = dx; dx = dy; dy = -t; } const L = Math.hypot(dx, dy), R0 = 60, k = L > R0 ? R0 / L : 1; dx *= k; dy *= k; DR.jx = dx / R0; DR.jy = -dy / R0; knob.style.left = (43 + dx) + 'px'; knob.style.top = (43 + dy) + 'px'; };
     base.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pid = e.pointerId; base.setPointerCapture(pid); setJ(e); });
     base.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { e.preventDefault(); setJ(e); } });
@@ -2048,8 +2087,31 @@
     const KM = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', Space: ' ' };
     window.addEventListener('keydown', (e) => { if (!DR.on) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return; const k = KM[e.code]; if (k) { DR.keys[k] = 1; e.preventDefault(); } if (e.code === 'Escape') driveExit(); });
     window.addEventListener('keyup', (e) => { const k = KM[e.code]; if (k) delete DR.keys[k]; });
-    return (DR.ui = { btn, out, spd, base, brk, tow, rel: relB, camB });
+    return (DR.ui = { btn, out, spd, base, brk, tow, rel: relB, hit: hitB, unh: unhB, camB });
   }
+  // ===== รถ 10 ล้อวิ่งน้ำเค็ม + พวง (เจ้าของสั่ง 2026-12-22): ต่อ/ถอดพวงได้ ; ลากแบบธรรมชาติ = ท้ายพวงตามหลังเป็นมุมเรียวเมื่อเลี้ยว (จุดแกนท้ายถูกตะขอลากไปตามความยาวคงที่) =====
+  const rigF = (r) => ({ x: -Math.cos(r), z: Math.sin(r) });
+  const rigAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function rigPose(tk, x, z, psi) {
+    const tr = tk.cpl, ft = rigF(psi), hx = x - ft.x * tk.hookD, hz = z - ft.z * tk.hookD, fo = rigF(tr.rot), ax = tr.wx - fo.x * tr.axD, az = tr.wz - fo.z * tr.axD, D = tr.eyeD + tr.axD;
+    let ux = ax - hx, uz = az - hz, L = Math.hypot(ux, uz); if (L < 1e-4) { ux = -ft.x; uz = -ft.z; L = 1; } ux /= L; uz /= L;
+    const fx = -ux, fz = -uz, cx = hx + ux * D, cz = hz + uz * D;
+    return { wx: cx + fx * tr.axD, wz: cz + fz * tr.axD, rot: Math.atan2(fz, -fx) };
+  }
+  function rigPlace(v) {
+    const f = rigF(v.rot), hl = v.len * 0.45, yF = groundY(v.wx + f.x * hl, v.wz + f.z * hl), yB = groundY(v.wx - f.x * hl, v.wz - f.z * hl);
+    v.hold.rotation.order = 'YXZ'; v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.set(0, v.rot + (v.flip || 0), -Math.atan2(yF - yB, hl * 2)); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz);
+  }
+  function rigNear() {
+    const tk = S && S.parkTruck; if (!tk || tk.rig !== 't' || tk.cpl || !S.vehicles) return null; const ft = rigF(DR.psi), hx = DR.x - ft.x * tk.hookD, hz = DR.z - ft.z * tk.hookD;
+    for (const v of S.vehicles) { if (v.rig !== 'r' || v.cplTo) continue; const fo = rigF(v.rot), ex = v.wx + fo.x * v.eyeD, ez = v.wz + fo.z * v.eyeD; if (Math.hypot(ex - hx, ez - hz) < 3.4 && Math.abs(rigAng(v.rot - DR.psi)) < 1.15) return v; }
+    return null;
+  }
+  function rigCouple(tk, tr) {
+    const ft = rigF(tk.rot), hx = tk.wx - ft.x * tk.hookD, hz = tk.wz - ft.z * tk.hookD, fo = rigF(tr.rot);
+    tr.wx = hx - fo.x * tr.eyeD; tr.wz = hz - fo.z * tr.eyeD; tk.cpl = tr; tr.cplTo = tk; tk.passThru = null; rigPlace(tr);
+  }
+  function rigUncouple(tk) { const tr = tk && tk.cpl; if (!tr) return; tk.cpl = null; tr.cplTo = null; tk.passThru = tr; vehPersist(); }
   function driveEnter(veh) {
     if (DR.on || !S || !S.parkTruck) return; if (veh) S.parkTruck = veh; const pt = S.parkTruck; try { const sp = window.__simSpeed; if (sp && sp.get() !== 1) sp.set(1, '🚗 โหมดขับรถ: ล็อกความเร็วเกมเป็น ×1 (กันภาพกระตุก) — เวลาเกมนับต่อ'); } catch (e) { /* ข้าม */ } DR.on = true; DR.x = pt.wx; DR.z = pt.wz; DR.psi = pt.rot; DR.len = pt.len || 5.4; DR.v = 0; DR.last = performance.now();
     DR.cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az, preset: orb.preset, set: orb.set }; orb.preset = null; orb.set = true; document.body.classList.add('p3driving');
@@ -2057,7 +2119,7 @@
   // ===== โหมดลากรถ (เจ้าของสั่ง 2026-12-18): ขับรถไถเข้าพื้นที่ "หน้า/ท้าย" ของรถคันอื่น → ปุ่ม "ลากรถ" → รถคันนั้นตามหลังรถไถ → "ปล่อยรถ" =====
   function towNear() {
     const me = S.parkTruck; if (!me || !me.tractor || !S.vehicles) return null; let best = null, bd = 1e9;
-    for (const v of S.vehicles) { if (v === me || v.tractor) continue; const fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), hl = v.len / 2 + 1.4;
+    for (const v of S.vehicles) { if (v === me || v.tractor || v.rig) continue; const fvx = -Math.cos(v.rot), fvz = Math.sin(v.rot), hl = v.len / 2 + 1.4;
       for (const end of [1, -1]) { const ax = v.wx + fvx * hl * end, az = v.wz + fvz * hl * end, d = Math.hypot(DR.x - ax, DR.z - az); if (d < 4.2 && d < bd) { bd = d; best = { v, end }; } } }
     return best;
   }
@@ -2077,6 +2139,7 @@
     const hl = v.len * 0.45, vfx = -Math.cos(v.rot), vfz = Math.sin(v.rot), yF = groundY(v.wx + vfx * hl, v.wz + vfz * hl), yB = groundY(v.wx - vfx * hl, v.wz - vfz * hl);
     v.hold.rotation.order = 'YXZ'; v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.set(0, v.rot + (v.flip || 0), (v.flip ? 1 : -1) * Math.atan2(yF - yB, hl * 2)); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz);
   }
+  window.__p3Veh = () => (S && S.vehicles || []).map((v, i) => ({ i, key: v.key || '', rig: v.rig || '', x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(3), len: v.len, cpl: !!v.cpl, cplTo: !!v.cplTo }));   /* (ทดสอบ) รายการรถ */
   window.__p3DriveEnter = (i) => driveEnter(S && S.vehicles && S.vehicles[i]);   // (ทดสอบ) ขึ้นรถคันที่ i
   function driveExit() {
     if (!DR.on) return; towRelease(); DR.on = false; DR.v = 0; DR.jx = DR.jy = 0; DR.keys = {}; document.body.classList.remove('p3driving'); const pt = S && S.parkTruck;
@@ -2090,24 +2153,25 @@
       else if (DR.on) { const t0 = performance.now(); if (!DR.vp || t0 - DR.vp > 500) { DR.vp = t0; S.vehicles.forEach((v) => { if (v === S.parkTruck) { v.wx = DR.x; v.wz = DR.z; v.rot = DR.psi; } }); vehPersist(true); } }
     }
     const ui = driveUi(); if (!ui || !S || !S.parkTruck) return; const can = !!(window.__driveOn === true && !window.__spectate);
-    (S.vehicles || [S.parkTruck]).forEach((v) => { if (v.label) v.label.visible = can && !DR.on; }); ui.out.style.display = DR.on ? '' : 'none'; ui.camB.style.display = (!DR.on && DR.camRest && can) ? '' : 'none'; if (DR.on) DR.camRest = null; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none'; ui.brk.style.display = DR.on ? '' : 'none'; { const nr = DR.on && !DR.towVeh && S.parkTruck.tractor && towNear(); ui.tow.style.display = nr ? '' : 'none'; ui.rel.style.display = DR.on && DR.towVeh ? '' : 'none'; }
+    (S.vehicles || [S.parkTruck]).forEach((v) => { if (v.label) v.label.visible = can && !DR.on; }); ui.out.style.display = DR.on ? '' : 'none'; ui.camB.style.display = (!DR.on && DR.camRest && can) ? '' : 'none'; if (DR.on) DR.camRest = null; ui.spd.style.display = DR.on ? '' : 'none'; ui.base.style.display = DR.on ? '' : 'none'; ui.brk.style.display = DR.on ? '' : 'none'; { const nr = DR.on && !DR.towVeh && S.parkTruck.tractor && towNear(); ui.tow.style.display = nr ? '' : 'none'; ui.rel.style.display = DR.on && DR.towVeh ? '' : 'none'; const rg = DR.on && S.parkTruck && S.parkTruck.rig === 't'; ui.hit.style.display = rg && !S.parkTruck.cpl && rigNear() ? '' : 'none'; ui.unh.style.display = rg && S.parkTruck.cpl && Math.abs(DR.v) < 1 ? '' : 'none'; }
     if (!DR.on) return; if (!can) { driveExit(); return; } try { const sp = window.__simSpeed; if (sp && sp.get() > 1) sp.set(1); } catch (e) { /* ข้าม */ }
     const now = performance.now(), dt = Math.min(0.05, Math.max(0.001, (now - DR.last) / 1000)); DR.last = now; const k = DR.keys;
     const t = Math.max(-1, Math.min(1, DR.jy + ((k.arrowup || k.w) ? 1 : 0) - ((k.arrowdown || k.s) ? 1 : 0))), st = Math.max(-1, Math.min(1, DR.jx + ((k.arrowright || k.d) ? 1 : 0) - ((k.arrowleft || k.a) ? 1 : 0)));
-    const MAXV = S.parkTruck.maxv || 14, ACC = 10;
+    const MAXV = (S.parkTruck.maxv || 14) * (S.parkTruck.cpl ? 0.8 : 1), ACC = 10;
     if (k[' ']) { /* เบรก: ไม่เร่ง */ } else if (t > 0.05) DR.v += ACC * t * dt; else if (t < -0.05) DR.v += ACC * 1.4 * t * dt; else DR.v *= Math.max(0, 1 - 2.2 * dt);
     if (k[' ']) DR.v *= Math.max(0, 1 - 6 * dt);
     DR.v = Math.max(-5, Math.min(MAXV, DR.v)); if (Math.abs(DR.v) < 0.05 && Math.abs(t) < 0.05) DR.v = 0;
-    DR.psi -= st * 1.5 * Math.max(-1.2, Math.min(1.2, DR.v / 7)) * dt;
+    const psi0 = DR.psi; DR.psi -= st * 1.5 * (S.parkTruck.steer || 1) * (S.parkTruck.cpl ? 0.9 : 1) * Math.max(-1.2, Math.min(1.2, DR.v / 7)) * dt;
     const fx = -Math.cos(DR.psi), fz = Math.sin(DR.psi), nx = DR.x + fx * DR.v * dt, nz = DR.z + fz * DR.v * dt;
-    const Lh = (DR.len || 5.4) * 0.5, okMove = drivable(nx, nz) && drivable(nx + fx * Lh, nz + fz * Lh) && drivable(nx - fx * Lh, nz - fz * Lh);
-    if (okMove) { const sl = Math.abs(groundY(nx, nz) - groundY(DR.x, DR.z)) / Math.max(0.01, Math.abs(DR.v) * dt); if (sl < (S.parkTruck.tractor ? 1.2 : 0.55)) { DR.x = nx; DR.z = nz; } else DR.v *= -0.2; } else DR.v *= -0.25;
+    const Lh = (DR.len || 5.4) * 0.5, rpv = S.parkTruck.cpl ? rigPose(S.parkTruck, nx, nz, DR.psi) : null; let okMove = drivable(nx, nz) && drivable(nx + fx * Lh, nz + fz * Lh) && drivable(nx - fx * Lh, nz - fz * Lh);
+    if (rpv) { const rf = rigF(rpv.rot), hh = S.parkTruck.cpl.len * 0.5; okMove = okMove && Math.abs(rigAng(DR.psi - rpv.rot)) < 1.45 && drivable(rpv.wx, rpv.wz) && drivable(rpv.wx - rf.x * hh, rpv.wz - rf.z * hh) && drivable(rpv.wx + rf.x * hh, rpv.wz + rf.z * hh); }
+    if (okMove) { const sl = Math.abs(groundY(nx, nz) - groundY(DR.x, DR.z)) / Math.max(0.01, Math.abs(DR.v) * dt); if (sl < (S.parkTruck.tractor ? 1.2 : 0.55)) { DR.x = nx; DR.z = nz; if (rpv) { const rt = S.parkTruck.cpl; rt.wx = rpv.wx; rt.wz = rpv.wz; rt.rot = rpv.rot; } } else DR.v *= -0.2; } else { DR.v *= -0.25; if (rpv) DR.psi = psi0; }
     const pv = S.parkTruck, pt = pv.hold, hl = (pv.len || 5.4) * 0.45, yF = groundY(DR.x + fx * hl, DR.z + fz * hl), yB = groundY(DR.x - fx * hl, DR.z - fz * hl);
-    pt.rotation.order = 'YXZ'; pt.position.set(DR.x, groundY(DR.x, DR.z) - 0.03, DR.z); pt.rotation.set(0, DR.psi + (pv.flip || 0), (pv.flip ? 1 : -1) * Math.atan2(yF - yB, hl * 2)); pv.wx = DR.x; pv.wz = DR.z; pv.rot = DR.psi; towStep(dt, fx, fz);
+    pt.rotation.order = 'YXZ'; pt.position.set(DR.x, groundY(DR.x, DR.z) - 0.03, DR.z); pt.rotation.set(0, DR.psi + (pv.flip || 0), (pv.flip ? 1 : -1) * Math.atan2(yF - yB, hl * 2)); pv.wx = DR.x; pv.wz = DR.z; pv.rot = DR.psi; towStep(dt, fx, fz); if (pv.cpl) rigPlace(pv.cpl); if (pv.passThru && !vehOverlap(pv, pv.passThru)) pv.passThru = null;
     ui.spd.textContent = Math.round(Math.abs(DR.v) * 3.6) + ' กม./ชม.';
     // กล้องตามหลังรถ
     const wantAz = Math.atan2(Math.cos(DR.psi), -Math.sin(DR.psi)); let da = wantAz - orb.az; da = Math.atan2(Math.sin(da), Math.cos(da)); orb.az += da * Math.min(1, dt * 3.2);
-    orb.tx += (DR.x + fx * 4 - orb.tx) * Math.min(1, dt * 6); orb.tz += (DR.z + fz * 4 - orb.tz) * Math.min(1, dt * 6); orb.dist = 24 + Math.abs(DR.v) * 0.5 + ((DR.len || 5.4) - 5.4) * 1.6; orb.pol = 1.12; orb.preset = null; orb.set = true; placeOrbit();
+    orb.tx += (DR.x + fx * (pv.cpl ? -1 : 4) - orb.tx) * Math.min(1, dt * 6); orb.tz += (DR.z + fz * (pv.cpl ? -1 : 4) - orb.tz) * Math.min(1, dt * 6); orb.dist = 24 + Math.abs(DR.v) * 0.5 + ((DR.len || 5.4) - 5.4) * 1.6 + (pv.cpl ? pv.cpl.len * 0.7 : 0); orb.pol = 1.12; orb.preset = null; orb.set = true; placeOrbit();
   }
   // ===== เสาไฟถนน (เจ้าของสั่ง 2026-12-18): โมเดล street-light.glb สูง 6 ม. + วงแสงบนพื้น/หลอดเรืองแสง (แสงหลอก ไม่ใช้ไฟจริง — เบา) =====
   const GLOW = { pool: null, head: null };
