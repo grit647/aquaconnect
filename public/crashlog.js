@@ -40,8 +40,8 @@
   // หลุดแบบเครื่องปิดหน้าเอง: ระหว่างเปิดอยู่เขียน "ยังอยู่" ทุก 5 วินาที ; ปิดตามปกติ/สลับแอปจะลบหรือทำเครื่องหมายไว้ ; เปิดใหม่แล้วพบของค้าง = หลุด
   try {
     var last = JSON.parse(localStorage.getItem(KEY) || 'null'), age = last ? born - last.t : 0;
-    if (last && !last.hidden && age > 8000 && age < 600000) setTimeout(function () { report('died', 'หน้าเกมปิดเองขณะใช้งาน', { before: last.doing, playedSec: last.sec, lostAgoSec: Math.round(age / 1000) }); }, 3000);
-    var beat = function () { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), tab: tab, hidden: document.hidden, doing: doing(), sec: Math.round((Date.now() - born) / 1000) })); };
+    if (last && !last.hidden && age > 8000 && age < 600000) setTimeout(function () { report('died', 'หน้าเกมปิดเองขณะใช้งาน', { before: last.doing, playedSec: last.sec, lostAgoSec: Math.round(age / 1000), mem3d: last.m || null }); }, 3000);
+    var bn = 0, mem3 = null, beat = function () { if (bn++ % 3 === 0) mem3 = window.__p3Mem ? window.__p3Mem() : null; localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), tab: tab, hidden: document.hidden, doing: doing(), sec: Math.round((Date.now() - born) / 1000), m: mem3 })); };
     setInterval(function () { try { if (!document.hidden) beat(); } catch (e) { /* ข้าม */ } }, 5000);
     document.addEventListener('visibilitychange', function () { try { beat(); } catch (e) { /* ข้าม */ } });
     window.addEventListener('pagehide', function () { try { localStorage.removeItem(KEY); } catch (e) { /* ข้าม */ } });
