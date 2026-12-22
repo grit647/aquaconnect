@@ -2306,7 +2306,10 @@
           };
           const ready = jets.every((o) => o.pts && o.pts.length >= 2);   // ช่วงต้นสายยังสั้นก็ต้องเห็นคน
           if (ready) {
-            const m1 = jets[1], seatBack = () => { let x = m1.px - ix * 7 - iz * 2.5 * H.side, z = m1.pz - iz * 7 + ix * 2.5 * H.side; const n = nrm(x, z); if (n > 0.85) { x *= 0.85 / n; z *= 0.85 / n; } return { x, z }; };
+            const m1 = jets[1], seatBack = () => {   /* นั่งพักนอกแนวงานทั้งหมด: อยู่ด้านข้างสุดของแถวคนฉีด เลยแนวสายยางทุกเส้นออกไป (เจ้าของแจ้ง 2026-12-22 นั่งขวางงาน) */
+              const lat = (o) => -o.px * iz + o.pz * ix, ls = jets.map(lat), lo = Math.min.apply(null, ls) - 5, hi = Math.max.apply(null, ls) + 5, a0 = m1.px * ix + m1.pz * iz - 7;
+              const at = (l) => ({ x: a0 * ix - l * iz, z: a0 * iz + l * ix }), c1 = at(H.side > 0 ? hi : lo), c2 = at(H.side > 0 ? lo : hi); let q = nrm(c1.x, c1.z) <= 0.85 ? c1 : nrm(c2.x, c2.z) <= 0.85 ? c2 : (nrm(c1.x, c1.z) <= nrm(c2.x, c2.z) ? c1 : c2);
+              const n = nrm(q.x, q.z); if (n > 0.85) q = { x: q.x * 0.85 / n, z: q.z * 0.85 / n }; return q; };
             if (H.x == null) { const q = seatBack(); H.x = q.x; H.z = q.z; }
             const walk = (gx, gz) => { const ex = gx - H.x, ez = gz - H.z, d0 = Math.hypot(ex, ez); if (d0 < 0.25) return true; if (run) { const k = Math.min(1, 1.8 * dt / d0); H.x += ex * k; H.z += ez * k; H.step += dt; H.dir = Math.atan2(ex, ez); } return false; };
             const next = (st) => { H.st = st; H.t = 0; };
@@ -2329,7 +2332,7 @@
                 J.x = q.x; J.z = q.z; next('drag'); } }
             }
             else if (H.st === 'drag') { if (walk(J.x, J.z) || H.t > 20) next('place'); }
-            else if (H.st === 'place') { if (H.t > 2.5) { o.slack = { x: H.x, z: H.z, sx: o.px, sz: o.pz }; o.held = ''; H.wait = 6; H.seat = { x: H.x + (H.x - anchor(o).x) * 0.4 - ix * 1.5, z: H.z + (H.z - anchor(o).z) * 0.4 - iz * 1.5 }; next('leave'); } }
+            else if (H.st === 'place') { if (H.t > 2.5) { o.slack = { x: H.x, z: H.z, sx: o.px, sz: o.pz }; o.held = ''; H.wait = 6; H.seat = seatBack(); next('leave'); } }
             else if (H.st === 'check') { if (H.t > 4) { H.pumpH = gh; H.wait = 6; H.seat = seatBack(); next('leave'); } }
             else if (H.st === 'leave') { const q = H.seat, n = nrm(q.x, q.z), k = n > 0.85 ? 0.85 / n : 1; if (walk(q.x * k, q.z * k)) { H.job = null; next('rest'); } }
             const hauling = H.st === 'drag' || H.st === 'place';
