@@ -48,7 +48,15 @@
       const dot = document.createElement('i'); dot.className = 'dot';
       d.append(l, v, dot); d.addEventListener('click', () => { if (window.openParamChart) window.openParamChart(p.key); }); box.appendChild(d);
     });
+    /* ค่าเพิ่ม 2 ช่อง (เจ้าของสั่ง 2026-12-22): ความขุ่น NTU + โพแทสเซียม K — แสดงค่าจริงเฉพาะแอดมิน + บัญชีเจ้าของ (werty647) ; คนอื่นขึ้น 'รออัปเดต' ; ไม่เข้ากราฟ/สรุปค่าเดิม */
+    [['ntu', 'ความขุ่น (NTU)'], ['kk', 'โพแทสเซียม K (มก./ล.)']].forEach((p) => {
+      const d = document.createElement('div'); d.className = 'param'; d.dataset.key = p[0]; d.style.cursor = 'default';
+      const l = document.createElement('div'); l.className = 'pl'; l.textContent = p[1]; const v = document.createElement('div'); v.className = 'pv'; const val = document.createElement('span'); val.className = 'val'; val.textContent = '–'; v.appendChild(val);
+      d.append(l, v); box.appendChild(d);
+    });
   }
+  const XP_TESTERS = ['werty647'];
+  function extraParamsOk() { const pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); return !!(window.__simAdmin || window.__simAdminUi || pl.admin || XP_TESTERS.indexOf(nm) >= 0); }
 
   // ----- toast -----
   let tt = null;
@@ -1945,6 +1953,7 @@
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
     let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = wTc(c); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
     qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–'; { const wl = isC ? ((window.__alertKeys || {})[k] || 0) : 0; d.classList.toggle('warn1', wl === 1); d.classList.toggle('warn2', wl >= 2); }
+      if (k === 'ntu' || k === 'kk') { if (!extraParamsOk()) t = 'รออัปเดต'; else if (w && wet) { if (k === 'kk') t = w.k != null ? Math.round(w.k) : '–'; else if (vw) t = Math.round(Math.max(1, Math.min(300, 15 / (Math.max(5, vw.secchi) / 100)))); } if (v.textContent !== String(t)) v.textContent = t; d.style.fontSize = t === 'รออัปเดต' ? '0.85em' : ''; if (k === 'ntu') d.title = 'ความขุ่น NTU ประมาณจากความขุ่นใส (≈ 15 ÷ Secchi เมตร) — ค่าประมาณ ไม่ใช่ค่าวัดจริง'; return; }
       if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.max(0, Math.round(w.alk * 50000)); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : wTc(c).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
       if (k === 'tan' && vw) d.title = 'แอมโมเนียไม่แตกตัว (NH₃ พิษ) ตอนนี้ ≈ ' + vw.nh3.toFixed(3) + ' มก./ล. • ไนเตรต ' + vw.no3.toFixed(2) + ' • ฟอสเฟต ' + vw.po4.toFixed(3);
