@@ -3036,8 +3036,9 @@
       const dm = new THREE.MeshBasicMaterial({ color: 0xe8fbff }), dg = new THREE.SphereGeometry(0.07, 6, 5), drops = []; for (let k = 0; k < 18; k++) { const d = new THREE.Mesh(dg, dm); g.add(d); drops.push(d); }
       TR.group.add(g); TR.sh = { g, cur, drops, key, nextRip: 0 };
     }
-    const now = performance.now(), h = TR.sh; h.drops.forEach((d, k) => { const u = ((now / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
-    if (now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(rel.x, yw + 0.12, rel.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
+    const now = performance.now(), h = TR.sh, run = ((window.__pond3dCfg || {}).speed || 0) > 0; h.clk = (h.clk || 0) + (run ? Math.min(100, now - (h.last || now)) : 0); h.last = now;   /* เวลาหยุด = น้ำไม่ไหล (เจ้าของสั่ง 2026-12-22) */
+    h.drops.forEach((d, k) => { const u = ((h.clk / 900) + k / h.drops.length) % 1; d.position.copy(h.cur.getPoint(u)); });
+    if (run && now > h.nextRip) { h.nextRip = now + 700; const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(rel.x, yw + 0.12, rel.z); TR.group.add(m); TR.fx.push({ m, t0: now }); }
   }
   window.__p3TruckPick = null;   // sim.js ตั้ง id รถที่กำลังให้เลือกจุดปล่อย (แล้วแตะผิวน้ำ)
   function trSpotFromTap(e) {
