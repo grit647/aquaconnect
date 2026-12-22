@@ -39,6 +39,9 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 .rk-row small { display: block; font-size: 11px; opacity: .7; font-weight: 600; }
 .rk-row .rk-n { font: 800 22px sans-serif; color: #ffb454; min-width: 64px; text-align: right; }
 .rk-row .rk-n.none { color: #7a89a8; font-size: 15px; }
+.gfx-card { max-height: 100%; min-height: 0; }
+.pf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7fe3ff rgba(255,255,255,.12); padding-right: 4px; display: flex; flex-direction: column; gap: 8px; }
+.pf-body::-webkit-scrollbar { width: 7px; } .pf-body::-webkit-scrollbar-thumb { background: #7fe3ff; border-radius: 4px; } .pf-body::-webkit-scrollbar-track { background: rgba(255,255,255,.12); border-radius: 4px; }
 .pf-pane[hidden] { display: none !important; }
 #gfxLog .lg-grid { display: flex; gap: 8px; margin: 8px 0 4px; }
 #gfxLog .lg-grid > div { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 6px; text-align: center; }
@@ -837,6 +840,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <div class="card pick-card gfx-card">
     <div class="cat-head"><div class="card-t">👤 โปรไฟล์ · Graphics</div><button class="btn small" id="gfxClose" type="button">✕ ปิด</button></div>
     <div class="pf-tabs" id="pfTabs"><button class="pf-tab on" data-pf="gfx" type="button">🖼️ กราฟิก</button><button class="pf-tab" data-pf="log" type="button">📒 ประวัติการเล่น</button><button class="pf-tab" data-pf="mis" type="button">🏆 มิชชัน</button><button class="pf-tab" data-pf="rank" type="button">📊 Ranking</button></div>
+    <div class="pf-body">
     <div class="pf-pane" data-pfp="gfx">
     <div class="muted tiny">ความละเอียดภาพ 3 มิติ (เลือกให้เหมาะกับเครื่อง) — จำค่าไว้ในเครื่องนี้</div>
     <button class="btn" type="button" data-gfx="auto"><b>Auto</b> <small class="muted">ปรับเองตามความแรงของเครื่อง (ลดความละเอียดให้เองถ้าภาพช้า)</small></button>
@@ -854,6 +858,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <div class="muted tiny" id="gfxAcctTxt">ยังไม่ได้เข้าสู่ระบบเกม — เล่นแบบทดลองได้</div>
       <button class="btn small" id="gfxLogin" type="button">🟢 เข้าสู่ระบบด้วย LINE</button>
       <button class="btn small ghost" id="gfxLogout" type="button" hidden>ออกจากระบบ</button>
+    </div>
     </div>
   </div>
 </div>
@@ -891,7 +896,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
-<script src="/sim.js?v=402"></script>
+<script src="/sim.js?v=403"></script>
 <script src="/cloudsave.js?v=2"></script>
 </body>
 </html>
