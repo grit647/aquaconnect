@@ -312,7 +312,7 @@ router.get('/logbook', async (req, res) => {
   } catch (e) { console.error('GET /api/game/logbook error:', e.message); res.status(500).json({ error: 'โหลดประวัติการเล่นไม่สำเร็จ' }); }
 });
 // อัปเดตอันดับทุก 2 ชั่วโมง (ไม่เรียลไทม์ — เจ้าของสั่ง 2026-12-22): ดึงข้อมูลผู้เล่นทั้งหมดครั้งเดียวแล้วจำไว้ ผู้เล่นทุกคนอ่านจากชุดเดียวกัน (ลดภาระฐานข้อมูลที่จำกัดสาย) ; น้ำหนักกุ้งในบ่อ = น้ำหนักปัจจุบันของทุกคน (last_status.biomassKg) ไม่ใช่สถิติสูงสุดตลอดกาล
-const RANK_TTL = 2 * 60 * 60 * 1000; let rankSnap = null, rankBusy = null;
+const RANK_TTL = 1 * 60 * 60 * 1000;   /* เจ้าของสั่งเปลี่ยนจาก 2 ชม. เป็น 1 ชม. (2026-12-22) ให้ผู้เล่นอยากกลับมาดูสถิติตัวเอง */ let rankSnap = null, rankBusy = null;
 async function rankSnapshot() {
   if (rankSnap && Date.now() - rankSnap.at < RANK_TTL) return rankSnap; if (rankBusy) return rankBusy;
   rankBusy = (async () => {
