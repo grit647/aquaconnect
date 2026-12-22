@@ -2656,8 +2656,10 @@
     RN.rings.forEach((m) => { const u = m.userData; if (u.age >= 1) { m.visible = false; return; } u.age += dt / 0.9; const a = Math.min(1, u.age); m.scale.setScalar((0.3 + a * 2.0) * (0.4 + Math.min(1, RN.m / 25) * 0.9)); m.material.opacity = (1 - a) * 0.7; });
     rainGround(sc, dt, yw, cfg0, mmh);
   }
+  let kbSkip = false;
   function frame(t) {
-    if (!open) return; raf = requestAnimationFrame(frame); _pf0 = performance.now();
+    if (!open) return; raf = requestAnimationFrame(frame); if (window.__kbOpen) { kbSkip = !kbSkip; if (kbSkip) return; }   /* แป้นพิมพ์ในเกมเปิดอยู่: วาดภาพ 3 มิติเว้นเฟรม ให้การกดแป้นตอบสนองไวขึ้น */
+    _pf0 = performance.now();
     const _gap = frameT ? t - frameT : 0; frameT = t;
     // ปรับความละเอียดภาพอัตโนมัติ (2026-12-07): ภาพค้างที่เจอส่วนใหญ่เป็นการรอการ์ดจอวาด (วาดฝั่งโค้ดเร็ว แต่เฟรมห่าง 130–400 ms) → ถ้าเฉลี่ยเฟรมห่างเกิน ~45 ms ต่อเนื่อง ลดความละเอียดลงทีละ 20% (ต่ำสุด 0.5×) ภาพหยาบลงนิดแต่ลื่นขึ้น และจำค่าไว้ใช้ครั้งหน้า
     if (_gap > 0 && _gap < 2000 && document.visibilityState === 'visible') adaptEma = adaptEma ? adaptEma * 0.92 + Math.min(_gap, 400) * 0.08 : _gap;

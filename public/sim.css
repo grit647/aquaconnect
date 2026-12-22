@@ -926,7 +926,7 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spe
 .chat-kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 70; background: #0b1124; border-top: 1px solid var(--line); padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 4px; }
 .chat-kb[hidden] { display: none; }
 .chat-kb .kb-r { display: flex; gap: 4px; justify-content: center; }
-.chat-kb .kb-k { flex: 1 1 0; min-width: 0; max-width: 54px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #1c2745; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.chat-kb { contain: layout style; } .chat-kb .kb-k { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; flex: 1 1 0; min-width: 0; max-width: 54px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #1c2745; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .chat-kb .kb-k:active { background: #27345c; border-color: var(--neon); }
 .chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-go { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; } .chat-kb .kb-on { border-color: var(--neon); color: var(--neon); }
 .chat-box.kb-open { bottom: 184px; max-height: calc(var(--sh, 360px) - 198px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }

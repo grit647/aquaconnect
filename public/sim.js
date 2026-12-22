@@ -2977,6 +2977,8 @@
     const noise = (c, sec) => { const n = Math.max(1, Math.floor(c.sampleRate * sec)), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; };
     const env = (g, t, a, dec, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
     return {
+      ding() { const c = get(); if (!c) return; const t = c.currentTime;   /* เสียงข้อความแชทเข้า: 2 โน้ตสั้นๆ (เจ้าของสั่ง 2026-12-22) */
+        [[880, 0], [1320, 0.11]].forEach((p) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = p[0]; env(g, t + p[1], 0.006, 0.22, 0.22); o.connect(g); g.connect(c.destination); o.start(t + p[1]); o.stop(t + p[1] + 0.3); }); },
       tick(urgent) { const c = get(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = urgent ? 1500 : 900; env(g, t, 0.004, 0.07, urgent ? 0.18 : 0.12); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.1); },
       boom() { const c = get(); if (!c) return; const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain(); n.buffer = noise(c, 1.6); f.type = 'lowpass'; f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(120, t + 1.4); env(g, t, 0.005, 1.4, 0.9); n.connect(f); f.connect(g); g.connect(c.destination); n.start(t); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + 0.9); env(og, t, 0.005, 1.0, 1.0); o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 1.2); },
       shot() { const c = get(); if (!c) return; const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), og = c.createGain(), dl = c.createDelay(), dg = c.createGain(); n.buffer = noise(c, 0.6); f.type = 'highpass'; f.frequency.value = 900; env(g, t, 0.002, 0.28, 0.8); n.connect(f); f.connect(g); g.connect(c.destination); dl.delayTime.value = 0.13; dg.gain.value = 0.25; g.connect(dl); dl.connect(dg); dg.connect(c.destination); n.start(t); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); env(og, t, 0.002, 0.2, 0.7); o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.3); }
@@ -3649,7 +3651,7 @@
     let chatHost = null, chatSeq = 0, chatTick = 0, chatUnread = 0;
     const chatCtx = () => (window.__spectate ? window.__spectate.hostId : (watchersN > 0 ? window.__socMe : null)) || null;
     const chatDots = () => { const on = chatUnread > 0; $('chatDot').hidden = $('specChatDot').hidden = !on; $('socChat').classList.toggle('chat-blink', on); $('specChat').classList.toggle('chat-blink', on); };   // มีข้อความใหม่ที่ยังไม่อ่าน: จุดแดง + ปุ่ม 💬 กระพริบ ทั้งฝั่งเจ้าของฟาร์มและผู้ชม (เจ้าของสั่ง 2026-12-11) ; เปิดแชทอ่านแล้วหยุด
-    function chatReset() { chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
+    function chatReset() { chatFirst = true; chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
     function chatPaint(msgs) {
       const box = $('chatList'), me = window.__socMe;
       msgs.forEach((m) => { const d = document.createElement('div'); d.className = 'chat-m' + (m.from === me ? ' me' : ''); const b = document.createElement('b'); b.textContent = m.name; const s = document.createElement('span'); s.textContent = m.text; d.append(b, s); box.appendChild(d); });
@@ -3657,7 +3659,7 @@
       box.scrollTop = box.scrollHeight;
     }
     let liveSid = '';   // ห้องแชทสดตอนนี้ (ใช้ทำเครื่องหมายว่าอ่านแล้ว)
-    let chatBusy = false, chatSending = false;   // กันโพลซ้อน/กดส่งซ้ำ: เดิมกดส่งแล้วโพลทันที ชนกับโพลตามเวลา ได้ข้อความเดียวกัน 2 รอบ → ขึ้นข้อความซ้ำ (เจ้าของแจ้ง 2026-12-11)
+    let chatBusy = false, chatSending = false, chatFirst = true;   /* chatFirst: โพลครั้งแรกหลังเปิดห้องเป็นประวัติเก่า ไม่ส่งเสียง */   // กันโพลซ้อน/กดส่งซ้ำ: เดิมกดส่งแล้วโพลทันที ชนกับโพลตามเวลา ได้ข้อความเดียวกัน 2 รอบ → ขึ้นข้อความซ้ำ (เจ้าของแจ้ง 2026-12-11)
     async function chatPoll() { if (chatBusy) return; chatBusy = true; try { await chatPollOnce(); } finally { chatBusy = false; } }
     async function chatPollOnce() {
       const h = chatCtx(); if (!h) { if (chatHost) chatReset(); return; }
@@ -3667,6 +3669,7 @@
         if (r.status === 403) { if (chatHost) chatReset(); return; }
         const j = await r.json(); if (h !== chatHost || !j.msgs) return; if (j.sid) liveSid = j.sid; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return; if (!$('chatBox').hidden && j.sid) unreadMark(j.sid);
         chatPaint(fresh); chatSeq = Math.max(chatSeq, j.last);
+        { const o2 = fresh.filter((m) => m.from !== window.__socMe); if (o2.length && !chatFirst) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } chatFirst = false; }
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
@@ -3694,11 +3697,11 @@
     }
     // ===== ข้อความที่ยังไม่ได้อ่าน (เจ้าของสั่ง 2026-12-18): ออกจากการเยี่ยมฟาร์มแล้วยังมีข้อความที่ยังไม่ได้อ่าน → ปุ่ม ✉️ กระพริบจนกว่าจะเข้าอ่าน (อ่านอย่างเดียว บอกว่าใครส่ง/ข้อความอะไร) =====
     async function unreadMark(sid) { try { await fetch('/api/game/social/chat-read', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid }) }); unreadPoll(); } catch (e) { /* ข้าม */ } }
-    let unreadTotal = 0;
+    let unreadTotal = 0, unreadPolled = false;
     const unreadBtn = (() => { const soc = $('soc'); if (!soc) return null; const b = document.createElement('button'); b.type = 'button'; b.className = 'soc-c'; b.id = 'socUnread'; b.hidden = true; b.title = 'ข้อความที่ยังไม่ได้อ่าน'; b.style.cssText = 'width:auto;padding:0 .7em;border-radius:1.1em;gap:.3em;font-weight:800'; b.innerHTML = '✉️<b id="socUnreadN">0</b>'; soc.appendChild(b); return b; })();
     async function unreadPoll() {
       if (!unreadBtn || window.__spectate) return;
-      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); unreadTotal = j.total || 0; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
+      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); const prevU = unreadTotal; unreadTotal = j.total || 0; if (unreadTotal > prevU && prevU >= 0 && unreadPolled) { try { window.__sfx.ding(); } catch (e2) { /* ข้าม */ } } unreadPolled = true; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
     }
     async function openUnread() {
       let o = document.getElementById('unreadBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'unreadBox'; o.className = 'modal'; o.style.zIndex = '64';
@@ -3736,12 +3739,13 @@
     const KB_NUM = [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], ['๑', '๒', '๓', '๔', '๕', '๖', '๗', '๘', '๙', '๐'], ['-', '/', ':', ';', '(', ')', '฿', '&', '@', '"'], ['.', ',', '?', '!', "'", '%', '+', '=', '#', '*']];
     const kbSt = { lang: 'th', shift: false, num: false };
     const kbWanted = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches) && !$('stage').classList.contains('in-setup');
-    function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; inp.scrollTop = inp.scrollHeight; if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
+    let kbScrollQ = false; const kbScroll = () => { if (kbScrollQ) return; kbScrollQ = true; requestAnimationFrame(() => { kbScrollQ = false; const i2 = $('chatInput'); i2.scrollTop = i2.scrollHeight; }); };   /* เลื่อนช่องพิมพ์แบบรวมครั้งเดียวต่อเฟรม (เดิมอ่าน scrollHeight ทุกครั้งที่กดปุ่ม = บังคับคำนวณเลย์เอาต์ซ้ำตอนฉาก 3 มิติหนัก ทำให้พิมพ์หน่วง) */
+    function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; kbScroll(); if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
     function kbRender() {
       const kb = $('chatKb'); kb.textContent = '';
       const row = (keys) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
       const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }); b.addEventListener('click', (e) => { if (e.detail === 0) fn(); }); return b; };   /* แตะแล้วทำงานทันที (pointerdown) ; click ที่ detail=0 = กดด้วยคีย์บอร์ดจริง */
-      const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); inp.scrollTop = inp.scrollHeight; }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
+      const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); kbScroll(); }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
       if (kbSt.num) {   // ชั้นตัวเลข/สัญลักษณ์ (เลขอารบิก + เลขไทย + เครื่องหมาย)
         KB_NUM.forEach((r) => row(r.map((c) => key(c, () => kbType(c)))));
         row([key(kbSt.lang === 'th' ? 'กขค' : 'ABC', () => { kbSt.num = false; kbRender(); }, 'kb-w'), space, key('.', () => kbType('.')), back, go]);
@@ -3752,8 +3756,8 @@
       row([key('⇧', () => { kbSt.shift = !kbSt.shift; kbRender(); }, 'kb-w' + (kbSt.shift ? ' kb-on' : '')), key('123', () => { kbSt.num = true; kbSt.shift = false; kbRender(); }, 'kb-w'), key(kbSt.lang === 'th' ? 'ไทย' : 'EN', () => { kbSt.lang = kbSt.lang === 'th' ? 'en' : 'th'; kbSt.shift = false; kbRender(); }, 'kb-w'),
         space, key('.', () => kbType('.')), back, go]);
     }
-    function kbShow() { const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); const L = $('chatList'); L.scrollTop = L.scrollHeight; setTimeout(() => { L.scrollTop = L.scrollHeight; }, 60); }
-    function kbHide() { const inp = $('chatInput'); inp.readOnly = false; inp.removeAttribute('inputmode'); $('chatKb').hidden = true; $('chatBox').classList.remove('kb-open'); }
+    function kbShow() { window.__kbOpen = true; const inp = $('chatInput'); inp.readOnly = true; inp.setAttribute('inputmode', 'none'); kbRender(); $('chatKb').hidden = false; $('chatBox').classList.add('kb-open'); const L = $('chatList'); L.scrollTop = L.scrollHeight; setTimeout(() => { L.scrollTop = L.scrollHeight; }, 60); }
+    function kbHide() { window.__kbOpen = false; const inp = $('chatInput'); inp.readOnly = false; inp.removeAttribute('inputmode'); $('chatKb').hidden = true; $('chatBox').classList.remove('kb-open'); }
     // ---- ผู้เยี่ยม: เปิดหน้าโหมดเข้าชม (หน้าใหม่ ไม่ปนกับเกมของตัวเอง) ----
     // เข้าชมในหน้าเดิม (ไม่โหลดหน้าใหม่ / ไม่ผ่านหน้าโหลด): เก็บเกมของผู้เยี่ยมไว้ในหน่วยความจำ → ใส่ข้อมูลฟาร์มเจ้าของลงฉาก → ออกแล้วคืนเกมเดิม (เจ้าของสั่ง 2026-12-10)
     const SPEC_KEYS = ['__onEquipTap', '__onTruckTap', '__onTruckSpot', '__onRitualSpot']; let own = null, leaveHook = null, specGuardOff = () => {};
