@@ -2117,18 +2117,24 @@
   window.__p3SaltRig = () => { const T = S && S.vehicles && S.vehicles.find((v) => v.rig === 't'); if (!T) return { coupled: false }; const dr = DR.on && S.parkTruck === T; return { coupled: !!T.cpl, x: dr ? DR.x : T.wx, z: dr ? DR.z : T.wz }; };
   function saltHide(T) { T.leave = null; (T.awayList || []).forEach((v) => { v.hold.visible = false; if (v.label) v.label.visible = false; }); S.vehicles = S.vehicles.filter((v) => (T.awayList || []).indexOf(v) < 0); }
   function saltLeaveStep(dt) {   /* รถน้ำเค็มค่อยๆ ขับออกจากฟาร์มตามถนน แล้วค่อยหายไป (เจ้าของสั่ง 2026-12-22) */
-    const T = window.__p3AwayT; if (!S || !T || !T.leave) return; const L = T.leave; let left = 9 * Math.min(dt || 0.016, 0.1);
+    const T = window.__p3AwayT; if (!S || !T || !(T.leave || T.arrive)) return; const L = T.leave || T.arrive; let left = 9 * Math.min(dt || 0.016, 0.1);
     while (left > 0 && L.i < L.pts.length) { const t = L.pts[L.i], dx = t.x - T.wx, dz = t.z - T.wz, d = Math.hypot(dx, dz); if (d < 1e-6) { L.i++; continue; } T.rot = Math.atan2(dz, -dx); const a = Math.min(left, d); T.wx += dx / d * a; T.wz += dz / d * a; left -= a; if (a >= d - 1e-9) L.i++; }
-    rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); } if (L.i >= L.pts.length) saltHide(T);
+    rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); }
+    if (L.i >= L.pts.length) { if (T.leave) saltHide(T); else { T.arrive = null; T.rot = T.home.rot; T.awayList = null; window.__p3AwayT = null; rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); } } }
   }
   window.__p3SaltTrip = (on) => {
     if (!S) return; if (on) {
       const T = (S.vehicles || []).find((v) => v.rig === 't'); if (!T || T.awayList) return; if (DR.on && S.parkTruck === T) driveExit();
-      T.awayList = [T].concat(T.cpl ? [T.cpl] : []); window.__p3AwayT = T;
+      T.awayList = [T].concat(T.cpl ? [T.cpl] : []); window.__p3AwayT = T; T.home = { x: T.wx, z: T.wz, rot: T.rot };
       let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - T.wx, p.z - T.wz); if (d < bd) { bd = d; bi = i; } });
       T.leave = { pts: [{ x: T.wx, z: T.wz }].concat(F.roadPts.slice(bi)), i: 1 }; T.awayList.forEach((v) => { if (v.label) v.label.visible = false; });
     } else {
-      const T = window.__p3AwayT; if (!T || !T.awayList) return; T.leave = null; T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); rigPlace(v); }); T.awayList = null; window.__p3AwayT = null;
+      const T = window.__p3AwayT; if (!T || !T.awayList) return; T.leave = null;
+      T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); });
+      if (T.home && F.roadPts && F.roadPts.length > 1) {   /* ขับเข้าฟาร์มตามถนนมาจอดที่เดิม (เจ้าของสั่ง 2026-12-22) */
+        let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - T.home.x, p.z - T.home.z); if (d < bd) { bd = d; bi = i; } });
+        const pts = F.roadPts.slice(bi).reverse(); pts.push({ x: T.home.x, z: T.home.z }); T.wx = pts[0].x; T.wz = pts[0].z; T.arrive = { pts, i: 1 }; if (T.cpl) T.cpl.rot = T.rot; rigPlace(T); if (T.cpl) rigCouple(T, T.cpl);
+      } else { T.awayList.forEach((v) => rigPlace(v)); T.awayList = null; window.__p3AwayT = null; }
     }
   };
   function driveEnter(veh) {
