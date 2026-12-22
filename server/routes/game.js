@@ -328,7 +328,7 @@ function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v)
 router.get('/ranking', async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const snap = await rankSnapshot(), me = snap.rows.get(String(t.pid));
-    res.json({ total: snap.rows.size, updatedAt: new Date(snap.at).toISOString(), everyHours: RANK_TTL / 3600000, inSnapshot: !!me, topics: RANK_TOPICS.map(([key, title, unit]) => { const v = me ? me[key] : 0; return { key, title, unit, value: v, rank: me && v > 0 ? denseRank(snap, key, v) : null }; }) });
+    res.json({ total: snap.rows.size, updatedAt: new Date(snap.at).toISOString(), everyHours: RANK_TTL / 3600000, inSnapshot: !!me, topics: RANK_TOPICS.map(([key, title, unit]) => { const v = me ? me[key] : 0; let top = 0; snap.rows.forEach((x) => { if (x[key] > top) top = x[key]; }); return { key, title, unit, value: v, top, rank: me && v > 0 ? denseRank(snap, key, v) : null }; }) });
   } catch (e) { console.error('GET /api/game/ranking error:', e.message); res.status(500).json({ error: 'โหลดอันดับไม่สำเร็จ' }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
