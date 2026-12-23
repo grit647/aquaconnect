@@ -24,7 +24,7 @@
       dPhy[k] = P * (gross - resp - mort - sink - graz); lim.w += P; lim.L += P * fL; lim.N += P * fN; lim.P += P * fP; lim.pH += P * fpH; lim.T += P * phyFT(g, T); lim.net += dPhy[k]; lim.graz += P * graz; lim.mort += P * (mort + sink); photoL += gross * P * O2C; respL += resp * P * O2C; rPhy += resp * P * O2C; botIn += sink * P * z; sinkBy[k] = sink * P * z; F('phyDet', mort * P); F('phyResp', resp * P); F('phySink', sink * P);
       const upN = gross * P / 5.7 * (1 - g.fix * (1 - fN)), frT = s.tan / Math.max(1e-9, din), no3Share = s.no3 / Math.max(1e-9, s.no3 + s.no2);
       F('upTan', upN * frT); F('upNo3', upN * (1 - frT)); F('nFix', gross * P / 5.7 - upN); nFix += (gross * P / 5.7 - upN) * h; dTan += -upN * frT + resp * P / 5.7 + (mort + sink) * P * (1 / 5.7 - 1 / 8); dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
-      dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
+      dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT * ((typeof window !== 'undefined' && window.__simFlags && window.__simFlags.alkPhyPct != null) ? window.__simFlags.alkPhyPct / 100 : 1)) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
     }
     return { dPhy, botIn, sinkBy, photoL, respL, rPhy, dTan, dNo2, dNo3, dPo4, dDet, dAlk, nFix };
   } };

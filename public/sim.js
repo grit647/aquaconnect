@@ -1229,7 +1229,7 @@
     o = document.createElement('div'); o.id = 'alPop'; o.className = 'al-pop'; const box = document.createElement('div'); box.className = 'al-pop-box';
     const h = document.createElement('div'); h.className = 'al-pop-h'; h.textContent = '⚠️ ' + I.n + (I.now ? ' — ตอนนี้ ' + I.now : ''); box.appendChild(h);
     const sec = (t, arr, cls) => { if (!arr.length) return; const d = document.createElement('div'); d.className = 'al-pop-s ' + (cls || ''); const b = document.createElement('b'); b.textContent = t; d.appendChild(b); arr.forEach((x) => { const p = document.createElement('div'); p.textContent = '• ' + x; d.appendChild(p); }); box.appendChild(d); };
-    sec('📏 มาตรฐาน', I.std); sec('🔥 ถ้าไม่แก้ไข จะเกิดอะไร', I.bad, 'bad'); sec('🛠️ วิธีแก้ที่ทำได้ในเกม', I.fix, 'fix');
+    sec('📏 มาตรฐาน', I.std); if (key === 'alk' && window.__simAdmin) { const L = state.cfg.alkLog || {}, names = [['nit', 'แบคทีเรียเปลี่ยนแอมโมเนีย'], ['phy', 'แพลงก์ตอนพืช'], ['shr', 'กุ้งดึงแร่ธาตุ'], ['rain', 'ฝนเจือจาง']], txt = (m) => (m ? names.map((n) => n[1] + ' ' + ((m[n[0]] || 0) > 0 ? '+' : '') + (m[n[0]] || 0).toFixed(1)).join(' • ') : 'ยังไม่มีข้อมูล'); sec('🧪 (แอดมิน) วันนี้อัลคาไลน์เปลี่ยนจาก (มก./ล.)', [txt(L.cur)]); sec('🧪 (แอดมิน) เมื่อวาน', [txt(L.prev)]); } sec('🔥 ถ้าไม่แก้ไข จะเกิดอะไร', I.bad, 'bad'); sec('🛠️ วิธีแก้ที่ทำได้ในเกม', I.fix, 'fix');
     const nt = document.createElement('div'); nt.className = 'al-pop-n'; nt.textContent = 'ช่องค่านี้จะหยุดกระพริบเองเมื่อค่ากลับมาปกติ'; box.appendChild(nt);
     const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn al-pop-ok'; bt.textContent = '✓ รับทราบ'; bt.addEventListener('click', () => o.remove()); box.appendChild(bt); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
   }
@@ -1668,9 +1668,23 @@
     const c = state.cfg; if (!c || resDepth) return; const r = rainNow();
     if (r.on && !c.rainOn) { c.rainOn = true; c.rainAcc = 0; log('🌧️ ฝนเริ่มตก ' + r.mmh.toFixed(1) + ' มม./ชม.'); toast('🌧️ ฝนเริ่มตก'); }
     if (!r.on) { if (c.rainOn) { c.rainOn = false; log('🌦️ ฝนหยุดแล้ว ตกรวม ' + (c.rainAcc || 0).toFixed(1) + ' มม.'); toast('🌦️ ฝนหยุดแล้ว'); } return; }
-    const d = r.mmh * dt / 3600; c.rainAcc = (c.rainAcc || 0) + d; if (state.water > 0 || state.stocked) state.water = Math.min(BR_MAXLV, state.water + d / 1000);
+    const d = r.mmh * dt / 3600; c.rainAcc = (c.rainAcc || 0) + d; /* น้ำฝนแทบไม่มีแร่ธาตุ → เจือจางอัลคาไลน์/แคลเซียม/แมกนีเซียม/โพแทสเซียม/ความเค็ม ตามสัดส่วนน้ำฝนต่อน้ำในบ่อ (เจ้าของสั่ง 2026-12-23) */
+    if (c.wq && state.water > 0.05) { const w = c.wq, r2 = state.water / (state.water + d / 1000), a0 = w.alk; ['ca', 'mg', 'alk', 'ct', 'sal', 'k'].forEach((q) => { if (w[q] != null) w[q] *= r2; }); alkNote(c, 'rain', (w.alk - a0) * 50000); }
+    if (state.water > 0 || state.stocked) state.water = Math.min(BR_MAXLV, state.water + d / 1000);
   }
   const OVF_K = 169 / 3600;
+  /* บัญชีอัลคาไลน์รายวันเกม (มก./ล. เทียบ CaCO₃ ; ลบ = ลดลง) ให้แอดมินดูว่าอะไรกินด่าง */
+  function alkNote(c, key, mg) { if (!c || !Number.isFinite(mg)) return; const day = Math.floor((6 * 3600 + state.simSec) / 86400); let L = c.alkLog; if (!L || L.day !== day) L = c.alkLog = { day, prev: L ? L.cur : null, cur: {} }; if (!L.cur) L.cur = {}; L.cur[key] = (L.cur[key] || 0) + mg; }
+  /* กุ้งดึงแร่ธาตุจากน้ำตามน้ำหนักที่โตขึ้น (ค่าประมาณ รอข้อมูลอ้างอิง): ต่อน้ำหนักเพิ่ม 1 กรัม ดึง Ca 9.6 มก. (ด่าง+คาร์บอน ตาม CaCO₃) และ Mg 1 มก. ; ปรับได้ที่หลังบ้าน alkShrPct */
+  const SHR_CA_G = 0.0096, SHR_MG_G = 0.001;
+  function shrimpMinerals(c) {
+    const pop = state.pop, w = c.wq; if (!state.stocked || !pop || !pop.stats || !w) return; const gain = Number(pop.stats.gain) || 0, key = String(pop.t0 || 0);
+    if (c.minKey !== key || !(gain >= c.minGain)) { c.minKey = key; c.minGain = gain; return; }   /* รุ่นใหม่ / โหลดเกมครั้งแรก: เริ่มนับจากตรงนี้ ไม่หักย้อนหลัง */
+    const dg = gain - c.minGain; if (!(dg > 0)) return; c.minGain = gain;
+    const fl = window.__simFlags || {}, k = fl.alkShrPct != null ? fl.alkShrPct / 100 : 1, V = pondVolL(c); if (!(V > 0) || !(k > 0)) return;
+    const ca = Math.min(Math.max(0, w.ca) * 0.5, dg * SHR_CA_G * k / 40.078 / V), mg = Math.min(Math.max(0, w.mg) * 0.5, dg * SHR_MG_G * k / 24.305 / V), a0 = w.alk;
+    w.ca -= ca; w.mg -= mg; w.alk = Math.max(1e-6, w.alk - 2 * ca); w.ct = Math.max(1e-6, w.ct - ca); alkNote(c, 'shr', (w.alk - a0) * 50000);
+  }
   function overflowTick(dt) {
     const c = state.cfg; if (!c || !state.started || resDepth || !(c.level > 0)) return;
     const ar = c.rai * 1600; let h = state.water - c.level; if (!(h > 0)) { c.ovfOn = false; return; }
@@ -1845,7 +1859,7 @@
         const VL = area * state.water * 1000, sh = c.shr || null, r = Bio.step(c.bio, { T, par, sal: bk.sal, pH: wqPH(bk.alk, bk.ct, bk.sal), depth: state.water, area, wind: (c.wind && c.wind.sp) || 0, aerKw, decompG, floorOrgGm2: floorOrg, mud: c.sludge, bacillus: (w.mic && w.mic.bacillus) || 0, hour, shrimpKgRai: (bioTick._kg || 0) / Math.max(0.1, c.rai), shrimpO2: sh ? sh.o2 * 3600 / VL : 0, shrimpTan: sh ? sh.tan * 3600 / VL : 0, shrimpDet: sh ? sh.det * 1000 * 0.4 * 3600 / VL : 0, shrimpPo4: sh ? sh.det * 1000 * 0.065 * 3600 / VL : 0 }, d);
         if (r.fx && d > 0) { const led = tanLed(c), kgf = VL / 1e6; for (const k in r.fx) if (/^t_|^vol$/.test(k)) { const v = r.fx[k] * kgf; led.today[k] = (led.today[k] || 0) + v; led.tot[k] = (led.tot[k] || 0) + v; } }   // บัญชี TAN สะสมเป็น กก.N (ต่อวัน/รวม)
         if (r.fx && d > 0) { const f = c.cnFlow || (c.cnFlow = {}), hrs = d / 3600; for (const k in r.fx) f[k] = (f[k] == null ? r.fx[k] / hrs : f[k] + (r.fx[k] / hrs - f[k]) * 0.2); { const dead = r.fx.phyDet || 0; c.scum = (c.scum || 0) * Math.exp(-d / 129600) + 0.3 * dead; }   /* คราบแพลงก์ตอนตายลอยผิวน้ำ: สะสม 30% ของที่ตาย สลาย ~1.5 วัน → ส่งให้ pond3d */ f.o2Def = r.o2Def; if (r.lim) f.lim = r.lim; }   // การไหลของ C/N (มก./ล./ชม. เฉลี่ยเรียบ) ไว้แสดงแผงวัฏจักร
-        w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk);
+        w.ct = Math.max(1e-6, w.ct + r.dCt); w.alk = Math.max(1e-6, w.alk + r.dAlk); if (r.fx) { alkNote(c, 'nit', (r.fx.alkNit || 0) * 50); alkNote(c, 'phy', (r.fx.alkPhy || 0) * 50); }
         { const ct0 = w.ct; co2Exchange(w, d, state.water, windKLd((c.wind && c.wind.sp) || 0) * aerCo2Mult(aerKw, area)); if (d > 0) { const f = c.cnFlow || (c.cnFlow = {}), v = (w.ct - ct0) * 12000 / (d / 3600); f.air = f.air == null ? v : f.air + (v - f.air) * 0.2; } }   // บ่อเลี้ยงแลก CO₂ กับอากาศ (เครื่องตีน้ำเพิ่มการแลก)
         window.__pondWaterRGB = Bio.waterColor(null, c.bio).rgb;   // สีน้ำจากแพลงก์ตอน/ตะกอน → ใช้ย้อมสีน้ำในฉาก 3 มิติ
       }
@@ -1859,6 +1873,7 @@
   function tankSol() { const t = state.cfg.tank, v = t.vol; if (v < 1) return null; const a = t.amt, sal = a.tds / v; return { ph: wqPH(a.alk / v, a.ct / v, sal), alk: a.alk / v * 50000, ca: a.ca / v * 40078, mg: a.mg / v * 24305, sal }; }
   function pondVolL(c) { return c.rai * 1600 * Math.max(0, state.water) * 1000; }
   function chemTick(dt) {   // เคมีบ่อเลี้ยง: ดูดซับ CO₂ จากอากาศ (τ ≈ 2 วัน) + ตกตะกอน CaCO₃ เมื่อเกินค่าละลาย (Ksp) — คำนวณบนค่าเฉลี่ยทั้งบ่อ
+    if (state.cfg && state.cfg.wq && state.water >= 0.05) shrimpMinerals(state.cfg);
     const c = state.cfg; if (!c || !c.wq || state.water < 0.05) return; const w = c.wq, bk = wqBulk(), b = { ca: bk.ca, mg: bk.mg, alk: bk.alk, ct: bk.ct, sal: bk.sal }, k = wqK(b.sal);
     // (2026-12-07) เดิมตรงนี้ดึง CO₂ เข้าสู่สมดุลกับอากาศ (τ 2 วัน) ซ้ำกับ co2Exchange() ที่ทำงานทุกก้าวเวลาอยู่แล้ว → pH ไต่กลับเร็วเกินจริงหลังเติมกรด — ตัดออก เหลือกลไกแลก CO₂ ชุดเดียว (co2Exchange)
     let pH = wqPH(b.alk, b.ct, b.sal), H = Math.pow(10, -pH); let d = H * H + k.K1 * H + k.K1 * k.K2; const co3 = b.ct * (k.K1 * k.K2 / d);
@@ -3461,7 +3476,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
