@@ -52,26 +52,7 @@
       emit(n, me.t0 + me.loop * period + n.t); me.idx++;
     }
   }
-  // เนื้อเพลงคาราโอเกะ: .kar ใช้ meta text (ขึ้นต้น '@' = ข้อมูลหัวไฟล์ ข้ามไป ; '/' = ขึ้นบรรทัดใหม่ ; '\\' = ขึ้นย่อหน้าใหม่) ส่วน MIDI ทั่วไปที่มี lyric (0x05) ใช้ตัวนั้นก่อน
-  // ภาษาไทยในไฟล์ .kar ส่วนมากเป็น TIS-620 (windows-874) ไม่ใช่ UTF-8 → ลองถอด UTF-8 แบบเข้มงวดก่อน ไม่ผ่านค่อยใช้ windows-874
-  // คืน { lines: [{ t, syl: [{ t, s }] }] } (t = วินาทีนับจากต้นเพลง)
-  function buildLyrics(raw) {
-    const has5 = raw.some((e) => e.type === 5 && e.b.length), use = raw.filter((e) => e.type === (has5 ? 5 : 1)).sort((a, b) => a.t - b.t);
-    let all = []; use.forEach((e) => { for (let i = 0; i < e.b.length; i++) all.push(e.b[i]); });
-    let dec = (b) => String.fromCharCode.apply(null, Array.from(b));
-    if (typeof TextDecoder !== 'undefined') { try { const d = new TextDecoder('utf-8', { fatal: true }); d.decode(new Uint8Array(all)); dec = (b) => new TextDecoder('utf-8').decode(b); } catch (e) { try { const d2 = new TextDecoder('windows-874'); dec = (b) => d2.decode(b); } catch (e2) { /* ใช้ตัวอักษรดิบ */ } } }
-    const lines = []; let cur = null; const push = () => { if (cur && cur.syl.length) lines.push(cur); cur = null; };
-    use.forEach((e) => {
-      let s = dec(e.b); if (!has5 && s.charAt(0) === '@') return; if (!s) return;
-      const nlBefore = /^[\/\\\r\n]/.test(s), nlAfter = /[\r\n]$/.test(s); s = s.replace(/^[\/\\]+/, '').replace(/[\r\n]+/g, '');
-      if (nlBefore) push(); if (s === '') { if (nlAfter) push(); return; }
-      if (!cur) cur = { t: e.t, syl: [] }; cur.syl.push({ t: e.t, s });
-      if (cur.syl.length >= 1 && cur.syl.map((x) => x.s).join('').length > 46) push();   // บรรทัดยาวเกินจอ ตัดต่อ
-      if (nlAfter) push();
-    });
-    push(); return { lines };
-  }
-  if (typeof window !== 'undefined') window.SimMidi = { parseMidi, schedule, buildLyrics };
+  if (typeof window !== 'undefined') window.SimMidi = { parseMidi, schedule };
   if (typeof document === 'undefined' || !document.getElementById('musicBtn')) return;
 
   // ---------- เครื่องเล่น (เสียงสังเคราะห์ด้วย WebAudio) ----------
@@ -127,7 +108,7 @@
       b.textContent = (i === st.track && st.cur ? '▶ ' : '') + it.title; b.addEventListener('click', () => { st.muted = false; applyVol(); play(i); }); box.appendChild(b);
     });
     $('musicMute').textContent = st.muted ? '🔇 เปิดเสียง' : '🔊 ปิดเสียง';
-    $('musicBtn').textContent = st.muted || !(st.cur || kar) ? '🔇' : (kar ? '🎤' : '🎵'); $('musicVol').value = String(Math.round(st.vol * 100));
+    $('musicBtn').textContent = st.muted || !st.cur ? '🔇' : '🎵'; $('musicVol').value = String(Math.round(st.vol * 100));
   }
   function applyVol() { if (st.master) st.master.gain.setTargetAtTime(st.muted ? 0 : st.vol, st.ctx.currentTime, 0.05); save(); render(); }
 
@@ -137,61 +118,13 @@
   $('musicBtn').addEventListener('click', () => { $('musicBox').hidden = false; render(); });
   $('musicClose').addEventListener('click', () => { $('musicBox').hidden = true; });
   $('musicBox').addEventListener('click', (e) => { if (e.target === $('musicBox')) $('musicBox').hidden = true; });
-  $('musicMute').addEventListener('click', () => { st.muted = !st.muted; if (!st.muted && !st.cur && !kar) { st.started = true; play(st.track); } applyVol(); });
+  $('musicMute').addEventListener('click', () => { st.muted = !st.muted; if (!st.muted && !st.cur) { st.started = true; play(st.track); } applyVol(); });
   $('musicVol').addEventListener('input', () => { st.vol = Number($('musicVol').value) / 100; if (st.muted && st.vol > 0) st.muted = false; applyVol(); });
   $('startBtn').addEventListener('click', startIfNeeded);              // เริ่มเล่นพร้อมกดเริ่มเกม (ต้องมีการแตะก่อน เบราว์เซอร์ถึงยอมให้มีเสียง)
   // ปิดหน้า/ปิดโปรแกรม/สลับไปหน้าอื่น = ปิดระบบเสียงทิ้งทั้งหมด (กันเสียงค้างหลังออกจากเกม)
-  const killAudio = () => { stopKaraoke(false); stop(); if (st.ctx) { try { st.ctx.close(); } catch (e) { /* ข้าม */ } st.ctx = null; st.master = null; } render(); };
+  const killAudio = () => { stop(); if (st.ctx) { try { st.ctx.close(); } catch (e) { /* ข้าม */ } st.ctx = null; st.master = null; } render(); };
   window.addEventListener('pagehide', killAudio); window.addEventListener('beforeunload', killAudio);
   window.addEventListener('pageshow', (e) => { if (e.persisted && st.started && !st.muted && st.list.length) play(st.track); });   // กลับมาจากแคชหน้า (ปุ่มย้อนกลับ) → เล่นใหม่
   document.addEventListener('visibilitychange', () => { if (!st.ctx) return; if (document.hidden) { st.ctx.suspend(); } else if (!st.muted) st.ctx.resume(); });
-  // ===== คาราโอเกะ (เจ้าของสั่ง 2026-12-13): เลือกเพลงจากคลังที่แอดมินอัปโหลด (.mid/.midi/.kar) → เล่นด้วยเครื่องสังเคราะห์เดิม + โชว์เนื้อเพลงไล่สีทีละคำ ; เล่นจบ/กดจบเพลง = กลับไปเพลงประกอบเดิม =====
-  let kar = null, kSongs = [], kQuery = '', kRaf = 0;
-  const kEl = (id) => $(id);
-  function lyricsUi(me) {
-    const L = me.lyrics.lines; let li = -1, drawn = -1, spans = [];
-    const draw = (i) => { const a = kEl('kLine1'), b = kEl('kLine2'); a.textContent = ''; b.textContent = ''; spans = [];
-      const put = (box, ln, track) => { if (!ln) return; ln.syl.forEach((sy) => { const sp = document.createElement('span'); sp.textContent = sy.s; box.appendChild(sp); if (track) spans.push({ el: sp, t: sy.t }); }); };
-      put(a, L[i], true); put(b, L[i + 1], false); drawn = i; };
-    const frame = () => {
-      if (!kar || kar !== me) return; const now = st.ctx.currentTime - me.t0;
-      if (L.length) { let i = 0; while (i + 1 < L.length && L[i + 1].t - 0.05 <= now) i++; if (i !== drawn) draw(i); spans.forEach((x) => { x.el.classList.toggle('on', x.t <= now); }); }
-    };
-    if (L.length) draw(0); else { kEl('kLine1').textContent = '🎵 ไฟล์นี้ไม่มีเนื้อเพลง (เล่นแต่ดนตรี)'; kEl('kLine2').textContent = ''; }
-    clearInterval(kRaf); kRaf = setInterval(frame, 60);   // ใช้ตัวจับเวลา (ไม่ใช้ requestAnimationFrame เพราะหยุดทำงานเมื่อหน้าไม่ได้อยู่หน้าสุด)
-  }
-  function stopKaraoke(resumeBg) {
-    if (!kar) return; const me = kar; me.stopped = true; kar = null; clearInterval(me.timer); clearInterval(kRaf);
-    if (st.ctx && st.ctx.state === 'suspended' && !document.hidden) { try { st.ctx.resume(); } catch (e) { /* ข้าม */ } }
-    kEl('karaoke').hidden = true; document.body.classList.remove('karaoke-on'); render();
-    if (resumeBg && !st.muted && st.started && st.ctx) play(st.track);
-  }
-  async function playKaraoke(item) {
-    const ctx = ensureCtx(); if (!ctx) { toast('เบราว์เซอร์นี้เล่นเสียงไม่ได้'); return; }
-    stop(); stopKaraoke(false); st.started = true; toast('กำลังโหลดเพลง…');
-    let song, lyrics; try { const res = await fetch('/api/sim/karaoke/' + encodeURIComponent(item.id) + '/file'); if (!res.ok) throw new Error('x'); song = parseMidi(await res.arrayBuffer()); lyrics = buildLyrics(song.lyr || []); } catch (e) { toast('เปิดเพลงไม่ได้: ' + item.title); if (!st.muted) play(st.track); return; }
-    if (ctx.state === 'suspended') await ctx.resume();
-    const me = { stopped: false, t0: ctx.currentTime + 0.4, idx: 0, loop: 0, song, lyrics, item }; kar = me;
-    const period = song.length + 30;   // ไม่วนซ้ำ: เล่นรอบเดียวแล้วหยุดเอง
-    kEl('kTitle').textContent = '🎤 ' + item.title + (item.artist ? ' — ' + item.artist : ''); kEl('kPause').textContent = '⏸'; kEl('karaoke').hidden = false; document.body.classList.add('karaoke-on');
-    const tick = () => { if (me.stopped) return; schedule(me, song, period, ctx.currentTime, 1.2, playNote); if (ctx.currentTime - me.t0 > song.length + 1.5) stopKaraoke(true); };
-    me.timer = setInterval(tick, 250); tick(); lyricsUi(me); render();
-  }
-  function renderKara() {
-    const box = $('karaList'); if (!box) return; box.textContent = ''; const q = kQuery.trim().toLowerCase();
-    const rows = kSongs.filter((s) => !q || s.title.toLowerCase().indexOf(q) >= 0 || (s.artist || '').toLowerCase().indexOf(q) >= 0);
-    if (!kSongs.length) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ยังไม่มีเพลงคาราโอเกะ — ทีมงานกำลังเพิ่มเพลงให้เร็ว ๆ นี้'; box.appendChild(d); return; }
-    if (!rows.length) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ไม่พบเพลงที่ค้นหา'; box.appendChild(d); return; }
-    rows.forEach((s) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick-opt' + (kar && kar.item.id === s.id ? ' on' : ''); b.textContent = (kar && kar.item.id === s.id ? '🎤 ' : '▶ ') + s.title + (s.artist ? ' — ' + s.artist : ''); b.addEventListener('click', () => { st.muted = false; applyVol(); $('musicBox').hidden = true; playKaraoke(s); }); box.appendChild(b); });
-  }
-  async function openKaraTab() {
-    $('musicList').hidden = true; $('karaPane').hidden = false; $('mTabBg').classList.remove('on'); $('mTabKa').classList.add('on');
-    try { kSongs = (await (await fetch('/api/sim/karaoke', { cache: 'no-store' })).json()).songs || []; } catch (e) { kSongs = []; } renderKara();
-  }
-  function openBgTab() { $('musicList').hidden = false; $('karaPane').hidden = true; $('mTabBg').classList.add('on'); $('mTabKa').classList.remove('on'); }
-  $('mTabBg').addEventListener('click', openBgTab); $('mTabKa').addEventListener('click', openKaraTab);
-  $('karaSearch').addEventListener('input', () => { kQuery = $('karaSearch').value; renderKara(); });
-  $('kStop').addEventListener('click', () => stopKaraoke(true));
-  $('kPause').addEventListener('click', () => { if (!kar || !st.ctx) return; if (st.ctx.state === 'running') { st.ctx.suspend(); $('kPause').textContent = '▶'; } else { st.ctx.resume(); $('kPause').textContent = '⏸'; } });
   loadList();
 })();

@@ -380,6 +380,10 @@ async function rankSnapshot() {
 }
 const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกแม่นที่สุด', 'ครั้ง']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
 function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v) => { if (v[key] > mine) s.add(v[key]); }); return 1 + s.size; }   /* คะแนนเท่ากันอันดับเดียวกัน อันดับถัดไปไม่ข้าม */
+router.rankTop = async (n) => {   // หลังบ้าน: 10 อันดับแรกของแต่ละหัวข้อ (ชุดข้อมูลเดียวกับที่ผู้เล่นเห็น)
+  const snap = await rankSnapshot(), all = Array.from(snap.rows.entries());
+  return { updatedAt: new Date(snap.at).toISOString(), total: snap.rows.size, everyHours: RANK_TTL / 3600000, topics: RANK_TOPICS.map(([key, title, unit]) => ({ key, title, unit, top: all.filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key]).slice(0, n).map(([id, v]) => ({ id, value: v[key], rank: denseRank(snap, key, v[key]) })) })) };
+};
 router.get('/ranking', async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; const snap = await rankSnapshot(), me = snap.rows.get(String(t.pid));

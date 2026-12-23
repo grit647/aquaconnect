@@ -507,47 +507,11 @@ router.readSimItems = readSimItems;
 router.readSimModules = readSimModules;
 
 // แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)
-// ---------- คาราโอเกะในเกม (ไฟล์ MIDI .mid/.midi/.kar เก็บในฐานข้อมูล) ----------
-const karaoke = require('../karaoke');
-router.get('/karaoke', async (req, res) => {
-  try { await karaoke.ensureTable(); const r = await query('SELECT id, title, artist, filename, size, enabled, sort_order, created_at FROM game_karaoke ORDER BY sort_order, created_at');
-    res.json({ max: karaoke.MAX_SONGS, maxBytes: karaoke.MAX_BYTES, songs: r.rows.map((x) => ({ id: x.id, title: x.title, artist: x.artist, filename: x.filename, size: x.size, enabled: x.enabled, order: x.sort_order, createdAt: x.created_at })) });
-  } catch (err) { console.error('admin karaoke list error:', err); res.status(500).json({ error: 'อ่านรายการเพลงไม่สำเร็จ' }); }
-});
-router.post('/karaoke', async (req, res) => {
-  try {
-    const b = req.body || {}, filename = String(b.filename || '').slice(0, 120), data = b.data;
-    if (!/\.(mid|midi|kar)$/i.test(filename)) return res.status(400).json({ error: 'ต้องเป็นไฟล์ .mid, .midi หรือ .kar เท่านั้น' });
-    if (typeof data !== 'string' || !/^[A-Za-z0-9+/=]+$/.test(data)) return res.status(400).json({ error: 'ไฟล์ไม่ถูกต้อง' });
-    const buf = Buffer.from(data, 'base64'); if (!buf.length || buf.length > karaoke.MAX_BYTES) return res.status(400).json({ error: 'ไฟล์ใหญ่เกินไป (ไม่เกิน ' + Math.round(karaoke.MAX_BYTES / 1024) + ' KB)' });
-    if (!karaoke.isMidi(buf)) return res.status(400).json({ error: 'ไม่ใช่ไฟล์ MIDI (ไฟล์ต้องขึ้นต้นด้วย MThd)' });
-    await karaoke.ensureTable(); const n = await query('SELECT count(*)::int AS c, coalesce(max(sort_order), 0) AS m FROM game_karaoke'); if (n.rows[0].c >= karaoke.MAX_SONGS) return res.status(400).json({ error: 'มีเพลงในคลังเกิน ' + karaoke.MAX_SONGS + ' เพลง ลบเพลงที่ไม่ใช้ก่อน' });
-    const title = String(b.title || '').trim().slice(0, 120) || filename.replace(/\.[^.]+$/, '');
-    const r = await query('INSERT INTO game_karaoke (title, artist, filename, data, size, enabled, sort_order) VALUES ($1, $2, $3, $4, $5, true, $6) RETURNING id', [title, String(b.artist || '').trim().slice(0, 120), filename, buf, buf.length, n.rows[0].m + 1]);
-    karaoke.clearCache(); res.json({ ok: true, id: r.rows[0].id });
-  } catch (err) { console.error('admin karaoke add error:', err); res.status(500).json({ error: 'บันทึกเพลงไม่สำเร็จ' }); }
-});
-router.patch('/karaoke/:id', async (req, res) => {
-  try {
-    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'ไม่พบเพลง' }); await karaoke.ensureTable();
-    const b = req.body || {}, sets = [], vals = [];
-    if (typeof b.title === 'string' && b.title.trim()) { vals.push(b.title.trim().slice(0, 120)); sets.push('title = $' + vals.length); }
-    if (typeof b.artist === 'string') { vals.push(b.artist.trim().slice(0, 120)); sets.push('artist = $' + vals.length); }
-    if (typeof b.enabled === 'boolean') { vals.push(b.enabled); sets.push('enabled = $' + vals.length); }
-    if (Number.isInteger(b.order)) { vals.push(b.order); sets.push('sort_order = $' + vals.length); }
-    if (!sets.length) return res.status(400).json({ error: 'ไม่มีข้อมูลให้แก้' });
-    vals.push(req.params.id); const r = await query('UPDATE game_karaoke SET ' + sets.join(', ') + ' WHERE id = $' + vals.length + ' RETURNING id', vals);
-    if (!r.rows[0]) return res.status(404).json({ error: 'ไม่พบเพลง' }); karaoke.clearCache(); res.json({ ok: true });
-  } catch (err) { console.error('admin karaoke patch error:', err); res.status(500).json({ error: 'แก้ไขไม่สำเร็จ' }); }
-});
-router.delete('/karaoke/:id', async (req, res) => {
-  try { if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ error: 'ไม่พบเพลง' }); await karaoke.ensureTable(); await query('DELETE FROM game_karaoke WHERE id = $1', [req.params.id]); karaoke.clearCache(); res.json({ ok: true }); }
-  catch (err) { console.error('admin karaoke delete error:', err); res.status(500).json({ error: 'ลบไม่สำเร็จ' }); }
-});
 // ประสิทธิภาพเกม: เวลาตอบเซิร์ฟเวอร์/CPU/หน่วยความจำ + รายงานจากเครื่องผู้เล่น (หน้า "8. ประสิทธิภาพเกม")
 router.get('/client-errors', async (req, res) => { try { res.json({ errors: await require('../clientErrors').list() }); } catch (err) { console.error('admin client-errors:', err.message); res.status(500).json({ error: 'อ่านรายการปัญหาไม่สำเร็จ' }); } });
 router.get('/perf', async (req, res) => { try { res.json(await require('../perfStats').adminSummary(req.query.full === '1')); } catch (err) { console.error('admin perf error:', err); res.status(500).json({ error: 'อ่านข้อมูลประสิทธิภาพไม่สำเร็จ' }); } });
 // สถิติการเลือกชนิดกุ้ง/สายพันธุ์ + ออนไลน์พร้อมกันสูงสุดต่อวัน (หน้า "6. สถิติการเล่น")
+router.get('/game-ranking', async (req, res) => { try { res.json(await gameRouter.rankTop(10)); } catch (err) { console.error('admin game-ranking error:', err.message); res.status(500).json({ error: 'อ่านอันดับไม่สำเร็จ' }); } });
 router.get('/game-survey', async (req, res) => { try { res.json({ ...(await gameRouter.surveySummary()), on: await gameRouter.surveyOn() }); } catch (err) { console.error('admin game-survey error:', err.message); res.status(500).json({ error: 'อ่านแบบสอบถามไม่สำเร็จ' }); } });
 router.put('/game-survey', async (req, res) => { try { await gameRouter.setSurveyOn(!!(req.body && req.body.on)); res.json({ ok: true }); } catch (err) { console.error('admin game-survey save error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); } });
 router.get('/game-stats', async (req, res) => {

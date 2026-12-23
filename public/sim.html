@@ -787,20 +787,12 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 </div>
 
 <!-- เพลงประกอบ -->
-<div id="karaoke" class="karaoke" hidden>
-  <div class="k-title" id="kTitle"></div>
-  <div class="k-line" id="kLine1"></div>
-  <div class="k-line next" id="kLine2"></div>
-  <div class="k-ctl"><button class="btn small" id="kPause" type="button">⏸</button><button class="btn small ghost" id="kStop" type="button">⏹ จบเพลง</button></div>
-</div>
 <div id="musicBox" class="modal" hidden style="z-index:50">
   <div class="card pick-card">
     <div class="card-t">🎵 เพลง</div>
-    <div class="row" style="gap:6px;margin-bottom:6px"><button class="btn small on" id="mTabBg" type="button">🎵 เพลงประกอบ</button><button class="btn small" id="mTabKa" type="button">🎤 คาราโอเกะ</button></div>
     <div id="musicList"></div>
-    <div id="karaPane" hidden><input id="karaSearch" type="text" placeholder="🔍 ค้นหาเพลง / ศิลปิน" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:10px 12px;font-size:17px;border-radius:10px;border:1px solid var(--line);background:#0e1730;color:var(--text)"><div id="karaList" style="display:flex;flex-direction:column;gap:6px;max-height:calc(var(--sh, 100vh) - 300px);overflow-y:auto"></div></div>
     <div class="row" style="align-items:center"><button class="btn ghost small" id="musicMute" type="button">🔊 ปิดเสียง</button><input id="musicVol" type="range" min="0" max="100" value="50" style="flex:1;accent-color:var(--neon)"></div>
-    <div class="row"><span class="muted tiny">คาราโอเกะ: เลือกเพลงแล้วเนื้อเพลงจะไล่สีให้ร้องตาม — ทีมงานเพิ่มเพลงใหม่เรื่อย ๆ</span><button class="btn small" id="musicClose" type="button">ตกลง</button></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn small" id="musicClose" type="button">ตกลง</button></div>
   </div>
 </div>
 
@@ -899,7 +891,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/shrimp.js?v=12"></script>
 <script src="/shrimp_pop.js?v=12"></script>
 <script src="/pond3d.js?v=432"></script>
-<script src="/music.js?v=3"></script>
+<script src="/music.js?v=4"></script>
 <script src="/splash.js?v=23"></script>
 <script src="/rec.js"></script>
 <script src="/rec-ui.js"></script>
