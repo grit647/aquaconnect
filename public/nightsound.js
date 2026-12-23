@@ -101,28 +101,34 @@
     L.next = t + len - FADE;
   }
   function halt(L) { if (!L.bus) return; L.srcs.forEach((s) => { try { s.stop(); } catch (e) { /* จบไปแล้ว */ } }); L.bus.disconnect(); L.bus = null; L.srcs = []; }
+  /* เสียงกลางคืนค่อยๆ ดัง/เบา : ตามเวลาเกม (ค่ำ 18–19 น. ดังขึ้น • ใกล้เช้า 04:30–06:00 เบาลง) และเกลี่ยด้วยเวลาจริงอย่างน้อย 6 วิ (ตอนเร่งเกม 600 เท่าจะไม่ตัดฉับ) */
+  let env = 0;
+  function nightness(sec) { const h = ((6 + sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; }
   function tick() {
     const s = window.__nightAudio ? window.__nightAudio() : null, preview = Date.now() < previewUntil;
     if (s && s.rain) wetUntil = s.sec + 6 * 3600;   /* หลังฝนตก 6 ชม.เกม พื้นยังแฉะ กบร้องดัง */
     const live = !!(tapped && !document.hidden && !window.__spectate && s);
     weather(s, live);
-    const on = !!(preview || (live && s.night != null && flags().nightSound !== false));
+    const target = preview ? Math.min(1, (previewUntil - Date.now()) / 4000) : live && flags().nightSound !== false ? nightness(s.sec) : 0;
+    if (!preview && !live) env = 0; else env += Math.max(-0.2 / 6, Math.min(0.2 / 6, target - env));   /* tick ทุก 0.2 วิ */
+    if (preview) env = Math.max(env, target);
+    const on = env > 0.001;
     if (dogTest && ctx) { load(DOG); if (bout()) dogTest = false; }
     if (!on) { night = null; Object.values(LAYERS).forEach(halt); if (!dogTest && dogNext) { halt(DOG); dogNext = 0; } return; }
     if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
-    const wet = !preview && !!(s && s.sec < wetUntil), key = preview ? 'preview' : s.night;
+    const wet = !preview && !!(s && s.sec < wetUntil), key = preview ? 'preview' : s.night != null ? s.night : night;
     if (night !== key) {   /* คืนใหม่ = สุ่มใหม่ : บางคืนกบแทบไม่ร้อง */
       night = key; LAYERS.field.mix = preview ? 1 : rnd(0.65, 1); LAYERS.frog.mix = preview ? 1 : rnd(0.2, 1);
       Object.values(LAYERS).forEach((L) => { L.rate = preview ? 1 : rnd(0.95, 1.05); });
       dogRate = preview ? 1 : (Math.random() < 0.2 ? 0 : rnd(0.5, 1.6));   /* 0 = คืนนี้หมาไม่เห่า */
       dogNext = preview ? ctx.currentTime + 2 : ctx.currentTime + rnd(5, 45);
     }
-    load(DOG); if (DOG.bus) DOG.bus.gain.setTargetAtTime(vol('volDog'), ctx.currentTime, 0.3);
-    if (dogRate && ctx.currentTime >= dogNext && bout()) dogNext = ctx.currentTime + (preview ? rnd(3, 5) : rnd(20, 80) / dogRate);
+    load(DOG); if (DOG.bus) DOG.bus.gain.setTargetAtTime(vol('volDog') * env, ctx.currentTime, 0.3);
+    if (dogRate && target > 0.6 && ctx.currentTime >= dogNext && bout()) dogNext = ctx.currentTime + (preview ? rnd(3, 5) : rnd(20, 80) / dogRate);
     Object.entries(LAYERS).forEach(([k, L]) => {
       load(L); loop(L); if (!L.bus) return;
       const level = k === 'frog' ? vol('volFrog') * (wet ? 1.4 : L.mix) : vol('volCricket') * L.mix;
-      L.bus.gain.setTargetAtTime(L.base * level, ctx.currentTime, 0.3);
+      L.bus.gain.setTargetAtTime(L.base * level * env, ctx.currentTime, 0.3);
     });
   }
   document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
