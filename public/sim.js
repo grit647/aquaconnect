@@ -56,6 +56,7 @@
     });
   }
   const XP_TESTERS = ['werty647'];
+  window.__xpOk = () => extraParamsOk();
   function extraParamsOk() { const pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); return !!(window.__simAdmin || window.__simAdminUi || pl.admin || XP_TESTERS.indexOf(nm) >= 0); }
 
   // ----- toast -----
@@ -3890,7 +3891,7 @@
       const isSafeCtl = (el) => {
         if (el.closest(SAFE_SEL)) return true;
         const txt = (el.textContent || '').trim();
-        return /^(ปิด|✕|×|รับทราบ|ปิดกระแส|← กลับหน้าเดิม)/.test(txt) || /(Close|Cancel|Back)$/i.test(el.id || '') || /^[a-z]+X$/.test(el.id || '');   /* ปุ่มปิด (tkX/pkX ฯลฯ) */
+        return /^(ปิด|✕|×|รับทราบ|ปิดกระแส|← กลับหน้าเดิม|← Back)/.test(txt) || /(Close|Cancel|Back)$/i.test(el.id || '') || /^[a-z]+X$/.test(el.id || '');   /* ปุ่มปิด (tkX/pkX ฯลฯ) */
       };
       const blocker = (e) => {
         const el = e.target.closest && e.target.closest(CTRL_SEL); if (!el || isSafeCtl(el)) return;
