@@ -89,7 +89,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goSys" type="button"><b>1. หลังบ้านระบบ</b><small>ภาพรวม ผู้ใช้ เครดิต สลิป ค่าตั้งระบบ</small></button>
     <button class="choice" id="goSim" type="button"><b>2. ตั้งค่าเกม</b><small>จำลองเลี้ยง: สายพันธุ์ (กินอาหาร/อาหารธรรมชาติ) ราคา โมดูลน้ำ วัสดุถังผสม</small></button>
     <button class="choice" id="goAds" type="button"><b>3. โฆษณาในเกม</b><small>โลโก้สปอนเซอร์หน้าเปิดเกม (อัปโหลด/เปิด-ปิด) • popup ตามอายุกุ้ง (กำลังออกแบบ)</small></button>
-    <button class="choice" id="goFeedback" type="button"><b>5. ติชม/เสนอแนะ</b><small>ข้อความที่ผู้เล่นส่งจากริชเมนู OA เกม พร้อมสถานะผู้ส่ง</small></button>
+    <button class="choice" id="goFeedback" type="button"><b>5. ติชม/เสนอแนะ + แบบสอบถาม</b><small>สรุปแบบสอบถามผู้เล่น • ข้อความที่ผู้เล่นส่งจากริชเมนู OA เกม พร้อมสถานะผู้ส่ง</small></button>
     <button class="choice" id="goPlayers" type="button"><b>4. ผู้เล่นเกม (แดชบอร์ด)</b><small>จำนวนคนที่ล็อกอินเล่นเกมผ่าน LINE: ทั้งหมด / ใหม่ / เข้าเล่นต่อวัน</small></button>
     <button class="choice" id="goStats" type="button"><b>6. สถิติการเล่น (สำหรับสปอนเซอร์)</b><small>ประวัติเลือกชนิดกุ้ง/สายพันธุ์ในเกม • ออนไลน์พร้อมกันสูงสุดต่อวัน</small></button>
     <button class="choice" id="goKaraoke" type="button"><b>7. คาราโอเกะในเกม</b><small>อัปโหลดเพลง MIDI (.mid / .midi / .kar) ให้ผู้เล่นเลือกร้องในเกม • เปิด-ปิด/แก้ชื่อ/ลบ</small></button>
@@ -118,6 +118,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     </div>
   </main>
   <main id="feedbackMain" hidden>
+    <div class="box" id="svAdmin" style="margin-bottom:14px"></div>
     <h2>ติชม/เสนอแนะจากผู้เล่น</h2>
     <div class="muted">ผู้เล่นส่งจากปุ่ม "ติชม/เสนอแนะ" ในริชเมน OA เกม • ใหม่ = ยังไม่ได้อ่าน • กด "อ่านแล้ว" เพื่อเก็บเข้าหมวดอ่านแล้ว</div>
     <div class="chips"><button class="chip on" id="fbAll" type="button">ทั้งหมด</button><button class="chip" id="fbNew" type="button">ยังไม่อ่าน</button></div>
@@ -256,6 +257,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
 <div id="modal" hidden><div id="modalBox"></div></div>
 <div id="msg" hidden></div>
 <script src="/shrimp.js"></script>
+<script src="/survey.js?v=2"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -591,6 +593,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   // ---- ติชม/เสนอแนะ ----
   let fbOnlyNew = false;
   async function loadFeedback() {
+    if (window.__surveyAdmin) { $('svAdmin').textContent = ''; window.__surveyAdmin($('svAdmin')); }
     const d = await api('GET', '/api/admin/game-feedback' + (fbOnlyNew ? '?status=new' : '')); const list = $('fbList'); list.textContent = ''; $('fbEmpty').hidden = d.items.length > 0;
     $('fbNew').textContent = 'ยังไม่อ่าน (' + d.newCount + ')'; $('fbAll').classList.toggle('on', !fbOnlyNew); $('fbNew').classList.toggle('on', fbOnlyNew);
     const fmt = (t) => new Date(t).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
