@@ -914,6 +914,17 @@
     sludgepump: { name: 'ปั๊มดูดเลน', img: 'eq-pump-sludge.png', kw: 2.2, q: 25, water: true, max: 2, pump: true, fixedSrc: 'culture', sludge: true, note: 'ต้องจมอยู่ในน้ำ ดูดเลนก้นบ่อทิ้งไปบ่อน้ำทิ้ง (น้ำลดลงตามที่ดูดออก ~25 ลบ.ม./ชม.) • มอเตอร์ 3 แรงม้า • ท่อ 3 นิ้ว • ทุ่นลอยน้ำ • 2.2 kW' },
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
+  EQ_KINDS.ntu = { name: 'เครื่องวัดความขุ่น (NTU)', img: 'item-ntu.png', water: true, max: 3, passive: true, note: '' };   /* เจ้าของสั่ง 2026-12-23: 1 บ่อวางได้ 3 เครื่อง • แตะที่ธง NTU ดูค่าตรงจุดนั้น • ช่องค่าน้ำแสดงค่าเฉลี่ยของทุกเครื่อง */
+  function ntuAt(x, z) {   /* ค่าประมาณ ณ จุดวาง: ความขุ่นรวมของบ่อ (15 ÷ Secchi ม.) + ฝุ่นปูนที่ยังลอยตรงจุดนั้น + เลนฟุ้งใกล้เครื่องตีน้ำที่เปิดอยู่ (บ่อดิน) */
+    const c = state.cfg; if (!c || !c.wq || !c.bio || !window.Bio || !(state.water > 0.05)) return null;
+    const bk = wqBulk(), vw = Bio.view(c.bio, { T: wTc(c), pH: pondPH(), sal: bk.sal, depth: state.water }); if (!vw) return null;
+    const base = 15 / (Math.max(5, vw.secchi) / 100), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null; let stir = 0;
+    if (c.system !== 'pe') (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on && e.pond !== 'reservoir') stir = Math.max(stir, 0.2 * Math.max(0, 1 - Math.hypot(e.x - x, e.z - z) / 8)); });
+    return Math.max(1, Math.min(300, base * (1 + stir) + (ci && ci.lime ? ci.lime : 0)));
+  }
+  const ntuList = () => ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'ntu' && e.pond !== 'reservoir');
+  const ntuNote = (e) => { const v = ntuAt(e.x, e.z); return (v == null ? 'ยังอ่านค่าไม่ได้ — บ่อยังไม่มีน้ำ' : '📟 ค่า ณ จุดนี้: ' + v.toFixed(1) + ' NTU (เวลา ' + clockText().hhmm + ')') + ' • เป็นค่าประมาณจากแบบจำลอง • ย้ายจุดวัดได้ที่แท็บ "ย้าย"'; };
+  setInterval(() => { if ($('eqCard').hidden || !eqSel) return; const e = ((state.cfg && state.cfg.equip) || []).find((q) => q.id === eqSel); if (e && e.type === 'ntu') $('eqNote').textContent = ntuNote(e); }, 2000);
   EQ_KINDS.streetlight = { name: 'เสาไฟถนน LED 150W (สูง 6 ม.)', img: 'eq-streetlight.png', kw: 0.15, ground: true, max: 999, light: true, price: 1500, note: 'เสาไฟสูง 6 ม. หลอด LED 150 วัตต์ • โหมด Auto (โฟโตสวิตช์: เปิดเองตอนมืด) / เปิดเอง / ปิด • ค่าไฟคิดตามเวลาที่ไฟติดจริง (ลืมปิดก็คิดตามจริง) • วางที่ไหนก็ได้บนพื้นราบ ย้าย/เก็บเข้าคลังได้' };
   const SLUDGE_R = 0.5;   // รัศมีดูดของปั๊มดูดเลน (ม.) — เจ้าของสั่ง 50 ซม.
   const SRCN = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', waste: 'บ่อน้ำทิ้ง' };
@@ -2010,6 +2021,7 @@
     const w = isC ? (c.wq && wqBulk()) : isR ? c.rwq : c.cwq, b = isC ? c.bio : isR ? c.rbio : c.cbio;
     let pH = null, vw = null; if (w && b && wet && window.Bio) { pH = isC ? pondPH() : wqPH(w.alk, w.ct, w.sal); const Tw = wTc(c); vw = Bio.view(b, { T: Tw, pH, sal: w.sal, depth: isC ? state.water : isR ? c.reservoir.level : 2 }); }
     qsa('.param', $('params')).forEach((d) => { const k = d.dataset.key, v = d.querySelector('.val'); if (!v) return; let t = '–'; { const wl = isC ? ((window.__alertKeys || {})[k] || 0) : 0; d.classList.toggle('warn1', wl === 1); d.classList.toggle('warn2', wl >= 2); }
+      if (k === 'ntu' && isC && extraParamsOk()) { const vs = ntuList().map((e) => ntuAt(e.x, e.z)).filter((x) => x != null); t = vs.length ? Math.round(vs.reduce((p, q) => p + q, 0) / vs.length) : '–'; if (v.textContent !== String(t)) v.textContent = t; d.style.fontSize = ''; d.title = vs.length ? 'ค่าเฉลี่ยจากเครื่องวัด NTU ' + vs.length + ' เครื่องในบ่อ (ค่าประมาณ)' : 'ยังไม่มีเครื่องวัด NTU ในบ่อ — วางจาก คลัง → บ่อ/ระบบน้ำ'; return; }
       if (k === 'ntu' || k === 'kk') { if (!extraParamsOk()) t = 'รออัปเดต'; else if (w && wet) { if (k === 'kk') t = w.k != null ? Math.round(w.k) : '–'; else if (vw) t = Math.round(Math.max(1, Math.min(300, 15 / (Math.max(5, vw.secchi) / 100)))); } if (v.textContent !== String(t)) v.textContent = t; d.style.fontSize = t === 'รออัปเดต' ? '0.85em' : ''; if (k === 'ntu') d.title = 'ความขุ่น NTU ประมาณจากความขุ่นใส (≈ 15 ÷ Secchi เมตร) — ค่าประมาณ ไม่ใช่ค่าวัดจริง'; return; }
       if (w && wet) { if (k === 'ph') t = pH.toFixed(2); else if (k === 'alk') t = Math.max(0, Math.round(w.alk * 50000)); else if (k === 'ca') t = Math.round(w.ca * 40078); else if (k === 'mg') t = Math.round(w.mg * 24305); else if (k === 'sal') t = w.sal.toFixed(1); else if (k === 'temp') t = c.airT == null ? '–' : wTc(c).toFixed(1);
         else if (vw) { if (k === 'tan') t = vw.tan.toFixed(2); else if (k === 'no2') t = vw.no2.toFixed(3); else if (k === 'secchi') t = Math.round(vw.secchi); else if (k === 'do') t = vw.do.toFixed(1); } }
@@ -2361,7 +2373,7 @@
     if (document.activeElement !== $('efTank')) $('efTank').value = Math.round(e.tank); $('efTankV').textContent = e.tank.toFixed(e.tank < 10 ? 1 : 0); feederSum(e, feederFlow(e, feedSz()));
   }, 500);
   // ===== ยอ (ถาดเช็คอาหาร): ยกดูจำนวนเม็ดอาหารที่ตกลงยอ =====
-  function ensureTrayNos(c) { if (!c || !c.equip) return; let mx = 0; c.equip.forEach((e) => { if (e.type === 'tray' && e.no > mx) mx = e.no; }); c.equip.forEach((e) => { if (e.type === 'tray' && !(e.no > 0)) e.no = ++mx; }); }   // หมายเลขยอ 1–N คงที่ตามลำดับที่วาง
+  function ensureTrayNos(c) { if (!c || !c.equip) return; ['tray', 'ntu'].forEach((t) => { let mx = 0; c.equip.forEach((e) => { if (e.type === t && e.no > mx) mx = e.no; }); c.equip.forEach((e) => { if (e.type === t && !(e.no > 0)) e.no = ++mx; }); }); }   // หมายเลขยอ 1–N คงที่ตามลำดับที่วาง
   function trayDraw(e, cvEl) {
     const cv = cvEl || $('trayPic'), g = cv.getContext('2d'), W = cv.width, H = cv.height, n = Math.round(e.pel || 0), R = 62, cx = W / 2, cy = H / 2;
     g.clearRect(0, 0, W, H); g.fillStyle = '#12254a'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#2a323c'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#8b97a8'; g.beginPath(); g.arc(cx, cy, R - 4, 0, 7); g.stroke();
@@ -2431,11 +2443,12 @@
     const t = $('eqToggle'); t.textContent = e.on ? '🔌 ปิดเครื่อง' : '🔌 เปิดเครื่อง'; t.classList.toggle('off', e.on);
     const nl = e.type !== 'aerator', rt = $('eqRoute'), lk = $('eqLink'); rt.hidden = !k.pump || !!k.fixedDst; lk.hidden = !nl;
     $('eqSuck').hidden = !k.sludge; $('eqToggle').hidden = !!k.passive; $('eqFill').hidden = true; if ($('efTop')) $('efTop').hidden = true; $('eqAuto').hidden = AUTO_TYPES.indexOf(e.type) < 0; if (!$('eqAuto').hidden) eqAutoUI(e); $('eqFeed').hidden = !k.feeder; if (k.feeder) feederUI(e); $('eqTray').hidden = e.type !== 'tray'; if (e.type === 'tray' && !(wasOpen && _prev === id)) trayUI(e);
+    if (e.type === 'ntu') { $('eqNote').textContent = ntuNote(e); $('eqState').textContent = '📟 เครื่องวัดค่า'; }
     if (k.sludge) { const sx = e.sx != null ? e.sx : e.x, sz = e.sz != null ? e.sz : e.z, dn = window.__p3SludgeAt ? window.__p3SludgeAt(sx, sz) : 1; $('eqNote').textContent = k.note + ' • ดูดเฉพาะรอบ "จุดดูด" รัศมี 50 ซม. (วงที่วางในบ่อ — ย้ายได้ที่แท็บ "ย้าย") ไม่ได้ดูดทั้งบ่อ • เลนที่จุดดูดตอนนี้หนาแน่น ' + dn.toFixed(1) + ' เท่าของค่าเฉลี่ยทั้งบ่อ' + (dn < 0.3 ? ' — เลนตรงจุดดูดหมดแล้ว (ดูดได้แต่น้ำใส) ย้ายจุดไปที่ใหม่ หรือรอให้กระแสน้ำพาเลน/ปูนพื้นบ่อมารวมใหม่' : '') + ' • ตะกอนก้นบ่อรวม ~' + Math.round(state.cfg.sludge) + '%'; }
     if (nl && !k.pump) {
       e.link = window.__p3Link ? window.__p3Link(e) : (e.link || { ok: false, reason: 'เปิดหน้า 3 มิติเพื่อตรวจ' });
       lk.className = 'eq-link ' + (e.link.ok ? 'ok' : 'bad');
-      lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ วางอยู่ในน้ำ — หว่านอาหารรอบตัวเครื่อง' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
+      lk.textContent = e.link.ok ? (k.air ? '✅ ท่อลมถึงบ่อแล้ว — ลมไหลลงก้นบ่อเลี้ยง' : k.feeder ? '✅ วางอยู่ในน้ำ — หว่านอาหารรอบตัวเครื่อง' : e.type === 'ntu' ? '✅ หย่อนอยู่ในน้ำแล้ว' : '✅ วางก้นบ่อแล้ว') : '⚠️ ' + e.link.reason;
     }
     if (k.pump) {
       e.src = e.src || k.fixedSrc || 'canal'; e.dst = k.fixedDst || e.dst || (k.fixedSrc ? 'waste' : 'reservoir');
@@ -3215,6 +3228,7 @@
     { cat: 'pump', add: 'sludgepump', img: 'eq-pump-sludge.png', name: 'ปั๊มดูดเลน', d: 'ดูดตะกอนเลนก้นบ่อออก (ทำให้ระดับน้ำลดลงตามน้ำที่ดูดออก)', s: 'ใช้ในเกมแล้ว — ต้องจมน้ำ ลดตะกอนก้นบ่อ', on: true },
     { cat: 'feed', add: 'feeder', model: 'float', img: 'eq-feeder-float.png', name: 'เครื่องหว่านอาหารลอยน้ำ (ถัง 100 กก.)', d: 'ถังสแตนเลสบนโครงอลูมิเนียม ลอยด้วยทุนพลาสติก 3 ลูก หว่านอาหารเป็นวงรอบตัวเครื่อง ตั้งเวลา/รัศมี/ปริมาณได้เหมือนเครื่องเดิม', s: 'ใช้ในเกมแล้ว — วางลอยในบ่อเลี้ยง จุอาหาร 100 กก. (ตัวเลขความจุเจ้าของกำหนด)', on: true },
     { hidden: true, cat: 'feed', add: 'feeder', img: 'eq-autofeeder.png', name: 'เครื่องให้อาหารอัตโนมัติ', d: 'ถังอาหารพร้อมจานสาดอาหาร ตั้งเวลาให้อาหารเองได้', s: 'ใช้ในเกมแล้ว — วางบนคันบ่อ เติมอาหารเอง', on: true },
+    { cat: 'pond', add: 'ntu', img: 'item-ntu.png', name: 'เครื่องวัดความขุ่น (NTU)', d: 'หย่อนลงบ่อเลี้ยง มีธง NTU บอกตำแหน่ง แตะที่ธงดูค่าความขุ่นตรงจุดนั้น', s: 'วางได้ 3 เครื่องต่อบ่อ • ช่องค่าน้ำแสดงค่าเฉลี่ยของทุกเครื่อง', on: true },
     { cat: 'feed', add: 'tray', img: 'eq-feedtray.png', name: 'ถาดเช็คอาหาร (ยอ)', d: 'วางก้นบ่อ ดูว่ากุ้งกินอาหารหมดไหม ใช้ปรับปริมาณอาหาร', s: 'วางเองได้ในบ่อเลี้ยง (ใช้งานจริงเมื่อปล่อยกุ้ง)', on: true },
     { cat: 'feed', img: 'eq-platform.png', name: 'แท่นให้อาหาร + สะพาน', d: 'แท่นยื่นจากคันบ่อ ใช้เดินไปให้อาหาร/เก็บตัวอย่าง', s: 'แสดงในบ่อฝั่งขวา', on: true },
     { cat: 'feed', img: 'eq-bridge.png', name: 'สะพานให้อาหารแบบยาว', d: 'สะพานเหล็กตะแกรงพาดยาวกลางบ่อ', s: 'สะพานเหล็กตะแกรงพาดยาว • ยังไม่เปิดใช้ในเกม (ตอนนี้ใช้สะพานของแท่นให้อาหาร)', on: false },
@@ -3237,7 +3251,7 @@
     const resMode = window.__pondMode === 'reservoir'; if (resMode && catSel !== 'all' && catSel !== 'air' && catSel !== 'pump') catSel = 'all';   /* โหมดบ่อพัก: ไม่มีเครื่องมือเลี้ยง เหลือเฉพาะเครื่องตีน้ำ (เจ้าของสั่ง 2026-12-15) */
     Object.keys(CATS).filter((k) => !resMode || k === 'all' || k === 'air' || k === 'pump').forEach((k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = CATS[k]; b.className = k === catSel ? 'on' : ''; b.addEventListener('click', () => { catSel = k; renderCatalog(); }); tabs.appendChild(b); });
     const grid = $('catGrid'); grid.textContent = '';
-    ITEMS.filter((it) => !it.hidden && (!hvStarted() || it.add === 'streetlight') && (!it.hm || window.__harvestModeOn) && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
+    ITEMS.filter((it) => !it.hidden && (!hvStarted() || it.add === 'streetlight') && (!it.hm || window.__harvestModeOn) && (it.add !== 'ntu' || extraParamsOk()) && (catSel === 'all' || it.cat === catSel) && (resMode ? (it.add === 'aerator' || it.add === 'pump_rc') : !it.resOnly)).map((it, i) => ({ it, i })).sort((a, b) => ((a.it.cat === 'item') - (b.it.cat === 'item')) || (a.i - b.i)).map((x) => x.it).forEach((it) => {   // หน้า "ทั้งหมด": ไอเท็มไปท้ายสุด เริ่มด้วยอุปกรณ์ตีน้ำ
       const c = document.createElement('div'); c.className = 'cat-item';
       const im = document.createElement('div'); im.className = 'ci-img';
       const i = document.createElement('img'); i.alt = it.name; i.loading = 'lazy'; i.src = assetSrc(it.img);
