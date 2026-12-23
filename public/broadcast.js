@@ -64,7 +64,7 @@
     const u = ui; counted = null; u.info.textContent = 'กำลังนับ…';
     try {
       const d = await call('?min=' + encodeURIComponent(u.min.value) + '&max=' + encodeURIComponent(u.max.value));
-      players = d.players || []; picked.clear(); players.forEach((p) => picked.add(p.id));
+      players = d.players || []; picked.clear();   /* ไม่ติ๊กไว้ก่อน กันส่งพลาด (เจ้าของสั่ง 2026-12-23) */
       const q = d.quota; base = (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม'); draw(); info();
       u.hist.textContent = ''; if (d.history.length) u.hist.appendChild(el('div', 'ส่งล่าสุด', 'font-weight:700;margin-bottom:6px'));
       d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน • เล่น ' + (h.min_visits == null ? 0 : h.min_visits) + '–' + (h.max_visits == null ? 'ไม่จำกัด' : h.max_visits) + ' ครั้ง', null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word')); u.hist.appendChild(r); });
