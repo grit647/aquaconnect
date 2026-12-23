@@ -65,7 +65,14 @@
     const t = $('toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2600);
   }
+  /* กิจกรรมของเราที่จะให้เพื่อนเห็น (เจ้าของสั่ง 2026-12-23) : เอาเฉพาะสิ่งที่ลงมือทำ ไม่เอาเรื่องต้นทุน/เงิน และข้อความระบบ */
+  function noteAct(msg) {
+    const t = String(msg || '');
+    if (/บาท|💰|ราคา|เงิน|ค่าจ้าง|โหลดเกม|ดึงสภาพ|โหมดอุณหภูมิ|บันทึก|แก้ค่า|แก้ไขข้อมูล|🌧|🌦|☁|น้ำล้น|น้ำเกินระดับ|⏰|นกกาน้ำหากิน|นกกาน้ำกินกุ้ง|^ใส่.*(กก\.|ลิตร)/.test(t)) return;
+    window.__myAct = { t: t.replace(/\s*\([a-z0-9_-]{8,}\)/gi, '').split(' • ')[0].slice(0, 80), at: Date.now() };
+  }
   function log(msg) {
+    noteAct(msg);
     const b = $('logBody');
     if (b.firstChild && b.firstChild.classList && b.firstChild.classList.contains('muted')) b.textContent = '';
     const d = document.createElement('div'); d.textContent = msg; b.insertBefore(d, b.firstChild);
@@ -3506,7 +3513,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3636,9 +3643,19 @@
       else if (o.status === 'expired') toast('⌛ คำขอเข้าชมหมดเวลา (เจ้าของฟาร์มไม่ตอบใน 5 นาที)');
       else if (o.status === 'ended' && prev && /^accepted/.test(prev)) { toast('จบการเข้าชมฟาร์มแล้ว'); if (window.__leaveSpectate) window.__leaveSpectate(true); }
     }
+    /* แถบกิจกรรมเพื่อน: "ชื่อ : ทำอะไร" วนทีละคน */
+    let feed = [], feedI = 0;
+    function actShow() {
+      const box = $('actFeed'); if (!box) return;
+      const off = !feed.length || window.__spectate || (window.__simFlags && window.__simFlags.actFeed === false); box.style.visibility = off ? 'hidden' : 'visible'; if (off) return;
+      const f = feed[feedI++ % feed.length]; box.textContent = ''; const n = document.createElement('b'); n.textContent = f.name; box.append(n, ' : ' + (f.act || 'กำลังดูบ่อ'));
+      if (box.animate) box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350);
+    }
+    function actFeed(list) { const first = !feed.length; feed = Array.isArray(list) ? list : []; if (first) actShow(); }
+    setInterval(() => { if (!document.hidden) actShow(); }, 5000);
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
-      try { const { ok, j } = await post('/ping', { farm: farmSum() }); if (!ok) return; $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
+      try { const { ok, j } = await post('/ping', { farm: farmSum(), act: window.__myAct && Date.now() - window.__myAct.at < 15 * 60000 ? window.__myAct.t : '' }); if (!ok) return; actFeed(j.feed); $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
         window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }

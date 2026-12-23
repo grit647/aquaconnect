@@ -1169,3 +1169,6 @@ body.hv-quiet .p3auto, body.hv-quiet .p3cyc { display: none !important; }
 #mfBox .mf-why { margin-top: 6px; }
 #mfBox .mf-h { margin-top: 10px; font-weight: 800; color: #fca5a5; }
 #mfBox .mf-tip { font-size: 12.5px; opacity: .8; }
+/* แถบกิจกรรมเพื่อนที่ออนไลน์ (เจ้าของสั่ง 2026-12-23): อยู่ช่องว่างระหว่างเงินสดกับปุ่มความเร็ว ตัวอักษรขาว */
+.top .actfeed { flex: 1 1 0; min-width: 90px; color: #fff; font-size: 14px; line-height: 1.25; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 2px #000; }
+.top .actfeed b { color: #fff; }

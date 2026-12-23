@@ -93,6 +93,8 @@ function sweep() {
 setInterval(sweep, 60 * 1000).unref();
 const pub = (p) => ({ id: p.pid, name: p.name, pic: p.pic, farm: p.farm || null });
 const num = (v, max, dec) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(Math.min(max, n) * Math.pow(10, dec || 0)) / Math.pow(10, dec || 0) : null; };
+/* กิจกรรมที่ผู้เล่นคนอื่นเห็น: บรรทัดเดียว สั้น ไม่มีลิงก์ ไม่มีเรื่องเงิน (ข้อความมาจากเครื่องผู้เล่น จึงกรองซ้ำที่นี่) */
+const cleanAct = (v) => { const t = String(v).replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e]+/g, ' ').trim().slice(0, 80); return /https?:|www\.|\.(com|net|io|co)\b|บาท|💰/i.test(t) ? '' : t; };
 const cleanFarm = (f) => (f && typeof f === 'object') ? {
   name: String(f.name || '').slice(0, 40), day: Math.max(0, Math.min(999, Number(f.day) || 0)), stocked: !!f.stocked,
   // ข้อมูลให้ผู้เล่นอื่นดูตอนเลือกขอเข้าเยี่ยม (ดูความเข้มข้นการเลี้ยง): บ่อกี่ไร่ / ลงกุ้งกี่ตัว / สายพันธุ์ / ความเค็ม ppt / ความหนาแน่น ตัว/ลบ.ม. (เจ้าของสั่ง 2026-12-11)
@@ -103,7 +105,7 @@ const cleanFarm = (f) => (f && typeof f === 'object') ? {
 router.post('/ping', async (req, res) => {
   try {
     const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
-    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; sweep(); cancelStale(); expireVisits();
+    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; if (req.body && typeof req.body.act === 'string') me.act = cleanAct(req.body.act); sweep(); cancelStale(); expireVisits();
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
@@ -112,7 +114,7 @@ router.post('/ping', async (req, res) => {
     }
     let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name, pic: h.pic } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
     trackPeak();
-    res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, incoming, watchers, outgoing: out });
+    res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, feed: onlineList().slice(0, 30).map((p) => ({ name: p.name, act: p.act || '' })), incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
