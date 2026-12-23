@@ -590,6 +590,45 @@
   (() => { const su = $('setup'), st = $('stage'); if (!su || !st) return; const sync = () => { st.classList.toggle('in-setup', !su.hidden); if (window.__updateHint) window.__updateHint(); if (window.__fitStage) window.__fitStage(); }; sync(); new MutationObserver(sync).observe(su, { attributes: true, attributeFilter: ['hidden'] }); })();
   // "ออกจากเกม" (เดิมเขียนว่า กลับ แต่พาไปหน้าเลขา) — เปิดจากในแอป LINE (LIFF) = ปิดหน้าต่างเกม ; เปิดจากเบราว์เซอร์ปกติ = ไปหน้าแรกตามลิงก์เดิม
   qsa('.exit-game').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); $('exitBox').hidden = false; }));   /* ถามยืนยันก่อนออกเสมอ (กดพลาดไม่หลุดเกม) */
+  /* ===== MISSION FAILED (เจ้าของสั่ง 2026-12-23): กุ้งเหลือต่ำกว่า 15% เพราะตายจากปัญหา โดยยังไม่ได้จับเลย → ป้าย + สรุปสาเหตุ + เริ่มเกมใหม่ ===== */
+  const MF_AT = 0.15;
+  const MF_WHY = [['deadDO', 'ออกซิเจนต่ำ', 'เปิดเครื่องตีน้ำให้พอ โดยเฉพาะกลางคืนและเช้ามืด'], ['deadWater', 'น้ำเสีย / ค่าน้ำเกินเกณฑ์', 'ตรวจค่าน้ำสม่ำเสมอ ลดอาหารเมื่อแอมโมเนียสูง เปลี่ยนน้ำหรือดูดเลน'], ['deadDisease', 'โรค', 'เตรียมบ่อให้สะอาด รักษาค่าน้ำให้นิ่ง ไม่ปล่อยแน่นเกินไป'], ['deadStarve', 'อดอาหาร', 'ให้อาหารตามที่กุ้งต้องการ และเช็คยอ'], ['deadMolt', 'ลอกคราบไม่ผ่าน / ขาดแร่ธาตุ', 'รักษาอัลคาไลน์และแร่ธาตุให้พอ'], ['deadEaten', 'กินกันเอง', 'ให้อาหารให้พอและกระจายทั่วบ่อ ไม่ปล่อยแน่นเกินไป'], ['deadNat', 'ตายตามธรรมชาติ', 'เป็นการสูญเสียปกติของการเลี้ยง']];
+  function mfData() {
+    const c = state.cfg, pop = state.pop; if (!c || window.__spectate || !state.started || !state.stocked || !pop || !pop.stats) return null;
+    const st = pop.stats, stocked = st.stocked || 0, t0 = pop.t0 || 0; if (!(stocked > 0) || !(pop.alive >= 0)) return null;
+    if ((c.harvest && (c.harvest.snap || c.harvest.haul)) || (c.harvestLog || []).some((h) => h && h.at > t0)) return null;   /* มีการจับแล้ว = ไม่ใช่ความล้มเหลว */
+    return { c, pop, st, stocked, alive: Math.round(pop.alive), surv: pop.alive / stocked, key: String(t0) };
+  }
+  function mfOpen(d) {
+    const box = document.createElement('div'); box.id = 'mfBox'; box.className = 'modal';
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const card = mk('div', 'mf-card'), img = mk('img', 'mf-img'); img.src = '/sim-assets/mission-failed.webp'; img.alt = 'MISSION FAILED';
+    const n = (v) => Math.round(v).toLocaleString('th-TH'), sub = mk('div', 'mf-sub', 'กุ้งเหลือรอด ' + (d.surv * 100).toFixed(1) + '% (' + n(d.alive) + ' จาก ' + n(d.stocked) + ' ตัว)');
+    const sum = mk('div', 'mf-sum'); sum.hidden = true;
+    const line = (a, b, cls) => { const r = mk('div', 'mf-row' + (cls ? ' ' + cls : '')); r.appendChild(mk('span', null, a)); r.appendChild(mk('b', null, b)); sum.appendChild(r); };
+    const fill = () => {
+      sum.textContent = ''; const st = d.st, lost = Math.max(0, d.stocked - d.alive), age = Math.max(0, Math.floor((state.simSec - (d.pop.t0 || 0)) / 86400));
+      line('อายุกุ้ง', age + ' วัน'); line('สูญเสียทั้งหมด', n(lost) + ' ตัว');
+      const why = MF_WHY.map((q) => ({ name: q[1], tip: q[2], v: st[q[0]] || 0 })).filter((q) => q.v >= 1).sort((a, b) => b.v - a.v), rest = lost - why.reduce((a, q) => a + q.v, 0);
+      if (rest >= Math.max(1, d.stocked * 0.005)) why.push({ name: 'สูญหายอื่นๆ (ไม่ได้บันทึกสาเหตุ)', tip: '', v: rest }); why.sort((a, b) => b.v - a.v);
+      sum.appendChild(mk('div', 'mf-h', 'ปัญหามาจากอะไร (มากไปน้อย)'));
+      why.forEach((q) => { line(q.name, n(q.v) + ' ตัว • ' + (lost > 0 ? Math.round(q.v / lost * 100) : 0) + '%', 'mf-why'); if (q.tip) sum.appendChild(mk('div', 'mf-tip', 'ครั้งหน้า: ' + q.tip)); });
+      if (!why.length) sum.appendChild(mk('div', 'mf-tip', 'ยังไม่มีข้อมูลสาเหตุ'));
+      const m = d.pop.mass; if (m) { sum.appendChild(mk('div', 'mf-h', 'ตายหมู่ครั้งล่าสุด (เวลา ' + m.at + ')')); line('ตายใน 1 ชม.', n(m.dead) + ' ตัว'); const f = (v, k) => (typeof v === 'number' ? v.toFixed(k) : '–'); line('ค่าน้ำตอนนั้น', 'DO ' + f(m.doBulk, 1) + ' • pH ' + f(m.pH, 2) + ' • NH₃ ' + f(m.nh3, 2) + ' • ' + f(m.T, 1) + '°C'); if (m.why) sum.appendChild(mk('div', 'mf-tip', m.why)); }
+      const now = costNow(), base = d.c.costBase || {}, spent = Object.keys(now).reduce((a, k) => a + Math.max(0, now[k] - (base[k] || 0)), 0), feed = Math.max(0, (state.cost.feedKg || 0) - (d.c.feedAtStock || 0));
+      sum.appendChild(mk('div', 'mf-h', 'ต้นทุนของรุ่นนี้')); line('อาหารที่ให้', feed.toFixed(1) + ' กก.'); line('เงินที่ใช้ไป', n(spent) + ' บาท');
+    };
+    const row = mk('div', 'mf-btns'), bSum = mk('button', 'btn ghost', '📋 ดูสรุปปัญหา'), bNew = mk('button', 'btn', '🆕 เริ่มเกมใหม่'), bX = mk('button', 'mf-x', '✕'); bSum.type = bNew.type = bX.type = 'button'; bX.title = 'ปิดแล้วเลี้ยงต่อ';
+    bSum.addEventListener('click', () => { if (sum.hidden) fill(); sum.hidden = !sum.hidden; bSum.textContent = sum.hidden ? '📋 ดูสรุปปัญหา' : '▲ ซ่อนสรุป'; });
+    bNew.addEventListener('click', () => { const ng = document.getElementById('newGameBtn'); if (ng) ng.click(); });
+    bX.addEventListener('click', () => box.remove());
+    row.appendChild(bSum); row.appendChild(bNew); card.appendChild(bX); card.appendChild(img); card.appendChild(sub); card.appendChild(row); card.appendChild(sum); box.appendChild(card); ($('stage') || document.body).appendChild(box);
+  }
+  setInterval(() => {
+    const d = mfData(), open = document.getElementById('mfBox'); if (!d) { if (open) open.remove(); return; }
+    if (d.surv >= MF_AT || d.c.failSeen === d.key || open) return;
+    d.c.failSeen = d.key; mfOpen(d); log('💥 MISSION FAILED — กุ้งเหลือรอดต่ำกว่า 15%'); saveGame(true);
+  }, 2000);
   { const ng = document.getElementById('newGameBtn'); if (ng) ng.addEventListener('click', (ev) => { ev.stopPropagation();   // เริ่มเกมใหม่: บันทึกเกมปัจจุบันก่อน แล้วรีโหลดกลับไปหน้าตั้งค่าบ่อเริ่มต้น (ข้ามหน้า "เล่นต่อ")
     if (!window.confirm('เริ่มเกมใหม่? เกมปัจจุบันจะถูกบันทึกไว้ก่อน แล้วกลับไปหน้าตั้งค่าบ่อเริ่มต้น')) return;
     try { if (state.started) saveGame(true); } catch (err) { /* ข้าม */ }
