@@ -43,6 +43,7 @@
   }
   window.__clickSound = { play, random, alarm, watch, context, names: SOUNDS.map((s) => s[0]) };
   if (!document.getElementById('musicBtn')) return;   /* หลังบ้าน: ใช้แค่ปุ่มลองฟัง */
+  document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
   document.addEventListener('click', (e) => {
     if (!e.isTrusted || (window.__simFlags && window.__simFlags.btnSound === false) ) return;
     const b = e.target && e.target.closest && e.target.closest('button, [role="button"], summary, input[type="checkbox"], input[type="radio"]');
