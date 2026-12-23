@@ -38,6 +38,33 @@
     }
     return true;
   }
+  /* ฝน + ฟ้าร้อง (ดังทั้งกลางวันกลางคืน) : ก่อนฝน 1 ชม.เกม มีฟ้าร้องไกลๆ ; ตอนฝนตกฟ้าร้องสุ่ม ใกล้บ้างไกลบ้าง */
+  const RAIN = { url: '/sim-assets/rain.mp3?v=1', base: 3 };   /* ไฟล์ต้นฉบับเสียงเบา จึงขยาย */
+  const THUNDER = [1, 2, 3].map((i) => ({ url: '/sim-assets/thunder-' + i + '.mp3?v=1' }));
+  let thunderBus = null, thunderSrcs = [], thunderNext = 0, phase = '', testRain = 0, testThunder = null;
+  function thunder(dist) {   /* dist 0 = ใกล้ , 1 = ไกลมาก */
+    const ready = THUNDER.filter((T) => T.buf); if (!ready.length) return false;
+    if (!thunderBus) { thunderBus = ctx.createGain(); thunderBus.connect(ctx.destination); }
+    thunderBus.gain.value = vol('volThunder');
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ready[Math.floor(Math.random() * ready.length)].buf; s.playbackRate.value = rnd(0.8, 1.05) - dist * 0.1;
+    lp.type = 'lowpass'; lp.frequency.value = 250 + Math.pow(1 - dist, 2) * 5000; g.gain.value = 0.95 - dist * 0.55;
+    s.connect(lp); lp.connect(g);
+    let tail = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.7, 0.7); g.connect(p); tail = p; }
+    tail.connect(thunderBus); s.start(); thunderSrcs.push(s); if (thunderSrcs.length > 3) thunderSrcs.shift();
+    return true;
+  }
+  function weather(s, live) {
+    if (testThunder != null && ctx) { THUNDER.forEach(load); if (thunder(testThunder)) testThunder = null; }
+    const test = Date.now() < testRain, raining = test || !!(live && s.rainK > 0), coming = !test && !!(live && !raining && s.toRain != null && s.toRain <= 1);
+    if (!raining && !coming) { phase = ''; halt(RAIN); if (!live && testThunder == null) { thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; } return; }
+    if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
+    THUNDER.forEach(load);
+    const k = test ? 1 : s.rainK || 0, now = ctx.currentTime, p = raining ? 'rain' : 'coming';
+    if (phase !== p) { phase = p; thunderNext = now + (p === 'coming' ? rnd(1, 4) : rnd(4, 15)); }
+    if (raining) { load(RAIN); loop(RAIN); if (RAIN.bus) RAIN.bus.gain.setTargetAtTime(RAIN.base * vol('volRain') * (0.3 + 0.7 * k), now, 0.8); }
+    if (!test && now >= thunderNext && thunder(p === 'coming' ? rnd(0.8, 1) : rnd(0, 0.75))) thunderNext = now + (p === 'coming' ? rnd(10, 28) : rnd(15, 55) / (0.4 + k));
+  }
   let ctx = null, night = null, wetUntil = 0, tapped = false, previewUntil = 0;
   /* โหลดตอนได้ใช้จริง ; ถอดรหัสที่ 22 kHz แล้วรวมเป็นช่องเดียว (กินหน่วยความจำราว 1/4) */
   function load(L) {
@@ -67,7 +94,9 @@
   function tick() {
     const s = window.__nightAudio ? window.__nightAudio() : null, preview = Date.now() < previewUntil;
     if (s && s.rain) wetUntil = s.sec + 6 * 3600;   /* หลังฝนตก 6 ชม.เกม พื้นยังแฉะ กบร้องดัง */
-    const on = !!(preview || (tapped && !document.hidden && !window.__spectate && s && s.night != null && flags().nightSound !== false));
+    const live = !!(tapped && !document.hidden && !window.__spectate && s);
+    weather(s, live);
+    const on = !!(preview || (live && s.night != null && flags().nightSound !== false));
     if (dogTest && ctx) { load(DOG); if (bout()) dogTest = false; }
     if (!on) { night = null; Object.values(LAYERS).forEach(halt); if (!dogTest && dogNext) { halt(DOG); dogNext = 0; } return; }
     if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
@@ -88,7 +117,9 @@
   }
   document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
   setInterval(() => { try { tick(); } catch (e) { /* เสียงพลาดไม่กระทบเกม */ } }, 200);
-  window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); },
+  window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); testRain = 0; testThunder = null; thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; },
+    rain: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); testRain = Date.now() + 15000; },
+    thunder: (dist) => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); THUNDER.forEach(load); testThunder = dist; },
     bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
-    state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null } }) };
+    state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, phase } }) };
 })();

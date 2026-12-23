@@ -1683,6 +1683,11 @@
     const h = ((6 + state.simSec / 3600) % 24 + 24) % 24, pos = ((h - s) % 24 + 24) % 24; if (pos >= dur) return { k: 0, mmh: 0, on: false };
     const mmh = mm == null ? [1.5, 7, 25, 50][lv - 1] : mm / dur; return { k: Math.max(0.2, Math.min(1, 0.2 + mmh / 25)), mmh, on: true };
   }
+  function hoursToRain() {   /* อีกกี่ชั่วโมงเกมฝนจะตก (null = ไม่มีฝน) — ใช้ทำเสียงฟ้าร้องไกลก่อนฝน */
+    const f = window.__simFlags || {}; if (!f.rainMode) return null;
+    const s = Number(f.rainStart), e = Number(f.rainEnd); if (!(isFinite(s) && isFinite(e) && ((e - s) % 24 + 24) % 24 > 0)) return null;
+    const h = ((6 + state.simSec / 3600) % 24 + 24) % 24; return ((s - h) % 24 + 24) % 24;
+  }
   function rainTick(dt) {
     const c = state.cfg; if (!c || resDepth) return; const r = rainNow();
     if (r.on && !c.rainOn) { c.rainOn = true; c.rainAcc = 0; log('🌧️ ฝนเริ่มตก ' + r.mmh.toFixed(1) + ' มม./ชม.'); toast('🌧️ ฝนเริ่มตก'); }
@@ -2573,7 +2578,7 @@
   const isNight = () => { const h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600; return h >= 18 || h < 6; };
   Object.defineProperty(window, '__isNight', { configurable: true, get: () => isNight() });   // ให้ฉาก 3 มิติเปิดไฟหน้ารถ
   const lampLit = (e) => { const m = e.mode || 'auto'; return m === 'on' || (m === 'auto' && isNight()); };
-  window.__nightAudio = () => (state.started ? { night: isNight() ? Math.floor(((state.simSec || 0) - 21600) / 86400) : null, rain: rainNow().on, sec: state.simSec || 0 } : null);
+  window.__nightAudio = () => (state.started ? { night: isNight() ? Math.floor(((state.simSec || 0) - 21600) / 86400) : null, rain: rainNow().on, rainK: rainNow().k, toRain: hoursToRain(), sec: state.simSec || 0 } : null);
   window.__bugNight = () => (isNight() ? Math.floor(((state.simSec || 0) - 21600) / 86400) : null);   /* เลขคืน (เปลี่ยนตอนเที่ยง) ให้แมลงสุ่มใหม่ทุกคืน */
   window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
@@ -3501,7 +3506,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
