@@ -486,7 +486,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   $('pfDownload').addEventListener('click', async () => {
     const b = $('pfDownload'); b.disabled = true; try {
       const d = await api('GET', '/api/admin/perf?full=1'), now = new Date(), pad = (n) => String(n).padStart(2, '0');
-      d.playerErrors = (await api('GET', '/api/admin/client-errors')).errors.map((e) => ({ at: e.at, kind: e.kind, message: e.message, info: e.info }));
+      d.playerErrors = (await api('GET', '/api/admin/client-errors')).errors.map((e) => ({ at: e.at, kind: e.kind, message: e.message, who: e.who, info: e.info }));
       const file = { readme: { about: 'ข้อมูลประสิทธิภาพเกม AquaConnect (หลังบ้านเมนู 8) — ส่งให้ผู้ช่วยอ่านเพื่อวิเคราะห์ความช้า', generatedAt: now.toISOString(), generatedAtBangkok: now.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }),
         units: { cpu: '% ของ 1 แกน CPU (แผน Starter มี 0.5 แกน ≈ เพดาน 50%)', rss: 'MB หน่วยความจำ (เพดาน 512)', loopP95_loopMax: 'มิลลิวินาที ความหน่วงของ event loop', routes: 'เวลาตอบบนเซิร์ฟเวอร์ มิลลิวินาที: n=จำนวนคำขอ p50=กลาง(ค่าสูงสุดของแต่ละช่วง) p95 max', clientApi: 'เวลาตอบที่เครื่องผู้เล่นเห็น มิลลิวินาที (รวมเวลาเดินทางของเน็ต)', fps: 'เฟรมต่อวินาที fps3d_med = ตอนเปิดฉากบ่อ 3 มิติ', load_ms: 'มิลลิวินาที เวลาโหลดหน้าเกม', visit: 'มิลลิวินาที reqSeen=เจ้าของเห็นคำขอ acceptSeen=ผู้ขอเห็นว่าอนุญาต snapReady=ได้ข้อมูลฟาร์มครั้งแรก', hist: 'สรุปเซิร์ฟเวอร์ทุก 10 นาที 24 ชม. (cpu_pct, cpu_max, rss_mb, loop_p95, online)' } }, ...d };
       const blob = new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }), url = URL.createObjectURL(blob), a = document.createElement('a');

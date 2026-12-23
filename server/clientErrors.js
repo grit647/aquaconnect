@@ -18,6 +18,6 @@ async function record(pid, body) {
 }
 async function list() {
   await ensure();
-  return (await query('SELECT e.at, e.kind, e.message, e.info, p.name FROM game_client_errors e LEFT JOIN game_players p ON p.id = e.player_id ORDER BY e.id DESC LIMIT 100')).rows;
+  return (await query('SELECT e.at, e.kind, e.message, e.info, p.name, left(e.player_id::text, 6) AS who FROM game_client_errors e LEFT JOIN game_players p ON p.id = e.player_id ORDER BY e.id DESC LIMIT 400')).rows;
 }
 module.exports = { record, list };
