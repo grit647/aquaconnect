@@ -14,6 +14,7 @@ function ensure() {
   if (!ensured) ensured = game.ensureStats()
     .then(() => query('CREATE TABLE IF NOT EXISTS game_broadcasts (id bigserial PRIMARY KEY, message text NOT NULL, min_visits int, max_visits int, sent int NOT NULL, total int NOT NULL, created_at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_broadcasts ENABLE ROW LEVEL SECURITY'))
+    .then(() => query('ALTER TABLE game_broadcasts ADD COLUMN IF NOT EXISTS recipients jsonb, ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_broadcast_sends (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, sent_at timestamptz NOT NULL DEFAULT now(), returned_at timestamptz)'))
     .then(() => query('ALTER TABLE game_broadcast_sends ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { ensured = null; throw e; });
@@ -25,6 +26,8 @@ async function statuses() {
   const r = await query('SELECT s.player_id, s.sent_at, (s.returned_at IS NOT NULL OR p.last_login_at > s.sent_at) AS returned FROM game_broadcast_sends s JOIN game_players p ON p.id = s.player_id');
   return new Map(r.rows.map((x) => [x.player_id, { sentAt: x.sent_at, returned: !!x.returned }]));
 }
+// ประวัติการส่ง เก็บชื่อผู้รับ ณ ตอนส่ง (กดเคลียร์สถานะแล้วประวัติยังอยู่) ; บันทึกพลาดไม่ทำให้การส่งล้ม
+const logSend = (text, min, max, sent, total, names, test) => query('INSERT INTO game_broadcasts (message, min_visits, max_visits, sent, total, recipients, is_test) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)', [text, min, max, sent, total, JSON.stringify(names), test]).catch((e) => console.error('admin game-broadcast log:', e.message));
 const num = (v) => { const n = Math.floor(Number(v)); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? null : n; };
 async function recipients(min, max) {
   await ensure();
@@ -58,7 +61,7 @@ const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + w
 router.get('/', (req, res) => (async () => {
   const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
   const st = await statuses();
-  const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at FROM game_broadcasts ORDER BY id DESC LIMIT 10')).rows;
+  const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
   const safe = require('../line').safePictureUrl;
   res.json({ ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null })), quota: token() ? await quota() : null, history });
 })().catch(fail(res, 'count')));
@@ -67,10 +70,11 @@ router.post('/test', (req, res) => (async () => {   // ส่งหาคนเ�
   if (!token()) return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่าโทเคน LINE ของเกม' });
   const t = textOf(req.body); if (t.error) return res.status(400).json({ error: t.error });
   const name = String((req.body || {}).name || '').trim(); if (!name) return res.status(400).json({ error: 'ใส่ชื่อ LINE ของคนรับทดสอบ' });
-  await ensure(); const r = await query('SELECT id, line_user_id AS uid FROM game_players WHERE name = $1 LIMIT 2', [name]);
+  await ensure(); const r = await query('SELECT id, name, line_user_id AS uid FROM game_players WHERE name = $1 LIMIT 2', [name]);
   if (r.rows.length !== 1) return res.status(400).json({ error: r.rows.length ? 'มีผู้เล่นชื่อนี้มากกว่า 1 คน' : 'ไม่พบผู้เล่นชื่อนี้' });
   await push('/push', { to: r.rows[0].uid, messages: [{ type: 'text', text: t.text }] });
   await markSent([r.rows[0].id]);
+  await logSend(t.text, null, null, 1, 1, [r.rows[0].name || 'ผู้เล่น'], true);
   res.json({ ok: true });
 })().catch(fail(res, 'test')));
 
@@ -91,7 +95,7 @@ router.post('/send', (req, res) => (async () => {
     const chosen = (await recipients(min, max)).filter((x) => picked.has(x.id)), list = chosen.map((x) => x.uid);
     if (!list.length) return res.status(400).json({ error: 'ยังไม่ได้ติ๊กเลือกผู้รับ' });
     if (list.length !== Number(b.expect)) return res.status(409).json({ error: 'รายชื่อผู้รับเปลี่ยน เหลือ ' + list.length + ' คน กดเลือกช่วงใหม่แล้วติ๊กอีกครั้ง' });
-    const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes'", [t.text]);
+    const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes' AND NOT is_test", [t.text]);
     if (dup.rows.length) return res.status(409).json({ error: 'เพิ่งส่งข้อความนี้ไปไม่เกิน 10 นาที (กันกดซ้ำ)' });
     const q = await quota();
     if (q && q.limit != null && list.length > q.limit - q.used) return res.status(400).json({ error: 'โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' ข้อความ ไม่พอสำหรับ ' + list.length + ' คน' });
@@ -100,7 +104,7 @@ router.post('/send', (req, res) => (async () => {
       const part = list.slice(i, i + 500);
       try { await push('/multicast', { to: part, messages: [{ type: 'text', text: t.text }] }); sent += part.length; await markSent(chosen.slice(i, i + 500).map((x) => x.id)); } catch (e) { error = e.message; break; }
     }
-    if (sent) await query('INSERT INTO game_broadcasts (message, min_visits, max_visits, sent, total) VALUES ($1, $2, $3, $4, $5)', [t.text, min, max, sent, list.length]);
+    if (sent) await logSend(t.text, min, max, sent, list.length, chosen.slice(0, sent).map((x) => x.name || 'ผู้เล่น'), false);
     if (error) return res.status(502).json({ error: 'ส่งได้ ' + sent + ' จาก ' + list.length + ' คน — ' + error });
     res.json({ ok: true, sent });
   } finally { sending = false; }

@@ -19,6 +19,7 @@
     const rg = el('div', null, 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'); u.min = input('number', 'ไม่จำกัด', 'width:110px'); u.max = input('number', 'ไม่จำกัด', 'width:110px');
     [u.min, u.max].forEach((i) => i.addEventListener('change', () => { Array.from(chips.children).forEach((x) => x.classList.remove('on')); count(); }));
     rg.append(el('span', 'ตั้งแต่'), u.min, el('span', 'ถึง'), u.max, el('span', 'ครั้ง')); root.appendChild(rg);
+    const hb = el('button', '🕒 ดูประวัติการส่ง', 'margin:4px 0', 'act'); hb.type = 'button'; hb.addEventListener('click', () => u.hist.scrollIntoView({ behavior: 'smooth' })); root.appendChild(hb);
     u.info = el('div', '', 'margin:6px 0 14px;font-weight:700;color:var(--neon)'); root.appendChild(u.info);
     const bar = el('div', null, 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px'); u.q = input('text', '🔍 ค้นหาชื่อ', 'flex:1;min-width:160px');
     const allB = el('button', '☑ เลือกทั้งหมด', null, 'act'), noneB = el('button', '☐ ไม่เลือกเลย', null, 'act'); allB.type = noneB.type = 'button'; bar.append(u.q, allB, noneB); root.appendChild(bar);
@@ -74,8 +75,11 @@
       players = (d.players || []).slice().sort((a, b) => (b.status ? 1 : 0) - (a.status ? 1 : 0));   /* คนที่ส่งแล้วอยู่บนสุด */
       picked.clear();   /* ไม่ติ๊กไว้ก่อน กันส่งพลาด (เจ้าของสั่ง 2026-12-23) */
       const q = d.quota; base = (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม'); draw(); info();
-      u.hist.textContent = ''; if (d.history.length) u.hist.appendChild(el('div', 'ส่งล่าสุด', 'font-weight:700;margin-bottom:6px'));
-      d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน • เล่น ' + (h.min_visits == null ? 0 : h.min_visits) + '–' + (h.max_visits == null ? 'ไม่จำกัด' : h.max_visits) + ' ครั้ง', null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word')); u.hist.appendChild(r); });
+      u.hist.textContent = ''; u.hist.appendChild(el('div', '🕒 ประวัติการส่ง (50 รายการล่าสุด)', 'font-weight:700;margin-bottom:6px')); if (!d.history.length) u.hist.appendChild(el('div', 'ยังไม่มีประวัติ', null, 'muted'));
+      d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน' + (h.is_test ? ' • 🧪 ส่งทดสอบ' : ''), null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word'));
+        if (h.recipients && h.recipients.length) { const det = el('details', null, 'margin-top:6px'); det.appendChild(el('summary', '👥 ส่งถึงใครบ้าง (' + h.recipients.length + ' คน)', 'cursor:pointer;color:var(--neon)')); det.appendChild(el('div', h.recipients.join(', '), 'margin-top:4px;line-height:1.7;word-break:break-word')); r.appendChild(det); }
+        else r.appendChild(el('div', 'ไม่ได้บันทึกรายชื่อ (ส่งก่อนมีระบบนี้)', null, 'muted'));
+        u.hist.appendChild(r); });
     } catch (e) { u.info.textContent = '⚠️ ' + e.message; }
   }
   window.__loadBroadcast = () => { if (!built) { build(); built = true; } count(); };
