@@ -2598,6 +2598,21 @@
 
   const P3T = window.__p3Prof = {}, p3t = (k, ms) => { const o = P3T[k] || (P3T[k] = { n: 0, sum: 0, max: 0, over30: 0 }); o.n++; o.sum += ms; if (ms > o.max) o.max = ms; if (ms > 30) o.over30++; }; let _pf0 = 0;   // วัดเวลา CPU ต่อเฟรม: ก่อนส่งภาพ (pre) / ส่งคำสั่งวาด (render) — ดูด้วย __perfTop() ในคอนโซล
   /* ฝนตกลงพื้น (2026-12-22): (ก) น้ำขังเป็นแอ่งที่พื้น โตตามน้ำฝนสะสม (เริ่มขังที่ ~3 มม. เต็มที่ ~60 มม.) พร้อมวงน้ำกระเซ็นในแอ่ง (ข) น้ำหยดจากชายคาโรงคัด/โกดัง ถี่และเป็นสายขึ้นตามมม./ชม. */
+  /* ทุ่นอวน (เจ้าของสั่ง 2026-12-23): ลอยตามแนวอวน เลื่อนจากปลายบ่อด้านหนึ่งไปอีกด้านตามความคืบหน้าการลาก • ภายหลังจะเพิ่มหลายลูกตามความยาวอวน (แก้ NF_Z) */
+  const NF = { grp: null, loading: false }, NF_LEN = 2.2, NF_Z = [0];   /* ใหญ่กว่าทุ่นจริง (~15 ซม.) เพื่อให้มองเห็นจากมุมสูง */
+  function netFloatTick(time) {
+    const sc = S && S.scene, pr = window.__haulProg ? window.__haulProg() : null, cfg0 = window.__pond3dCfg || {};
+    if (!sc || pr == null || !((cfg0.water || 0) >= 0.2)) { if (NF.grp) NF.grp.visible = false; return; }
+    if (!NF.grp) {
+      if (NF.loading || !THREE.GLTFLoader) return; NF.loading = true;
+      new THREE.GLTFLoader().load('/sim-assets/net-float.glb', (g) => { const m = g.scene, b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()), k = NF_LEN / (sz.x || 1), c = b.getCenter(new THREE.Vector3()); m.traverse((o) => { const t = o.material; if (o.isMesh && t) { t.metalness = 0; t.metalnessMap = null; t.roughness = 0.6; t.roughnessMap = null; if (t.map) { t.emissive = new THREE.Color(0xffffff); t.emissiveMap = t.map; t.emissiveIntensity = 0.5; } } }); m.scale.setScalar(k); m.position.copy(c).multiplyScalar(-k);
+        NF.grp = new THREE.Group(); NF_Z.forEach((z) => { const one = new THREE.Group(), body = m.clone(); body.rotation.set(0, 0, 0); one.add(body); one.rotation.y = Math.PI / 2; one.position.z = z; NF.grp.add(one); }); NF.grp.visible = false; }, undefined, () => { NF.loading = false; });
+      return;
+    }
+    if (NF.grp.parent !== sc) sc.add(NF.grp);
+    const half = Math.max(8, Math.sqrt((cfg0.rai || 4) * 1600) / 2 * 0.8), yw = -MAXD + (S.cfg ? S.cfg.water : 1);
+    NF.grp.visible = true; NF.grp.position.set(-half + 2 * half * pr, yw + 0.18 + Math.sin(time * 2.2) * 0.025, 0); NF.grp.children.forEach((q, i) => { q.rotation.z = Math.sin(time * 1.7 + i) * 0.08; });
+  }
   function rainGround(sc, dt, yw, cfg0, mmh) {
     const acc = cfg0.rainAcc || 0, wet = Math.max(0, Math.min(1, (acc - 3) / 57));
     if (!RN.pd || RN.pd.parent !== sc) {
@@ -2796,6 +2811,7 @@
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); else S.sp.forEach((s) => { s.hide = true; s.a = -1; }); updateFloatPellets(time); }
     updateScum(time, dtRun); updateAerLod(); try { rainTick(dtR0, time); } catch (e) { /* ข้ามฝน */ }
+    try { netFloatTick(time); } catch (e) { window.__p3Err = e && (e.stack || String(e)); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {
         set.ids.forEach((id, k) => { const s = S.sp[id], m = s.ag ? ZERO_MO : mo(id, time), sc = s.hide ? 0.0001 : (s.ag ? s.disp / 1.5 : (s.sc || 1)); const W = hvWet(s.x, s.z, id), px = W ? W[0] : s.x, pz = W ? W[1] : s.z, fy = floorY(px, pz); let py = fy + 0.03 + 0.1 * (s.ag ? s.disp : 0.15) + m.dy + (s.yh || 0); if (W) py = Math.min(py, Math.max(fy + 0.03, W[2] - 0.02)); S.dummy2.position.set(px + (W ? 0 : m.dx), py, pz + (W ? 0 : m.dz)); S.dummy2.rotation.set(0, (s.ag ? -s.r : m.yaw) + Math.PI, 0); S.dummy2.scale.set(sc, sc, sc); S.dummy2.updateMatrix(); set.mesh.setMatrixAt(k, S.dummy2.matrix); if (set.act) set.act.array[k] = s.act || 0; });
