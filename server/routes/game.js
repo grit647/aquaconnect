@@ -417,5 +417,5 @@ router.post('/client-error', rl('client-error', 30), async (req, res) => {
 });
 router.clearSponsorCache = () => { sponsorCache = null; imgCache.clear(); };
 router.PROFILE_STATUS = PROFILE_STATUS; router.PROFILE_EXP = PROFILE_EXP; router.FEEDBACK_KIND = FEEDBACK_KIND; router.readPlayer = readPlayer; router.ensureTable = ensureTable; router.ensureSponsorTable = ensureSponsorTable; router.SPONSOR_MAX = SPONSOR_MAX; router.SPLASH_SEC = SPLASH_SEC;
-router.readCap = readCap; router.setCookie = setCookie; router.countNew = countNew; router.ensureStats = ensureStats; router.SPECIES = SPECIES;
+router.lineCfg = cfg; router.readCap = readCap; router.setCookie = setCookie; router.countNew = countNew; router.ensureStats = ensureStats; router.SPECIES = SPECIES;
 module.exports = router;

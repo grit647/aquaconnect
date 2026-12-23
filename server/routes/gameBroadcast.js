@@ -1,0 +1,90 @@
+// ส่งข้อความ LINE ถึงผู้เล่นเกม (เจ้าของสั่ง 2026-12-23) — กรองตามจำนวนครั้งที่เข้าเล่นรวม (ตัวเลขเดียวกับตารางผู้เล่นหลังบ้าน)
+// ติดตั้งใต้ /api/admin/game-broadcast (ผ่าน requireAdmin ของ admin.js แล้ว) ; ใช้ OA เกม (GAME_LINE_CHANNEL_ACCESS_TOKEN)
+const express = require('express');
+const { query } = require('../db');
+const game = require('./game');
+
+const router = express.Router();
+const API = 'https://api.line.me/v2/bot/message';
+const token = () => process.env.GAME_LINE_CHANNEL_ACCESS_TOKEN || '';
+const MAX_LEN = 1000;
+
+let ensured = null;
+function ensure() {
+  if (!ensured) ensured = game.ensureStats()
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_broadcasts (id bigserial PRIMARY KEY, message text NOT NULL, min_visits int, max_visits int, sent int NOT NULL, total int NOT NULL, created_at timestamptz NOT NULL DEFAULT now())'))
+    .then(() => query('ALTER TABLE game_broadcasts ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { ensured = null; throw e; });
+  return ensured;
+}
+const num = (v) => { const n = Math.floor(Number(v)); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? null : n; };
+async function recipients(min, max) {
+  await ensure();
+  const r = await query(`SELECT p.line_user_id AS uid FROM game_players p LEFT JOIN (
+      SELECT COALESCE(d.player_id, v.player_id) AS pid, sum(COALESCE(v.n, 1))::int AS visits FROM game_login_days d FULL JOIN game_visit_counts v ON v.player_id = d.player_id AND v.day = d.day GROUP BY 1
+    ) t ON t.pid = p.id
+    WHERE p.status = 'active' AND ($1::int IS NULL OR COALESCE(t.visits, 0) >= $1) AND ($2::int IS NULL OR COALESCE(t.visits, 0) <= $2)`, [min, max]);
+  return r.rows.map((x) => x.uid).filter((u) => /^U[0-9a-f]{32}$/.test(u));
+}
+async function lineGet(path) {
+  const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + token() } });
+  if (!r.ok) throw new Error('LINE ' + r.status);
+  return r.json();
+}
+async function quota() {   // โควตาข้อความต่อเดือนของ OA เกม ; อ่านไม่ได้ = null
+  try { const [q, c] = await Promise.all([lineGet('/quota'), lineGet('/quota/consumption')]); return { limit: q.type === 'limited' ? q.value : null, used: c.totalUsage }; } catch (e) { return null; }
+}
+async function push(path, body) {
+  const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(body) });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error('LINE ตอบ ' + r.status + (d.message ? ' — ' + d.message : '')); }
+}
+function textOf(b) {
+  let t = String((b && b.message) || '').trim();
+  if (!t) return { error: 'พิมพ์ข้อความก่อน' };
+  if (b.link) t += '\n\n▶ เข้าเล่นเกม: https://liff.line.me/' + game.lineCfg().liffId;
+  return t.length > MAX_LEN ? { error: 'ข้อความยาวเกิน ' + MAX_LEN + ' ตัวอักษร' } : { text: t };
+}
+const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + what + ':', err.message); if (!res.headersSent) res.status(500).json({ error: err.message.startsWith('LINE') ? err.message : 'ทำรายการไม่สำเร็จ' }); };
+
+router.get('/', (req, res) => (async () => {
+  const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
+  const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at FROM game_broadcasts ORDER BY id DESC LIMIT 10')).rows;
+  res.json({ ready: !!token(), count: list.length, quota: token() ? await quota() : null, history });
+})().catch(fail(res, 'count')));
+
+router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง
+  if (!token()) return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่าโทเคน LINE ของเกม' });
+  const t = textOf(req.body); if (t.error) return res.status(400).json({ error: t.error });
+  const name = String((req.body || {}).name || '').trim(); if (!name) return res.status(400).json({ error: 'ใส่ชื่อ LINE ของคนรับทดสอบ' });
+  await ensure(); const r = await query('SELECT line_user_id AS uid FROM game_players WHERE name = $1 LIMIT 2', [name]);
+  if (r.rows.length !== 1) return res.status(400).json({ error: r.rows.length ? 'มีผู้เล่นชื่อนี้มากกว่า 1 คน' : 'ไม่พบผู้เล่นชื่อนี้' });
+  await push('/push', { to: r.rows[0].uid, messages: [{ type: 'text', text: t.text }] });
+  res.json({ ok: true });
+})().catch(fail(res, 'test')));
+
+let sending = false;
+router.post('/send', (req, res) => (async () => {
+  if (!token()) return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่าโทเคน LINE ของเกม' });
+  const b = req.body || {}, t = textOf(b); if (t.error) return res.status(400).json({ error: t.error });
+  if (sending) return res.status(409).json({ error: 'กำลังส่งรอบก่อนอยู่' });
+  sending = true;
+  try {
+    const min = num(b.min), max = num(b.max), list = await recipients(min, max);
+    if (!list.length) return res.status(400).json({ error: 'ไม่มีผู้รับตามเงื่อนไขนี้' });
+    if (list.length !== Number(b.expect)) return res.status(409).json({ error: 'จำนวนผู้รับเปลี่ยนเป็น ' + list.length + ' คน กดตรวจจำนวนใหม่ก่อนส่ง' });
+    const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes'", [t.text]);
+    if (dup.rows.length) return res.status(409).json({ error: 'เพิ่งส่งข้อความนี้ไปไม่เกิน 10 นาที (กันกดซ้ำ)' });
+    const q = await quota();
+    if (q && q.limit != null && list.length > q.limit - q.used) return res.status(400).json({ error: 'โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' ข้อความ ไม่พอสำหรับ ' + list.length + ' คน' });
+    let sent = 0, error = null;
+    for (let i = 0; i < list.length; i += 500) {
+      const part = list.slice(i, i + 500);
+      try { await push('/multicast', { to: part, messages: [{ type: 'text', text: t.text }] }); sent += part.length; } catch (e) { error = e.message; break; }
+    }
+    if (sent) await query('INSERT INTO game_broadcasts (message, min_visits, max_visits, sent, total) VALUES ($1, $2, $3, $4, $5)', [t.text, min, max, sent, list.length]);
+    if (error) return res.status(502).json({ error: 'ส่งได้ ' + sent + ' จาก ' + list.length + ' คน — ' + error });
+    res.json({ ok: true, sent });
+  } finally { sending = false; }
+})().catch(fail(res, 'send')));
+
+module.exports = router;

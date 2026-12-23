@@ -1,0 +1,55 @@
+/* หลังบ้าน: ส่งข้อความ LINE ถึงผู้เล่นเกม (เจ้าของสั่ง 2026-12-23) */
+(function () {
+  'use strict';
+  const box = () => document.getElementById('bcBody');
+  const el = (tag, text, css, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (css) n.style.cssText = css; if (cls) n.className = cls; return n; };
+  const URL_ = '/api/admin/game-broadcast';
+  const call = async (path, body) => {
+    const r = await fetch(URL_ + path, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { credentials: 'same-origin', cache: 'no-store' });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'ทำรายการไม่สำเร็จ'); return d;
+  };
+  const PRESETS = [['ทุกคน', '', ''], ['เข้าครั้งเดียว (ชวนกลับมา)', '', '1'], ['2–9 ครั้ง', '2', '9'], ['10 ครั้งขึ้นไป', '10', ''], ['50 ครั้งขึ้นไป', '50', '']];
+  let built = false, counted = null, ui = null;
+  function build() {
+    const root = box(); root.textContent = ''; const u = {};
+    const input = (type, ph, css) => { const i = el('input', null, 'padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;' + (css || '')); i.type = type; i.placeholder = ph || ''; return i; };
+    root.appendChild(el('div', 'ส่งถึง — กรองตามจำนวนครั้งที่เข้าเล่นรวม', 'font-weight:700;margin-bottom:6px'));
+    const chips = el('div', null, null, 'chips'); PRESETS.forEach(([lb, a, b]) => { const c = el('button', lb, null, 'chip'); c.type = 'button'; c.addEventListener('click', () => { u.min.value = a; u.max.value = b; Array.from(chips.children).forEach((x) => x.classList.toggle('on', x === c)); count(); }); chips.appendChild(c); }); root.appendChild(chips);
+    const rg = el('div', null, 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'); u.min = input('number', 'ไม่จำกัด', 'width:110px'); u.max = input('number', 'ไม่จำกัด', 'width:110px');
+    [u.min, u.max].forEach((i) => i.addEventListener('change', () => { Array.from(chips.children).forEach((x) => x.classList.remove('on')); count(); }));
+    rg.append(el('span', 'ตั้งแต่'), u.min, el('span', 'ถึง'), u.max, el('span', 'ครั้ง')); root.appendChild(rg);
+    u.info = el('div', '', 'margin:6px 0 14px;font-weight:700;color:var(--neon)'); root.appendChild(u.info);
+    u.msg = el('textarea', null, 'width:100%;box-sizing:border-box;min-height:130px;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit'); u.msg.maxLength = 900; u.msg.placeholder = 'พิมพ์ข้อความ เช่น ข่าวความเคลื่อนไหว หรือชวนกลับมาเล่น'; root.appendChild(u.msg);
+    const lk = el('label', null, 'display:flex;gap:8px;align-items:center;margin:8px 0'); u.link = el('input'); u.link.type = 'checkbox'; u.link.checked = true; lk.append(u.link, el('span', 'แนบลิงก์เข้าเล่นเกมท้ายข้อความ')); root.appendChild(lk);
+    const tr = el('div', null, 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px'); u.name = input('text', 'ชื่อ LINE คนรับทดสอบ', 'flex:1;min-width:180px');
+    try { u.name.value = localStorage.getItem('bcTestName') || ''; } catch (e) { /* ข้าม */ }
+    const tb = el('button', '🧪 ส่งทดสอบคนเดียว', null, 'act'); tb.type = 'button'; tr.append(u.name, tb); root.appendChild(tr);
+    u.send = el('button', '📨 ส่งข้อความ', 'padding:10px 22px;font-weight:700', 'act'); u.send.type = 'button'; root.appendChild(u.send);
+    u.out = el('div', '', 'margin-top:10px;white-space:pre-wrap'); root.appendChild(u.out);
+    u.hist = el('div', null, 'margin-top:18px'); root.appendChild(u.hist);
+    tb.addEventListener('click', async () => {
+      tb.disabled = true; u.out.textContent = 'กำลังส่งทดสอบ…';
+      try { try { localStorage.setItem('bcTestName', u.name.value.trim()); } catch (e) { /* ข้าม */ } await call('/test', { message: u.msg.value, link: u.link.checked, name: u.name.value }); u.out.textContent = '✅ ส่งทดสอบแล้ว ดูใน LINE ของคนรับ'; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      tb.disabled = false;
+    });
+    u.send.addEventListener('click', async () => {
+      if (!u.msg.value.trim()) { u.out.textContent = '⚠️ พิมพ์ข้อความก่อน'; return; }
+      await count(); if (!counted) return;
+      if (!window.confirm('ส่งข้อความนี้ถึง ' + counted + ' คน?\nส่งแล้วเรียกคืนไม่ได้ และนับโควตาข้อความ LINE ' + counted + ' ข้อความ\n\n' + u.msg.value.trim().slice(0, 300))) return;
+      u.send.disabled = true; u.out.textContent = 'กำลังส่ง…';
+      try { const d = await call('/send', { message: u.msg.value, link: u.link.checked, min: u.min.value, max: u.max.value, expect: counted }); u.out.textContent = '✅ ส่งแล้ว ' + d.sent + ' คน'; u.msg.value = ''; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      u.send.disabled = false; count();
+    });
+    ui = u; chips.firstChild.classList.add('on');
+  }
+  async function count() {
+    const u = ui; counted = null; u.info.textContent = 'กำลังนับ…';
+    try {
+      const d = await call('?min=' + encodeURIComponent(u.min.value) + '&max=' + encodeURIComponent(u.max.value)); counted = d.count;
+      const q = d.quota; u.info.textContent = '👥 ผู้รับ ' + d.count + ' คน' + (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม');
+      u.hist.textContent = ''; if (d.history.length) u.hist.appendChild(el('div', 'ส่งล่าสุด', 'font-weight:700;margin-bottom:6px'));
+      d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน • เล่น ' + (h.min_visits == null ? 0 : h.min_visits) + '–' + (h.max_visits == null ? 'ไม่จำกัด' : h.max_visits) + ' ครั้ง', null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word')); u.hist.appendChild(r); });
+    } catch (e) { u.info.textContent = '⚠️ ' + e.message; }
+  }
+  window.__loadBroadcast = () => { if (!built) { build(); built = true; } count(); };
+})();
