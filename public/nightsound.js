@@ -7,6 +7,37 @@
   const vol = (k) => { const v = Number(flags()[k]); return flags()[k] == null || !isFinite(v) ? 1 : Math.max(0, Math.min(200, v)) / 100; };
   const FADE = 2.5;
   const LAYERS = { field: { url: '/sim-assets/night-field.mp3?v=1', base: 0.6 }, frog: { url: '/sim-assets/night-frogs.mp3?v=1', base: 0.45 } };
+  /* หมาเห่าไกลๆ : ไม่วนซ้ำ — สุ่มเวลา จำนวนครั้ง ท่อนเสียง ระดับ ซ้าย/ขวา ; บางคืนเงียบ */
+  const DOG = { url: '/sim-assets/night-dog.mp3?v=1' };
+  let dogNext = 0, dogRate = 1, dogTest = false;
+  function barks(buf) {   /* หาช่วงที่มีเสียงเห่าจริงในคลิป (ตัดช่วงเงียบออก) */
+    const d = buf.getChannelData(0), n = Math.round(buf.sampleRate * 0.02), e = [];
+    for (let i = 0; i + n <= d.length; i += n) { let s = 0; for (let j = i; j < i + n; j++) s += d[j] * d[j]; e.push(Math.sqrt(s / n)); }
+    const th = Math.max(...e) * 0.15, out = []; let a = -1, quiet = 0;
+    e.forEach((v, i) => { if (v > th) { if (a < 0) a = i; quiet = 0; } else if (a >= 0 && ++quiet > 6) { out.push([a * 0.02, (i - quiet + 1) * 0.02]); a = -1; } });
+    if (a >= 0) out.push([a * 0.02, e.length * 0.02]);
+    return out.filter((x) => x[1] - x[0] >= 0.08).map((x) => [Math.max(0, x[0] - 0.03), Math.min(buf.duration, x[1] + 0.12)]);
+  }
+  function bout() {   /* เห่า 1 ชุด 1–4 ครั้ง จากหมาตัวเดียว ที่ระยะไกลสุ่ม */
+    if (!DOG.buf) return false;
+    if (!DOG.bus) { DOG.bus = ctx.createGain(); DOG.bus.connect(ctx.destination); DOG.srcs = []; }
+    DOG.bus.gain.value = vol('volDog');
+    const seg = DOG.seg || (DOG.seg = barks(DOG.buf)); if (!seg.length) return false;
+    const far = Math.random(), rate = rnd(0.82, 1.12), pan = rnd(-0.9, 0.9), lp = ctx.createBiquadFilter(), g = ctx.createGain(), echo = ctx.createDelay(1), wet = ctx.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 2600 - far * 1700; g.gain.value = 0.7 - far * 0.45; echo.delayTime.value = rnd(0.18, 0.4); wet.gain.value = 0.15 + far * 0.2;
+    lp.connect(g); lp.connect(echo); echo.connect(wet); wet.connect(g);
+    let tail = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); tail = p; }
+    tail.connect(DOG.bus);
+    let t = ctx.currentTime + 0.05;
+    for (let i = 0, count = 1 + Math.floor(Math.random() * 4); i < count; i++) {
+      const x = seg[Math.floor(Math.random() * seg.length)], len = Math.min(x[1] - x[0], 1.6), s = ctx.createBufferSource(), env = ctx.createGain();
+      s.buffer = DOG.buf; s.playbackRate.value = rate;
+      env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(1, t + 0.02); env.gain.setValueAtTime(1, t + len / rate - 0.06); env.gain.linearRampToValueAtTime(0.0001, t + len / rate);
+      s.connect(env); env.connect(lp); s.start(t, x[0], len); DOG.srcs.push(s); if (DOG.srcs.length > 8) DOG.srcs.shift();
+      t += len / rate + rnd(0.1, 0.7);
+    }
+    return true;
+  }
   let ctx = null, night = null, wetUntil = 0, tapped = false, previewUntil = 0;
   /* โหลดตอนได้ใช้จริง ; ถอดรหัสที่ 22 kHz แล้วรวมเป็นช่องเดียว (กินหน่วยความจำราว 1/4) */
   function load(L) {
@@ -37,13 +68,18 @@
     const s = window.__nightAudio ? window.__nightAudio() : null, preview = Date.now() < previewUntil;
     if (s && s.rain) wetUntil = s.sec + 6 * 3600;   /* หลังฝนตก 6 ชม.เกม พื้นยังแฉะ กบร้องดัง */
     const on = !!(preview || (tapped && !document.hidden && !window.__spectate && s && s.night != null && flags().nightSound !== false));
-    if (!on) { night = null; Object.values(LAYERS).forEach(halt); return; }
+    if (dogTest && ctx) { load(DOG); if (bout()) dogTest = false; }
+    if (!on) { night = null; Object.values(LAYERS).forEach(halt); if (!dogTest && dogNext) { halt(DOG); dogNext = 0; } return; }
     if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
     const wet = !preview && !!(s && s.sec < wetUntil), key = preview ? 'preview' : s.night;
     if (night !== key) {   /* คืนใหม่ = สุ่มใหม่ : บางคืนกบแทบไม่ร้อง */
       night = key; LAYERS.field.mix = preview ? 1 : rnd(0.65, 1); LAYERS.frog.mix = preview ? 1 : rnd(0.2, 1);
       Object.values(LAYERS).forEach((L) => { L.rate = preview ? 1 : rnd(0.95, 1.05); });
+      dogRate = preview ? 1 : (Math.random() < 0.2 ? 0 : rnd(0.5, 1.6));   /* 0 = คืนนี้หมาไม่เห่า */
+      dogNext = preview ? ctx.currentTime + 2 : ctx.currentTime + rnd(5, 45);
     }
+    load(DOG); if (DOG.bus) DOG.bus.gain.setTargetAtTime(vol('volDog'), ctx.currentTime, 0.3);
+    if (dogRate && ctx.currentTime >= dogNext && bout()) dogNext = ctx.currentTime + (preview ? rnd(3, 5) : rnd(20, 80) / dogRate);
     Object.entries(LAYERS).forEach(([k, L]) => {
       load(L); loop(L); if (!L.bus) return;
       const level = k === 'frog' ? vol('volFrog') * (wet ? 1.4 : L.mix) : vol('volCricket') * L.mix;
@@ -52,6 +88,7 @@
   }
   document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
   setInterval(() => { try { tick(); } catch (e) { /* เสียงพลาดไม่กระทบเกม */ } }, 200);
-  window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; },
-    state: () => Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])) };
+  window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); },
+    bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
+    state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null } }) };
 })();
