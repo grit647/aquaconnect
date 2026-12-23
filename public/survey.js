@@ -71,7 +71,7 @@
   window.__surveyAdmin = (body) => {   /* สรุปผลในหน้าสถิติผู้เล่น (แอดมิน) */
     const sec = el('div'); body.appendChild(sec);
     fetch('/api/admin/game-survey', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
-      if (!j) return;
+      if (!j) { sec.textContent = '📝 อ่านแบบสอบถามไม่สำเร็จ'; return; }
       sec.appendChild(el('div', '📝 แบบสอบถาม — ตอบ ' + j.answered + ' คน • ข้าม ' + j.skipped + ' คน', 'margin:14px 0 4px;font-weight:800'));
       if (j.answered) QS.forEach((d, i) => {
         sec.appendChild(el('div', (i + 1) + '. ' + d.q[0], 'margin:8px 0 2px;font-weight:700'));
