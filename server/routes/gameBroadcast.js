@@ -20,11 +20,12 @@ function ensure() {
 const num = (v) => { const n = Math.floor(Number(v)); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? null : n; };
 async function recipients(min, max) {
   await ensure();
-  const r = await query(`SELECT p.line_user_id AS uid FROM game_players p LEFT JOIN (
+  const r = await query(`SELECT p.id, p.line_user_id AS uid, p.name, p.picture_url, COALESCE(t.visits, 0)::int AS visits FROM game_players p LEFT JOIN (
       SELECT COALESCE(d.player_id, v.player_id) AS pid, sum(COALESCE(v.n, 1))::int AS visits FROM game_login_days d FULL JOIN game_visit_counts v ON v.player_id = d.player_id AND v.day = d.day GROUP BY 1
     ) t ON t.pid = p.id
-    WHERE p.status = 'active' AND ($1::int IS NULL OR COALESCE(t.visits, 0) >= $1) AND ($2::int IS NULL OR COALESCE(t.visits, 0) <= $2)`, [min, max]);
-  return r.rows.map((x) => x.uid).filter((u) => /^U[0-9a-f]{32}$/.test(u));
+    WHERE p.status = 'active' AND ($1::int IS NULL OR COALESCE(t.visits, 0) >= $1) AND ($2::int IS NULL OR COALESCE(t.visits, 0) <= $2)
+    ORDER BY COALESCE(t.visits, 0) DESC, p.name`, [min, max]);
+  return r.rows.filter((x) => /^U[0-9a-f]{32}$/.test(x.uid));
 }
 async function lineGet(path) {
   const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + token() } });
@@ -49,7 +50,8 @@ const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + w
 router.get('/', (req, res) => (async () => {
   const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
   const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at FROM game_broadcasts ORDER BY id DESC LIMIT 10')).rows;
-  res.json({ ready: !!token(), count: list.length, quota: token() ? await quota() : null, history });
+  const safe = require('../line').safePictureUrl;
+  res.json({ ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits })), quota: token() ? await quota() : null, history });
 })().catch(fail(res, 'count')));
 
 router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง
@@ -69,9 +71,10 @@ router.post('/send', (req, res) => (async () => {
   if (sending) return res.status(409).json({ error: 'กำลังส่งรอบก่อนอยู่' });
   sending = true;
   try {
-    const min = num(b.min), max = num(b.max), list = await recipients(min, max);
-    if (!list.length) return res.status(400).json({ error: 'ไม่มีผู้รับตามเงื่อนไขนี้' });
-    if (list.length !== Number(b.expect)) return res.status(409).json({ error: 'จำนวนผู้รับเปลี่ยนเป็น ' + list.length + ' คน กดตรวจจำนวนใหม่ก่อนส่ง' });
+    const min = num(b.min), max = num(b.max), picked = new Set(Array.isArray(b.ids) ? b.ids.map(String) : []);   // ส่งเฉพาะคนที่ติ๊ก (เจ้าของสั่ง 2026-12-23)
+    const list = (await recipients(min, max)).filter((x) => picked.has(x.id)).map((x) => x.uid);
+    if (!list.length) return res.status(400).json({ error: 'ยังไม่ได้ติ๊กเลือกผู้รับ' });
+    if (list.length !== Number(b.expect)) return res.status(409).json({ error: 'รายชื่อผู้รับเปลี่ยน เหลือ ' + list.length + ' คน กดเลือกช่วงใหม่แล้วติ๊กอีกครั้ง' });
     const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes'", [t.text]);
     if (dup.rows.length) return res.status(409).json({ error: 'เพิ่งส่งข้อความนี้ไปไม่เกิน 10 นาที (กันกดซ้ำ)' });
     const q = await quota();

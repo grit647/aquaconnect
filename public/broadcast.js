@@ -9,7 +9,8 @@
     const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'ทำรายการไม่สำเร็จ'); return d;
   };
   const PRESETS = [['ทุกคน', '', ''], ['เข้าครั้งเดียว (ชวนกลับมา)', '', '1'], ['2–9 ครั้ง', '2', '9'], ['10 ครั้งขึ้นไป', '10', ''], ['50 ครั้งขึ้นไป', '50', '']];
-  let built = false, counted = null, ui = null;
+  let built = false, counted = null, ui = null, players = [], base = '';
+  const picked = new Set();
   function build() {
     const root = box(); root.textContent = ''; const u = {};
     const input = (type, ph, css) => { const i = el('input', null, 'padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;' + (css || '')); i.type = type; i.placeholder = ph || ''; return i; };
@@ -19,6 +20,12 @@
     [u.min, u.max].forEach((i) => i.addEventListener('change', () => { Array.from(chips.children).forEach((x) => x.classList.remove('on')); count(); }));
     rg.append(el('span', 'ตั้งแต่'), u.min, el('span', 'ถึง'), u.max, el('span', 'ครั้ง')); root.appendChild(rg);
     u.info = el('div', '', 'margin:6px 0 14px;font-weight:700;color:var(--neon)'); root.appendChild(u.info);
+    const bar = el('div', null, 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px'); u.q = input('text', '🔍 ค้นหาชื่อ', 'flex:1;min-width:160px');
+    const allB = el('button', '☑ เลือกทั้งหมด', null, 'act'), noneB = el('button', '☐ ไม่เลือกเลย', null, 'act'); allB.type = noneB.type = 'button'; bar.append(u.q, allB, noneB); root.appendChild(bar);
+    u.list = el('div', null, 'max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:12px'); root.appendChild(u.list);
+    u.q.addEventListener('input', draw);
+    allB.addEventListener('click', () => { shown().forEach((p) => picked.add(p.id)); draw(); info(); });   /* ค้นหาอยู่ = เลือก/ล้างเฉพาะชื่อที่เห็น */
+    noneB.addEventListener('click', () => { shown().forEach((p) => picked.delete(p.id)); draw(); info(); });
     u.msg = el('textarea', null, 'width:100%;box-sizing:border-box;min-height:130px;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit'); u.msg.maxLength = 900; u.msg.placeholder = 'พิมพ์ข้อความ เช่น ข่าวความเคลื่อนไหว หรือชวนกลับมาเล่น'; root.appendChild(u.msg);
     const lk = el('label', null, 'display:flex;gap:8px;align-items:center;margin:8px 0'); u.link = el('input'); u.link.type = 'checkbox'; u.link.checked = true; lk.append(u.link, el('span', 'แนบลิงก์เข้าเล่นเกมท้ายข้อความ')); root.appendChild(lk);
     const tr = el('div', null, 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px'); u.name = input('text', 'ชื่อ LINE คนรับทดสอบ', 'flex:1;min-width:180px');
@@ -34,19 +41,31 @@
     });
     u.send.addEventListener('click', async () => {
       if (!u.msg.value.trim()) { u.out.textContent = '⚠️ พิมพ์ข้อความก่อน'; return; }
-      await count(); if (!counted) return;
+      counted = picked.size; if (!counted) { u.out.textContent = '⚠️ ติ๊กเลือกผู้รับก่อน'; return; }
       if (!window.confirm('ส่งข้อความนี้ถึง ' + counted + ' คน?\nส่งแล้วเรียกคืนไม่ได้ และนับโควตาข้อความ LINE ' + counted + ' ข้อความ\n\n' + u.msg.value.trim().slice(0, 300))) return;
       u.send.disabled = true; u.out.textContent = 'กำลังส่ง…';
-      try { const d = await call('/send', { message: u.msg.value, link: u.link.checked, min: u.min.value, max: u.max.value, expect: counted }); u.out.textContent = '✅ ส่งแล้ว ' + d.sent + ' คน'; u.msg.value = ''; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      try { const d = await call('/send', { message: u.msg.value, link: u.link.checked, min: u.min.value, max: u.max.value, ids: Array.from(picked), expect: counted }); u.out.textContent = '✅ ส่งแล้ว ' + d.sent + ' คน'; u.msg.value = ''; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
       u.send.disabled = false; count();
     });
     ui = u; chips.firstChild.classList.add('on');
   }
+  const shown = () => { const q = ui.q.value.trim().toLowerCase(); return players.filter((p) => !q || p.name.toLowerCase().indexOf(q) >= 0); };
+  function info() { ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + base; }
+  function draw() {
+    const u = ui; u.list.textContent = '';
+    shown().forEach((p) => {
+      const r = el('label', null, 'display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer');
+      const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(p.id); c.addEventListener('change', () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); info(); }); r.appendChild(c);
+      if (p.picture) { const im = el('img', null, 'width:24px;height:24px;border-radius:50%'); im.src = p.picture; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; r.appendChild(im); }
+      r.appendChild(el('span', p.name, 'flex:1')); r.appendChild(el('span', p.visits + ' ครั้ง', null, 'muted')); u.list.appendChild(r);
+    });
+  }
   async function count() {
     const u = ui; counted = null; u.info.textContent = 'กำลังนับ…';
     try {
-      const d = await call('?min=' + encodeURIComponent(u.min.value) + '&max=' + encodeURIComponent(u.max.value)); counted = d.count;
-      const q = d.quota; u.info.textContent = '👥 ผู้รับ ' + d.count + ' คน' + (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม');
+      const d = await call('?min=' + encodeURIComponent(u.min.value) + '&max=' + encodeURIComponent(u.max.value));
+      players = d.players || []; picked.clear(); players.forEach((p) => picked.add(p.id));
+      const q = d.quota; base = (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม'); draw(); info();
       u.hist.textContent = ''; if (d.history.length) u.hist.appendChild(el('div', 'ส่งล่าสุด', 'font-weight:700;margin-bottom:6px'));
       d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน • เล่น ' + (h.min_visits == null ? 0 : h.min_visits) + '–' + (h.max_visits == null ? 'ไม่จำกัด' : h.max_visits) + ' ครั้ง', null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word')); u.hist.appendChild(r); });
     } catch (e) { u.info.textContent = '⚠️ ' + e.message; }
