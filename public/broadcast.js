@@ -36,7 +36,7 @@
     u.hist = el('div', null, 'margin-top:18px'); root.appendChild(u.hist);
     tb.addEventListener('click', async () => {
       tb.disabled = true; u.out.textContent = 'กำลังส่งทดสอบ…';
-      try { try { localStorage.setItem('bcTestName', u.name.value.trim()); } catch (e) { /* ข้าม */ } await call('/test', { message: u.msg.value, link: u.link.checked, name: u.name.value }); u.out.textContent = '✅ ส่งทดสอบแล้ว ดูใน LINE ของคนรับ'; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      try { try { localStorage.setItem('bcTestName', u.name.value.trim()); } catch (e) { /* ข้าม */ } await call('/test', { message: u.msg.value, link: u.link.checked, name: u.name.value }); u.out.textContent = '✅ ส่งทดสอบแล้ว ดูใน LINE ของคนรับ'; count(); } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
       tb.disabled = false;
     });
     u.send.addEventListener('click', async () => {
@@ -50,21 +50,29 @@
     ui = u; chips.firstChild.classList.add('on');
   }
   const shown = () => { const q = ui.q.value.trim().toLowerCase(); return players.filter((p) => !q || p.name.toLowerCase().indexOf(q) >= 0); };
-  function info() { ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + base; }
+  function info() { const s = players.filter((p) => p.status); ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + base + (s.length ? ' • ส่งแล้ว ' + s.length + ' กลับมาเล่น ' + s.filter((p) => p.status.returned).length : ''); }
   function draw() {
     const u = ui; u.list.textContent = '';
     shown().forEach((p) => {
       const r = el('label', null, 'display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer');
       const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(p.id); c.addEventListener('change', () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); info(); }); r.appendChild(c);
       if (p.picture) { const im = el('img', null, 'width:24px;height:24px;border-radius:50%'); im.src = p.picture; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; r.appendChild(im); }
-      r.appendChild(el('span', p.name, 'flex:1')); r.appendChild(el('span', p.visits + ' ครั้ง', null, 'muted')); u.list.appendChild(r);
+      r.appendChild(el('span', p.name, 'flex:1'));
+      if (p.status) {
+        r.appendChild(el('span', (p.status.returned ? '✅ กลับมาเล่นแล้ว' : '📨 ส่งแล้ว') + ' ' + new Date(p.status.sentAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), 'font-size:.85em;color:' + (p.status.returned ? '#4ade80' : '#fbbf24')));
+        const x = el('button', 'เคลียร์', 'padding:2px 10px', 'act'); x.type = 'button';
+        x.addEventListener('click', (e) => { e.preventDefault(); x.disabled = true; call('/clear', { id: p.id }).then(() => { p.status = null; draw(); info(); }).catch((er) => { x.disabled = false; x.textContent = '⚠️ ลองใหม่'; x.title = er.message; }); });
+        r.appendChild(x);
+      }
+      r.appendChild(el('span', p.visits + ' ครั้ง', null, 'muted')); u.list.appendChild(r);
     });
   }
   async function count() {
     const u = ui; counted = null; u.info.textContent = 'กำลังนับ…';
     try {
       const d = await call('?min=' + encodeURIComponent(u.min.value) + '&max=' + encodeURIComponent(u.max.value));
-      players = d.players || []; picked.clear();   /* ไม่ติ๊กไว้ก่อน กันส่งพลาด (เจ้าของสั่ง 2026-12-23) */
+      players = (d.players || []).slice().sort((a, b) => (b.status ? 1 : 0) - (a.status ? 1 : 0));   /* คนที่ส่งแล้วอยู่บนสุด */
+      picked.clear();   /* ไม่ติ๊กไว้ก่อน กันส่งพลาด (เจ้าของสั่ง 2026-12-23) */
       const q = d.quota; base = (q ? (q.limit != null ? ' • โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' จาก ' + q.limit : ' • โควตาไม่จำกัด') : ' • อ่านโควตาไม่ได้') + (d.ready ? '' : ' • ⚠️ ยังไม่ได้ตั้งค่าโทเคน LINE เกม'); draw(); info();
       u.hist.textContent = ''; if (d.history.length) u.hist.appendChild(el('div', 'ส่งล่าสุด', 'font-weight:700;margin-bottom:6px'));
       d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน • เล่น ' + (h.min_visits == null ? 0 : h.min_visits) + '–' + (h.max_visits == null ? 'ไม่จำกัด' : h.max_visits) + ' ครั้ง', null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word')); u.hist.appendChild(r); });

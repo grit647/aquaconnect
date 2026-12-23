@@ -344,6 +344,7 @@ router.post('/visit', rl('visit', 60), async (req, res) => {
     const t = requirePlayer(req, res); if (!t) return; const now = Date.now(), last = visitLast.get(t.pid) || 0; if (now - last < 60000) return res.json({ ok: true, counted: false });
     visitLast.set(t.pid, now); if (visitLast.size > 5000) visitLast.clear();
     await ensureStats(); await query("INSERT INTO game_visit_counts (player_id, day, n) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, 1) ON CONFLICT (player_id, day) DO UPDATE SET n = game_visit_counts.n + 1", [t.pid]);
+    query('UPDATE game_broadcast_sends SET returned_at = now() WHERE player_id = $1 AND returned_at IS NULL', [t.pid]).catch(() => {});   // เข้าเกมหลังได้รับข้อความจากหลังบ้าน
     res.json({ ok: true, counted: true });
   } catch (e) { console.error('POST /api/game/visit error:', e.message); res.json({ ok: false }); }
 });
