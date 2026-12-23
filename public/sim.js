@@ -915,12 +915,12 @@
     tray: { name: 'ถาดเช็คอาหาร (ยอ)', img: 'eq-feedtray.png', water: true, max: 8, passive: true, note: 'วางไว้ก้นบ่อ (ปากยอกว้าง 0.9 ม.) ยกยอดูจำนวนเม็ดอาหารที่ตกลงมาในยอ — ตอนนี้ยังไม่มีกุ้ง เม็ดที่ตกลงยอจะค้างอยู่ จนกว่าจะเทอาหารทิ้ง' }
   });
   EQ_KINDS.ntu = { name: 'เครื่องวัดความขุ่น (NTU)', img: 'item-ntu.png', water: true, max: 3, passive: true, note: '' };   /* เจ้าของสั่ง 2026-12-23: 1 บ่อวางได้ 3 เครื่อง • แตะที่ธง NTU ดูค่าตรงจุดนั้น • ช่องค่าน้ำแสดงค่าเฉลี่ยของทุกเครื่อง */
-  function ntuAt(x, z) {   /* ค่าประมาณ ณ จุดวาง: ความขุ่นรวมของบ่อ (15 ÷ Secchi ม.) + ฝุ่นปูนที่ยังลอยตรงจุดนั้น + เลนฟุ้งใกล้เครื่องตีน้ำที่เปิดอยู่ (บ่อดิน) */
+  function ntuAt(x, z) {   /* ค่าประมาณ ณ จุดวาง: ความขุ่นรวมของบ่อ (15 ÷ Secchi ม.) ปรับตามกระแสน้ำตรงจุด (เจ้าของสั่ง 2026-12-23: จุดอับ/จุดรวมตะกอน สารแขวนลอยค้างและค่อยๆ ตก = ค่าสูง ; จุดน้ำไหล = ตรวจได้น้อยกว่า) + ฝุ่นปูนที่ยังลอย */
     const c = state.cfg; if (!c || !c.wq || !c.bio || !window.Bio || !(state.water > 0.05)) return null;
     const bk = wqBulk(), vw = Bio.view(c.bio, { T: wTc(c), pH: pondPH(), sal: bk.sal, depth: state.water }); if (!vw) return null;
-    const base = 15 / (Math.max(5, vw.secchi) / 100), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null; let stir = 0;
-    if (c.system !== 'pe') (c.equip || []).forEach((e) => { if (e.type === 'aerator' && e.on && e.pond !== 'reservoir') stir = Math.max(stir, 0.2 * Math.max(0, 1 - Math.hypot(e.x - x, e.z - z) / 8)); });
-    return Math.max(1, Math.min(300, base * (1 + stir) + (ci && ci.lime ? ci.lime : 0)));
+    const base = 15 / (Math.max(5, vw.secchi) / 100), ci = window.__p3CellInfo ? window.__p3CellInfo(x, z) : null; let f = 1;
+    if (ci) { const pe = c.system === 'pe', str = Math.min(1, ci.flowMean / 0.01), r = ci.flowMean > 0.0005 ? Math.min(3, ci.flow / ci.flowMean) : 1; f = 1 - str * (pe ? 0.15 : 0.3) * (r - 1); if (ci.mudRel != null) f += str * (pe ? 0.08 : 0.15) * Math.max(0, Math.min(3, ci.mudRel) - 1); f = Math.max(0.5, f); }
+    return Math.max(1, Math.min(300, base * f + (ci && ci.lime ? ci.lime : 0)));
   }
   const ntuList = () => ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'ntu' && e.pond !== 'reservoir');
   const ntuNote = (e) => { const v = ntuAt(e.x, e.z); return (v == null ? 'ยังอ่านค่าไม่ได้ — บ่อยังไม่มีน้ำ' : '📟 ค่า ณ จุดนี้: ' + v.toFixed(1) + ' NTU (เวลา ' + clockText().hhmm + ')') + ' • เป็นค่าประมาณจากแบบจำลอง • ย้ายจุดวัดได้ที่แท็บ "ย้าย"'; };
