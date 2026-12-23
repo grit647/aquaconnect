@@ -265,7 +265,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
 <div id="modal" hidden><div id="modalBox"></div></div>
 <div id="msg" hidden></div>
 <script src="/shrimp.js"></script>
-<script src="/nightsound.js?v=4"></script>
+<script src="/nightsound.js?v=6"></script>
 <script src="/clicksound.js?v=5"></script>
 <script src="/broadcast.js?v=5"></script>
 <script src="/survey.js?v=4"></script>
@@ -407,7 +407,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   }
   async function loadSound() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('soundBox'); box.textContent = '';
-    [['btnSound', '🔔 เสียงตอนกดปุ่ม (7 แบบ สุ่ม)', 'เปิดเป็นค่าเริ่มต้น'], ['alertSound', '🚨 เสียงแจ้งเตือนค่าผิดปกติ', 'เปิดเป็นค่าเริ่มต้น'], ['nightSound', '🦗 เสียงกลางคืน (จิ้งหรีด กบ หมาเห่า)', 'เปิดเป็นค่าเริ่มต้น']].forEach((it) => {
+    [['lightning', '⚡ ฟ้าแลบก่อนเสียงฟ้าร้อง', 'เปิดเป็นค่าเริ่มต้น • กดปุ่มฟ้าร้องด้านล่างเพื่อลองดู'], ['btnSound', '🔔 เสียงตอนกดปุ่ม (7 แบบ สุ่ม)', 'เปิดเป็นค่าเริ่มต้น'], ['alertSound', '🚨 เสียงแจ้งเตือนค่าผิดปกติ', 'เปิดเป็นค่าเริ่มต้น'], ['nightSound', '🦗 เสียงกลางคืน (จิ้งหรีด กบ หมาเห่า)', 'เปิดเป็นค่าเริ่มต้น']].forEach((it) => {
       const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode(it[1])); t.appendChild(el('small', 'id: ' + it[0] + (it[2] ? ' — ' + it[2] : '')));
       const sw = el('input'); sw.type = 'checkbox'; sw.checked = !!f[it[0]]; sw.style.width = '22px'; sw.style.height = '22px';
       const st = el('span', sw.checked ? 'เปิด' : 'ปิด'); st.style.fontWeight = '700'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; st.style.minWidth = '34px';

@@ -42,6 +42,15 @@
   const RAIN = { url: '/sim-assets/rain.mp3?v=1', base: 3 };   /* ไฟล์ต้นฉบับเสียงเบา จึงขยาย */
   const THUNDER = [1, 2, 3].map((i) => ({ url: '/sim-assets/thunder-' + i + '.mp3?v=1' }));
   let thunderBus = null, thunderSrcs = [], thunderNext = 0, phase = '', testRain = 0, testThunder = null;
+  /* ฟ้าแลบ : แสงวาบ 2 จังหวะ ใกล้ = สว่าง ไกล = จาง ; ปิดได้ที่หลังบ้าน (lightning) ; เคารพการตั้งค่าลดการเคลื่อนไหวของเครื่อง */
+  let sky = null, flashes = 0;
+  function flash(dist) {
+    if (flags().lightning === false || document.hidden || !document.body || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (!sky) { sky = document.createElement('div'); sky.setAttribute('aria-hidden', 'true'); sky.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:80;opacity:0'; document.body.appendChild(sky); }
+    sky.style.background = 'radial-gradient(ellipse at ' + Math.round(rnd(10, 90)) + '% 0%, rgba(240,246,255,1), rgba(195,212,255,.6) 55%, rgba(170,192,250,.3))';
+    const a = 0.1 + (1 - dist) * 0.45; flashes++;
+    if (sky.animate) sky.animate([{ opacity: 0 }, { opacity: a, offset: 0.08 }, { opacity: a * 0.12, offset: 0.22 }, { opacity: a * 0.75, offset: 0.34 }, { opacity: 0 }], { duration: rnd(450, 700) });
+  }
   function thunder(dist) {   /* dist 0 = ใกล้ , 1 = ไกลมาก */
     const ready = THUNDER.filter((T) => T.buf); if (!ready.length) return false;
     if (!thunderBus) { thunderBus = ctx.createGain(); thunderBus.connect(ctx.destination); }
@@ -51,13 +60,14 @@
     lp.type = 'lowpass'; lp.frequency.value = 250 + Math.pow(1 - dist, 2) * 5000; g.gain.value = 0.95 - dist * 0.55;
     s.connect(lp); lp.connect(g);
     let tail = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = rnd(-0.7, 0.7); g.connect(p); tail = p; }
-    tail.connect(thunderBus); s.start(); thunderSrcs.push(s); if (thunderSrcs.length > 3) thunderSrcs.shift();
+    tail.connect(thunderBus); flash(dist); s.start(ctx.currentTime + 0.3 + dist * 3 + rnd(0, 0.4));   /* เห็นแสงก่อนได้ยินเสียง ยิ่งไกลยิ่งช้า */
+    thunderSrcs.push(s); if (thunderSrcs.length > 3) thunderSrcs.shift();
     return true;
   }
   function weather(s, live) {
     if (testThunder != null && ctx) { THUNDER.forEach(load); if (thunder(testThunder)) testThunder = null; }
     const test = Date.now() < testRain, raining = test || !!(live && s.rainK > 0), coming = !test && !!(live && !raining && s.toRain != null && s.toRain <= 1);
-    if (!raining && !coming) { phase = ''; halt(RAIN); if (!live && testThunder == null) { thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; } return; }
+    if (!raining && !coming) { phase = ''; halt(RAIN); if (s && !live && testThunder == null) {   /* เฉพาะหน้าเกม (ซ่อนแท็บ/โหมดเยี่ยม) — หลังบ้านกดลองฟังต้องเล่นจนจบ */ thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; } return; }
     if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
     THUNDER.forEach(load);
     const k = test ? 1 : s.rainK || 0, now = ctx.currentTime, p = raining ? 'rain' : 'coming';
@@ -121,5 +131,5 @@
     rain: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); testRain = Date.now() + 15000; },
     thunder: (dist) => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); THUNDER.forEach(load); testThunder = dist; },
     bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
-    state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, phase } }) };
+    state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, flashes, phase } }) };
 })();
