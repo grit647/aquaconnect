@@ -25,6 +25,7 @@ async function totalPlayers() {
 }
 const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 30 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
 const zlib = require('zlib');
+const presence = require('../presence');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }
 const snaps = new Map();
@@ -87,7 +88,8 @@ const onlineList = () => [...players.values()].filter(isOnline);
 function sweep() {
   const now = Date.now();
   for (const [id, r] of requests) { if (r.status === 'pending' && now - r.t0 > REQ_TTL_MS) r.status = 'expired'; if (now - r.t0 > 2 * 60 * 60 * 1000) requests.delete(id); }
-  for (const [pid, p] of players) if (now - p.seen > 10 * 60 * 1000) { players.delete(pid); snaps.delete(pid); chatRate.delete(pid); }
+  presence.tick(players.values(), now);
+  for (const [pid, p] of players) if (now - p.seen > 10 * 60 * 1000) { presence.drop(p, now); players.delete(pid); snaps.delete(pid); chatRate.delete(pid); }
   cancelStale(); expireVisits(); for (const hostPid of [...chats.keys()]) if (!hasWatchers(hostPid)) chats.delete(hostPid);   // ไม่มีผู้ชมแล้ว → ล้างข้อความ
 }
 setInterval(sweep, 60 * 1000).unref();
@@ -105,7 +107,7 @@ const cleanFarm = (f) => (f && typeof f === 'object') ? {
 router.post('/ping', async (req, res) => {
   try {
     const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
-    me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; if (req.body && typeof req.body.act === 'string') me.act = cleanAct(req.body.act); sweep(); cancelStale(); expireVisits();
+    presence.tick(players.values()); presence.beat(me); me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; if (req.body && typeof req.body.act === 'string') me.act = cleanAct(req.body.act); sweep(); cancelStale(); expireVisits();
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
@@ -114,8 +116,14 @@ router.post('/ping', async (req, res) => {
     }
     let out = null; if (outgoing) { const h = players.get(outgoing.to); out = { id: outgoing.id, status: outgoing.status, left: outgoing.status === 'accepted' ? visitLeft(outgoing) : 0, to: h ? { id: h.pid, name: h.name, pic: h.pic } : { id: outgoing.to, name: 'เจ้าของฟาร์ม' } }; if (outgoing.status === 'accepted') { if (!h || Date.now() - h.seen > HOST_AWAY_MS) { outgoing.status = 'ended'; out.status = 'ended'; } else if (!isOnline(h)) out.away = true; } }
     trackPeak();
-    res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, feed: onlineList().slice(0, 30).map((p) => ({ name: p.name, act: p.act || '' })), incoming, watchers, outgoing: out });
+    res.json({ online: onlineList().length, total: await totalPlayers(), me: { id: pid }, feed: onlineList().filter((p) => p.state !== 'left').slice(0, 30).map((p) => ({ name: p.name, act: p.state === 'away' ? 'พักหน้าจออยู่' : p.act || '' })), events: presence.recent(pid), incoming, watchers, outgoing: out });
   } catch (err) { console.error('POST /api/game/social/ping error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+
+// เกมแจ้งตอนพักหน้าจอ (away) / ปิดหน้าเกม (left)
+router.post('/state', async (req, res) => {
+  try { const pid = await auth(req, res); if (!pid) return; presence.signal(players.get(pid), req.body && req.body.s); res.json({ ok: true }); }
+  catch (err) { console.error('POST /api/game/social/state error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
 // ตัวกลางรูปโปรไฟล์ LINE (เฉพาะโฮสต์ profile.line-scdn.net) ให้เกมวาดลงเท็กซ์เจอร์ 3D ได้โดยไม่ติด CORS
