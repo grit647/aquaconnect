@@ -3652,7 +3652,7 @@
       if (box.animate) box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350);
     }
     function actFeed(list) { const first = !feed.length; feed = Array.isArray(list) ? list : []; if (first) actShow(); }
-    setInterval(() => { if (!document.hidden) actShow(); }, 5000);
+    setInterval(() => { if (!document.hidden) actShow(); }, 10000);
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
       try { const { ok, j } = await post('/ping', { farm: farmSum(), act: window.__myAct && Date.now() - window.__myAct.at < 15 * 60000 ? window.__myAct.t : '' }); if (!ok) return; actFeed(j.feed); $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
