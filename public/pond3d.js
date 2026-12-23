@@ -2143,18 +2143,22 @@
     rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); }
     if (L.i >= L.pts.length) { if (T.leave) saltHide(T); else { T.arrive = null; T.rot = T.home.rot; T.awayList = null; window.__p3AwayT = null; rigPlace(T); if (T.cpl) { T.cpl.rot = T.rot; rigCouple(T, T.cpl); } } }
   }
+  /* เส้นทางจากจุด (x,z) ออกไปทางถนน: ตรงไปได้ถ้าไม่ตัดบ่อ ; ถ้าตัดบ่อให้อ้อมตามสันคันไปทางเข้า แล้วออกถนน (เจ้าของแจ้งรถลุยน้ำ 2026-12-23) */
+  function saltRoute(x, z) {
+    let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; bi = i; } });
+    const q = F.roadPts[bi], lim = trRingR(-3); let cross = false; for (let k = 0; k <= 40 && !cross; k++) if (nrm(x + (q.x - x) * k / 40, z + (q.z - z) * k / 40) < lim) cross = true;
+    return cross ? [{ x, z }].concat(trArc(Math.atan2(z, x), TR.TH0), trRoadOut().slice(1)) : [{ x, z }].concat(F.roadPts.slice(bi));
+  }
   window.__p3SaltTrip = (on) => {
     if (!S) return; if (on) {
       const T = (S.vehicles || []).find((v) => v.rig === 't'); if (!T || T.awayList) return; if (DR.on && S.parkTruck === T) driveExit();
       T.awayList = [T].concat(T.cpl ? [T.cpl] : []); window.__p3AwayT = T; T.home = { x: T.wx, z: T.wz, rot: T.rot };
-      let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - T.wx, p.z - T.wz); if (d < bd) { bd = d; bi = i; } });
-      T.leave = { pts: [{ x: T.wx, z: T.wz }].concat(F.roadPts.slice(bi)), i: 1 }; T.awayList.forEach((v) => { if (v.label) v.label.visible = false; });
+      T.leave = { pts: saltRoute(T.wx, T.wz), i: 1 }; T.awayList.forEach((v) => { if (v.label) v.label.visible = false; });
     } else {
       const T = window.__p3AwayT; if (!T || !T.awayList) return; T.leave = null;
       T.awayList.forEach((v) => { v.hold.visible = true; if (S.vehicles.indexOf(v) < 0) S.vehicles.push(v); });
       if (T.home && F.roadPts && F.roadPts.length > 1) {   /* ขับเข้าฟาร์มตามถนนมาจอดที่เดิม (เจ้าของสั่ง 2026-12-22) */
-        let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - T.home.x, p.z - T.home.z); if (d < bd) { bd = d; bi = i; } });
-        const pts = F.roadPts.slice(bi).reverse(); pts.push({ x: T.home.x, z: T.home.z }); T.wx = pts[0].x; T.wz = pts[0].z; T.arrive = { pts, i: 1 }; if (T.cpl) T.cpl.rot = T.rot; rigPlace(T); if (T.cpl) rigCouple(T, T.cpl);
+        const pts = saltRoute(T.home.x, T.home.z).reverse(); T.wx = pts[0].x; T.wz = pts[0].z; T.arrive = { pts, i: 1 }; if (T.cpl) T.cpl.rot = T.rot; rigPlace(T); if (T.cpl) rigCouple(T, T.cpl);
       } else { T.awayList.forEach((v) => rigPlace(v)); T.awayList = null; window.__p3AwayT = null; }
     }
   };
