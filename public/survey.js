@@ -73,6 +73,10 @@
     fetch('/api/admin/game-survey', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j) { sec.textContent = '📝 อ่านแบบสอบถามไม่สำเร็จ'; return; }
       sec.appendChild(el('div', '📝 แบบสอบถาม — ตอบ ' + j.answered + ' คน • ข้าม ' + j.skipped + ' คน', 'margin:14px 0 4px;font-weight:800'));
+      const sw = el('button', null, 'display:block;margin:4px 0 8px;padding:8px 16px;border-radius:999px;border:1px solid;color:#e8eefc;font:700 14px system-ui,sans-serif;cursor:pointer'); sw.type = 'button'; let on = !!j.on;
+      const paint = () => { sw.textContent = on ? '🟢 เปิดถามผู้เล่นอยู่ — แตะเพื่อปิด' : '⚪ ปิดอยู่ (ผู้เล่นไม่เห็นแบบสอบถาม) — แตะเพื่อเปิด'; sw.style.background = on ? '#0e7490' : 'transparent'; sw.style.borderColor = on ? '#22d3ee' : '#64748b'; };
+      sw.addEventListener('click', () => { sw.disabled = true; fetch('/api/admin/game-survey', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !on }) }).then((r) => { if (!r.ok) throw new Error('save'); on = !on; paint(); }).catch(() => { sw.textContent = '⚠️ บันทึกไม่สำเร็จ แตะเพื่อลองใหม่'; }).then(() => { sw.disabled = false; }); });
+      paint(); sec.appendChild(sw);
       if (j.answered) QS.forEach((d, i) => {
         sec.appendChild(el('div', (i + 1) + '. ' + d.q[0], 'margin:8px 0 2px;font-weight:700'));
         Object.keys(d.o).forEach((key) => { const n = ((j.counts[d.k]) || {})[key] || 0, r = el('div', null, 'display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dashed var(--line)'); r.appendChild(el('span', d.o[key][0], 'color:var(--muted)')); r.appendChild(el('b', n + ' (' + Math.round(n * 100 / j.answered) + '%)')); sec.appendChild(r); });

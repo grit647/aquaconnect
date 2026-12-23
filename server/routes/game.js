@@ -89,9 +89,14 @@ function cleanSurvey(raw) {   // รับเฉพาะข้อ/ตัวเ�
   const out = {}; SURVEY_QS.forEach((d) => { let a = raw && raw[d.k]; if (!Array.isArray(a)) return; a = [...new Set(a.map(String))].filter((k) => Object.prototype.hasOwnProperty.call(d.o, k)); if (d.single) a = a.slice(0, 1); if (a.length) out[d.k] = a; });
   return out;
 }
+async function surveyOn() {   // สวิตช์หลังบ้าน (เจ้าของสั่ง 2026-12-23) — ค่าเริ่มต้น = ปิด
+  const r = await query("SELECT value FROM app_settings WHERE key = 'game_survey'"); return !!(r.rows[0] && r.rows[0].value && r.rows[0].value.on);
+}
+router.surveyOn = surveyOn;
+router.setSurveyOn = (on) => query("INSERT INTO app_settings (key, value) VALUES ('game_survey', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ on: !!on })]);
 router.get('/survey', async (req, res) => {
   try {
-    const t = requirePlayer(req, res); if (!t) return; await ensureSurvey();
+    const t = requirePlayer(req, res); if (!t) return; if (!(await surveyOn())) return res.json({ on: false }); await ensureSurvey();
     const r = await query('SELECT 1 FROM game_surveys WHERE player_id = $1', [t.pid]); res.json({ done: r.rows.length > 0 });
   } catch (err) { console.error('GET /api/game/survey error:', err.message); res.status(500).json({ error: 'อ่านไม่สำเร็จ' }); }
 });
