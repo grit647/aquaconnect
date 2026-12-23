@@ -547,6 +547,7 @@ router.delete('/karaoke/:id', async (req, res) => {
 router.get('/client-errors', async (req, res) => { try { res.json({ errors: await require('../clientErrors').list() }); } catch (err) { console.error('admin client-errors:', err.message); res.status(500).json({ error: 'อ่านรายการปัญหาไม่สำเร็จ' }); } });
 router.get('/perf', async (req, res) => { try { res.json(await require('../perfStats').adminSummary(req.query.full === '1')); } catch (err) { console.error('admin perf error:', err); res.status(500).json({ error: 'อ่านข้อมูลประสิทธิภาพไม่สำเร็จ' }); } });
 // สถิติการเลือกชนิดกุ้ง/สายพันธุ์ + ออนไลน์พร้อมกันสูงสุดต่อวัน (หน้า "6. สถิติการเล่น")
+router.get('/game-survey', async (req, res) => { try { res.json(await gameRouter.surveySummary()); } catch (err) { console.error('admin game-survey error:', err.message); res.status(500).json({ error: 'อ่านแบบสอบถามไม่สำเร็จ' }); } });
 router.get('/game-stats', async (req, res) => {
   try {
     await gameRouter.ensureStats(); const TD = "(now() AT TIME ZONE 'Asia/Bangkok')::date";

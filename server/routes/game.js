@@ -75,6 +75,41 @@ router.put('/profile', rl('profile', 30), async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('PUT /api/game/profile error:', err); res.status(500).json({ error: 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง' }); }
 });
+// ---- แบบสอบถามผู้เล่น (เจ้าของสั่ง 2026-12-23): 1 คน 1 คำตอบ ; คำถามมาจาก public/survey.js ----
+const SURVEY_QS = require('../../public/survey.js');
+let surveyEnsured = null;
+function ensureSurvey() {
+  if (!surveyEnsured) surveyEnsured = ensureTable()
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_surveys (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, answers jsonb NOT NULL, skipped boolean NOT NULL DEFAULT false, lang text, created_at timestamptz NOT NULL DEFAULT now())'))
+    .then(() => query('ALTER TABLE game_surveys ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { surveyEnsured = null; throw e; });
+  return surveyEnsured;
+}
+function cleanSurvey(raw) {   // รับเฉพาะข้อ/ตัวเลือกที่มีจริง
+  const out = {}; SURVEY_QS.forEach((d) => { let a = raw && raw[d.k]; if (!Array.isArray(a)) return; a = [...new Set(a.map(String))].filter((k) => Object.prototype.hasOwnProperty.call(d.o, k)); if (d.single) a = a.slice(0, 1); if (a.length) out[d.k] = a; });
+  return out;
+}
+router.get('/survey', async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; await ensureSurvey();
+    const r = await query('SELECT 1 FROM game_surveys WHERE player_id = $1', [t.pid]); res.json({ done: r.rows.length > 0 });
+  } catch (err) { console.error('GET /api/game/survey error:', err.message); res.status(500).json({ error: 'อ่านไม่สำเร็จ' }); }
+});
+router.post('/survey', rl('survey', 20), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, answers = cleanSurvey(b.answers), skipped = !Object.keys(answers).length;
+    await ensureSurvey();
+    await query('INSERT INTO game_surveys (player_id, answers, skipped, lang) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id) DO UPDATE SET answers = EXCLUDED.answers, skipped = EXCLUDED.skipped, lang = EXCLUDED.lang, created_at = now() WHERE game_surveys.skipped', [t.pid, JSON.stringify(answers), skipped, b.lang === 'en' ? 'en' : 'th']);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/survey error:', err.message); res.status(500).json({ error: 'ส่งไม่สำเร็จ' }); }
+});
+async function surveySummary() {
+  await ensureSurvey(); const r = await query('SELECT answers, skipped FROM game_surveys'), counts = {}; let answered = 0, skipped = 0;
+  r.rows.forEach((x) => { if (x.skipped) { skipped++; return; } answered++; Object.keys(x.answers || {}).forEach((q) => { const c = counts[q] || (counts[q] = {}); (x.answers[q] || []).forEach((k) => { c[k] = (c[k] || 0) + 1; }); }); });
+  return { answered, skipped, counts };
+}
+router.surveySummary = surveySummary;
+
 router.post('/feedback', rl('feedback', 20), async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return;

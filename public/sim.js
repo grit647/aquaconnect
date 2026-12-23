@@ -3664,6 +3664,7 @@
       const cards = mk('div', null, null, 'adm-cards');
       [['ผู้เล่นทั้งหมด', g.total], ['ใหม่วันนี้', g.newToday], ['ใหม่ 7 วัน', g.new7d], ['ใหม่ 30 วัน', g.new30d], ['เข้าเกมวันนี้', g.activeToday], ['เข้าเกม 7 วัน', g.active7d], ['เข้าเกม 30 วัน', g.active30d], ['ถูกระงับ', g.suspended]].forEach(([k, v]) => { const d = mk('div', null, null, 'adm-card'); d.append(mk('b', String(v == null ? 0 : v)), mk('small', k)); cards.appendChild(d); }); body.appendChild(cards);
       if (c) body.appendChild(mk('div', c.cap ? '🔒 ช่วงทดสอบ: รับผู้เล่นใหม่ ' + c.cap + ' คน • เข้ามาแล้ว ' + c.used + ' • เหลือที่ว่าง ' + c.remaining : '🔓 ไม่จำกัดจำนวนผู้เล่น', null, 'adm-cap'));
+      if (window.__surveyAdmin) window.__surveyAdmin(body);
       if (s) {
         admSec(body, '👥 ออนไลน์พร้อมกันสูงสุดต่อวัน (14 วันล่าสุด)'); body.appendChild(mk('div', s.best ? 'สูงสุดตลอดกาล ' + s.best.peak + ' คนพร้อมกัน (วันที่ ' + s.best.day + ')' : 'ยังไม่มีข้อมูล — เริ่มเก็บตั้งแต่อัปเดตระบบ', 'color:var(--muted);margin-bottom:4px'));
         const pk = s.peak.slice(-14), mx = Math.max(1, ...pk.map((d) => d.peak)), bars = mk('div', null, 'display:flex;align-items:flex-end;gap:5px;height:96px;padding:4px 2px');
