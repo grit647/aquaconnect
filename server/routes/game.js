@@ -380,6 +380,28 @@ async function rankSnapshot() {
 }
 const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกแม่นที่สุด', 'ครั้ง']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
 function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v) => { if (v[key] > mine) s.add(v[key]); }); return 1 + s.size; }   /* คะแนนเท่ากันอันดับเดียวกัน อันดับถัดไปไม่ข้าม */
+// MISSION FAILED รายคน (เจ้าของสั่ง 2026-12-23) : 1 รุ่นเลี้ยง (key = เวลาเริ่มรุ่น) นับครั้งเดียว ; ใช้หลังบ้านเท่านั้น
+let mfReady = null;
+function ensureFails() {
+  if (!mfReady) mfReady = ensureStats()
+    .then(() => query("CREATE TABLE IF NOT EXISTS game_mission_fails (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, cycle text NOT NULL, survival numeric, cause text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (player_id, cycle))"))
+    .then(() => query('ALTER TABLE game_mission_fails ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { mfReady = null; throw e; });
+  return mfReady;
+}
+router.post('/mission-failed', rl('mission-failed', 20), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, cycle = String(b.key == null ? '' : b.key).slice(0, 40), sv = Number(b.survival);
+    if (!cycle) return res.status(400).json({ error: 'ข้อมูลไม่ครบ' });
+    await ensureFails(); await query('INSERT INTO game_mission_fails (player_id, cycle, survival, cause) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, cycle) DO NOTHING', [t.pid, cycle, Number.isFinite(sv) && sv >= 0 && sv <= 100 ? sv : null, String(b.cause || '').slice(0, 60)]);
+    res.json({ ok: true });
+  } catch (e) { console.error('POST /api/game/mission-failed error:', e.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
+router.failTop = async (n) => {
+  await ensureFails();
+  const r = await query('SELECT player_id AS id, count(*)::int AS times, max(created_at) AS last_at, (array_agg(survival ORDER BY created_at DESC))[1] AS survival, (array_agg(cause ORDER BY created_at DESC))[1] AS cause, sum(count(*)) OVER ()::int AS all_times, count(*) OVER ()::int AS players FROM game_mission_fails GROUP BY player_id ORDER BY times DESC, last_at DESC LIMIT $1', [n]);
+  return { times: r.rows[0] ? r.rows[0].all_times : 0, players: r.rows[0] ? r.rows[0].players : 0, top: r.rows.map((x) => ({ id: x.id, times: x.times, lastAt: x.last_at, survival: x.survival == null ? null : Number(x.survival), cause: x.cause || '' })) };
+};
 router.rankTop = async (n) => {   // หลังบ้าน: 10 อันดับแรกของแต่ละหัวข้อ (ชุดข้อมูลเดียวกับที่ผู้เล่นเห็น)
   const snap = await rankSnapshot(), all = Array.from(snap.rows.entries());
   return { updatedAt: new Date(snap.at).toISOString(), total: snap.rows.size, everyHours: RANK_TTL / 3600000, topics: RANK_TOPICS.map(([key, title, unit]) => ({ key, title, unit, top: all.filter(([, v]) => v[key] > 0).sort((a, b) => b[1][key] - a[1][key]).slice(0, n).map(([id, v]) => ({ id, value: v[key], rank: denseRank(snap, key, v[key]) })) })) };

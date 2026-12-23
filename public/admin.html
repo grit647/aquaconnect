@@ -131,7 +131,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="muted" id="rkNote"></div>
     <h2>🎯 มิสชั่น</h2>
     <div class="box" style="line-height:1.7"><b>ภารกิจยิงนก</b><br><span class="muted">ยิงนกที่มากินกุ้ง โดนจังตายขึ้นป้าย MISSION • อันดับอยู่ในหัวข้อ "ยิงนกแม่นที่สุด" ด้านล่าง</span></div>
-    <div class="box" style="line-height:1.7;margin-top:8px"><b>MISSION FAILED</b><br><span class="muted">กุ้งเหลือรอดต่ำกว่า 15% โดยยังไม่ได้จับ • ยังไม่ได้เก็บสถิติรายคนไว้ที่เซิร์ฟเวอร์ จึงไม่มีอันดับ</span></div>
+    <div class="box" style="line-height:1.7;margin-top:8px"><b>MISSION FAILED</b><br><span class="muted">กุ้งเหลือรอดต่ำกว่า 15% โดยยังไม่ได้จับ • เริ่มเก็บสถิติ 23 ธ.ค. 2026</span><div id="rkFail" style="margin-top:6px"></div></div>
     <h2>🏆 Ranking</h2>
     <div id="rkList"></div>
   </main>
@@ -470,6 +470,14 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const fv = (t, v) => (t.key === 'playSec' ? (v >= 3600 ? (v / 3600).toFixed(1) + ' ชม.' : Math.round(v / 60) + ' นาที') : t.key === 'biomassKg' ? (Math.round(v * 10) / 10).toLocaleString('th-TH') + ' กก.' : v.toLocaleString('th-TH') + ' ' + t.unit);
     $('rkNote').textContent = 'ผู้เล่น ' + d.total + ' คน • อัปเดตทุก ' + d.everyHours + ' ชั่วโมง (ล่าสุด ' + fmtDT(d.updatedAt) + ') • กดชื่อเพื่อดูข้อมูลผู้เล่น';
     list.textContent = '';
+    const fl = $('rkFail'), f = d.fails; fl.textContent = '';
+    fl.appendChild(el('b', !f ? 'อ่านสถิติไม่สำเร็จ' : f.times ? 'เฟลรวม ' + f.times + ' ครั้ง จาก ' + f.players + ' คน • 10 อันดับที่เฟลบ่อยสุด' : 'ยังไม่มีผู้เล่นเฟล'));
+    (f ? f.top : []).forEach((x, i) => {
+      const p = byId.get(String(x.id)), r = el('div'); r.style.cssText = 'display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);cursor:' + (p ? 'pointer' : 'default');
+      const no = el('b', String(i + 1)); no.style.width = '24px'; const nm = el('span', p ? p.name : 'ผู้เล่น'); nm.style.flex = '1';
+      const info = el('span', x.times + ' ครั้ง • ล่าสุด ' + fmtDT(x.lastAt) + (x.survival == null ? '' : ' • รอด ' + x.survival + '%') + (x.cause ? ' • ' + x.cause : '')); info.style.textAlign = 'right';
+      r.append(no, avatarEl(p ? p.name : '?', p && p.picture), nm, info); if (p) r.addEventListener('click', () => gpPopup(p)); fl.appendChild(r);
+    });
     d.topics.forEach((t) => {
       const box = el('details', undefined, 'box'); box.style.marginBottom = '8px'; const sm = el('summary', t.title + ' — ' + (t.top.length ? t.top.length + ' อันดับแรก' : 'ยังไม่มีสถิติ')); sm.style.cssText = 'cursor:pointer;font-weight:700'; box.appendChild(sm);
       t.top.forEach((x) => {

@@ -629,7 +629,9 @@
   setInterval(() => {
     const d = mfData(), open = document.getElementById('mfBox'); if (!d) { if (open) open.remove(); return; }
     if (d.surv >= MF_AT || d.c.failSeen === d.key || open) return;
-    d.c.failSeen = d.key; mfOpen(d); log('💥 MISSION FAILED — กุ้งเหลือรอดต่ำกว่า 15%'); saveGame(true);
+    d.c.failSeen = d.key; mfOpen(d);
+    { const pl = window.__simPlayer; if (pl && !pl.admin && !window.__simAdmin && !window.__simSecretaryUser) { const top = MF_WHY.filter((w) => (d.st[w[0]] || 0) > 0).sort((a, b) => d.st[b[0]] - d.st[a[0]])[0];   /* เก็บสถิติให้หลังบ้าน */
+      fetch('/api/game/mission-failed', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: d.key, survival: Math.round(d.surv * 1000) / 10, cause: top ? top[1] : '' }) }).catch(() => {}); } } log('💥 MISSION FAILED — กุ้งเหลือรอดต่ำกว่า 15%'); saveGame(true);
   }, 2000);
   { const ng = document.getElementById('newGameBtn'); if (ng) ng.addEventListener('click', (ev) => { ev.stopPropagation();   // เริ่มเกมใหม่: บันทึกเกมปัจจุบันก่อน แล้วรีโหลดกลับไปหน้าตั้งค่าบ่อเริ่มต้น (ข้ามหน้า "เล่นต่อ")
     if (!window.confirm('เริ่มเกมใหม่? เกมปัจจุบันจะถูกบันทึกไว้ก่อน แล้วกลับไปหน้าตั้งค่าบ่อเริ่มต้น')) return;
