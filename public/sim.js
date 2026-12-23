@@ -3651,15 +3651,15 @@
       const box = $('actFeed'); if (!box || document.hidden) return;
       const ev = evq.shift(); showingEv = !!ev;
       const off = (!ev && !feed.length) || window.__spectate || (window.__simFlags && window.__simFlags.actFeed === false); box.style.visibility = off ? 'hidden' : 'visible'; if (off) return;
-      const f = ev || feed[feedI++ % feed.length]; box.textContent = ''; const n = document.createElement('b'); n.textContent = f.name; box.append(n, ' : ' + (ev ? ev.text : f.act || 'กำลังดูบ่อ'));
+      const f = ev || feed[feedI++ % feed.length]; box.textContent = ''; const n = document.createElement('b'); n.textContent = f.name; box.append(n, ' : ' + (ev ? ev.text : f.act));
       if (box.animate) box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350);
     }
     /* ข่าวเข้า/ออก/หลุด แซงคิวขึ้นทันที ; รอบแรกไม่เล่นข่าวเก่าย้อนหลัง */
     function actFeed(list, events) {
-      const first = !feed.length; feed = Array.isArray(list) ? list : [];
+      const had = feed.length; feed = (Array.isArray(list) ? list : []).filter((f) => f.act);   /* คนที่ไม่ได้ทำอะไรไม่แสดง (เจ้าของสั่ง) */
       const es = Array.isArray(events) ? events : [], top = es.reduce((m, e) => Math.max(m, e.n), 0);
       if (evSeen === null) evSeen = top || Date.now() - 1000; else { evq = evq.concat(es.filter((e) => e.n > evSeen)).slice(-6); evSeen = Math.max(evSeen, top); }
-      if (first || (evq.length && !showingEv)) actShow();
+      if (!actTimer || (!had && feed.length) || (evq.length && !showingEv)) actShow();
     }
     /* บอกเซิร์ฟเวอร์ตอนพักหน้าจอ/ปิดเกม */
     let leaving = false;
