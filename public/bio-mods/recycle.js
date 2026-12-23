@@ -15,7 +15,7 @@
     const rc = s.rc || (s.rc = fresh()), h = e.h, z = e.z, fT2 = e.fT2;
     const res = clamp(0.1 + 0.05 * Math.min(10, e.wind || 0) + 0.3 * Math.min(1, (e.aerKw || 0) / 3) + 0.4 * (e.act || 0), 0, 1);   // ดัชนีการกวนตะกอน
     const dPhy = {}; let seedForm = 0;
-    for (const k in SEED_F) { const form = SEED_F[k] * ((e.sinkBy && e.sinkBy[k]) || 0), germ = KG * res * fT2 * (rc.seed[k] || 0); rc.seed[k] = Math.max(0, (rc.seed[k] || 0) + (form - germ - SEED_DEC * (rc.seed[k] || 0)) * h); dPhy[k] = germ / z; seedForm += form; }
+    for (const k in SEED_F) { const form = SEED_F[k] * ((e.sinkBy && e.sinkBy[k]) || 0), germ = KG * res * fT2 * (rc.seed[k] || 0); rc.seed[k] = Math.max(SEED0[k] * 0.5, (rc.seed[k] || 0) + (form - germ - SEED_DEC * (rc.seed[k] || 0)) * h);   /* ก้นบ่อ/ลม/น้ำเติมมีเชื้อติดมาเสมอ ไม่หมดเกลี้ยง */ dPhy[k] = germ / z; seedForm += form; }
     const dZoo = {}; for (const k in EGG0) { const zi = e.zoo && e.zoo[k] ? e.zoo[k] : { prod: 0, sf: 0 }, form = EGG_F * zi.prod, hatch = KH * fT2 * zi.sf * (rc.egg[k] || 0); rc.egg[k] = Math.max(0, (rc.egg[k] || 0) + (form * z - hatch - EGG_DEC * (rc.egg[k] || 0)) * h); dZoo[k] = hatch / z - form; }
     return { dPhy, dZoo, seedForm, res };
   } };
