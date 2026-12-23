@@ -257,7 +257,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
 <div id="modal" hidden><div id="modalBox"></div></div>
 <div id="msg" hidden></div>
 <script src="/shrimp.js"></script>
-<script src="/survey.js?v=3"></script>
+<script src="/survey.js?v=4"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -572,9 +572,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   function drawPlayerList() {
     const q = ($('gpSearch').value || '').trim().toLowerCase(), rows = gpAll.filter((p) => !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.profile && String(p.profile.displayName).toLowerCase().indexOf(q) >= 0));
     rows.sort((a, b) => ((b.visits || 0) - (a.visits || 0)) || (new Date(b.lastLoginAt) - new Date(a.lastLoginAt)));   // เรียงจากเข้าเล่นรวมมาก → น้อย (เจ้าของสั่ง 2026-12-14 ไว้ประเมินความสนใจ)
-    const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['#', 'ผู้เล่น', 'เข้าเล่นรวม (ครั้ง)', 'จำนวนวันที่เข้า', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
-    if (!rows.length) { const r = el('tr'), td = el('td', gpAll.length ? 'ไม่พบชื่อที่ค้นหา' : 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 6; r.appendChild(td); tb.appendChild(r); }
-    rows.forEach((p, ri) => { const r = el('tr'), nm = el('td'); nm.style.cursor = 'pointer'; if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); nm.title = 'กดดูรายละเอียด'; nm.addEventListener('click', () => gpPopup(p)); const vc = el('td', String(p.visits || 0)); vc.style.fontWeight = '700'; r.append(el('td', String(ri + 1)), nm, vc, el('td', String(p.visitDays || 0)), el('td', fmtDT(p.createdAt)), el('td', fmtDT(p.lastLoginAt))); tb.appendChild(r); });
+    const tb = $('gpRecent'); tb.textContent = ''; const h = el('tr'); ['#', 'ผู้เล่น', 'เข้าเล่นรวม (ครั้ง)', 'จำนวนวันที่เข้า', 'สมัครครั้งแรก', 'เข้าเกมล่าสุด', 'แบบสอบถาม'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
+    if (!rows.length) { const r = el('tr'), td = el('td', gpAll.length ? 'ไม่พบชื่อที่ค้นหา' : 'ยังไม่มีผู้เล่นล็อกอินเข้ามา'); td.colSpan = 7; r.appendChild(td); tb.appendChild(r); }
+    rows.forEach((p, ri) => { const r = el('tr'), nm = el('td'); nm.style.cursor = 'pointer'; if (p.picture) { const im = document.createElement('img'); im.src = p.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:8px'; nm.appendChild(im); } nm.appendChild(document.createTextNode((p.test ? '🧪 ' : '') + p.name + (p.suspended ? ' (ถูกระงับ)' : ''))); nm.title = 'กดดูรายละเอียด'; nm.addEventListener('click', () => gpPopup(p)); const vc = el('td', String(p.visits || 0)); vc.style.fontWeight = '700'; r.append(el('td', String(ri + 1)), nm, vc, el('td', String(p.visitDays || 0)), el('td', fmtDT(p.createdAt)), el('td', fmtDT(p.lastLoginAt))); const sv = el('td', p.surveyed ? '✅' : '–'); sv.style.textAlign = 'center'; if (p.surveyed) sv.title = 'ตอบแบบสอบถามแล้ว'; r.appendChild(sv); tb.appendChild(r); });
     const n = gpAll.filter((p) => p.test).length; $('gpAllTitle').textContent = 'ผู้เล่นทั้งหมด (' + gpAll.length + ' คน' + (q ? ' • พบ ' + rows.length : '') + ')'; $('gpRecentNote').textContent = 'เรียงตามจำนวนครั้งที่เข้าเล่นรวม มาก→น้อย • กดที่ชื่อเพื่อดูโปรไฟล์ สถานะเกม และปฏิทินการเข้าเล่นรายเดือน (วันละกี่ครั้ง) • นับจำนวนครั้งเริ่ม 2026-12-14 (ก่อนนั้นนับ 1 ครั้งต่อวันที่เข้า) • 🧪 = ผู้เล่นในโควต้าทดสอบ (' + n + ' คน)';
   }
   $('gpSearch').addEventListener('input', drawPlayerList);

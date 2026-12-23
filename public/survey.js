@@ -1,4 +1,4 @@
-/* แบบสอบถามผู้เล่น (เจ้าของสั่ง 2026-12-23): ติ๊กได้หลายข้อ (ยกเว้นดาว) จบใน popup เดียว ; เด้งหลังเล่นครบ 5 นาที หรือตอนกดออกจากเกม ; ตอบ/ข้ามแล้วไม่ถามซ้ำ
+/* แบบสอบถามผู้เล่น (เจ้าของสั่ง 2026-12-23): ติ๊กได้หลายข้อ (ยกเว้นดาว) จบใน popup เดียว ; เด้งตอนโหลดเกมเสร็จ (จอแนวตั้ง) ; ไม่ตอบ = ถามใหม่วันถัดไปที่เข้าเล่น รวมไม่เกิน 3 วัน แล้วเลิกถาม ; ตอบแล้วไม่ถามอีก
    ไฟล์นี้ใช้ร่วมกับเซิร์ฟเวอร์ (require) เพื่อให้คำถาม/ตัวเลือกตรงกัน — ป้าย = [ไทย, อังกฤษ] */
 (function () {
   'use strict';
@@ -12,22 +12,15 @@
   ];
   if (typeof module !== 'undefined' && module.exports) { module.exports = QS; return; }
 
-  const DONE = 'simSurvey1', SEC = 'simSurveySec', NEED = 300, URL_ = '/api/game/survey';
-  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* ข้าม */ } return null; };
+  const URL_ = '/api/game/survey';
   const li = () => { let v = 'th'; try { v = localStorage.getItem('simLang'); } catch (e) { /* ข้าม */ } return v === 'en' && window.__xpOk && window.__xpOk() ? 1 : 0; };
   const el = (tag, text, css) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (css) n.style.cssText = css; return n; };
-  let state = 'unknown';   /* unknown → asking (ถามเซิร์ฟเวอร์อยู่) → ready (ยังไม่เคยตอบ) / done */
   const player = () => { const p = window.__simPlayer; return !!(p && !p.admin && !window.__simAdmin && !window.__simSecretaryUser && !window.__spectate); };
-  function check() {
-    if (state !== 'unknown' || !player()) return;
-    if (ls(DONE)) { state = 'done'; return; }
-    state = 'asking';
-    fetch(URL_, { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { state = j && j.done === false ? 'ready' : 'done'; if (j && j.done) ls(DONE, '1'); }).catch(() => { state = 'done'; });
-  }
-  function open(after) {
+  const loaded = () => { const s = document.getElementById('splash'); if (!s || s.hidden || s.classList.contains('out') || !s.getClientRects().length) return true; return ['spGoResume', 'spGoStart'].some((id) => { const b = document.getElementById(id); return !!(b && b.getClientRects().length); }); };
+  function open() {
     if (document.getElementById('svPop')) return;
     const L = li(), pick = {};
-    const wrap = el('div'); wrap.id = 'svPop'; wrap.className = 'al-pop'; wrap.style.cssText = 'position:fixed;z-index:200';
+    const wrap = el('div'); wrap.id = 'svPop'; wrap.className = 'al-pop'; wrap.style.cssText = 'position:fixed;z-index:100000';   /* เหนือหน้าโหลดเกม (99999) */
     const box = el('div', null, 'border-color:#22d3ee;font-size:15px;width:min(640px,96%)'); box.className = 'al-pop-box';
     box.appendChild(el('div', L ? '📝 Tell us what you think (under 1 minute)' : '📝 ช่วยบอกเราหน่อย (ไม่ถึง 1 นาที)', 'font-weight:800;font-size:1.15em'));
     const send = el('button', L ? '✔ Send' : '✔ ส่งคำตอบ'); send.type = 'button'; send.className = 'btn'; send.disabled = true; send.style.opacity = '.4';
@@ -45,34 +38,29 @@
       });
       box.appendChild(row);
     });
-    const finish = (skipped) => {
-      const answers = {}; if (!skipped) QS.forEach((d) => { const a = Array.from(pick[d.k]); if (a.length) answers[d.k] = a; });
-      state = 'done'; ls(DONE, '1'); wrap.remove();
-      const req = fetch(URL_, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ skipped, answers, lang: L ? 'en' : 'th' }) }).catch(() => {});
-      if (after) Promise.race([req, new Promise((r) => setTimeout(r, 1500))]).then(after);
+    const finish = () => {
+      const answers = {}; QS.forEach((d) => { const a = Array.from(pick[d.k]); if (a.length) answers[d.k] = a; });
+      wrap.remove();
+      fetch(URL_, { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers, lang: L ? 'en' : 'th' }) }).catch(() => {});
     };
-    const skip = el('button', L ? 'Skip' : 'ข้าม'); skip.type = 'button'; skip.className = 'btn ghost';
-    skip.addEventListener('click', () => finish(true)); send.addEventListener('click', () => finish(false));
+    const skip = el('button', L ? 'Maybe later' : 'ไว้คราวหน้า'); skip.type = 'button'; skip.className = 'btn ghost';
+    skip.addEventListener('click', () => wrap.remove()); send.addEventListener('click', finish);
     const foot = el('div', null, 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px'); foot.appendChild(skip); foot.appendChild(send); box.appendChild(foot);
     wrap.appendChild(box); document.body.appendChild(wrap);
   }
-  const busy = () => !!document.querySelector('.modal:not([hidden]), .al-pop');
-  setInterval(() => {
-    check(); if (state !== 'ready' || document.hidden) return;
-    const s = Number(ls(SEC) || 0) + 5; ls(SEC, String(s)); if (s >= NEED && !busy()) open();
-  }, 5000);
-  document.addEventListener('click', (e) => {   /* ตอนกดออกจากเกม: ถามก่อน แล้วค่อยออกตามปุ่มเดิม */
-    if (state !== 'ready' || !player()) return;
-    const t = e.target.closest && e.target.closest('#exitYes, #backBtn'); if (!t) return;
-    const p3 = document.getElementById('pond3d'); if (t.id === 'backBtn' && p3 && !p3.hidden) return;   /* ในบ่อ = ปุ่มกลับ ไม่ใช่ออกจากเกม */
-    e.preventDefault(); e.stopPropagation(); const ex = document.getElementById('exitBox'); if (ex) ex.hidden = true; open(() => t.click());
-  }, true);
+  const timer = setInterval(() => {   /* รอจนโหลดเสร็จและรู้ตัวผู้เล่น แล้วถามเซิร์ฟเวอร์ครั้งเดียว */
+    if (!player() || !loaded()) return; clearInterval(timer);
+    fetch(URL_, { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || j.show !== true) return; open();
+      fetch(URL_ + '/shown', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {});   /* นับว่าถามแล้ววันนี้ */
+    }).catch(() => {});
+  }, 700);
 
   window.__surveyAdmin = (body) => {   /* สรุปผลในหน้าสถิติผู้เล่น (แอดมิน) */
     const sec = el('div'); body.appendChild(sec);
     fetch('/api/admin/game-survey', { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j) { sec.textContent = '📝 อ่านแบบสอบถามไม่สำเร็จ'; return; }
-      sec.appendChild(el('div', '📝 แบบสอบถาม — ตอบ ' + j.answered + ' คน • ข้าม ' + j.skipped + ' คน', 'margin:14px 0 4px;font-weight:800'));
+      sec.appendChild(el('div', '📝 แบบสอบถาม — ตอบ ' + j.answered + ' คน • ยังไม่ตอบ ' + j.skipped + ' คน', 'margin:14px 0 4px;font-weight:800'));
       const sw = el('button', null, 'display:block;margin:4px 0 8px;padding:8px 16px;border-radius:999px;border:1px solid;color:#e8eefc;font:700 14px system-ui,sans-serif;cursor:pointer'); sw.type = 'button'; let on = !!j.on;
       const paint = () => { sw.textContent = on ? '🟢 เปิดถามผู้เล่นอยู่ — แตะเพื่อปิด' : '⚪ ปิดอยู่ (ผู้เล่นไม่เห็นแบบสอบถาม) — แตะเพื่อเปิด'; sw.style.background = on ? '#0e7490' : 'transparent'; sw.style.borderColor = on ? '#22d3ee' : '#64748b'; };
       sw.addEventListener('click', () => { sw.disabled = true; fetch('/api/admin/game-survey', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: !on }) }).then((r) => { if (!r.ok) throw new Error('save'); on = !on; paint(); }).catch(() => { sw.textContent = '⚠️ บันทึกไม่สำเร็จ แตะเพื่อลองใหม่'; }).then(() => { sw.disabled = false; }); });

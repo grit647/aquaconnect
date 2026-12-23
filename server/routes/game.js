@@ -82,6 +82,7 @@ function ensureSurvey() {
   if (!surveyEnsured) surveyEnsured = ensureTable()
     .then(() => query('CREATE TABLE IF NOT EXISTS game_surveys (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, answers jsonb NOT NULL, skipped boolean NOT NULL DEFAULT false, lang text, created_at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_surveys ENABLE ROW LEVEL SECURITY'))
+    .then(() => query('ALTER TABLE game_surveys ADD COLUMN IF NOT EXISTS asks int NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS last_ask date'))
     .catch((e) => { surveyEnsured = null; throw e; });
   return surveyEnsured;
 }
@@ -94,11 +95,21 @@ async function surveyOn() {   // สวิตช์หลังบ้าน (เ
 }
 router.surveyOn = surveyOn;
 router.setSurveyOn = (on) => query("INSERT INTO app_settings (key, value) VALUES ('game_survey', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ on: !!on })]);
+const SURVEY_MAX_ASKS = 3, TODAY_TH = "(now() AT TIME ZONE 'Asia/Bangkok')::date";   // ไม่ตอบ = ถามใหม่วันถัดไปที่เข้าเล่น รวม 3 วันแล้วเลิก
 router.get('/survey', async (req, res) => {
   try {
     const t = requirePlayer(req, res); if (!t) return; if (!(await surveyOn())) return res.json({ on: false }); await ensureSurvey();
-    const r = await query('SELECT 1 FROM game_surveys WHERE player_id = $1', [t.pid]); res.json({ done: r.rows.length > 0 });
+    const x = (await query(`SELECT skipped, asks, COALESCE(last_ask = ${TODAY_TH}, false) AS today FROM game_surveys WHERE player_id = $1`, [t.pid])).rows[0];
+    const done = !!x && (!x.skipped || x.asks >= SURVEY_MAX_ASKS);
+    res.json({ on: true, done, show: !done && !(x && x.today) });
   } catch (err) { console.error('GET /api/game/survey error:', err.message); res.status(500).json({ error: 'อ่านไม่สำเร็จ' }); }
+});
+router.post('/survey/shown', rl('survey', 20), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; await ensureSurvey();
+    await query(`INSERT INTO game_surveys (player_id, answers, skipped, asks, last_ask) VALUES ($1, '{}', true, 1, ${TODAY_TH}) ON CONFLICT (player_id) DO UPDATE SET asks = game_surveys.asks + 1, last_ask = ${TODAY_TH} WHERE game_surveys.skipped AND game_surveys.last_ask IS DISTINCT FROM ${TODAY_TH}`, [t.pid]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/survey/shown error:', err.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
 });
 router.post('/survey', rl('survey', 20), async (req, res) => {
   try {
@@ -114,6 +125,7 @@ async function surveySummary() {
   return { answered, skipped, counts };
 }
 router.surveySummary = surveySummary;
+router.surveyAnswered = async () => { await ensureSurvey(); return new Set((await query('SELECT player_id FROM game_surveys WHERE NOT skipped')).rows.map((x) => x.player_id)); };
 
 router.post('/feedback', rl('feedback', 20), async (req, res) => {
   try {
