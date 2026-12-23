@@ -2573,6 +2573,7 @@
   const isNight = () => { const h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600; return h >= 18 || h < 6; };
   Object.defineProperty(window, '__isNight', { configurable: true, get: () => isNight() });   // ให้ฉาก 3 มิติเปิดไฟหน้ารถ
   const lampLit = (e) => { const m = e.mode || 'auto'; return m === 'on' || (m === 'auto' && isNight()); };
+  window.__bugNight = () => (isNight() ? Math.floor(((state.simSec || 0) - 21600) / 86400) : null);   /* เลขคืน (เปลี่ยนตอนเที่ยง) ให้แมลงสุ่มใหม่ทุกคืน */
   window.__lampOn = (id) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); return !!(e && lampLit(e)); };
   Object.defineProperty(window, '__shedLightOn', { configurable: true, get: () => !!(state.cfg && state.cfg.shedLight) });
   Object.defineProperty(window, '__vehStore', { configurable: true, get: () => (state.cfg ? (state.cfg.veh || (state.cfg.veh = {})) : null) });   // ตำแหน่งรถที่จอด (เก็บในเซฟ)

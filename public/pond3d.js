@@ -2251,6 +2251,11 @@
     if (!S) return; const f = window.__lampOn;
     if (S.lamps) S.lamps.forEach((L) => { const on = !!(f && f(L.id)); L.pool.visible = on; L.head.visible = on; });
     if (S.shedGlow) S.shedGlow.visible = !!window.__shedLightOn;
+    if (window.__nightBugs && S.scene) {   /* แมลงรอบไฟกลางคืน (nightbugs.js) */
+      const src = []; if (S.lamps) S.lamps.forEach((L) => { if (L.head.visible) src.push(L.head.getWorldPosition(new THREE.Vector3())); });
+      if (S.shedGlow && S.shedGlow.visible) S.shedGlow.children.forEach((o) => { if (o.isSprite) src.push(o.getWorldPosition(new THREE.Vector3())); });
+      window.__nightBugs.tick(S.scene, src, performance.now() / 1000, window.__bugNight ? window.__bugNight() : null, qMode === 'smooth');
+    }
   }
   let _fxT = 0;
   // ===== เอฟเฟกต์เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): น้ำพุ่งปากท่อ + ฟันเฟืองหมุน + ควันเครื่องยนต์ ; แรงตามคันเร่ง (window.__p3HvFx จาก sim.js) ; หยุดเกม = ภาพค้าง
