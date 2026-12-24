@@ -67,9 +67,15 @@
   }
   /* กิจกรรมของเราที่จะให้เพื่อนเห็น (เจ้าของสั่ง 2026-12-23) : เอาเฉพาะสิ่งที่ลงมือทำ ไม่เอาเรื่องต้นทุน/เงิน และข้อความระบบ */
   function noteAct(msg) {
-    const t = String(msg || '');
-    if (/บาท|💰|ราคา|เงิน|ค่าจ้าง|โหลดเกม|ดึงสภาพ|โหมดอุณหภูมิ|บันทึก|แก้ค่า|แก้ไขข้อมูล|🌧|🌦|☁|น้ำล้น|น้ำเกินระดับ|⏰|นกกาน้ำหากิน|นกกาน้ำกินกุ้ง|^ใส่.*(กก\.|ลิตร)/.test(t)) return;
-    window.__myAct = { t: t.replace(/\s*\([a-z0-9_-]{8,}\)/gi, '').split(' • ')[0].slice(0, 80), at: Date.now() };
+    if (window.__spectate) return;
+    let t = String(msg || '');
+    /* อาหาร : บอกแค่จำนวน กก. ที่หว่านจริงตอนเสร็จ ไม่เอาด้าน/รัศมี (เจ้าของสั่ง 2026-12-24) */
+    const fd = /^หว่านอาหารเสร็จ: .*\(หว่านแล้ว ([\d.]+) กก\.\)/.exec(t);
+    if (fd) { if (!(Number(fd[1]) > 0)) return; t = 'หว่านอาหาร ' + fd[1] + ' กก.'; } else if (/^หว่านด้วย(มือ|เรือ) /.test(t)) return;
+    if (/บาท|💰|ราคา|เงิน|ค่าจ้าง|โหลดเกม|ดึงสภาพ|โหมดอุณหภูมิ|บันทึก|แก้ค่า|แก้ไขข้อมูล|🌧|🌦|☁|น้ำล้น|น้ำเกินระดับ|⏰|นกกาน้ำหากิน|นกกาน้ำกินกุ้ง/.test(t)) return;
+    /* เข้าคิว ส่งทีละรายการต่อรอบ ping ไม่ให้การกดเปิดวาล์ว/ปั๊มทับรายการลงปูน */
+    const q = window.__myActs || (window.__myActs = []), last = q.length ? q[q.length - 1] : window.__myAct;
+    q.push({ t: t.replace(/\s*\([a-z0-9_-]{8,}\)/gi, '').split(' • ')[0].slice(0, 80), at: Math.max(Date.now(), last ? last.at + 1 : 0) }); if (q.length > 6) q.shift();
   }
   function log(msg) {
     noteAct(msg);
@@ -1225,8 +1231,14 @@
     const PR = (t0) => { const t = t0.replace(/^บ่อพัก — /, ''); return (/^ออกซิเจน/.test(t) ? 0 : /^แอมโมเนีย/.test(t) ? 1 : /^ไนไตรท์/.test(t) ? 2 : /^pH/.test(t) ? 3 : /^อัลคาไลน์/.test(t) ? 4   : 5); };   /* เรียงตามความเร็วในการแก้: DO(เปิดเครื่องตีน้ำ) → TAN → ไนไตรท์ → pH → อัลคาไลน์ → อื่นๆ (เจ้าของสั่ง 2026-12-15) */
     r.R.sort((x, y) => PR(x[1]) - PR(y[1]) || y[0] - x[0]).forEach((q) => { const d = document.createElement('div'); d.className = 'al-r' + q[0]; d.textContent = '• ' + q[1]; box.appendChild(d); });
   }
+  /* ค่าน้ำที่เพิ่งเริ่มเตือน ส่งให้เพื่อนเห็นในแถบกิจกรรม (เจ้าของสั่ง 2026-12-24) ; ค่าเดิมไม่ส่งซ้ำภายใน 10 นาทีจริง ยกเว้นขึ้นจากเหลืองเป็นแดง */
+  const alertSent = {};
+  function alertAct() {
+    if (window.__spectate || window.__hvNoAlert || !riskRes) return;
+    riskRes.R.forEach((q) => { const k = alertKeyOf(q[1]); if (!/^(do|tan|no2|ph|alk|secchi|temp|tox)$/.test(k)) return; const s = alertSent[k], now = Date.now(); if (s && now - s.at < 600000 && q[0] <= s.lv) return; alertSent[k] = { at: now, lv: q[0] }; noteAct((q[0] >= 2 ? '🔴 ' : '🟡 ') + q[1].split(' — ')[0]); });
+  }
   function riskTick(force) {
-    const now = Date.now(); if (!force && now - riskLast < 1000) return; riskLast = now; riskRes = riskEval();
+    const now = Date.now(); if (!force && now - riskLast < 1000) return; riskLast = now; riskRes = riskEval(); alertAct();
     const k = riskRes ? riskRes.lv + '|' + riskRes.R.map((q) => q[1]).join(';') : ''; if (k === riskKey && !force) return; riskKey = k; riskRender();
   }
   { const ab = $('p3Alert'); if (ab) ab.addEventListener('click', () => { const bx = $('p3AlertBox'); bx.hidden = !bx.hidden; riskTick(true); }); }
@@ -3736,6 +3748,7 @@
     window.addEventListener('pageshow', () => { leaving = false; });
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
+      if (window.__myActs && window.__myActs.length) window.__myAct = window.__myActs.shift();
       try { const { ok, j } = await post('/ping', { farm: farmSum(), act: window.__myAct && Date.now() - window.__myAct.at < 15 * 60000 ? window.__myAct.t : '', actId: window.__myAct ? window.__myAct.at : 0 }); if (!ok) return; actFeed(j); $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
         window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }

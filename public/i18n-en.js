@@ -137,6 +137,7 @@ window.__EN = {
 "✅ หว่านปูน": "✅ Spread lime",
 "ใส่จำนวน 1–1,000 กก. ครับ": "Enter an amount of 1–1,000 kg",
 "⚪ หว่าน{} พื้นบ่อ {} กก.": "⚪ Spread {} on the bottom: {} kg",
+"หว่านอาหาร {} กก.": "Fed {} kg",
 "⚪ หว่าน{} {} กก. แล้ว": "⚪ Spread {} {} kg",
 "กลับ": "Back",
 "💦 ฉีดเลนอีกรอบ": "💦 Flush sludge again",
