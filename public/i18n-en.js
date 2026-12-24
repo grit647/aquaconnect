@@ -17,6 +17,8 @@ window.__EN = {
 "② บ่อพัก": "② Reservoir",
 "③ บ่อเลี้ยง": "③ Grow-out",
 "💧 ระดับน้ำ": "💧 Water level",
+"🌡️ น้ำ {}°C (จำลอง)": "🌡️ Water {}°C (simulated)",
+"🌡️ น้ำ {}°C": "🌡️ Water {}°C",
 "แตะดูระดับน้ำทั้ง 2 บ่อ": "Tap to see both water levels",
 "{} / 3.0 ม.": "{} / 3.0 m",
 "{} ไร่ • น้ำ {} / {} ลบ.ม.": "{} rai • water {} / {} m³",
