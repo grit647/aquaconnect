@@ -2881,6 +2881,17 @@
   document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; if (tg.closest('#chipDayWrap')) infoShow('day'); else if (tg.closest('#playBanner .pb-pill.temp')) infoShow('temp'); else if (tg.closest('#playBanner .pb-pill.ph')) infoShow('ph'); });
   let pbKey = '';
   function bannerPH() { const c = state.cfg; if (!c || !c.wq || !window.Bio) return null; if (state.water > 0.05) return { v: pondPH(), t: '' }; if (c.rwq && c.reservoir && c.reservoir.level > 0.05) return { v: wqPH(c.rwq.alk, c.rwq.ct, c.rwq.sal), t: 'บ่อพัก ' }; return null; }
+  // แตะหลอดระดับน้ำ (มุมมอง 3 มิติ) = หน้าต่างระดับน้ำบ่อเลี้ยง + บ่อพัก (เจ้าของสั่ง 2026-12-24)
+  function openWaterBox() {
+    if (!state.started || !state.cfg || $('waterBox')) return;
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const box = mk('div', 'modal'), card = mk('div', 'card pick-card wl-card'), head = mk('div', 'cat-head'), x = mk('button', 'btn small', '✕ ปิด'), body = mk('div'); box.id = 'waterBox'; box.style.zIndex = '60'; x.type = 'button';
+    head.appendChild(mk('div', 'card-t', '💧 ระดับน้ำ')); head.appendChild(x); card.appendChild(head); card.appendChild(body); box.appendChild(card);
+    const pond = (name, rai, lv) => { const d = mk('div', 'wl-pond'), top = mk('div', 'wl-top'), bar = mk('div', 'wl-bar'), fill = mk('i'); top.appendChild(mk('b', null, name)); top.appendChild(mk('b', 'wl-lv', lv.toFixed(2) + ' / 3.0 ม.')); fill.style.width = Math.max(0, Math.min(100, lv / 3 * 100)) + '%'; bar.appendChild(fill); d.appendChild(top); d.appendChild(bar); d.appendChild(mk('small', 'muted', rai + ' ไร่ • น้ำ ' + fmt(Math.round(rai * 1600 * lv)) + ' / ' + fmt(rai * 1600 * 3) + ' ลบ.ม.')); return d; };
+    const paint = () => { if (!state.cfg) return; body.textContent = ''; body.appendChild(pond('③ บ่อเลี้ยง', Number(state.cfg.rai) || 1.5, state.water || 0)); body.appendChild(pond('② บ่อพัก', 7, Number(state.cfg.reservoir && state.cfg.reservoir.level) || 0)); };
+    paint(); const tm = setInterval(paint, 1000), close = () => { clearInterval(tm); box.remove(); }; x.addEventListener('click', close); box.addEventListener('click', (e) => { if (e.target === box) close(); }); document.body.appendChild(box);
+  }
+  { const lv = $('p3Lv'); if (lv) lv.addEventListener('click', openWaterBox); }
   { const rb = () => updatePlayBanner(); const p3 = $('pond3d'); if (p3) new MutationObserver(rb).observe(p3, { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(rb).observe(document.body, { attributes: true, attributeFilter: ['data-pmode'] }); }   /* เปิด/ปิด 3 มิติ หรือสลับบ่อขณะหยุดเกม = ย้ายแถบเวลาที่ตั้งไว้ทันที */
   function updatePlayBanner() {
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; const o = $('p3Next'); if (o) o.remove(); return; }
@@ -2900,7 +2911,7 @@
       msgs.forEach((m) => { const go = { feed: () => { renderFeedBox(); $('feedBox').hidden = false; }, tray: () => openTrayBox(), lime: () => { const b = document.querySelector('[data-act=lime]'); if (b) b.click(); }, micro: () => { const b = document.querySelector('[data-act=probiotic]'); if (b) b.click(); } }[m.type]; if (!go || seen[m.type]) return; seen[m.type] = 1;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = 'ไปทำ: ' + alType(m.type); b.addEventListener('click', go); act.appendChild(b); });
       const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'btn small'; pl.textContent = '▶ เล่นต่อ'; pl.addEventListener('click', () => setSpeed(1)); act.appendChild(pl);
-    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); if (window.ResizeObserver) new ResizeObserver(() => { if (!nc.offsetWidth) return; const st = $('p3Modes').style; st.setProperty('--p3w', nc.offsetWidth + 'px'); st.setProperty('--p3h', nc.offsetHeight + 'px'); }).observe(nc); } }   /* หลอดระดับน้ำใช้ขนาดเดียวกับแถบเวลาที่ตั้งไว้ */
+    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); if (window.ResizeObserver) new ResizeObserver(() => { if (!nc.offsetWidth) return; const st = $('p3Modes').style; st.setProperty('--p3w', nc.offsetWidth + 'px'); st.setProperty('--p3h', nc.offsetHeight + 'px'); st.setProperty('--p3fs', getComputedStyle(nc).fontSize); }).observe(nc); } }   /* หลอดระดับน้ำใช้ขนาดเดียวกับแถบเวลาที่ตั้งไว้ */
   }
   let alPrevSpeed = 0;
   // เวลาตั้งแบบ 24 ชั่วโมง 00:00–23:59 ตามนาฬิกาในเกม (ไม่ใช้ช่อง time ของเบราว์เซอร์ที่ขึ้น AM/PM)
