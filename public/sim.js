@@ -2049,7 +2049,7 @@
       if (k === 'do' && vw) d.title = 'ออกซิเจนอิ่มตัวที่อุณหภูมินี้ ≈ ' + vw.sat.toFixed(1) + ' มก./ล.';
       if (k === 'temp' && c.airT != null) d.title = 'อากาศ ' + c.airT.toFixed(1) + '°C (' + (c.wxSynth ? 'ค่าจำลอง' : 'อากาศจริง ' + (c.province || '')) + ') • น้ำ = อากาศ − 2';
       if (v.textContent !== String(t)) v.textContent = t; });
-    { const wc = $('chipWx'); if (wc && c.airT != null) { const ch = wc.closest('.chip'); if (ch && !ch.dataset.wxk) { ch.dataset.wxk = '1'; ch.style.cursor = 'pointer'; ch.title = 'แตะเพื่อเลือกโหมดอุณหภูมิ (เรียลไทม์ / จำลอง)'; ch.addEventListener('click', openWxMode); } const tx = (c.province || '') + ' ' + c.airT.toFixed(0) + '°C'; if (wc.textContent !== tx) wc.textContent = tx; let wt = $('chipWt'); if (!wt) { wt = document.createElement('b'); wt.id = 'chipWt'; wt.addEventListener('click', (e) => { e.stopPropagation(); infoShow('temp'); }); wc.after(' • ', wt); } const tw = '🌡️ น้ำ ' + wTc(c).toFixed(1) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (wt.dataset.v !== tw) { wt.dataset.v = tw; wt.textContent = tw; } } }
+    { const wc = $('chipWx'); if (wc && c.airT != null) { const ch = wc.closest('.chip'); if (ch && !ch.dataset.wxk) { ch.dataset.wxk = '1'; ch.style.cursor = 'pointer'; ch.title = 'แตะเพื่อเลือกโหมดอุณหภูมิ (เรียลไทม์ / จำลอง)'; ch.addEventListener('click', openWxMode); } const fx = c.tempMode === 'fixed', tx = fx ? 'น้ำ ' + wTc(c).toFixed(1) + '°C (จำลอง)' : (c.province || '') + ' ' + c.airT.toFixed(0) + '°C' + (c.wxSynth ? ' (จำลอง)' : ''); if (ch) ch.classList.toggle('wx-sim', fx); if (wc.textContent !== tx) wc.textContent = tx; } }
   }
 
 
@@ -3655,7 +3655,7 @@
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
       el.innerHTML = ws.length === 1 ? av(ws[0]) + '<span><b>' + esc(ws[0].name) + '</b> กำลังชมฟาร์มของคุณ</span>' : ws.slice(0, 3).map(av).join('') + '<span><b>' + ws.length + ' คน</b>กำลังชมฟาร์มของคุณ</span>'; el.hidden = false;
     }
-    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; const pm = $('p3PondMode'); st.removeProperty('--chip-w'); st.setProperty('--chip-w', Math.max(cr.offsetWidth, pm ? pm.offsetWidth : 0) + 'px'); st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
+    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; const pm = $('p3PondMode'), cb = $('coachBtn'); st.removeProperty('--chip-w'); st.setProperty('--chip-w', Math.max(cr.offsetWidth, pm ? pm.offsetWidth : 0, cb ? cb.offsetWidth : 0) + 'px'); window.__chipPlace = place; st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
     { const cr = $('credit'); if (cr && window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(place)); ro.observe(cr); const pm = $('p3PondMode'); if (pm) ro.observe(pm); } }   /* ปุ่มเลือกบ่อ (.p3pm) ใช้ขนาดเดียวกับชิปโปรไฟล์ */
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }

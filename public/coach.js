@@ -111,7 +111,8 @@
   document.head.appendChild(css);
   const mk = (id, cls) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = '🧭 ผู้ช่วยเล่นเกม'; b.hidden = true; b.addEventListener('click', (e) => { e.stopPropagation(); open = !open; if (!open) guiding = ''; tick(); }); return b; };
   const b1 = mk('coachBtn', 'btn ghost small coach-btn'), b2 = mk('coachBtn2', 'btn ghost small coach-btn');   /* คลาสเดียวกับปุ่มกระแสน้ำ = ขนาดเท่ากันทุกจอ */
-  const flow = $('p3Flow'); if (flow) flow.parentNode.insertBefore(b1, flow);
+  const p3 = $('pond3d'); if (p3) p3.appendChild(b1);   /* มุมมอง 3 มิติ: แถวที่ 2 ระหว่างปุ่มบ่อกับโปรไฟล์ (เจ้าของสั่ง 2026-12-24) */
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(() => { if (window.__chipPlace) window.__chipPlace(); })).observe(b1);
   if ($('scene')) $('scene').appendChild(b2);
   const card = document.createElement('div'); card.id = 'coachCard'; card.hidden = true; if ($('stage')) $('stage').appendChild(card);
 
