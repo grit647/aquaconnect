@@ -815,13 +815,14 @@
     return { hhmm: String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0'), day: d };
   }
   function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone' && !t.rel)); }   // ห้ามเร่งเวลาเฉพาะช่วงรถขนส่งยังไม่ปล่อย/ยังไม่จ่ายค่ารถ — จ่ายค่ารถคันนั้นแล้ว (rel) ถือว่าจบ เร่งเวลาได้ตามปกติเมื่อครบทุกคัน (เจ้าของสั่ง 2026-12-14)
+  let spShowUntil = 0; const spdText = (n) => (n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
   function setSpeed(n) {
     { const lim = hvSpeedLimit(); if (lim && n > lim) { n = lim; toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); } }
     if (n > 60 && state.cfg && state.cfg.flush && state.cfg.flush.st !== 'wait') { n = 60; toast('💦 กำลังฉีดเลน เร่งได้แค่ ×60'); }   // เจ้าของสั่ง 2026-12-21
     if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เล่นได้แค่ ×1 ก่อน (ปล่อยกุ้งต้องตีน้ำ เปิดเครื่องตีน้ำไว้ด้วยครับ) — จ่ายค่ารถครบแล้วเร่งเวลาได้ตามปกติ'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
-    if (state.started && !window.__spectate) toast(n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
+    if (state.started && !window.__spectate) { if (document.body.classList.contains('in-3d')) { spShowUntil = Date.now() + 2600; pbKey = ''; updatePlayBanner(); setTimeout(updatePlayBanner, 2700); } else toast(spdText(n)); }
   }
   function openPump(k) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
@@ -2899,7 +2900,8 @@
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; const o = $('p3Next'); if (o) o.remove(); return; }
     const inP3 = !!($('pond3d') && !$('pond3d').hidden && $('p3Lv') && !/reservoir|canal/.test(document.body.dataset.pmode || ''));   /* มุมมอง 3 มิติ: แถบเวลาที่ตั้งไว้อยู่ใต้ระดับน้ำ (เจ้าของสั่ง 2026-12-24) */
     const L = alList(), n = alNow(), msgs = state.alMsg || [], nxt = L.filter((a) => { const s = alTod(a.time); return s != null && (a.daily || a.day === n.day) && a.lastKey !== n.day; }).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
-    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|'), inP3 ? 'p3' : ''].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
+    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|'), inP3 ? 'p3' : '', Date.now() < spShowUntil ? 'sp' : ''].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
+    if (!state.speed || Date.now() < spShowUntil) { const sp = document.createElement('span'); sp.className = 'pb-pill ' + (state.speed ? 'play' : 'stop'); sp.textContent = spdText(state.speed); el.appendChild(sp); }   // หยุด = ค้างกลางจอบน กรอบกระพริบ ; เล่น = ขึ้นแป๊บเดียว (เจ้าของสั่ง 2026-12-24)
     if (hvw) { const wl = document.createElement('span'); wl.className = 'pb-pill temp'; wl.style.pointerEvents = 'none'; wl.textContent = '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.'; el.appendChild(wl); }   // โหมดรอจับกุ้ง: ซ่อนอุณหภูมิน้ำ/pH แสดงระดับน้ำแทน จะได้เห็นตอนสูบน้ำออก (เจ้าของสั่ง 2026-12-20)
     const card = (cls, html) => { const d = document.createElement('div'); d.className = 'pb-card ' + cls; d.innerHTML = html; el.appendChild(d); return d; }, esc = (t) => String(t || '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
     // โหมดจับกุ้ง: ซ่อนแถบเวลาที่ตั้งไว้ แสดงน้ำหนักกุ้งที่ชั่งแล้วแทน (เจ้าของสั่ง 2026-12-20) — h.weighed (กก.) เพิ่มโดยขั้นชั่งที่โรงคัด
@@ -3448,7 +3450,7 @@
       const inLine = /\sLine\//i.test(navigator.userAgent);   /* เปิดในแอป LINE = ผู้เล่น LINE เสมอ (ไม่ใช้ตัวตนแอดมิน/เลขา แม้เครื่องนี้เคยล็อกอินเลขา) — เจ้าของสั่ง 2026-12-10 */
       if (inLine) return;
       const r = await fetch('/api/auth/me', { credentials: 'same-origin' }); const j = await r.json();
-      if (j && j.user && j.user.isAdmin) { window.__simAdminUi = true; document.body.classList.remove('hide-cyc'); }   /* แอดมินเห็นปุ่มวัฏจักร + บัญชี TAN เสมอ */
+      if (j && j.user && j.user.isAdmin) { window.__simAdminUi = true; document.body.classList.remove('hide-cyc'); document.body.classList.add('sim-admin'); }   /* แอดมินเห็นปุ่มวัฏจักร + บัญชี TAN เสมอ */
       const url = j && j.user && j.user.pictureUrl; if (j && j.user) window.__simSecretaryUser = true;   /* ผู้ใช้เลขาล็อกอินอยู่: ผู้เล่นเกมไม่ทับชื่อ/รูป */
       let gamePlayer = null; if (j && j.user && j.user.isAdmin) { try { gamePlayer = (await (await fetch('/api/game/me', { credentials: 'same-origin', cache: 'no-store' })).json()).player; } catch (e) { /* ข้าม */ } }   /* ล็อกอิน LINE ของเกมอยู่แล้ว = ใช้ตัวตนผู้เล่น LINE ไม่ใช่แอดมิน */
       if (j && j.user && j.user.isAdmin && !gamePlayer) {   /* แอดมิน (เจ้าของ) เข้าเกมจากฝั่งเลขาบนคอม = ผู้เล่น "แอดมิน" 1 คนในเกม รูปเป็นโลโก้ (เจ้าของสั่ง 2026-12-10) */
@@ -3656,7 +3658,7 @@
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
       el.innerHTML = ws.length === 1 ? av(ws[0]) + '<span><b>' + esc(ws[0].name) + '</b> กำลังชมฟาร์มของคุณ</span>' : ws.slice(0, 3).map(av).join('') + '<span><b>' + ws.length + ' คน</b>กำลังชมฟาร์มของคุณ</span>'; el.hidden = false;
     }
-    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; const pm = $('p3PondMode'), cb = $('coachBtn'); st.removeProperty('--chip-w'); st.setProperty('--chip-w', Math.max(cr.offsetWidth, pm ? pm.offsetWidth : 0, cb ? cb.offsetWidth : 0) + 'px'); window.__chipPlace = place; st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
+    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; const pm = $('p3PondMode'), cb = $('coachBtn'); st.removeProperty('--chip-w'); st.setProperty('--chip-w', Math.max(cr.offsetWidth, pm ? pm.offsetWidth : 0) + 'px'); st.setProperty('--coach-w', (cb ? cb.offsetWidth : 0) + 'px'); window.__chipPlace = place; st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
     { const cr = $('credit'); if (cr && window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(place)); ro.observe(cr); const pm = $('p3PondMode'); if (pm) ro.observe(pm); } }   /* ปุ่มเลือกบ่อ (.p3pm) ใช้ขนาดเดียวกับชิปโปรไฟล์ */
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }

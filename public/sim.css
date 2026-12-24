@@ -1213,9 +1213,8 @@ body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 .pl-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #0891b2; }
 .pl-bar span { position: relative; display: block; text-align: center; line-height: 20px; font-size: .75em; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); white-space: nowrap; }
 /* 2026-12-24 สามแคปซูลซ้ายล่าง: บ่อ (แถว 1) / ผู้ช่วยเล่นเกม (แถว 2) / โปรไฟล์ (แถว 3) กว้างเท่ากัน */
-#pond3d > #coachBtn { position: absolute; left: var(--lx, 8px); bottom: calc(var(--barh, 70px) + var(--credit-h, 34px) + 6px); z-index: 47; box-sizing: border-box; width: max-content; min-width: var(--chip-w, 0px); height: var(--credit-h, 34px); font-size: var(--credit-fs, 1em); display: flex; align-items: center; justify-content: flex-start; margin: 0; padding: 0 10px 0 8px; border-radius: 999px; background: rgba(19, 26, 48, .88); }
+#pond3d > #coachBtn { position: absolute; left: calc(var(--lx, 8px) + var(--credit-w, 130px)); bottom: calc(var(--barh, 70px) + var(--credit-h, 34px) + 6px); z-index: 47; box-sizing: border-box; width: max-content; height: var(--credit-h, 34px); font-size: var(--credit-fs, 1em); display: flex; align-items: center; justify-content: flex-start; margin: 0; padding: 0 10px 0 8px; border-radius: 999px; background: rgba(19, 26, 48, .88); }
 #pond3d > #coachBtn[hidden] { display: none; }
-#pond3d:has(> #coachBtn:not([hidden])) .p3pm { bottom: calc(var(--barh, 70px) + var(--credit-h, 34px) * 2 + 12px); }
 .chip.wx-sim .lbl { display: none; }
 /* 2026-12-24 เมนูจัดการ 2 แถบ */
 .ltabs { display: flex; gap: 4px; flex: 0 0 auto; }
@@ -1225,3 +1224,9 @@ body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 .left.water #pondTabs { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .left.water #pondTabs > * { flex-shrink: 0; }
 .left.water #actions { display: none; }
+/* ออนไลน์อยู่ใต้ผู้ช่วย กว้างเท่ากัน ; ป้ายหยุดเวลากรอบกระพริบ */
+#socOnline { box-sizing: border-box; min-width: var(--coach-w, 0px); justify-content: center; }
+#playBanner .pb-pill.stop { border-width: 2px; animation: pbStop 1s ease-in-out infinite; }
+#playBanner .pb-pill.stop::before { content: "⏸ "; } #playBanner .pb-pill.play::before { content: "▶ "; }
+@keyframes pbStop { 0%, 100% { border-color: rgba(251, 191, 36, .25); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); } 50% { border-color: #fbbf24; box-shadow: 0 0 12px 3px rgba(251, 191, 36, .75); } }
+body:not(.sim-admin) #pipBtn, body:not(.sim-admin) #recBtn { display: none !important; }   /* ผู้เล่นไม่มีปุ่มย่อ/อัดคลิป ใช้บันทึกหน้าจอของมือถือ (2026-12-24) */
