@@ -24,4 +24,14 @@ function tick(list, now = Date.now()) {
 }
 function drop(p, now = Date.now()) { if (p.state === 'away') emit(p, '🚪 ออกจากเกมแล้ว', now); }   // พักหน้าจอนานจนถูกตัดออกจากรายชื่อ
 const recent = (exceptPid) => events.filter((e) => e.pid !== exceptPid).map((e) => ({ n: e.n, name: e.name, text: e.text }));
-module.exports = { beat, signal, tick, drop, recent };
+/* สติกเกอร์ให้กิจกรรม : จำกิจกรรมล่าสุดของแต่ละคน (ข้อความมาจากเซิร์ฟเวอร์เอง ผู้ส่งแก้ไม่ได้) ส่งได้คนละครั้งต่อ 3 วิ */
+const STICKERS = 8, GAP_MS = 3000;
+function addAct(p, n, text) { p.acts = (p.acts || []).concat({ n, text }).slice(-8); }
+function react(from, to, n, s, now = Date.now()) {
+  if (!from || !to || from === to || to.pid === from.pid || !Number.isInteger(s) || s < 0 || s >= STICKERS) return 'bad';
+  if (now - (from.reactAt || 0) < GAP_MS) return 'fast';
+  const act = (to.acts || []).find((a) => a.n === n); if (!act || (to.state && to.state !== 'on')) return 'gone';
+  from.reactAt = now; to.inbox = (to.inbox || []).concat({ name: from.name, pic: from.pic || '', s, text: act.text }).slice(-10); return 'ok';
+}
+const take = (p) => { const m = p.inbox || []; p.inbox = []; return m; };
+module.exports = { beat, signal, tick, drop, recent, addAct, react, take };

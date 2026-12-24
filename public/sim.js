@@ -3513,7 +3513,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3649,21 +3649,48 @@
     const fresh = () => feed.find((f) => !shown.has(f.pid + ':' + f.n));
     function actShow() {
       clearTimeout(actTimer); actTimer = setTimeout(actShow, ACT_MS);
-      const box = $('actFeed'); if (!box || document.hidden) return;
+      const box = $('actFeed'); if (!box || document.hidden || picker) return;
+      target = null; box.style.cursor = '';
       const off = window.__spectate || (window.__simFlags && window.__simFlags.actFeed === false);
       let who = '', text = ''; kind = '';
       if (!off) {
         const ev = evq.shift(), f = ev ? null : fresh();
         if (ev) { kind = 'ev'; who = ev.name; text = ev.text; }
-        else if (f) { kind = 'act'; who = f.name; text = f.act; shown.add(f.pid + ':' + f.n); if (shown.size > 300) shown.delete(shown.values().next().value); }
+        else if (f) { kind = 'act'; who = f.name; text = f.act; if (stickersOn() && f.pid !== window.__socMe) target = f; shown.add(f.pid + ':' + f.n); if (shown.size > 300) shown.delete(shown.values().next().value); }
         else if (notes.length) { kind = 'note'; text = notes[noteI++ % notes.length]; }
       }
       box.style.visibility = kind ? 'visible' : 'hidden'; if (!kind) return;
       box.textContent = ''; if (who) { const n = document.createElement('b'); n.textContent = who; box.append(n, ' : ' + text); } else box.textContent = '📣 ' + text;
+      if (target) { box.style.cursor = 'pointer'; const hint = document.createElement('span'); hint.className = 'st-hint'; hint.innerHTML = window.__stickers[2].svg; box.prepend(hint, ' '); }   /* กดได้ = มีหน้ายิ้มเล็กหน้าข้อความ (ไม่โดนตัดตอนจอแคบ) */
       if (box.animate) box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350);
+    }
+    /* สติกเกอร์: กดข้อความกิจกรรมของเพื่อน → เลือก → เจ้าของข้อความเห็นรูปเรา + สติกเกอร์ลอยขึ้น */
+    let target = null, picker = null, pickT = null;
+    const stickersOn = () => !!window.__stickers && !(window.__simFlags && window.__simFlags.actSticker === false);
+    function closePick() { if (!picker) return; picker.remove(); picker = null; clearTimeout(pickT); clearTimeout(actTimer); actTimer = setTimeout(actShow, 3000); }
+    function openPick(f) {
+      closePick(); picker = document.createElement('div'); picker.className = 'st-pick';
+      window.__stickers.forEach((st, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = st.label; b.setAttribute('aria-label', st.label); b.innerHTML = st.svg;
+        b.addEventListener('click', async () => { closePick(); try { const { ok, j } = await post('/react', { to: f.pid, n: f.n, s: i }); toast(ok ? 'ส่งสติกเกอร์ให้ ' + f.name + ' แล้ว' : j.error || 'ส่งไม่สำเร็จ'); } catch (e) { toast('ส่งไม่สำเร็จ'); } });
+        picker.appendChild(b); });
+      $('stage').appendChild(picker); clearTimeout(actTimer); pickT = setTimeout(closePick, 8000);
+    }
+    $('actFeed').addEventListener('click', () => { if (picker) closePick(); else if (target) openPick(target); });
+    document.addEventListener('pointerdown', (e) => { if (picker && !picker.contains(e.target) && !$('actFeed').contains(e.target)) closePick(); }, true);
+    function floatSticker(m, delay) {
+      setTimeout(() => {
+        const st = window.__stickers && window.__stickers[m.s]; if (!st || !stickersOn()) return;
+        const d = document.createElement('div'); d.className = 'st-float';
+        const av = document.createElement(m.pic ? 'img' : 'span'); av.className = 'st-av'; if (m.pic) { av.referrerPolicy = 'no-referrer'; av.alt = ''; av.src = m.pic; } else av.textContent = '👤';
+        const ic = document.createElement('span'); ic.className = 'st-ic'; ic.innerHTML = st.svg;
+        const tx = document.createElement('span'); tx.className = 'st-tx'; const nm = document.createElement('b'); nm.textContent = m.name; const sm = document.createElement('small'); sm.textContent = m.text; tx.append(nm, sm);
+        d.append(av, ic, tx); d.style.marginLeft = Math.round(Math.random() * 60 - 30) + 'px'; $('stage').appendChild(d); setTimeout(() => d.remove(), 5200);
+      }, delay);
     }
     /* ข่าวและกิจกรรมใหม่ขึ้นแทนข้อความหลังบ้าน/แถบว่างทันที ; รอบแรกไม่เล่นข่าวเก่าย้อนหลัง */
     function actFeed(j) {
+      window.__socMe = (j.me && j.me.id) || window.__socMe;   /* ต้องรู้ตัวเองก่อน กิจกรรมของเราจะได้ไม่กดได้ */
+      (Array.isArray(j.inbox) ? j.inbox : []).forEach((m, i) => floatSticker(m, i * 900));
       feed = Array.isArray(j.feed) ? j.feed : []; notes = Array.isArray(j.notes) ? j.notes : [];
       const es = Array.isArray(j.events) ? j.events : [], top = es.reduce((m, e) => Math.max(m, e.n), 0);
       if (evSeen === null) evSeen = top || Date.now() - 1000; else { evq = evq.concat(es.filter((e) => e.n > evSeen)).slice(-6); evSeen = Math.max(evSeen, top); }
