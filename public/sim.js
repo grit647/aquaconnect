@@ -3514,7 +3514,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3589,7 +3589,7 @@
     ];
     const elsOf = (s) => (s.els ? s.els() : s.sel ? qsa(s.sel) : []);
     function activeSteps() {
-      if (!flagOn || window.__spectate || !state.started || !state.cfg) return [];
+      if (!flagOn || window.__coachOn || window.__spectate || !state.started || !state.cfg) return [];   /* มีปุ่มแนะนำแล้ว ปิดกระพริบแบบเดิม (เจ้าของเลือก 2026-12-24) */
       const r = load(); if (Date.now() - r.first > TTL_DAYS * DAY) return [];
       return STEPS.filter((s) => !r.seen[s.id] && s.when());
     }
@@ -3606,6 +3606,19 @@
     [['pumpBox', ['pump3d', 'gearRes', 'gearCul']], ['tankCard', ['tankBig']], ['ptankCard', ['tankSmall']]].forEach(([id, ids]) => { const el = $(id); if (!el) return; new MutationObserver(() => { if (!el.hidden) mark(ids); }).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
     window.__guideTick = tick; setInterval(tick, 700);
   })();
+
+  /* ข้อมูลให้ปุ่มแนะนำ 🧭 (coach.js) : แอดมิน + werty647 เสมอ ; คนอื่นเมื่อเปิดสวิตช์ coach ในหลังบ้าน */
+  window.__coachSave = () => { try { saveGame(true); } catch (e) { /* ข้าม */ } };
+  let coachAge = { t: 0, v: null };
+  window.__coachCtx = () => {
+    const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase();
+    const show = !!(state.started && state.cfg && !window.__spectate && (f.coach || window.__simAdminUi || window.__simAdmin || pl.admin || nm === 'werty647'));
+    if (!show) return { show: false };
+    if (Date.now() - coachAge.t > 3000 || !coachAge.v) coachAge = { t: Date.now(), v: hvPond() };
+    const risk = ((riskRes && riskRes.R) || []).slice().sort((a, b) => b[0] - a[0]).map((q) => alertKeyOf(q[1])), pop = state.pop;
+    return { show: true, cfg: state.cfg, water: state.water || 0, stocked: !!(state.stocked || pop), simSec: state.simSec || 0, speed: state.speed, pumpRes: !!(state.pumps && state.pumps.reservoir), pumpCul: !!(state.pumps && state.pumps.culture), srcMin: SRC_MIN,
+      age: coachAge.v.age || 0, hvOk: !!coachAge.v.ok, hvMode: !!window.__harvestModeOn, fed: ((state.cost && state.cost.feedBaht) || 0) > 0 || !!(pop && pop.stats && pop.stats.fed > 0), risk, harvested: !!(state.cfg.harvestLog && state.cfg.harvestLog.length) };
+  };
 
   // ===== ผู้เล่นออนไลน์ + เข้าเยี่ยมฟาร์ม (ล็อกอิน LINE เท่านั้น) — เจ้าของสั่ง 2026-12-10 =====
   (function social() {
