@@ -17,6 +17,7 @@ window.__EN = {
 "② บ่อพัก": "② Reservoir",
 "③ บ่อเลี้ยง": "③ Grow-out",
 "💧 ระดับน้ำ": "💧 Water level",
+"แตะดูระดับน้ำทั้ง 2 บ่อ": "Tap to see both water levels",
 "{} / 3.0 ม.": "{} / 3.0 m",
 "{} ไร่ • น้ำ {} / {} ลบ.ม.": "{} rai • water {} / {} m³",
 "ให้อาหาร — เร็วๆ นี้ (เลือกปริมาณ/มื้อ ดูถาดเช็คอาหาร)": "Feeding — coming soon (choose amount/meals, check the feed tray)",

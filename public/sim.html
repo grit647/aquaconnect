@@ -35,7 +35,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=126">
+<link rel="stylesheet" href="/sim.css?v=127">
 <style>
 #gfxLog { margin-top: 4px; }
 .pf-tabs { display: flex; gap: 6px; margin: 8px 0; }
@@ -125,7 +125,9 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
       <nav class="ponds" id="pondTabs">
         <button class="pond" data-pond="canal">① คลอง<small>แหล่งน้ำธรรมชาติ</small></button>
         <div class="pondrow"><button class="pond" data-pond="reservoir">② บ่อพัก<small>เตรียมน้ำ/เติมน้ำ</small></button><button class="pump-btn" data-pump="reservoir" type="button">🚰 สูบน้ำ</button></div>
+        <div class="pl-bar" data-lv="reservoir" title="แตะดูระดับน้ำทั้ง 2 บ่อ"><i></i><span>ระดับน้ำ – / 3.0 ม.</span></div>
         <div class="pondrow"><button class="pond on" data-pond="culture">③ บ่อเลี้ยง<small>กุ้งอยู่ตรงนี้</small></button><button class="pump-btn" data-pump="culture" type="button">🚰 สูบน้ำ</button></div>
+        <div class="pl-bar" data-lv="culture" title="แตะดูระดับน้ำทั้ง 2 บ่อ"><i></i><span>ระดับน้ำ – / 3.0 ม.</span></div>
       </nav>
       <section class="actions" id="actions">
         <div class="sec-t">จัดการ</div>
@@ -901,7 +903,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/shrimp.js?v=13"></script>
 <script src="/shrimp_pop.js?v=12"></script>
 <script src="/nightbugs.js?v=2"></script>
-<script src="/i18n-en.js?v=5"></script>
+<script src="/i18n-en.js?v=6"></script>
 <script src="/i18n.js?v=3"></script>
 <script src="/pond3d.js?v=433"></script>
 <script src="/clicksound.js?v=6"></script>
@@ -913,7 +915,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=466"></script>
+<script src="/sim.js?v=467"></script>
 <script src="/survey.js?v=4"></script>
 <script src="/cloudsave.js?v=2"></script>
 <script src="/coach.js?v=9"></script>

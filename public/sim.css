@@ -1206,3 +1206,9 @@ body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 .wl-lv { color: var(--neon); }
 .wl-bar { height: 12px; border-radius: 999px; background: #27345c; overflow: hidden; margin: 6px 0 4px; }
 .wl-bar i { display: block; height: 100%; background: #22d3ee; }
+/* 2026-12-24 ระดับน้ำย้ายไปอยู่ในเมนูจัดการ ; เปิดเมนูมุมมอง = ซ่อนแถบเวลาที่ตั้งไว้ */
+.p3-modes .p3-lv { display: none; }
+.p3-modes.open #p3Next { display: none; }
+.pl-bar { position: relative; flex: none; height: 20px; border-radius: 8px; background: #27345c; overflow: hidden; cursor: pointer; }
+.pl-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #0891b2; }
+.pl-bar span { position: relative; display: block; text-align: center; line-height: 20px; font-size: .75em; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); white-space: nowrap; }
