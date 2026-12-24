@@ -99,7 +99,7 @@
     '#coachCard.mini{bottom:auto;top:4px;max-height:92px;width:330px}#coachCard.mini .bar,#coachCard.mini .mu,#coachCard.mini .go,#coachCard.mini .urg{display:none}' +
     '.coach-blink{outline:3px solid #facc15;outline-offset:2px;animation:guideBlink 1s ease-in-out infinite}.flow .coach-blink{outline:none;animation:guideBlinkSvg 1s ease-in-out infinite}';
   document.head.appendChild(css);
-  const mk = (id, cls) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = '🧭 แนะนำ'; b.hidden = true; b.addEventListener('click', (e) => { e.stopPropagation(); open = !open; if (!open) guiding = ''; tick(); }); return b; };
+  const mk = (id, cls) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = '🧭 ผู้ช่วยเล่นเกม'; b.hidden = true; b.addEventListener('click', (e) => { e.stopPropagation(); open = !open; if (!open) guiding = ''; tick(); }); return b; };
   const b1 = mk('coachBtn', 'coach-btn'), b2 = mk('coachBtn2', 'coach-btn');
   const flow = $('p3Flow'); if (flow) flow.parentNode.insertBefore(b1, flow);
   if ($('scene')) $('scene').appendChild(b2);
