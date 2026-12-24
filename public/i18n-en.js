@@ -421,10 +421,8 @@ window.__EN = {
 "เสาไฟถนน LED 150W (สูง 6 ม.)": "150 W LED pole light (6 m)",
 "เสาไฟสูง 6 ม. หลอด LED 150 วัตต์ • โหมด Auto (โฟโตสวิตช์: เปิดเองตอนมืด) / เปิดเอง / ปิด • ค่าไฟคิดตามเวลาที่ไฟติดจริง (ลืมปิดก็คิดตามจริง) • วางที่ไหนก็ได้บนพื้นราบ ย้าย/เก็บเข้าคลังได้": "6 m pole with 150 W LED • Auto (photoswitch: on when dark) / On / Off • electricity charged for actual lit time (including if left on) • place on any flat ground; can be moved or stored",
 "บ่อน้ำทิ้ง": "Wastewater pond",
-"ปูนขาว (ปูนเผา CaO)": "Quicklime (burnt lime, CaO)",
 "~12.4 (สารละลายอิ่มตัว) — ด่างแรงมาก": "~12.4 (saturated) — very strong alkali",
 "ทำปฏิกิริยากับน้ำเป็น Ca(OH)₂ ปล่อยความร้อน ด่างแรงมาก pH สูง ใช้ปรับดิน/ฆ่าเชื้อ ระวังเกินขนาด": "Reacts with water into Ca(OH)₂ and gives off heat. Very strong alkali, high pH. Used to condition soil / disinfect. Do not overdose.",
-"ปูนไฮเดรต Ca(OH)₂": "Hydrated lime Ca(OH)₂",
 "~12.4 (สารละลายอิ่มตัว) — ด่างแรง": "~12.4 (saturated) — strong alkali",
 "ละลายเร็ว เพิ่ม pH และความเป็นด่างเร็ว มีแคลเซียม": "Dissolves fast, raises pH and alkalinity quickly, supplies calcium",
 "ปูนก่อฉาบ (ซีเมนต์ผสม)": "Masonry cement",
@@ -2598,7 +2596,6 @@ window.__EN = {
 "ปูน / แร่ธาตุ": "Lime / Minerals",
 "ถังผสมปูน/สารเคมี": "Lime and chemical mixing tank",
 "ถังหมักจุลินทรีย์": "Probiotic fermentation tank",
-"ปูนขาว (CaO)": "Quicklime (CaO)",
 "ปูนไฮเดรต": "Hydrated lime Ca(OH)₂",
 "ปูนร้อน": "Burnt lime (quicklime)",
 "ยิปซัม": "Gypsum",
@@ -2823,5 +2820,8 @@ window.__EN = {
 "บ่อสงบ": "Calm Pond",
 "เช้าที่ฟาร์ม": "Morning on the Farm",
 "คลื่นยามค่ำ": "Evening Waves",
-"ไทย": "ไทย"
+"ไทย": "ไทย",
+"ปูนร้อน (ปูนเผา CaO)": "Quicklime (burnt lime, CaO)",
+"ปูนขาว (ปูนไฮเดรต Ca(OH)₂)": "Hydrated lime Ca(OH)₂",
+"ปูนร้อน (CaO)": "Quicklime (CaO)"
 };
