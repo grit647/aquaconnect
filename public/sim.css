@@ -1186,17 +1186,17 @@ body.hv-quiet .p3auto, body.hv-quiet .p3cyc { display: none !important; }
 
 /* 2026-12-24 ลดปุ่มบนจอ: ซ่อนป้าย Graphics ; ปุ่มเลือกบ่อย้ายมาแทนที่เหนือโปรไฟล์ */
 .gfx-tag { display: none; }
-.p3pm { top: auto; left: var(--lx, 8px); bottom: calc(var(--barh, 70px) + var(--credit-h, 34px) + 6px); box-sizing: border-box; width: var(--credit-bw, 9.5em); height: var(--credit-h, 34px); font-size: var(--credit-fs, 1em); display: flex; align-items: center; gap: 7px; padding: 0 8px 0 3px; border-radius: 999px; background: rgba(19, 26, 48, .88); border: 1px solid #ffd24a; text-align: left; }
+.p3pm { top: auto; left: var(--lx, 8px); bottom: calc(var(--barh, 70px) + var(--credit-h, 34px) + 6px); box-sizing: border-box; width: max-content; min-width: var(--chip-w, 0px); height: var(--credit-h, 34px); font-size: var(--credit-fs, 1em); display: flex; align-items: center; gap: 7px; padding: 0 8px 0 3px; border-radius: 999px; background: rgba(19, 26, 48, .88); border: 1px solid #ffd24a; text-align: left; }
 .p3pm i { flex: none; width: 2em; height: 2em; margin: 0; }
 .p3pm span { margin: 0; padding: 0; border: 0; background: none; font-size: 1em; white-space: nowrap; }
 body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
-#credit { box-sizing: border-box; width: 9.5em; }
+#credit { box-sizing: border-box; width: max-content; min-width: var(--chip-w, 0px); }
 #creditTxt { min-width: 0; }
 /* 2026-12-24 คอลัมน์ซ้าย 3 มิติ: มุมมอง / ระดับน้ำ / เวลาที่ตั้งไว้ กว้างเท่ากัน */
-.p3-modes { --p3col: 270px; }
-.compact .p3-modes { --p3col: 220px; }
-.p3-bar .btn.p3-main, .p3-bar .p3-more .btn, .p3-lv { width: var(--p3col); box-sizing: border-box; }
+.p3-modes { width: max-content; min-width: 170px; max-width: 270px; align-items: stretch; }
+.compact .p3-modes { min-width: 145px; max-width: 220px; }
+.p3-bar .btn.p3-main, .p3-bar .p3-more .btn, .p3-modes .p3-lv { width: auto; box-sizing: border-box; }
 .p3-lv { height: 30px; }
 .p3-lv span { font-size: 1em; font-weight: 800; }
-#p3Next { width: var(--p3col); box-sizing: border-box; margin-top: 6px; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; font-size: .85em; color: var(--muted); }
+#p3Next { box-sizing: border-box; margin-top: 6px; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; font-size: .85em; color: var(--muted); }
 #p3Next b { color: var(--neon); }

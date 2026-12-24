@@ -2881,6 +2881,7 @@
   document.addEventListener('click', (ev) => { const tg = ev.target; if (!tg || !tg.closest) return; if (tg.closest('#chipDayWrap')) infoShow('day'); else if (tg.closest('#playBanner .pb-pill.temp')) infoShow('temp'); else if (tg.closest('#playBanner .pb-pill.ph')) infoShow('ph'); });
   let pbKey = '';
   function bannerPH() { const c = state.cfg; if (!c || !c.wq || !window.Bio) return null; if (state.water > 0.05) return { v: pondPH(), t: '' }; if (c.rwq && c.reservoir && c.reservoir.level > 0.05) return { v: wqPH(c.rwq.alk, c.rwq.ct, c.rwq.sal), t: 'บ่อพัก ' }; return null; }
+  { const rb = () => updatePlayBanner(); const p3 = $('pond3d'); if (p3) new MutationObserver(rb).observe(p3, { attributes: true, attributeFilter: ['hidden'] }); new MutationObserver(rb).observe(document.body, { attributes: true, attributeFilter: ['data-pmode'] }); }   /* เปิด/ปิด 3 มิติ หรือสลับบ่อขณะหยุดเกม = ย้ายแถบเวลาที่ตั้งไว้ทันที */
   function updatePlayBanner() {
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; const o = $('p3Next'); if (o) o.remove(); return; }
     const inP3 = !!($('pond3d') && !$('pond3d').hidden && $('p3Lv') && !/reservoir|canal/.test(document.body.dataset.pmode || ''));   /* มุมมอง 3 มิติ: แถบเวลาที่ตั้งไว้อยู่ใต้ระดับน้ำ (เจ้าของสั่ง 2026-12-24) */
@@ -3646,8 +3647,8 @@
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
       el.innerHTML = ws.length === 1 ? av(ws[0]) + '<span><b>' + esc(ws[0].name) + '</b> กำลังชมฟาร์มของคุณ</span>' : ws.slice(0, 3).map(av).join('') + '<span><b>' + ws.length + ' คน</b>กำลังชมฟาร์มของคุณ</span>'; el.hidden = false;
     }
-    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
-    { const cr = $('credit'); if (cr && window.ResizeObserver) new ResizeObserver(place).observe(cr); }   /* ปุ่มเลือกบ่อ (.p3pm) ใช้ขนาดเดียวกับชิปโปรไฟล์ */
+    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; const pm = $('p3PondMode'); st.removeProperty('--chip-w'); st.setProperty('--chip-w', Math.max(cr.offsetWidth, pm ? pm.offsetWidth : 0) + 'px'); st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
+    { const cr = $('credit'); if (cr && window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(place)); ro.observe(cr); const pm = $('p3PondMode'); if (pm) ro.observe(pm); } }   /* ปุ่มเลือกบ่อ (.p3pm) ใช้ขนาดเดียวกับชิปโปรไฟล์ */
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }
       const q = inc[0]; if (reqShown !== q.id) { reqShown = q.id; if (window.__perfNote) window.__perfNote('reqSeen', (300 - q.left) * 1000); $('visitReqTxt').textContent = (q.from.name || 'ผู้เล่น') + ' ขอเข้าชมฟาร์มของคุณ (ดูอย่างเดียว ควบคุมอะไรไม่ได้) — ไม่ตอบภายใน 5 นาทีคำขอจะหมดเวลา'; $('visitReq').hidden = false; }
