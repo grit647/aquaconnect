@@ -62,6 +62,7 @@
     var beat = function (tick) {
       var sec = Math.round((Date.now() - born) / 1000), heap = heapMB(), pm = window.performance && performance.memory;
       if (tick && beats++ % 3 === 0) { mem3 = window.__p3Mem ? window.__p3Mem() : null; trail.push([sec, heap, fps, mem3 ? mem3.texMB : null, mem3 ? mem3.geoms : null]); if (trail.length > 8) trail.shift(); measureFps(); }
+      if (heap > 1000 && !sent.hm) { sent.hm = 1; var dg = null; try { dg = window.__diag ? window.__diag() : null; } catch (x) { /* ข้าม */ } report('high-mem', 'หน่วยความจำสูงผิดปกติ', { heapMB: heap, mem3d: window.__p3Mem ? window.__p3Mem() : null, taps: taps, trail: trail, game: dg }); }   /* ดักหาสาเหตุ heap พุ่ง (2026-12-24) รายงานครั้งเดียวต่อการเปิดหน้า */
       localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), tab: tab, st: tabId, hidden: document.hidden, doing: doing(), sec: sec, m: mem3, heap: heap, lim: pm ? Math.round(pm.jsHeapSizeLimit / 1048576) : null,
         focus: document.hasFocus ? document.hasFocus() : null, tapAgo: tapAt ? Math.round((Date.now() - tapAt) / 1000) : null, taps: taps, trail: trail }));
     };

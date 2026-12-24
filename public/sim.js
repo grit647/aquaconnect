@@ -932,6 +932,7 @@
     if (ci) { const pe = c.system === 'pe', str = Math.min(1, ci.flowMean / 0.01), r = ci.flowMean > 0.0005 ? Math.min(3, ci.flow / ci.flowMean) : 1; f = 1 - str * (pe ? 0.15 : 0.3) * (r - 1); if (ci.mudRel != null) f += str * (pe ? 0.08 : 0.15) * Math.max(0, Math.min(3, ci.mudRel) - 1); f = Math.max(0.5, f); }
     return Math.max(1, Math.min(300, base * f + (ci && ci.lime ? ci.lime : 0)));
   }
+  window.__diag = () => { const n = {}; const l = (state.cfg && state.cfg.equip) || []; l.forEach((e) => { n[e.type] = (n[e.type] || 0) + 1; }); const c = !$('eqCard').hidden && l.find((q) => q.id === eqSel); return { eq: n, card: c ? c.type : null, speed: state.speed, day: Math.floor((state.simSec || 0) / 86400), water: Math.round(state.water * 100) / 100, stocked: !!state.stocked }; };   /* ข้อมูลแนบรายงานหน่วยความจำสูง */
   const ntuList = () => ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'ntu' && e.pond !== 'reservoir');
   const ntuNote = (e) => { const v = ntuAt(e.x, e.z); return (v == null ? 'ยังอ่านค่าไม่ได้ — บ่อยังไม่มีน้ำ' : '📟 ค่า ณ จุดนี้: ' + v.toFixed(1) + ' NTU (เวลา ' + clockText().hhmm + ')') + ' • เป็นค่าประมาณจากแบบจำลอง • ย้ายจุดวัดได้ที่แท็บ "ย้าย"'; };
   setInterval(() => { if ($('eqCard').hidden || !eqSel) return; const e = ((state.cfg && state.cfg.equip) || []).find((q) => q.id === eqSel); if (e && e.type === 'ntu') $('eqNote').textContent = ntuNote(e); }, 2000);

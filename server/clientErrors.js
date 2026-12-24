@@ -7,7 +7,7 @@ function ensure() {
     .catch((e) => { ensured = null; throw e; });
   return ensured;
 }
-const KINDS = ['3d-open', '3d-lost', 'died', 'slow-load', 'js-error', 'load-file'];
+const KINDS = ['3d-open', '3d-lost', 'died', 'slow-load', 'js-error', 'load-file', 'high-mem'];
 async function record(pid, body) {
   const b = body || {}, kind = KINDS.includes(b.kind) ? b.kind : 'js-error';
   let info = JSON.stringify(b.info && typeof b.info === 'object' ? b.info : {});

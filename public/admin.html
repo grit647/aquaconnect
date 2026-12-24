@@ -542,7 +542,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   });
   async function loadErrors() {
     const list = (await api('GET', '/api/admin/client-errors')).errors, t = $('pfErrors'); t.textContent = '';
-    const KN = { '3d-open': '🔴 เปิด 3 มิติไม่ได้', '3d-lost': '🔴 ภาพ 3 มิติถูกตัด', died: '🔴 หน้าเกมปิดเอง', 'slow-load': '🟡 โหลดไม่เสร็จ', 'load-file': '🟡 โหลดไฟล์ไม่ได้', 'js-error': '⚪ โปรแกรมผิดพลาด' };
+    const KN = { '3d-open': '🔴 เปิด 3 มิติไม่ได้', '3d-lost': '🔴 ภาพ 3 มิติถูกตัด', died: '🔴 หน้าเกมปิดเอง', 'high-mem': '🟠 หน่วยความจำพุ่ง', 'slow-load': '🟡 โหลดไม่เสร็จ', 'load-file': '🟡 โหลดไฟล์ไม่ได้', 'js-error': '⚪ โปรแกรมผิดพลาด' };
     const dev = (ua) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'คอมพิวเตอร์') + ((/OS (\d+[_.]\d+)/.exec(ua) || /Android (\d+)/.exec(ua)) ? ' ' + (/OS (\d+[_.]\d+)/.exec(ua) || /Android (\d+)/.exec(ua))[1].replace('_', '.') : '') + (/Line\//.test(ua) ? ' • ใน LINE' : '');
     const row = (cells, tag) => { const tr = el('tr'); cells.forEach((v) => tr.appendChild(el(tag, String(v)))); t.appendChild(tr); };
     row(['เวลา', 'ผู้เล่น', 'ปัญหา', 'รายละเอียด', 'เครื่อง', 'ตอนนั้นทำอะไร'], 'th');
