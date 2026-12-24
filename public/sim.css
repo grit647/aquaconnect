@@ -1192,3 +1192,11 @@ body.hv-quiet .p3auto, body.hv-quiet .p3cyc { display: none !important; }
 body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 #credit { box-sizing: border-box; width: 9.5em; }
 #creditTxt { min-width: 0; }
+/* 2026-12-24 คอลัมน์ซ้าย 3 มิติ: มุมมอง / ระดับน้ำ / เวลาที่ตั้งไว้ กว้างเท่ากัน */
+.p3-modes { --p3col: 270px; }
+.compact .p3-modes { --p3col: 220px; }
+.p3-bar .btn.p3-main, .p3-bar .p3-more .btn, .p3-lv { width: var(--p3col); box-sizing: border-box; }
+.p3-lv { height: 30px; }
+.p3-lv span { font-size: 1em; font-weight: 800; }
+#p3Next { width: var(--p3col); box-sizing: border-box; margin-top: 6px; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; font-size: .85em; color: var(--muted); }
+#p3Next b { color: var(--neon); }
