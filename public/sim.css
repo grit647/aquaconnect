@@ -1193,10 +1193,10 @@ body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 #credit { box-sizing: border-box; width: max-content; min-width: var(--chip-w, 0px); }
 #creditTxt { min-width: 0; }
 /* 2026-12-24 คอลัมน์ซ้าย 3 มิติ: มุมมอง / ระดับน้ำ / เวลาที่ตั้งไว้ กว้างเท่ากัน */
-.p3-modes { width: max-content; min-width: 170px; max-width: 270px; align-items: stretch; }
-.compact .p3-modes { min-width: 145px; max-width: 220px; }
-.p3-bar .btn.p3-main, .p3-bar .p3-more .btn, .p3-modes .p3-lv { width: auto; box-sizing: border-box; }
-.p3-lv { height: 30px; }
-.p3-lv span { font-size: 1em; font-weight: 800; }
-#p3Next { box-sizing: border-box; margin-top: 6px; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; font-size: .85em; color: var(--muted); }
+.p3-modes { width: max-content; max-width: 270px; align-items: flex-start; }
+.compact .p3-modes { max-width: 220px; }
+.p3-bar .btn.p3-main, .p3-bar .p3-more .btn { width: max-content; max-width: 100%; box-sizing: border-box; }
+.p3-modes .p3-lv { width: var(--p3w, 190px); height: var(--p3h, 30px); box-sizing: border-box; border-radius: 14px; }
+.p3-lv span { font-size: .85em; font-weight: 800; white-space: nowrap; }
+#p3Next { width: max-content; max-width: 100%; box-sizing: border-box; margin-top: 6px; background: rgba(15, 22, 44, .94); border: 1px solid var(--line); border-radius: 14px; padding: 7px 12px; font-size: .85em; color: var(--muted); }
 #p3Next b { color: var(--neon); }

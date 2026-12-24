@@ -2900,7 +2900,7 @@
       msgs.forEach((m) => { const go = { feed: () => { renderFeedBox(); $('feedBox').hidden = false; }, tray: () => openTrayBox(), lime: () => { const b = document.querySelector('[data-act=lime]'); if (b) b.click(); }, micro: () => { const b = document.querySelector('[data-act=probiotic]'); if (b) b.click(); } }[m.type]; if (!go || seen[m.type]) return; seen[m.type] = 1;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = 'ไปทำ: ' + alType(m.type); b.addEventListener('click', go); act.appendChild(b); });
       const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'btn small'; pl.textContent = '▶ เล่นต่อ'; pl.addEventListener('click', () => setSpeed(1)); act.appendChild(pl);
-    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); } }
+    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); if (window.ResizeObserver) new ResizeObserver(() => { if (!nc.offsetWidth) return; const st = $('p3Modes').style; st.setProperty('--p3w', nc.offsetWidth + 'px'); st.setProperty('--p3h', nc.offsetHeight + 'px'); }).observe(nc); } }   /* หลอดระดับน้ำใช้ขนาดเดียวกับแถบเวลาที่ตั้งไว้ */
   }
   let alPrevSpeed = 0;
   // เวลาตั้งแบบ 24 ชั่วโมง 00:00–23:59 ตามนาฬิกาในเกม (ไม่ใช้ช่อง time ของเบราว์เซอร์ที่ขึ้น AM/PM)
