@@ -815,14 +815,14 @@
     return { hhmm: String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor((s % 3600) / 60)).padStart(2, '0'), day: d };
   }
   function truckBusy() { const c = state.cfg; return !!(c && Array.isArray(c.trucks) && c.trucks.some((t) => t.st !== 'gone' && !t.rel)); }   // ห้ามเร่งเวลาเฉพาะช่วงรถขนส่งยังไม่ปล่อย/ยังไม่จ่ายค่ารถ — จ่ายค่ารถคันนั้นแล้ว (rel) ถือว่าจบ เร่งเวลาได้ตามปกติเมื่อครบทุกคัน (เจ้าของสั่ง 2026-12-14)
-  let spShowUntil = 0; const spdText = (n) => (n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
+  const spdText = (n) => (n ? 'เดินเวลา ×' + n + (n === 1 ? ' (เรียลไทม์)' : '') : 'หยุดเวลา');
   function setSpeed(n) {
     { const lim = hvSpeedLimit(); if (lim && n > lim) { n = lim; toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); } }
     if (n > 60 && state.cfg && state.cfg.flush && state.cfg.flush.st !== 'wait') { n = 60; toast('💦 กำลังฉีดเลน เร่งได้แค่ ×60'); }   // เจ้าของสั่ง 2026-12-21
     if (n > 1 && truckBusy()) { n = 1; toast('🚚 ช่วงรถขนส่งลูกกุ้งอยู่ในฟาร์ม เล่นได้แค่ ×1 ก่อน (ปล่อยกุ้งต้องตีน้ำ เปิดเครื่องตีน้ำไว้ด้วยครับ) — จ่ายค่ารถครบแล้วเร่งเวลาได้ตามปกติ'); }
     state.speed = n; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === n)); if (n > 0) state.alMsg = null; if (typeof updatePlayBanner === 'function') updatePlayBanner();
     if (state.cfg) refreshSim();
-    if (state.started && !window.__spectate) { if (document.body.classList.contains('in-3d')) { spShowUntil = Date.now() + 2600; pbKey = ''; updatePlayBanner(); setTimeout(updatePlayBanner, 2700); } else toast(spdText(n)); }
+    if (state.started && !window.__spectate) { if (!document.body.classList.contains('in-3d')) toast(spdText(n)); }
   }
   function openPump(k) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
@@ -2900,8 +2900,8 @@
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; const o = $('p3Next'); if (o) o.remove(); return; }
     const inP3 = !!($('pond3d') && !$('pond3d').hidden && $('p3Lv') && !/reservoir|canal/.test(document.body.dataset.pmode || ''));   /* มุมมอง 3 มิติ: แถบเวลาที่ตั้งไว้อยู่ใต้ระดับน้ำ (เจ้าของสั่ง 2026-12-24) */
     const L = alList(), n = alNow(), msgs = state.alMsg || [], nxt = L.filter((a) => { const s = alTod(a.time); return s != null && (a.daily || a.day === n.day) && a.lastKey !== n.day; }).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
-    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|'), inP3 ? 'p3' : '', Date.now() < spShowUntil ? 'sp' : ''].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
-    if (!state.speed || Date.now() < spShowUntil) { const sp = document.createElement('span'); sp.className = 'pb-pill ' + (state.speed ? 'play' : 'stop'); sp.textContent = spdText(state.speed); el.appendChild(sp); }   // หยุด = ค้างกลางจอบน กรอบกระพริบ ; เล่น = ขึ้นแป๊บเดียว (เจ้าของสั่ง 2026-12-24)
+    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|'), inP3 ? 'p3' : ''].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
+    { const sp = document.createElement('span'); sp.className = 'pb-pill ' + (state.speed ? 'play' + (state.speed >= 600 ? ' x600' : state.speed >= 60 ? ' x60' : '') : 'stop'); sp.textContent = spdText(state.speed); el.appendChild(sp); }   // สถานะความเร็วแสดงตลอดกลางจอบน : หยุด=นิ่ง ×1=กระพริบช้า ×60=เร็วขึ้น ×600=เร็ว (เจ้าของสั่ง 2026-12-24)
     if (hvw) { const wl = document.createElement('span'); wl.className = 'pb-pill temp'; wl.style.pointerEvents = 'none'; wl.textContent = '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.'; el.appendChild(wl); }   // โหมดรอจับกุ้ง: ซ่อนอุณหภูมิน้ำ/pH แสดงระดับน้ำแทน จะได้เห็นตอนสูบน้ำออก (เจ้าของสั่ง 2026-12-20)
     const card = (cls, html) => { const d = document.createElement('div'); d.className = 'pb-card ' + cls; d.innerHTML = html; el.appendChild(d); return d; }, esc = (t) => String(t || '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
     // โหมดจับกุ้ง: ซ่อนแถบเวลาที่ตั้งไว้ แสดงน้ำหนักกุ้งที่ชั่งแล้วแทน (เจ้าของสั่ง 2026-12-20) — h.weighed (กก.) เพิ่มโดยขั้นชั่งที่โรงคัด
