@@ -1231,3 +1231,4 @@ body.spectating .p3pm { bottom: calc(var(--credit-h, 34px) + 12px); }
 #playBanner .pb-pill.stop::before { content: "⏸ "; } #playBanner .pb-pill.play::before { content: "▶ "; }
 @keyframes pbStop { 0%, 100% { border-color: rgba(251, 191, 36, .25); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); } 50% { border-color: #fbbf24; box-shadow: 0 0 12px 3px rgba(251, 191, 36, .75); } }
 body:not(.sim-admin) #pipBtn, body:not(.sim-admin) #recBtn { display: none !important; }   /* ผู้เล่นไม่มีปุ่มย่อ/อัดคลิป ใช้บันทึกหน้าจอของมือถือ (2026-12-24) */
+.compact .st-pick { gap: 1px; padding: 4px 6px; } .compact .st-pick button { flex: 0 1 32px; padding: 2px; }   /* มือถือ: แถบเลือกสติกเกอร์เล็กลง 30% (2026-12-24) */
