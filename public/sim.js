@@ -3952,8 +3952,9 @@
       $('specHud').hidden = true; $('specMsg').hidden = true; document.body.classList.remove('spectating'); delete window.__spectate;
       qsa('.modal').forEach((m) => { m.hidden = true; }); if (window.__closePond3d && !$('pond3d').hidden) window.__closePond3d();
       SPEC_KEYS.forEach((k) => { delete window[k]; window[k] = own && own.acc[k]; }); if (own && own.logHtml != null) $('logBody').innerHTML = own.logHtml;
+      window.__shrimpPop = null;
       if (own && own.started && own.data) { applyGameData(own.data, true); setSpeed(0); toast('กลับมาที่ฟาร์มของคุณแล้ว (เกมหยุดอยู่ กดเล่นเมื่อพร้อม)'); }
-      else { try { sessionStorage.setItem('simQuick', '1'); } catch (e) { /* ข้าม */ } location.reload(); }   /* ยังไม่เคยเริ่มเกม: โหลดหน้าตั้งค่าใหม่ (ข้ามหน้าโหลด) */
+      else { window.__noSave = true; try { sessionStorage.setItem('simQuick', '1'); } catch (e) { /* ข้าม */ } location.reload(); }   /* ยังไม่เคยเริ่มเกม: โหลดหน้าตั้งค่าใหม่ (ข้ามหน้าโหลด) */
       own = null;
     }
     function startSpectate() {
@@ -3969,7 +3970,9 @@
         let away = false;   // เจ้าของฟาร์มพักหน้าจอ (ยังไม่ถึงเวลาตัดการเข้าชม)
         if (ended) return;
         try { const pj = await post('/ping', {}); if (pj.ok && pj.j.outgoing && pj.j.outgoing.id === sp.reqId) { if (pj.j.outgoing.status !== 'accepted') return exit('จบการเข้าชมฟาร์มแล้ว'); left = pj.j.outgoing.left; draw(); away = !!pj.j.outgoing.away; } } catch (e) { /* ข้าม */ }
+        if (ended || window.__spectate !== sp) return;
         try { const r = await fetch('/api/game/social/snapshot/' + sp.hostId, { credentials: 'same-origin', cache: 'no-store' }); if (r.status === 403) return exit('จบการเข้าชมฟาร์มแล้ว'); const j = await r.json();
+          if (ended || window.__spectate !== sp) return;   /* กดออกจากการชมระหว่างที่ข้อมูลฟาร์มเพื่อนยังโหลดอยู่ = ทิ้งข้อมูลนั้น ไม่งั้นเขียนทับฟาร์มตัวเอง (กุ้งหาย ค่าน้ำเพี้ยน 2026-12-24) */
           if (!j.data || !j.data.game || !j.data.game.cfg) { $('specMsg').textContent = 'รอข้อมูลฟาร์มจากเจ้าของ…'; $('specMsg').hidden = false; needFast = true; return; } $('specMsg').hidden = !away; if (away) $('specMsg').textContent = '⏳ เจ้าของฟาร์มพักหน้าจออยู่… รอสักครู่ (ระบบยังไม่ตัดการเข้าชม)';
           const d = j.data; if (!first && Date.now() - popAt < 60000) d.game.pop = null; else popAt = Date.now();
           const keepPop = !first && !d.game.pop; const oldPop = state.popSaved, oldLive = state.pop;
