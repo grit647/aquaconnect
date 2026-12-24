@@ -3645,7 +3645,8 @@
       const av = (w) => (w.pic ? '<img src="' + esc(w.pic) + '" alt="">' : '<span class="wav">👤</span>');
       el.innerHTML = ws.length === 1 ? av(ws[0]) + '<span><b>' + esc(ws[0].name) + '</b> กำลังชมฟาร์มของคุณ</span>' : ws.slice(0, 3).map(av).join('') + '<span><b>' + ws.length + ' คน</b>กำลังชมฟาร์มของคุณ</span>'; el.hidden = false;
     }
-    function place() { const cr = $('credit'); if (cr) document.documentElement.style.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); }
+    function place() { const cr = $('credit'); if (!cr || !cr.offsetWidth) return; const st = document.documentElement.style; st.setProperty('--credit-w', (cr.offsetWidth + 8) + 'px'); st.setProperty('--credit-bw', cr.offsetWidth + 'px'); st.setProperty('--credit-h', cr.offsetHeight + 'px'); st.setProperty('--credit-fs', getComputedStyle(cr).fontSize); }
+    { const cr = $('credit'); if (cr && window.ResizeObserver) new ResizeObserver(place).observe(cr); }   /* ปุ่มเลือกบ่อ (.p3pm) ใช้ขนาดเดียวกับชิปโปรไฟล์ */
     function reqUi(inc) {
       if (!inc.length) { if (reqShown) { reqShown = null; $('visitReq').hidden = true; } return; }
       const q = inc[0]; if (reqShown !== q.id) { reqShown = q.id; if (window.__perfNote) window.__perfNote('reqSeen', (300 - q.left) * 1000); $('visitReqTxt').textContent = (q.from.name || 'ผู้เล่น') + ' ขอเข้าชมฟาร์มของคุณ (ดูอย่างเดียว ควบคุมอะไรไม่ได้) — ไม่ตอบภายใน 5 นาทีคำขอจะหมดเวลา'; $('visitReq').hidden = false; }
