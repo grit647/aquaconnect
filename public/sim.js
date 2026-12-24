@@ -3514,7 +3514,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'english', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3566,7 +3566,7 @@
     const hasWater = () => !!state.cfg && state.water > 0.01, stocked = () => !!(state.pop || state.stocked);
     const ageD = () => (state.pop ? Math.max(0, (state.simSec - (state.pop.t0 || 0)) / 86400) : 0);
     const fed = () => ((state.cost && state.cost.feedBaht) || 0) > 0 || !!(state.pop && state.pop.stats && state.pop.stats.fed > 0);
-    const catCard = (word) => () => qsa('#catGrid .cat-item').filter((c) => ((c.querySelector('b') || {}).textContent || '').indexOf(word) === 0);
+    const catCard = (word) => () => qsa('#catGrid .cat-item').filter((c) => ((window.__thText ? window.__thText(c.querySelector('b')) : (c.querySelector('b') || {}).textContent) || '').indexOf(word) === 0);
     const waterFull = () => !!state.cfg && state.water >= (Number(state.cfg.level) || 0) - 0.02 && state.water > 0.01, canStock = () => hasWater() && !stocked() && state.water >= 0.8, needFeed = () => stocked() && !fed(),   /* ปล่อยกุ้งเสร็จแล้วยังไม่เคยให้อาหาร → จัดการ/อาหารกุ้ง/4 ปุ่มวิธีหว่านกระพริบทันที (เจ้าของสั่ง 2026-12-11 เดิมรอกุ้งอายุ ≥1 วัน) */ prep = () => hasWater() && !stocked();
     const STEPS = [
       // หน้าหลัก 3 ปุ่มเริ่มต้น
@@ -3806,7 +3806,7 @@
       if (!(window.__socWatchers > 0) || !state.started || window.__spectate || document.hidden || snapBusy) return;
       snapBusy = true;
       try { const full = Date.now() - lastFull > 60000;   // ส่งเต็ม (พื้นบ่อ+ประชากรกุ้ง ซึ่งหนัก) นาทีละครั้ง ที่เหลือส่งแบบเบา (ลดการกระตุกของเครื่องเจ้าของฟาร์ม)
-        const sd = buildSaveData(!full); sd.log = Array.from($('logBody').children).slice(0, 80).map((x) => (x.textContent || '').slice(0, 300)); const json = JSON.stringify({ full, data: sd });   /* แนบบันทึกเหตุการณ์ล่าสุด 80 รายการให้ผู้ชมดู */ let body, type = 'application/octet-stream';
+        const sd = buildSaveData(!full); sd.log = Array.from($('logBody').children).slice(0, 80).map((x) => ((window.__thText ? window.__thText(x) : x.textContent) || '').slice(0, 300)); const json = JSON.stringify({ full, data: sd });   /* แนบบันทึกเหตุการณ์ล่าสุด 80 รายการให้ผู้ชมดู */ let body, type = 'application/octet-stream';
         if (window.CompressionStream) body = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); else { body = json; type = 'application/json'; }
         const r = await fetch('/api/game/social/snapshot', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type }, body });
         if (r.status === 409) lastFull = 0; else if (r.ok && full) lastFull = Date.now();

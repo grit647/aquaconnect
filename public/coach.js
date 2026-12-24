@@ -6,8 +6,8 @@
   const $ = (id) => document.getElementById(id);
   const STAGES = ['เอาน้ำเข้าบ่อ', 'เตรียมน้ำ', 'ปล่อยลูกกุ้ง', 'เลี้ยงกุ้ง', 'จับขาย', 'เตรียมรอบใหม่'];
   /* ห่วงโซ่ปุ่ม: เรียงจากปุ่มลึกสุดไปตื้นสุด กระพริบตัวแรกที่เห็นอยู่บนจอ */
-  const byText = (t) => () => Array.from(document.querySelectorAll('button')).find((b) => b.textContent.indexOf(t) >= 0 && !b.closest('#coachCard'));
-  const cat = (name) => () => { const c = Array.from(document.querySelectorAll('#catGrid .cat-item')).find((x) => ((x.querySelector('b') || {}).textContent || '').indexOf(name) === 0); return c && (Array.from(c.querySelectorAll('button')).find((x) => x.textContent.indexOf('วาง') >= 0) || c); };
+  const byText = (t) => () => Array.from(document.querySelectorAll('button')).find((b) => (window.__thText ? window.__thText(b) : b.textContent).indexOf(t) >= 0 && !b.closest('#coachCard'));
+  const cat = (name) => () => { const c = Array.from(document.querySelectorAll('#catGrid .cat-item')).find((x) => ((window.__thText ? window.__thText(x.querySelector('b')) : (x.querySelector('b') || {}).textContent) || '').indexOf(name) === 0); return c && (Array.from(c.querySelectorAll('button')).find((x) => (window.__thText ? window.__thText(x) : x.textContent).indexOf('วาง') >= 0) || c); };
   const POND = '.flow .node[data-pond="culture"]';
   const menu = (act) => ['[data-act="' + act + '"]', '#edgeL', POND];
   const equip = (name) => [cat(name), '#catBtn', POND];
