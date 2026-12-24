@@ -11,18 +11,21 @@
   const POND = '.flow .node[data-pond="culture"]';
   const menu = (act) => ['[data-act="' + act + '"]', '#edgeL', POND];
   const equip = (name) => [cat(name), '#catBtn', POND];
-  const pump = (k) => ['#pumpGo', '.flow .gear-btn[data-pump="' + k + '"]', '.pump-btn[data-pump="' + k + '"]', '[data-act="pump"]', '#edgeL'];
+  const pump = (k) => ['#pumpGo', '.flow .gear-btn[data-pump="' + k + '"]', '.pump-btn[data-pump="' + k + '"]', '#edgeL'];
   const run = ['.speed .sp[data-sp="60"]'];
   /* คำแนะนำเมื่อค่าผิดปกติ (คีย์เดียวกับที่เกมใช้เตือน) */
+  /* เมนู "จัดการ" ไม่มีปุ่มปูน/จุลินทรีย์/เครื่องตีน้ำแล้ว → ชี้ที่ถังและเครื่องในบ่อ */
+  const aerFix = ['#eqToggle'].concat(equip('เครื่องตีน้ำ'));
+  const tankFix = ['#tkValve', '#tkAdd', POND];
   const FIX = {
-    do: ['ออกซิเจนต่ำ', 'เปิดเครื่องตีน้ำเพิ่ม และงดอาหารชั่วคราว', menu('aerator')],
-    tan: ['แอมโมเนียสูง', 'ลดอาหาร 1–2 มื้อ และถ่ายน้ำบางส่วน', menu('pump')],
-    no2: ['ไนไตรท์สูง', 'ถ่ายน้ำบางส่วน ตีน้ำเพิ่ม ลดอาหาร', menu('pump')],
-    ph: ['pH ผิดช่วง', 'ตีน้ำเพิ่ม แล้วปรับด้วยปูน/แร่ธาตุ', menu('lime')],
-    alk: ['อัลคาไลน์ต่ำ', 'เติมเบกกิ้งโซดา ปูนมาร์ล หรือโดโลไมท์', menu('lime')],
+    do: ['ออกซิเจนต่ำ', 'เปิดหรือเพิ่มเครื่องตีน้ำ และงดอาหารชั่วคราว', aerFix],
+    tan: ['แอมโมเนียสูง', 'ลดอาหาร 1–2 มื้อ และถ่ายน้ำบางส่วน', pump('culture')],
+    no2: ['ไนไตรท์สูง', 'ถ่ายน้ำบางส่วน ตีน้ำเพิ่ม ลดอาหาร', pump('culture')],
+    ph: ['pH ผิดช่วง', 'ตีน้ำเพิ่ม แล้วปรับด้วยปูนในถังผสม (วงเหลือง)', tankFix, 'tank'],
+    alk: ['อัลคาไลน์ต่ำ', 'ใส่เบกกิ้งโซดา ปูนมาร์ล หรือโดโลไมท์ ในถังผสม (วงเหลือง)', tankFix, 'tank'],
     secchi: ['น้ำใสเกินไป', 'ทำสีน้ำ: ใส่ปุ๋ยเร่งแพลงก์ตอน หรือเติมสีน้ำเทียม', menu('testwater')],
-    temp: ['อุณหภูมิน้ำผิดปกติ', 'ตีน้ำเพิ่ม และลดอาหาร', menu('aerator')],
-    tox: ['สารเคมีตกค้าง', 'หยุดใส่สารเคมี ตีน้ำ หรือถ่ายน้ำ', menu('aerator')],
+    temp: ['อุณหภูมิน้ำผิดปกติ', 'เปิดเครื่องตีน้ำ และลดอาหาร', aerFix],
+    tox: ['สารเคมีตกค้าง', 'หยุดใส่สารเคมี ตีน้ำ หรือถ่ายน้ำ', aerFix],
     mass: ['กุ้งตายหมู่', 'ตรวจน้ำหาสาเหตุ แล้วดูดซาก/ถ่ายน้ำ', menu('testwater')],
     feed: ['เม็ดอาหารใหญ่เกินปากกุ้ง', 'เปลี่ยนเบอร์อาหารให้เล็กลง', ['#feedSetBtn', '[data-act="feed"]', '#edgeL', POND]],
   };
@@ -54,10 +57,16 @@
       }
       const aer = (c.equip || []).filter((e) => e.type === 'aerator' && e.pond !== 'reservoir');
       if (!aer.length) return S(2, 1, 5, 'บ่อมีน้ำแล้ว ยังไม่มีเครื่องตีน้ำ', 'เลือกเครื่องตีน้ำจากคลัง แล้ววางในบ่อ', equip('เครื่องตีน้ำ'), { note: 'เครื่องตีน้ำเติมออกซิเจนให้กุ้งหายใจ' });
-      if (!aer.some((e) => e.on) && !k.aer) return S(2, 2, 5, 'มีเครื่องตีน้ำแล้ว ยังไม่เปิด', 'แตะที่เครื่องตีน้ำ แล้วกดเปิด', ['#eqToggle'].concat(menu('aerator')), { skip: 'aer' });
-      if (!k.test) return S(2, 3, 5, 'ยังไม่ได้ตรวจน้ำ', 'ตรวจน้ำดูค่า pH อัลคาไลน์ และความขุ่นใส', menu('testwater'), { skip: 'test', done: 'test' });
-      if (!k.lime) return S(2, 4, 5, 'ปรับคุณภาพน้ำ', 'ค่าที่ต้องการ: pH 7.5–8.5 อัลคาไลน์ 100 มก./ล. ขึ้นไป ถ้าต่ำให้ใส่ปูน/แร่ธาตุ', menu('lime'), { skip: 'lime' });
-      if (!k.micro) return S(2, 5, 5, 'ทำสีน้ำและเติมจุลินทรีย์', 'ให้น้ำมีสีเขียวอ่อน (ความขุ่นใส 35–45 ซม.) ก่อนปล่อยกุ้ง', menu('probiotic'), { skip: 'micro' });
+      if (!aer.some((e) => e.on) && !k.aer) return S(2, 2, 5, 'มีเครื่องตีน้ำแล้ว ยังไม่เปิด', 'แตะที่เครื่องตีน้ำในบ่อ แล้วกดเปิด', ['#eqToggle'], { skip: 'aer' });
+      if (!k.test) return S(2, 3, 5, 'ยังไม่ได้ดูค่าน้ำ', 'แตะ 📊 ค่า/ต้นทุน มุมขวาบน เพื่อดูค่าน้ำ', ['#edgeR', POND], { skip: 'test', done: 'test', note: 'ดู pH (7.5–8.5) อัลคาไลน์ (100 ขึ้นไป) ความขุ่นใส (35–45 ซม.) และออกซิเจน DO (4 ขึ้นไป)' });
+      if (!k.lime) {   /* ถังผสมปูน: ใส่ลงถัง → เปิดปั๊ม → เปิดวาล์ว */
+        const at = !k.tkA ? 1 : !k.tkP ? 2 : 3, how = ['ใส่ปูน/แร่ธาตุลงถังผสม', 'เปิดปั๊มดูดน้ำมาละลายในถัง', 'เปิดวาล์วปล่อยลงบ่อ'][at - 1];
+        return S(2, 4, 5, 'ปรับค่าน้ำด้วยถังผสมปูน 🛢 (ถังใหญ่ข้างบ่อ)', at + '/3 ' + how, [['#tkAdd', '#tkPump', '#tkValve'][at - 1], byText('➕ ใส่ถัง'), POND], { skip: 'lime', ring: 'tank', sig: at, note: 'ถ้า pH 7.5–8.5 และอัลคาไลน์ 100 ขึ้นไปแล้ว กดข้ามได้ • แตะถังที่มีวงเหลืองเพื่อเปิด' });
+      }
+      if (!k.micro) {   /* ถังหมักจุลินทรีย์: ใส่หัวเชื้อ → เปิดปั๊ม → เปิดวาล์ว */
+        const at = !k.pkA ? 1 : !k.pkP ? 2 : 3, how = ['แตะถังใบเล็ก (วงเหลือง) แล้วใส่หัวเชื้อจุลินทรีย์', 'เปิดปั๊มในถังหมัก', 'เปิดวาล์วปล่อยจุลินทรีย์ลงบ่อ'][at - 1];
+        return S(2, 5, 5, 'เติมจุลินทรีย์ด้วยถังหมัก 🧫 (ถังใบเล็กข้างบ่อ)', at + '/3 ' + how, [['#pkAdd', '#pkPump', '#pkValve'][at - 1], POND], { skip: 'micro', ring: 'tankP', sig: at, note: 'ให้น้ำมีสีเขียวอ่อน (ความขุ่นใส 35–45 ซม.) ก่อนปล่อยกุ้ง' });
+      }
       if (c.stockPlan) return wait(3, 1, 3, 'สั่งลูกกุ้งแล้ว');
       return S(3, 1, 3, 'น้ำพร้อมแล้ว', 'เรียกรถขนส่งลูกกุ้ง (เมนูสิ่งมีชีวิตในน้ำ → กุ้ง)', [byText('เรียกรถขนส่งลูกกุ้ง'), '[data-bio="shrimp"]', '#bioBtn', POND]);
     }
@@ -88,7 +97,7 @@
   /* ---------- หน้าจอ ---------- */
   let open = false, guiding = '', cur = null, html = '';
   const css = document.createElement('style');
-  css.textContent = '.coach-btn{padding:8px 14px;border-radius:999px;border:2px solid #facc15;background:rgba(19,26,48,.94);color:#fde68a;font:800 1em inherit;font-family:inherit;cursor:pointer;position:relative}' +
+  css.textContent = '.coach-btn{position:relative;border-color:#facc15!important;color:#fde68a!important;white-space:nowrap}' +
     '.coach-btn.new::after{content:"";position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#ef4444}' +
     '#coachBtn2{position:absolute;left:10px;top:10px;z-index:6}' +
     '#coachCard{position:absolute;right:10px;bottom:118px;z-index:56;width:290px;max-width:78%;max-height:62%;overflow:auto;background:rgba(16,26,51,.96);border:2px solid #facc15;border-radius:14px;padding:12px;color:#e8eefc;font-size:14px;line-height:1.5}' +
@@ -96,11 +105,12 @@
     '#coachCard .bar{display:flex;gap:3px;margin:6px 0}#coachCard .bar i{flex:1;height:5px;border-radius:3px;background:#334155}#coachCard .bar i.on{background:#facc15}#coachCard .bar i.ok{background:#16a34a}' +
     '#coachCard .urg{background:#7f1d1d;border-radius:10px;padding:8px;margin:6px 0}#coachCard .nx{font-weight:800;margin-top:4px}#coachCard .mu{opacity:.75;font-size:12.5px;margin-top:4px}' +
     '#coachCard .go{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}' +
-    '#coachCard.mini{bottom:auto;top:4px;max-height:92px;width:330px}#coachCard.mini .bar,#coachCard.mini .mu,#coachCard.mini .go,#coachCard.mini .urg{display:none}' +
+    '#coachCard.mini{width:250px;font-size:12.5px;padding:8px}#coachCard.mini .bar,#coachCard.mini .mu,#coachCard.mini .urg{display:none}#coachCard.mini .go{margin-top:4px}' +
+    '@media (max-height:500px),(max-width:600px){#coachCard{width:236px;font-size:12px;line-height:1.4;padding:8px;max-height:60%}#coachCard .bar{margin:4px 0}#coachCard .mu{display:none}#coachCard .go{margin-top:5px}#coachCard .go .btn{padding:4px 10px;font-size:12px}#coachCard.mini{width:200px;font-size:11.5px}}' +
     '.coach-blink{outline:3px solid #facc15;outline-offset:2px;animation:guideBlink 1s ease-in-out infinite}.flow .coach-blink{outline:none;animation:guideBlinkSvg 1s ease-in-out infinite}';
   document.head.appendChild(css);
   const mk = (id, cls) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.textContent = '🧭 ผู้ช่วยเล่นเกม'; b.hidden = true; b.addEventListener('click', (e) => { e.stopPropagation(); open = !open; if (!open) guiding = ''; tick(); }); return b; };
-  const b1 = mk('coachBtn', 'coach-btn'), b2 = mk('coachBtn2', 'coach-btn');
+  const b1 = mk('coachBtn', 'btn ghost small coach-btn'), b2 = mk('coachBtn2', 'btn ghost small coach-btn');   /* คลาสเดียวกับปุ่มกระแสน้ำ = ขนาดเท่ากันทุกจอ */
   const flow = $('p3Flow'); if (flow) flow.parentNode.insertBefore(b1, flow);
   if ($('scene')) $('scene').appendChild(b2);
   const card = document.createElement('div'); card.id = 'coachCard'; card.hidden = true; if ($('stage')) $('stage').appendChild(card);
@@ -108,7 +118,11 @@
   const onScreen = (e) => { if (!e || e.disabled) return false; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return false; const st = getComputedStyle(e); if (st.visibility === 'hidden' || st.display === 'none') return false;
     const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));   /* ถูกหน้าต่าง/ฉากบังอยู่ = ไม่นับ */
     return !!top && (e.contains(top) || top === e || !!top.closest('#coachCard')); };
+  let scrolled = null;
   function blink(chain) {
+    const first = chain && chain[0], f = first && (typeof first === 'function' ? first() : document.querySelector(first));   /* ปุ่มอยู่ล่างหน้าต่างเลื่อน = เลื่อนไปหาให้ครั้งเดียว */
+    if (f && f !== scrolled && f.offsetParent && f.closest('#tankCard,#ptankCard,#eqCard,#catGrid') && !onScreen(f)) { scrolled = f; f.scrollIntoView({ block: 'nearest' }); }
+    if (!chain) scrolled = null;
     let hit = null;
     for (const s of chain || []) { const e = typeof s === 'function' ? s() : document.querySelector(s); if (onScreen(e)) { hit = e; break; } }
     document.querySelectorAll('.coach-blink').forEach((e) => { if (e !== hit) e.classList.remove('coach-blink'); });
@@ -116,7 +130,7 @@
   }
   const mark = (s, field, val) => { const x = window.__coachCtx && window.__coachCtx(); if (!x || !x.cfg) return; (x.cfg.coach || (x.cfg.coach = {}))[field] = val == null ? 1 : val; if (window.__coachSave) window.__coachSave(); guiding = ''; tick(); };
   function render(s, urg) {
-    const sig = JSON.stringify([s.key, s.now, s.next, s.note || '', urg && urg[0], guiding]); if (sig === html) return; html = sig;
+    const sig = JSON.stringify([s.key, s.sig || 0, s.now, s.next, s.note || '', urg && urg[0], guiding]); if (sig === html) return; html = sig;
     card.textContent = '';
     const add = (cls, text, tag) => { const d = document.createElement(tag || 'div'); if (cls) d.className = cls; if (text != null) d.textContent = text; card.appendChild(d); return d; };
     const head = add('h'); const t = document.createElement('span'); t.textContent = 'ขั้นที่ ' + s.n + '/6 ' + STAGES[s.n - 1] + ' (' + s.sub + '/' + s.of + ')'; const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'x'; xb.textContent = '✕'; xb.addEventListener('click', () => { open = false; guiding = ''; tick(); }); head.append(t, xb);
@@ -129,6 +143,21 @@
     if (s.done) btn(row, '✓ ทำแล้ว', 'btn small ghost', () => mark(s, s.done, s.val));
     else if (s.skip) btn(row, 'ข้ามขั้นนี้', 'btn small ghost', () => mark(s, s.skip, s.val2));
   }
+  const BUSY = '#eqCard,#eqBanner,#bioMenu,#flowMenu,#tankCard,#ptankCard,#feedSet,#pumpBox>*,#chemBox>*,#probioBox>*,#twBox>*,#trayBox>*,#truckBox>*,#journalBox>*,#catGrid,.right,.left,.bio-row2,.speed,.edge-group,.edge-lgroup,#stageBadge,#chipDayWrap,#playBanner,#p3Modes,#p3Lv,#credit,#p3PondMode,#hvBox>*,#hvPumpBox,#hvDragBox,.coach-blink';
+  function place() {   /* หาที่ว่างให้การ์ด ; ไม่มีที่ว่าง = ย่อการ์ดแล้วเลือกจุดที่บังน้อยที่สุด */
+    const st = $('stage'); if (!st) return; const S0 = st.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    const busy = Array.from(document.querySelectorAll(BUSY)).map((e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H || getComputedStyle(e).visibility === 'hidden') return null; return r; }).filter(Boolean);
+    const cover = (x, y, w, h) => busy.reduce((a, r) => a + Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top)), 0);
+    let best = null;
+    for (const mini of [false, true]) {
+      card.classList.toggle('mini', mini); const w = card.offsetWidth, h = card.offsetHeight;
+      const xs = [W - w - 10, 10, (W - w) / 2, W * 0.68 - w, W * 0.32], ys = [H - h - (H < 500 ? 78 : 118), 120, 52, (H - h) / 2, 4];
+      for (const y of ys) for (const x of xs) { const px = Math.max(4, Math.min(W - w - 4, x)), py = Math.max(4, Math.min(H - h - 4, y)), c = cover(px, py, w, h); if (!best || c < best.c) best = { x: px, y: py, c, mini }; if (!c) { y0(px, py, S0); return; } }
+    }
+    card.classList.toggle('mini', best.mini); y0(best.x, best.y, S0);
+    if (best.c > 1500) card.style.visibility = 'hidden';   /* หน้าต่างเต็มจอเปิดอยู่ ไม่มีที่ว่าง = ซ่อนการ์ดชั่วคราว ปุ่มยังกระพริบนำ */
+  }
+  const y0 = (x, y, S0) => { card.style.left = Math.round(x - S0.left) + 'px'; card.style.top = Math.round(y - S0.top) + 'px'; card.style.right = 'auto'; card.style.bottom = 'auto'; card.style.visibility = ''; };
   function tick() {
     const x = window.__coachCtx ? window.__coachCtx() : null, show = !!(x && x.show);
     window.__coachOn = show; b1.hidden = b2.hidden = !show;
@@ -138,14 +167,17 @@
     if (cur !== s.key) { if (cur !== null && !open) { b1.classList.add('new'); b2.classList.add('new'); } cur = s.key; if (guiding !== 'urgent') guiding = ''; }
     if (open) { b1.classList.remove('new'); b2.classList.remove('new'); render(s, urg); }
     card.hidden = !open;
-    if (open) { const busy = ['catGrid', 'eqBanner'].some((id) => { const g = $(id); return !!g && g.getBoundingClientRect().width > 2; }); card.classList.toggle('mini', busy); }   /* คลังเปิดอยู่ = ย่อการ์ดไปมุมบน ไม่บังปุ่มวาง */
     blink(open && guiding ? (guiding === 'urgent' ? urg && urg[2] : s.chain) : null);
+    const ring = guiding === 'urgent' ? urg && urg[3] : s.ring;
+    window.__p3Guide = { pump: false, tank: open && ring === 'tank', tankP: open && ring === 'tankP' };   /* วงเหลืองบอกถังในฉาก 3 มิติ */
+    if (open) place();
   }
   /* เปิดดูน้ำ/ยกยอ/สุ่มชั่งเอง ก็นับว่าทำขั้นนั้นแล้ว */
   document.addEventListener('click', (e) => {
     if (!window.__coachOn || !e.target || !e.target.closest) return; const x = window.__coachCtx(); if (!x || !x.cfg) return;
-    const k = x.cfg.coach || (x.cfg.coach = {}), day = Math.floor(x.simSec / 86400);
-    if (e.target.closest('[data-act="testwater"]')) k.test = 1; else if (e.target.closest('#trayLift')) k.trayDay = day; else if (e.target.closest('[data-act="sample"]')) k.sample = day; else if (e.target.closest('[data-act="lime"]')) k.lime = 1; else if (e.target.closest('[data-act="probiotic"]')) k.micro = 1;
+    const k = x.cfg.coach || (x.cfg.coach = {}), day = Math.floor(x.simSec / 86400), on = (q) => !!e.target.closest(q);
+    if (on('#edgeR')) k.test = 1; else if (on('#trayLift')) k.trayDay = day; else if (on('[data-act="sample"]')) k.sample = day;
+    else if (on('#tkAdd')) k.tkA = 1; else if (on('#tkPump')) k.tkP = 1; else if (on('#tkValve')) { if (k.tkP) k.lime = 1; } else if (on('#pkAdd') || on('#pkChemAdd')) k.pkA = 1; else if (on('#pkPump')) k.pkP = 1; else if (on('#pkValve')) { if (k.pkP) k.micro = 1; }
   }, true);
   setInterval(() => { if (!document.hidden) tick(); }, 700);
 })();
