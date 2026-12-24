@@ -32,6 +32,9 @@
     } catch (e) { /* เสียงเล่นไม่ได้ ไม่กระทบเกม */ }
   }
   function random() { let i = Math.floor(Math.random() * (SOUNDS.length - 1)); if (i >= last && last >= 0) i += 1; else if (last < 0) i = Math.floor(Math.random() * SOUNDS.length); last = i; play(i); }   /* ไม่ซ้ำแบบเดิมติดกัน */
+  /* กริ่ง "กริ๊งๆ" ตอนมีคนส่งสติกเกอร์ให้ (เจ้าของสั่ง 2026-12-24) : สองช่วง ช่วงละ 7 เคาะถี่ */
+  const BELL = [0, 0.42].reduce((a, s) => a.concat(...[0, 1, 2, 3, 4, 5, 6].map((i) => [['sine', 2093, 2093, s + i * 0.042, i === 6 ? 0.28 : 0.05, 1], ['triangle', 3136, 3136, s + i * 0.042, i === 6 ? 0.2 : 0.04, 0.5]])), []);
+  const bell = () => tone(BELL, 0.2 * mix('volBell'));
   let tapped = false, seen = {}; const lastAt = {};
   const alarm = (lv) => tone(ALARMS[lv >= 2 ? 1 : 0], 0.3 * mix('volAlarm'));
   /* เกมส่งรายการเตือนปัจจุบันมาเรื่อย ๆ {ค่า: ระดับ} → ดังเมื่อมีค่าใหม่หรือหนักขึ้น ; ค่าเดิมแกว่งเข้าออกไม่ดังซ้ำใน 60 วิ */
@@ -41,7 +44,7 @@
     Object.keys(keys).forEach((k) => { const lv = keys[k]; if (lv > (seen[k] || 0) && now - (lastAt[k + lv] || 0) > 60000) { lastAt[k + lv] = now; if (lv > top) top = lv; } });
     seen = Object.assign({}, keys); if (top) alarm(top);
   }
-  window.__clickSound = { play, random, alarm, watch, context, names: SOUNDS.map((s) => s[0]) };
+  window.__clickSound = { play, random, alarm, bell, watch, context, names: SOUNDS.map((s) => s[0]) };
   if (!document.getElementById('musicBtn')) return;   /* หลังบ้าน: ใช้แค่ปุ่มลองฟัง */
   document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
   document.addEventListener('click', (e) => {

@@ -3513,7 +3513,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'volMusic', 'volClick', 'volAlarm', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3684,6 +3684,7 @@
         const av = document.createElement(m.pic ? 'img' : 'span'); av.className = 'st-av'; if (m.pic) { av.referrerPolicy = 'no-referrer'; av.alt = ''; av.src = m.pic; } else av.textContent = '👤';
         const ic = document.createElement('span'); ic.className = 'st-ic'; ic.innerHTML = st.svg;
         const tx = document.createElement('span'); tx.className = 'st-tx'; const nm = document.createElement('b'); nm.textContent = m.name; const sm = document.createElement('small'); sm.textContent = m.text; tx.append(nm, sm);
+        if (window.__clickSound) window.__clickSound.bell();
         d.append(av, ic, tx); d.style.marginLeft = Math.round(Math.random() * 60 - 30) + 'px'; $('stage').appendChild(d); setTimeout(() => d.remove(), 5200);
       }, delay);
     }
