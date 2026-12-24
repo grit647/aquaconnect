@@ -405,6 +405,13 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/game-cap', { cap: cap.value === '' ? null : cap.value, msg: msg.value, since: since.value ? new Date(since.value).toISOString() : undefined }); toast('บันทึกแล้ว'); loadGameCap().catch((e) => toast(e.message)); } catch (e) { toast(e.message); } });
     const lab = el('div', 'จำนวนผู้เล่นใหม่ที่รับได้ (ไม่นับผู้เล่นที่มีอยู่แล้ว):'); lab.className = 'muted'; const labS = el('div', 'นับผู้เล่นใหม่ตั้งแต่เวลา (ผู้เล่นที่สมัครหลังเวลานี้นับเป็นโควต้าทดสอบ — เว้นว่าง = นับจากตอนกดบันทึกครั้งแรก, ย้อนเวลาได้ เช่น ให้รวมคนที่เข้ามาแล้ววันนี้):'); labS.className = 'muted'; labS.style.marginTop = '8px'; box.append(info, lab, cap, labS, since, el('div', 'ข้อความที่ผู้เล่นใหม่เห็นเมื่อเต็ม:'), msg, sv);
   }
+  async function tickerBox(box) {
+    const j = await api('GET', '/api/admin/ticker-notes'), w = el('div', undefined, 'box'); w.style.margin = '10px 0';
+    w.appendChild(el('b', '📣 ข้อความในแถบกิจกรรม (แสดงตอนแถบว่าง)')); w.appendChild(el('div', '1 บรรทัด = 1 ข้อความ • สูงสุด 10 ข้อความ ข้อความละ 100 ตัวอักษร • วนทุก 15 วินาที • ว่างไว้ = ไม่แสดง • ผู้เล่นเห็นภายในประมาณ 1 นาที', 'muted'));
+    const ta = el('textarea'); ta.rows = 5; ta.style.cssText = 'width:100%;margin:8px 0'; ta.placeholder = 'เช่น ร่วมสนุกตอบแบบสอบถามได้แล้ววันนี้'; ta.value = (j.notes || []).join('\n');
+    const sv = el('button', 'บันทึกข้อความ', 'act'); sv.type = 'button'; sv.addEventListener('click', async () => { try { const r = await api('PUT', '/api/admin/ticker-notes', { notes: ta.value.split('\n') }); ta.value = r.notes.join('\n'); toast('บันทึก ' + r.notes.length + ' ข้อความแล้ว'); } catch (e) { toast(e.message); } });
+    w.append(ta, sv); box.appendChild(w);
+  }
   async function loadSound() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('soundBox'); box.textContent = '';
     [['lightning', '⚡ ฟ้าแลบก่อนเสียงฟ้าร้อง', 'เปิดเป็นค่าเริ่มต้น • กดปุ่มฟ้าร้องด้านล่างเพื่อลองดู'], ['btnSound', '🔔 เสียงตอนกดปุ่ม (7 แบบ สุ่ม)', 'เปิดเป็นค่าเริ่มต้น'], ['alertSound', '🚨 เสียงแจ้งเตือนค่าผิดปกติ', 'เปิดเป็นค่าเริ่มต้น'], ['nightSound', '🦗 เสียงกลางคืน (จิ้งหรีด กบ หมาเห่า)', 'เปิดเป็นค่าเริ่มต้น']].forEach((it) => {
@@ -430,6 +437,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   }
   async function loadSimFlags() {
     const f = await api('GET', '/api/admin/sim-flags'), box = $('simFlags'); box.textContent = '';
+    await tickerBox(box).catch((e) => toast(e.message));
     const rainRow = () => { const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode('🌧️ ช่วงเวลาฝนตก (เวลาในเกม · 24 ชม.) และความแรงฝน')); t.appendChild(el('small', 'id: rainStart / rainEnd / rainLevel — ฝนตกทุกวันตั้งแต่เวลาเริ่มถึงเวลาจบ (ข้ามเที่ยงคืนได้) • ความแรง: ปรอยๆ ≈1.5 มม./ชม. • ปกติ ≈7 • หนัก ≈25 • หนักมาก ≈50 (ภายหลังจะดึงสภาพฝนจริงของแต่ละพื้นที่)'));
       const mk = (h0) => { const x = Math.round(Number(h0) * 60), hh = Math.floor(x / 60) % 24, mi = x % 60, wrap = el('span'), hs = el('select'), ms = el('select'); for (let q = 0; q < 24; q++) { const o = el('option', String(q).padStart(2, '0')); o.value = q; hs.appendChild(o); } for (let q = 0; q < 60; q += 5) { const o = el('option', String(q).padStart(2, '0')); o.value = q; ms.appendChild(o); } hs.value = hh; ms.value = Math.round(mi / 5) * 5 % 60; wrap.append(hs, el('span', ' : '), ms, el('span', ' น.')); wrap.get = () => Number(hs.value) + Number(ms.value) / 60; return wrap; };
       const a = mk(f.rainStart == null ? 14 : f.rainStart), b2 = mk(f.rainEnd == null ? 16 : f.rainEnd);

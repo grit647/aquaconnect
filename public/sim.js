@@ -3644,22 +3644,30 @@
       else if (o.status === 'ended' && prev && /^accepted/.test(prev)) { toast('จบการเข้าชมฟาร์มแล้ว'); if (window.__leaveSpectate) window.__leaveSpectate(true); }
     }
     /* แถบกิจกรรมเพื่อน: "ชื่อ : ทำอะไร" วนทีละคน */
-    let feed = [], feedI = 0, evq = [], evSeen = null, actTimer = null, showingEv = false;
-    const ACT_MS = 15000;
+    let feed = [], evq = [], notes = [], noteI = 0, evSeen = null, actTimer = null, kind = '';   /* kind = สิ่งที่โชว์อยู่: ev ข่าว • act กิจกรรม • note ข้อความหลังบ้าน • '' ว่าง */
+    const ACT_MS = 15000, shown = new Set();   /* กิจกรรมแต่ละรายการแสดงครั้งเดียว ไม่วนซ้ำ (เจ้าของสั่ง 2026-12-24) */
+    const fresh = () => feed.find((f) => !shown.has(f.pid + ':' + f.n));
     function actShow() {
       clearTimeout(actTimer); actTimer = setTimeout(actShow, ACT_MS);
       const box = $('actFeed'); if (!box || document.hidden) return;
-      const ev = evq.shift(); showingEv = !!ev;
-      const off = (!ev && !feed.length) || window.__spectate || (window.__simFlags && window.__simFlags.actFeed === false); box.style.visibility = off ? 'hidden' : 'visible'; if (off) return;
-      const f = ev || feed[feedI++ % feed.length]; box.textContent = ''; const n = document.createElement('b'); n.textContent = f.name; box.append(n, ' : ' + (ev ? ev.text : f.act));
+      const off = window.__spectate || (window.__simFlags && window.__simFlags.actFeed === false);
+      let who = '', text = ''; kind = '';
+      if (!off) {
+        const ev = evq.shift(), f = ev ? null : fresh();
+        if (ev) { kind = 'ev'; who = ev.name; text = ev.text; }
+        else if (f) { kind = 'act'; who = f.name; text = f.act; shown.add(f.pid + ':' + f.n); if (shown.size > 300) shown.delete(shown.values().next().value); }
+        else if (notes.length) { kind = 'note'; text = notes[noteI++ % notes.length]; }
+      }
+      box.style.visibility = kind ? 'visible' : 'hidden'; if (!kind) return;
+      box.textContent = ''; if (who) { const n = document.createElement('b'); n.textContent = who; box.append(n, ' : ' + text); } else box.textContent = '📣 ' + text;
       if (box.animate) box.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 350);
     }
-    /* ข่าวเข้า/ออก/หลุด แซงคิวขึ้นทันที ; รอบแรกไม่เล่นข่าวเก่าย้อนหลัง */
-    function actFeed(list, events) {
-      const had = feed.length; feed = (Array.isArray(list) ? list : []).filter((f) => f.act);   /* คนที่ไม่ได้ทำอะไรไม่แสดง (เจ้าของสั่ง) */
-      const es = Array.isArray(events) ? events : [], top = es.reduce((m, e) => Math.max(m, e.n), 0);
+    /* ข่าวและกิจกรรมใหม่ขึ้นแทนข้อความหลังบ้าน/แถบว่างทันที ; รอบแรกไม่เล่นข่าวเก่าย้อนหลัง */
+    function actFeed(j) {
+      feed = Array.isArray(j.feed) ? j.feed : []; notes = Array.isArray(j.notes) ? j.notes : [];
+      const es = Array.isArray(j.events) ? j.events : [], top = es.reduce((m, e) => Math.max(m, e.n), 0);
       if (evSeen === null) evSeen = top || Date.now() - 1000; else { evq = evq.concat(es.filter((e) => e.n > evSeen)).slice(-6); evSeen = Math.max(evSeen, top); }
-      if (!actTimer || (!had && feed.length) || (evq.length && !showingEv)) actShow();
+      if (!actTimer || (evq.length && kind !== 'ev') || ((kind === '' || kind === 'note') && fresh())) actShow();
     }
     /* บอกเซิร์ฟเวอร์ตอนพักหน้าจอ/ปิดเกม */
     let leaving = false;
@@ -3669,7 +3677,7 @@
     window.addEventListener('pageshow', () => { leaving = false; });
     async function ping() {
       if (!window.__simPlayer || document.hidden) return;
-      try { const { ok, j } = await post('/ping', { farm: farmSum(), act: window.__myAct && Date.now() - window.__myAct.at < 15 * 60000 ? window.__myAct.t : '' }); if (!ok) return; actFeed(j.feed, j.events); $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
+      try { const { ok, j } = await post('/ping', { farm: farmSum(), act: window.__myAct && Date.now() - window.__myAct.at < 15 * 60000 ? window.__myAct.t : '', actId: window.__myAct ? window.__myAct.at : 0 }); if (!ok) return; actFeed(j); $('soc').hidden = false; $('socN').textContent = String(j.online); if (typeof j.total === 'number') { $('socTN').textContent = String(j.total); $('socTotal').hidden = false; } $('socVisit').classList.toggle('soc-blink', j.online > 1 && !visitSeen && !window.__spectate);   /* มีผู้เล่นอื่นออนไลน์ → ปุ่มเยี่ยมฟาร์มกระพริบทุกครั้งที่เข้าเกม จนกว่าจะกดเข้าไปดู (เจ้าของสั่ง 2026-12-11) */ place(); reqUi(j.incoming || []); curOut = j.outgoing || null; outUi(j.outgoing);
         window.__socMe = (j.me && j.me.id) || window.__socMe; watchUi(j.watchers || []); const w = (j.watchers || []).length; $('socChat').hidden = w < 1; if (w > watchersN) { toast('👀 มีคนเข้าชมฟาร์มของคุณ'); window.__socWatchers = w; lastFullReset(); pushSnap(); } watchersN = w; window.__socWatchers = w; if (listOpen) renderList();
       } catch (e) { /* เครือข่ายสะดุด ข้าม */ }
     }
