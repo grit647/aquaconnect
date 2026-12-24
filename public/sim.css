@@ -1183,3 +1183,8 @@ body.hv-quiet .p3auto, body.hv-quiet .p3cyc { display: none !important; }
 .st-float .st-tx { display: flex; flex-direction: column; min-width: 0; font-size: 10px; line-height: 1.25; }
 .st-float .st-tx small { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
 @keyframes stUp { 0% { opacity: 0; bottom: 56px; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; bottom: 190px; } }
+
+/* 2026-12-24 ลดปุ่มบนจอ: ซ่อนป้าย Graphics ; ปุ่มเลือกบ่อย้ายมาแทนที่เหนือโปรไฟล์ */
+.gfx-tag { display: none; }
+.p3pm { top: auto; left: calc(var(--lx, 8px) + env(safe-area-inset-left, 0px) - 4px); bottom: calc(var(--barh, 70px) + 36px); }
+body.spectating .p3pm { bottom: 42px; }

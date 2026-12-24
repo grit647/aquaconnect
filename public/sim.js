@@ -3792,7 +3792,7 @@
         if (!rg.ok) throw new Error('forbidden'); adm = { g: await rg.json(), c: await ok(rc), all: ((await ok(ra)) || {}).players || [], s: await ok(rs) }; drawAdmMain();
       } catch (e) { $('admStats').hidden = true; toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); }
     }
-    $('socTotal').addEventListener('click', () => { if (window.__simSecretaryUser || window.__simAdmin) openAdmStats(); else toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
+    $('socTotal').addEventListener('click', () => { $('gfxBox').hidden = true; if (window.__simSecretaryUser || window.__simAdmin) openAdmStats(); else toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
     $('admStatsClose').addEventListener('click', () => { $('admStats').hidden = true; }); $('admStats').addEventListener('click', (e) => { if (e.target === $('admStats')) $('admStats').hidden = true; });
     $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });

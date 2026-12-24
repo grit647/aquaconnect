@@ -1757,6 +1757,7 @@ window.__EN = {
 "🟢 ออนไลน์ตอนนี้ {} คน (รวมคุณ)": "🟢 Online now: {} (including you)",
 "👀 กำลังชมฟาร์มของคุณ: {}": "👀 Watching your farm: {}",
 "ผู้เล่นทั้งหมด": "All players",
+"👥 ผู้เล่นทั้งหมด": "👥 All players",
 "ใหม่วันนี้": "New today",
 "ใหม่ 7 วัน": "New in 7 days",
 "ใหม่ 30 วัน": "New in 30 days",
