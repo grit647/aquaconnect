@@ -40,6 +40,7 @@ function ensureTable() {
     // Code ID ประจำตัวผู้เล่น (เจ้าของสั่ง 2026-12-20): ใช้เข้าบัญชีเดิมเมื่อเปิดเกมผ่านลิงก์/URL นอกแอป LINE
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS link_code text'))
     .then(() => query('CREATE UNIQUE INDEX IF NOT EXISTS game_players_link_code_key ON game_players (link_code)'))
+    .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS device text'))
     .catch((e) => { ensured = null; throw e; });
   return ensured;
 }

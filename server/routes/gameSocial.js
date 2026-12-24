@@ -26,6 +26,7 @@ async function totalPlayers() {
 const ONLINE_MS = 45 * 1000, REQ_TTL_MS = 5 * 60 * 1000, VISIT_MS = 30 * 60 * 1000, SNAP_MAX = 3 * 1024 * 1024, PROFILE_TTL_MS = 30 * 60 * 1000, MAX_WATCHERS = 10;   // ผู้ชมพร้อมกันต่อฟาร์มสูงสุด 10 คน (เจ้าของสั่ง 2026-12-10 ข้อ B: กันเซิร์ฟเวอร์อืดเพราะผู้ชมแต่ละคนดึงสแนปชอตทุก 8 วิ) ปรับได้   // เข้าชมได้ครั้งละ 10 นาที (ค่าออกแบบ ปรับได้)
 const zlib = require('zlib');
 const presence = require('../presence');
+const deviceLabel = require('../deviceLabel');
 const players = new Map();   // pid → { pid, name, pic, farm, seen, profAt }
 const requests = new Map();  // id → { id, from, to, status: pending|accepted|declined|expired|ended, t0 }
 const snaps = new Map();
@@ -116,6 +117,7 @@ router.post('/ping', async (req, res) => {
   try {
     const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
     presence.tick(players.values()); presence.beat(me); me.seen = Date.now(); me.farm = cleanFarm(req.body && req.body.farm) || me.farm; if (req.body && typeof req.body.act === 'string') { const act = cleanAct(req.body.act), id = String(Number(req.body.actId) || act); if (!act) me.act = ''; else if (id !== me.actId) { me.act = act; me.actId = id; me.actN = Date.now(); presence.addAct(me, me.actN, act); } }   /* actN ใหม่ = กิจกรรมใหม่ (คนดูแสดงครั้งเดียว) */ sweep(); cancelStale(); expireVisits();
+    if (pid !== ADMIN_PID && req.body && req.body.dev) { const d = deviceLabel(req.get('user-agent'), req.body.dev); if (d !== me.device) { me.device = d; query('UPDATE game_players SET device = $1 WHERE id = $2', [d, pid]).catch((e) => console.error('game device:', e.message)); } }
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
