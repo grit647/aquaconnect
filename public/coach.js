@@ -118,13 +118,25 @@
   const onScreen = (e) => { if (!e || e.disabled) return false; const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return false; const st = getComputedStyle(e); if (st.visibility === 'hidden' || st.display === 'none') return false;
     const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));   /* ถูกหน้าต่าง/ฉากบังอยู่ = ไม่นับ */
     return !!top && (e.contains(top) || top === e || !!top.closest('#coachCard')); };
+  /* มือถือแนวตั้ง #stage หมุน 90° → แปลงกรอบบนจอเป็นพิกัดในเกมก่อนคำนวณ */
+  const turned = () => { const st = $('stage'); return !!st && getComputedStyle(st).transform !== 'none' && innerHeight > innerWidth; };
+  const loc = (r) => (turned() ? { left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left, width: r.height, height: r.width } : r);
   let scrolled = null;
+  function reveal(e) {   /* ปุ่มอยู่นอกส่วนที่มองเห็นของเมนู/หน้าต่างเลื่อนได้ = เลื่อนไปกลางหน้าต่างให้ครั้งเดียว */
+    if (!e || e.disabled || !e.getClientRects().length) return false;
+    let a = e.parentElement; while (a && a !== document.body && !(a.scrollHeight > a.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(a).overflowY))) a = a.parentElement;
+    if (!a || a === document.body) return false;
+    const ar = a.getBoundingClientRect(); if (ar.width < 2 || ar.height < 2) return false;
+    const top = document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2); if (!top || !(a.contains(top) || top.closest('#coachCard'))) return false;   /* หน้าต่างปิดอยู่/ถูกบัง */
+    const A = loc(ar), E = loc(e.getBoundingClientRect()); if (E.right <= A.left || E.left >= A.right) return false;
+    if (E.top >= A.top && E.bottom <= A.bottom) return false;
+    if (scrolled !== e) { scrolled = e; a.scrollTop += (E.top + E.height / 2) - (A.top + A.height / 2); }
+    return true;
+  }
   function blink(chain) {
-    const first = chain && chain[0], f = first && (typeof first === 'function' ? first() : document.querySelector(first));   /* ปุ่มอยู่ล่างหน้าต่างเลื่อน = เลื่อนไปหาให้ครั้งเดียว */
-    if (f && f !== scrolled && f.offsetParent && f.closest('#tankCard,#ptankCard,#eqCard,#catGrid') && !onScreen(f)) { scrolled = f; f.scrollIntoView({ block: 'nearest' }); }
     if (!chain) scrolled = null;
     let hit = null;
-    for (const s of chain || []) { const e = typeof s === 'function' ? s() : document.querySelector(s); if (onScreen(e)) { hit = e; break; } }
+    for (const s of chain || []) { const e = typeof s === 'function' ? s() : document.querySelector(s); if (onScreen(e) || reveal(e)) { hit = e; break; } }
     document.querySelectorAll('.coach-blink').forEach((e) => { if (e !== hit) e.classList.remove('coach-blink'); });
     if (hit) hit.classList.add('coach-blink');
   }
@@ -143,21 +155,21 @@
     if (s.done) btn(row, '✓ ทำแล้ว', 'btn small ghost', () => mark(s, s.done, s.val));
     else if (s.skip) btn(row, 'ข้ามขั้นนี้', 'btn small ghost', () => mark(s, s.skip, s.val2));
   }
-  const BUSY = '#eqCard,#eqBanner,#bioMenu,#flowMenu,#tankCard,#ptankCard,#feedSet,#pumpBox>*,#chemBox>*,#probioBox>*,#twBox>*,#trayBox>*,#truckBox>*,#journalBox>*,#catGrid,.right,.left,.bio-row2,.speed,.edge-group,.edge-lgroup,#stageBadge,#chipDayWrap,#playBanner,#p3Modes,#p3Lv,#credit,#p3PondMode,#hvBox>*,#hvPumpBox,#hvDragBox,.coach-blink';
+  const BUSY = '#eqCard,#eqBanner,#bioMenu,#flowMenu,#tankCard,#ptankCard,#feedSet,#pumpBox>*,#chemBox>*,#probioBox>*,#twBox>*,#trayBox>*,#truckBox>*,#journalBox>*,#catGrid,.right,.left,.bio-row2,.speed,.edge-group,.edge-lgroup,#stageBadge,#chipDayWrap,#playBanner,#p3Modes,#p3Lv,#credit,#p3PondMode,#hvBox>*,#hvPumpBox,#hvDragBox,#newGameBtn,.flow .nbt,.coach-blink';
   function place() {   /* หาที่ว่างให้การ์ด ; ไม่มีที่ว่าง = ย่อการ์ดแล้วเลือกจุดที่บังน้อยที่สุด */
-    const st = $('stage'); if (!st) return; const S0 = st.getBoundingClientRect(), W = innerWidth, H = innerHeight;
-    const busy = Array.from(document.querySelectorAll(BUSY)).map((e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.left >= W || r.bottom <= 0 || r.top >= H || getComputedStyle(e).visibility === 'hidden') return null; return r; }).filter(Boolean);
+    const st = $('stage'); if (!st) return; const S0 = loc(st.getBoundingClientRect()), W = S0.width, H = S0.height;
+    const busy = Array.from(document.querySelectorAll(BUSY)).map((e) => { const v = e.getBoundingClientRect(); if (v.width < 2 || v.height < 2 || v.right <= 0 || v.left >= innerWidth || v.bottom <= 0 || v.top >= innerHeight || getComputedStyle(e).visibility === 'hidden') return null; const r = loc(v); return { left: r.left - S0.left, right: r.right - S0.left, top: r.top - S0.top, bottom: r.bottom - S0.top }; }).filter(Boolean);
     const cover = (x, y, w, h) => busy.reduce((a, r) => a + Math.max(0, Math.min(x + w, r.right) - Math.max(x, r.left)) * Math.max(0, Math.min(y + h, r.bottom) - Math.max(y, r.top)), 0);
     let best = null;
     for (const mini of [false, true]) {
       card.classList.toggle('mini', mini); const w = card.offsetWidth, h = card.offsetHeight;
       const xs = [W - w - 10, 10, (W - w) / 2, W * 0.68 - w, W * 0.32], ys = [H - h - (H < 500 ? 78 : 118), 120, 52, (H - h) / 2, 4];
-      for (const y of ys) for (const x of xs) { const px = Math.max(4, Math.min(W - w - 4, x)), py = Math.max(4, Math.min(H - h - 4, y)), c = cover(px, py, w, h); if (!best || c < best.c) best = { x: px, y: py, c, mini }; if (!c) { y0(px, py, S0); return; } }
+      for (const y of ys) for (const x of xs) { const px = Math.max(4, Math.min(W - w - 4, x)), py = Math.max(4, Math.min(H - h - 4, y)), c = cover(px, py, w, h); if (!best || c < best.c) best = { x: px, y: py, c, mini }; if (!c) { y0(px, py); return; } }
     }
-    card.classList.toggle('mini', best.mini); y0(best.x, best.y, S0);
+    card.classList.toggle('mini', best.mini); y0(best.x, best.y);
     if (best.c > 1500) card.style.visibility = 'hidden';   /* หน้าต่างเต็มจอเปิดอยู่ ไม่มีที่ว่าง = ซ่อนการ์ดชั่วคราว ปุ่มยังกระพริบนำ */
   }
-  const y0 = (x, y, S0) => { card.style.left = Math.round(x - S0.left) + 'px'; card.style.top = Math.round(y - S0.top) + 'px'; card.style.right = 'auto'; card.style.bottom = 'auto'; card.style.visibility = ''; };
+  const y0 = (x, y) => { card.style.left = Math.round(x) + 'px'; card.style.top = Math.round(y) + 'px'; card.style.right = 'auto'; card.style.bottom = 'auto'; card.style.visibility = ''; };
   function tick() {
     const x = window.__coachCtx ? window.__coachCtx() : null, show = !!(x && x.show);
     window.__coachOn = show; b1.hidden = b2.hidden = !show;
