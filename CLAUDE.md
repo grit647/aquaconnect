@@ -3361,3 +3361,5 @@ UI = **เช็กลิสต์ขั้นตอนแบบไทม์ไ�
 - PWA เกมแยกจากแอปเลขา: `public/game.webmanifest` (start `/sim`) + ไอคอน `public/icons/game-*.png` จากโลโก้ลูกบาศก์ AFS
 - เจ้าของสั่ง: **ไม่มีปุ่มชวนติดตั้งให้ทุกคน** ส่งวิธีติดตั้งทาง LINE เฉพาะคนที่หลุดบ่อย (กัน beforeinstallprompt ใน sim.html)
 - รุ่นเครื่อง: เก็บใน game_players.device ตอน ping (`server/deviceLabel.js`) ดูในรายละเอียดผู้เล่น (หลังบ้าน + สถิติในเกม) • iPhone ได้แค่เวอร์ชัน iOS ไม่ได้ชื่อรุ่น
+
+- หลังบ้าน > ส่งข้อความ LINE: ติ๊กเลือกแนบ "ลิงก์เข้าเกม" หรือ "ลิงก์+วิธีติดตั้งลงหน้าจอ" ได้ (ข้อความติดตั้งอยู่ INSTALL_TEXT ใน server/routes/gameBroadcast.js)

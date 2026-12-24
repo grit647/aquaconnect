@@ -50,11 +50,23 @@ async function push(path, body) {
   const r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(body) });
   if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error('LINE ตอบ ' + r.status + (d.message ? ' — ' + d.message : '')); }
 }
+// วิธีติดตั้งเกมลงหน้าจอ (แนบท้ายข้อความเมื่อติ๊ก) — ส่งให้คนที่หลุด/เด้งบ่อย
+const INSTALL_TEXT = [
+  'ถ้าเกมหลุดหรือเด้งบ่อย ลองติดตั้งเกมลงหน้าจอมือถือครับ', '',
+  'ขั้นแรก ดู Code ID ส่วนตัวของคุณก่อน (จดหรือคัดลอกไว้)', '1. เปิด LINE เข้าแชตของเกม', '2. กดเมนู "อัปโหลดโปรไฟล์"', '3. กด "🔑 ดู Code ID ของฉัน" จะได้รหัส 6 หลัก', '(รหัสนี้ใช้เข้าบัญชีของคุณ อย่าส่งให้คนอื่น)', '',
+  'จากนั้นเปิดลิงก์นี้: https://aquaconnect-sg.onrender.com/sim?openExternalBrowser=1', '',
+  'iPhone (ใช้ Safari)', '1. กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น)', '2. เลือก "เพิ่มไปยังหน้าจอโฮม"', '3. กด "เพิ่ม"', '',
+  'Android (ใช้ Chrome)', '1. กด ⋮ มุมขวาบน', '2. เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"', '3. กด "ติดตั้ง"', '',
+  'เปิดเกมจากไอคอน Aqua Farm', 'ถ้าระบบให้เข้าสู่ระบบ ให้ใส่ Code ID 6 หลักที่จดไว้',
+].join('\n');
 function textOf(b) {
   let t = String((b && b.message) || '').trim();
-  if (!t) return { error: 'พิมพ์ข้อความก่อน' };
+  const install = !!(b && b.install);
+  if (!t && !install) return { error: 'พิมพ์ข้อความก่อน' };
+  if (t.length > MAX_LEN) return { error: 'ข้อความยาวเกิน ' + MAX_LEN + ' ตัวอักษร' };
+  if (install) t += (t ? '\n\n' : '') + INSTALL_TEXT;
   if (b.link) t += '\n\n▶ เข้าเล่นเกม: https://liff.line.me/' + game.lineCfg().liffId;
-  return t.length > MAX_LEN ? { error: 'ข้อความยาวเกิน ' + MAX_LEN + ' ตัวอักษร' } : { text: t };
+  return { text: t };
 }
 const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + what + ':', err.message); if (!res.headersSent) res.status(500).json({ error: err.message.startsWith('LINE') ? err.message : 'ทำรายการไม่สำเร็จ' }); };
 
@@ -63,7 +75,7 @@ router.get('/', (req, res) => (async () => {
   const st = await statuses();
   const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
   const safe = require('../line').safePictureUrl;
-  res.json({ ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null })), quota: token() ? await quota() : null, history });
+  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null })), quota: token() ? await quota() : null, history });
 })().catch(fail(res, 'count')));
 
 router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง
