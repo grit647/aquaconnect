@@ -9,9 +9,10 @@
   const byText = (t) => () => Array.from(document.querySelectorAll('button')).find((b) => (window.__thText ? window.__thText(b) : b.textContent).indexOf(t) >= 0 && !b.closest('#coachCard'));
   const cat = (name) => () => { const c = Array.from(document.querySelectorAll('#catGrid .cat-item')).find((x) => ((window.__thText ? window.__thText(x.querySelector('b')) : (x.querySelector('b') || {}).textContent) || '').indexOf(name) === 0); return c && (Array.from(c.querySelectorAll('button')).find((x) => (window.__thText ? window.__thText(x) : x.textContent).indexOf('วาง') >= 0) || c); };
   const POND = '.flow .node[data-pond="culture"]';
-  const menu = (act) => ['[data-act="' + act + '"]', '#edgeL', POND];
+  const CARE = '.ltab[data-lt="care"]:not(.on)', WATER = '.ltab[data-lt="water"]:not(.on)';   /* เมนูจัดการแยก 2 แถบ: ชี้แถบที่ถูกก่อน */
+  const menu = (act) => ['[data-act="' + act + '"]', CARE, '#edgeL', POND];
   const equip = (name) => [cat(name), '#catBtn', POND];
-  const pump = (k) => ['#pumpGo', '.flow .gear-btn[data-pump="' + k + '"]', '.pump-btn[data-pump="' + k + '"]', '#edgeL'];
+  const pump = (k) => ['#pumpGo', '.flow .gear-btn[data-pump="' + k + '"]', '.pump-btn[data-pump="' + k + '"]', WATER, '#edgeL'];
   const run = ['.speed .sp[data-sp="60"]'];
   /* คำแนะนำเมื่อค่าผิดปกติ (คีย์เดียวกับที่เกมใช้เตือน) */
   /* เมนู "จัดการ" ไม่มีปุ่มปูน/จุลินทรีย์/เครื่องตีน้ำแล้ว → ชี้ที่ถังและเครื่องในบ่อ */
@@ -27,7 +28,7 @@
     temp: ['อุณหภูมิน้ำผิดปกติ', 'เปิดเครื่องตีน้ำ และลดอาหาร', aerFix],
     tox: ['สารเคมีตกค้าง', 'หยุดใส่สารเคมี ตีน้ำ หรือถ่ายน้ำ', aerFix],
     mass: ['กุ้งตายหมู่', 'ตรวจน้ำหาสาเหตุ แล้วดูดซาก/ถ่ายน้ำ', menu('testwater')],
-    feed: ['เม็ดอาหารใหญ่เกินปากกุ้ง', 'เปลี่ยนเบอร์อาหารให้เล็กลง', ['#feedSetBtn', '[data-act="feed"]', '#edgeL', POND]],
+    feed: ['เม็ดอาหารใหญ่เกินปากกุ้ง', 'เปลี่ยนเบอร์อาหารให้เล็กลง', ['#feedSetBtn', '[data-act="feed"]', CARE, '#edgeL', POND]],
   };
 
   /* ---------- หาสถานะปัจจุบัน ---------- */
@@ -85,9 +86,9 @@
     }
     const age = x.age, eq = c.equip || [], has = (t) => eq.some((e) => e.type === t);
     const G = (sub, now, next, chain, extra) => S(4, sub, 6, now, next, chain, extra);
-    if (!x.fed) return G(1, 'ปล่อยกุ้งแล้ว ยังไม่ได้ให้อาหาร', 'เลือกอาหาร แล้วหว่านอาหาร', ['#boatGo', '#boatSides button', '#boatMode button', '#feedSetBtn', '[data-act="feed"]', '#edgeL', POND]);
+    if (!x.fed) return G(1, 'ปล่อยกุ้งแล้ว ยังไม่ได้ให้อาหาร', 'เลือกอาหาร แล้วหว่านอาหาร', ['#boatGo', '#boatSides button', '#boatMode button', '#feedSetBtn', '[data-act="feed"]', CARE, '#edgeL', POND]);
     if (!has('tray') && !k.tray) return G(2, 'ยังไม่มีถาดเช็คอาหาร (ยอ)', 'วางยอในบ่อ ไว้ดูว่ากุ้งกินหมดไหม', equip('ถาดเช็คอาหาร'), { skip: 'tray' });
-    if (age >= 1 && has('tray') && k.trayDay !== day) return G(3, 'อายุกุ้ง ' + age + ' วัน', 'ยกยอดูว่าอาหารเหลือไหม: เหลือมาก = ลดอาหาร หมดเร็ว = เพิ่ม', ['#trayLift', '[data-act="tray"]', '#edgeL', POND], { done: 'trayDay', val: day });
+    if (age >= 1 && has('tray') && k.trayDay !== day) return G(3, 'อายุกุ้ง ' + age + ' วัน', 'ยกยอดูว่าอาหารเหลือไหม: เหลือมาก = ลดอาหาร หมดเร็ว = เพิ่ม', ['#trayLift', '[data-act="tray"]', CARE, '#edgeL', POND], { done: 'trayDay', val: day });
     if (age >= 7 && !(day - (k.sample == null ? -99 : k.sample) < 7)) return G(4, 'อายุกุ้ง ' + age + ' วัน', 'สุ่มชั่งกุ้ง ดูว่าโตตามเกณฑ์ไหม', menu('sample'), { done: 'sample', val: day, skip: 'sample', val2: day });
     if (age >= 7 && !has('feeder') && !k.feeder) return G(5, 'อายุกุ้ง ' + age + ' วัน', 'ติดตั้งเครื่องให้อาหารอัตโนมัติ (ไม่บังคับ)', equip('เครื่องให้อาหาร'), { skip: 'feeder' });
     if (age >= 14 && !has('sludgepump') && !k.sludge) return G(6, 'อายุกุ้ง ' + age + ' วัน', 'ติดตั้งปั๊มดูดเลน เอาของเสียออกจากบ่อ (ไม่บังคับ)', equip('ปั๊มดูดเลน'), { skip: 'sludge' });

@@ -2507,6 +2507,7 @@
     const mo = new MutationObserver(upd); ids.forEach((e) => mo.observe(e, { attributes: true, attributeFilter: ['hidden'] })); upd();
   })();
   // เมนูข้าง (☰ จัดการ / 📊 ค่า/ต้นทุน) เปิดอยู่ → ซ่อนองค์ประกอบลอยที่ซ้อนทับ (ป้ายกำลังเลี้ยง แถบซูม ปุ่มมือ ปุ่มกระแสน้ำ/คลัง/สิ่งมีชีวิต แถบมุมมอง ไอคอนเตือน) ให้หน้าเล่นสะอาด (เจ้าของสั่ง 2026-12-03)
+  qsa('#leftTabs .ltab').forEach((b) => b.addEventListener('click', () => { qsa('#leftTabs .ltab').forEach((x) => x.classList.toggle('on', x === b)); document.querySelector('.left').classList.toggle('water', b.dataset.lt === 'water'); }));   /* เมนูจัดการ 2 แถบ: การเลี้ยง (ค่าเริ่มต้น) / ระบบน้ำ (เจ้าของสั่ง 2026-12-24) */
   (() => { const ps = [document.querySelector('.left'), document.querySelector('.right')].filter(Boolean); if (!ps.length) return;
     const upd = () => { document.body.classList.toggle('side-open', ps.some((p) => p.classList.contains('open'))); };
     const mo = new MutationObserver(upd); ps.forEach((p) => mo.observe(p, { attributes: true, attributeFilter: ['class'] })); upd(); })();
