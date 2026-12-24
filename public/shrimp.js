@@ -131,6 +131,7 @@
     // อาหาร "พอให้รู้ว่ามี" ต่อช่อง (กรัม) — เศษอาหารที่ย่อยสลายเหลือน้อยกว่านี้ไม่นับว่าเจออาหาร (เดิมนับทุกค่า > 0 ทั้งที่อาหารสลายแบบเอ็กซ์โพเนนเชียลไม่เคยถึงศูนย์ → กุ้งรอที่เศษอาหารเรื่อยๆ)
     const KCAN = +(env.kcan || 0.001), FOOD_MIN = 0.02, famDec = Math.exp(-dtd / 6), restDec = Math.exp(-dth * 1.5);
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], edgeD = edgeMap(g);
+    if (p.scent && p.scent.length !== N) p.scent = p.scentT = p.scDir = p.scV = p.scentS = null;   /* ขนาดตารางบ่อเปลี่ยน → ทิ้งข้อมูลกลิ่นขนาดเก่า (กัน RangeError) */
     const scent = p.scent || (p.scent = new Float32Array(N)), scT = p.scentT || (p.scentT = new Float32Array(N)), scDir = p.scDir || (p.scDir = new Float32Array(N)), scV = p.scV || (p.scV = new Float32Array(N));
     const scentS = p.scentS || (p.scentS = new Float32Array(N));
     if (slice === 0) {   // กลิ่นอาหารที่กระจายในน้ำ: เกลี่ยจากอาหารบนพื้น (รัศมีรับกลิ่น σ≈12 ม. ไกลสุด ~25 ม.) แล้วค่อย ๆ ไล่ตามภายใน ~15 นาทีเกม (ไม่ทันทีทั้งบ่อ) — กุ้งไล่ตามความเข้มกลิ่นเท่านั้น ไม่มีแผนที่ตำแหน่งอาหาร
