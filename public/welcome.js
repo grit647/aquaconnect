@@ -8,8 +8,10 @@
   let ctx = null, allowed = false, askedFor = null, askedAt = 0, gain = null, broken = false, buf = null, loading = false, src = null, off = 0, t0 = 0;
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
+  /* เพลงกลางวันถึง 11:00 เวลาในเกม : ดังเต็มถึง 10:00 แล้วค่อย ๆ เบาจนเงียบตอน 11:00 (เจ้าของสั่ง 2026-12-25) */
+  const morning = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 1; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return Math.max(0, Math.min(1, 11 - h)); };
   const level = () => { if (!document.body.classList.contains('in-3d')) return vol('volWelcome', 100);   /* หน้าภาพรวม = เพลงต้อนรับดังตามปกติ ไม่ว่าเวลาในเกมกี่โมง */
-    const n = night(); return vol('volDay', 60) * (1 - n) + vol('volSongNight', 15) * n; };
+    const n = night(); return vol('volDay', 60) * morning() * (1 - n) + vol('volSongNight', 15) * n; };
   const onPage = () => { const p3 = $('pond3d'), set = $('setup'); return !$('splash') && !window.__spectate && !!p3 && p3.hidden && !!set && set.hidden && !document.hidden; };
   function ask() {
     const who = window.__simPlayer; if (!who || allowed || (who === askedFor && Date.now() - askedAt < 60000)) return; askedFor = who; askedAt = Date.now();   /* ยังไม่ได้รับอนุญาต = ถามซ้ำทุกนาที เผื่อเพิ่งเปิดสวิตช์ที่หลังบ้าน */
