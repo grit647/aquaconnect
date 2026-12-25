@@ -1378,7 +1378,7 @@
   function buildWater(cfg) {
     if (S.water) {   // เอาของเก่าออก (รวมวัสดุที่ผูกกับระนาบตัด)
       S.group.remove(S.water); const mats = new Set(); S.water.traverse((m) => { if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x)); });
-      S.clipped = S.clipped.filter((m) => !mats.has(m)); disposeObj(S.water);
+      S.clipped = S.clipped.filter((m) => !mats.has(m)); S.dimMats = S.dimMats.filter((m) => !mats.has(m)); S.pipeMats = S.pipeMats.filter((q) => !mats.has(q.mat)); S.obst = []; S.phFx = [];   /* วัสดุของฉากเก่าต้องออกจากทุกรายการ ไม่งั้นหน่วยความจำค้างทุกครั้งที่สร้างใหม่ (ผู้เล่นโดนปิดเกมตอนย้าย/หมุนอุปกรณ์) */ disposeObj(S.water);
     }
     S.wprim = null; S.wdec = null; S.waterMesh = null;
     let yw = -MAXD + cfg.water; const wg = new THREE.Group(), has = cfg.water > 0.01; S.hasWater = has; S.cfg = cfg; S.wheels = []; S.picks = []; S.sprays = []; S.gears = []; S.flows = []; S.feeds = []; S.selObjs = []; S.feedBars = []; S.feedInd = []; S.dust = null; S.fx = []; S.waterCut = null; S.waterMats = []; S.guideA = { pump: [], tank: [], tankP: [] };
