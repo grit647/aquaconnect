@@ -2966,25 +2966,40 @@
   /* ===== หมาในฟาร์ม (เจ้าของสั่ง 2026-12-25) : หมาจรจัด ไล่ได้/ให้อาหารได้ ; ให้อาหารครบ 3 ครั้ง (นับวันละครั้ง) = หมาเฝ้าฟาร์ม ต้องเลี้ยงทุกวัน ขาดเต็มวัน = กลับเป็นหมาจรจัด ===== */
   const dogDay = () => Math.floor((6 * 3600 + state.simSec) / 86400);
   const dogCfg = () => state.cfg.dog || (state.cfg.dog = { n: 0, last: null, guard: false, away: null });
-  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}; return { show: d.away !== dogDay(), guard: !!d.guard, hungry: d.last !== dogDay() }; };
+  /* อาหารหมาเฝ้าฟาร์ม: ให้ 1 ครั้งพอ 1 วันเกม (หลอดลดลงเรื่อย ๆ) หมดแล้วจึงให้ได้อีก ; ปล่อยหมดต่ออีก 1 วัน = กลับเป็นหมาจรจัด */
+  const dogNow = () => 6 * 3600 + state.simSec, dogFood = (d) => (d.guard && d.fedAt != null ? Math.max(0, Math.min(1, 1 - (dogNow() - d.fedAt) / 86400)) : 0);
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0 }; };
   function dogTick() {
-    if (window.__spectate || !state.started || !state.cfg || !state.cfg.dog) return; const d = state.cfg.dog, today = dogDay();
+    if (window.__spectate || !state.started || !state.cfg || !state.cfg.dog) return; const d = state.cfg.dog, today = dogDay(), now = dogNow();
     if (d.last != null && d.last > today) d.last = today - 1;   // เวลาเกมถูกรีเซ็ต
     if (d.away != null && d.away > today) d.away = null;
-    if (d.guard && today - d.last >= 2) { d.guard = false; d.n = 0; log('🐕 หมาเฝ้าฟาร์มไม่ได้กินข้าวเต็มวัน — กลับเป็นหมาจรจัด'); toast('🐕 หมาไม่ได้กินข้าว กลับเป็นหมาจรจัดแล้ว'); }
+    if (d.guard && (d.fedAt == null || d.fedAt > now)) d.fedAt = d.last === today ? now : now - 86400;
+    if (d.guard && now - d.fedAt >= 2 * 86400) { d.guard = false; d.n = 0; log('🐕 หมาเฝ้าฟาร์มไม่ได้กินข้าวเต็มวัน — กลับเป็นหมาจรจัด'); toast('🐕 หมาไม่ได้กินข้าว กลับเป็นหมาจรจัดแล้ว'); }
   }
-  function openDogBox() {   /* เมนูเล็กล้อมตัวหมาแบบเกม The Sims (เจ้าของสั่ง 2026-12-25) : pond3d เลื่อนตำแหน่งตามตัวหมา ; แตะที่อื่น = ปิด */
+  function startDogHouseMove() {
+    closeSidePanels(); $('eqCard').hidden = true; eqSel = null; eqMove = '__bDog'; selPush(); $('eqBanner').hidden = false; $('eqDial').hidden = true;
+    $('eqBannerTxt').textContent = '✋ ลากในฉากเพื่อย้ายบ้านหมา (วงเขียว = วางได้ • วงแดง = วางไม่ได้ ต้องเป็นพื้นราบ) แล้วกดเสร็จ'; if (window.__p3Move) window.__p3Move('__bDog');
+  }
+  function openDogBox(at) {   /* เมนูเล็กล้อมตัวหมา/บ้านหมาแบบเกม The Sims (เจ้าของสั่ง 2026-12-25) : pond3d เลื่อนตำแหน่งตามเป้า ; แตะที่อื่น = ปิด */
     if (!state.started || !state.cfg || window.__spectate) return; const cvs = $('pond3dCanvas'); if (!cvs) return; if ($('dogBox')) $('dogBox').remove();
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-    const d = dogCfg(), today = dogDay(), fed = d.last === today, box = mk('div', 'dog-pie'); box.id = 'dogBox';
+    const house = at === 'house', d = dogCfg(), today = dogDay(), food = dogFood(d), canFeed = d.guard ? food <= 0 : d.last !== today, box = mk('div', 'dog-pie'); box.id = 'dogBox'; box.dataset.at = house ? 'house' : 'dog';
     const off = (ev) => { if (box.contains(ev.target)) return; close(); }, close = () => { document.removeEventListener('pointerdown', off, true); box.remove(); };
-    box.appendChild(mk('span', 'dp-t', d.guard ? (fed ? '🐕 หมาเฝ้าฟาร์ม' : '🐕 หมาเฝ้าฟาร์ม หิว') : '🐕 หมาจรจัด ' + (d.n || 0) + '/3'));
-    if (!d.guard) { const sh = mk('button', 'dp-b dp-l', '👋 ไล่'); sh.type = 'button'; sh.addEventListener('click', () => { d.away = today; if (window.__p3DogRun) window.__p3DogRun(); log('👋 ไล่หมาออกจากฟาร์ม (พรุ่งนี้อาจกลับมา)'); close(); }); box.appendChild(sh); }
-    const fb = mk('button', 'dp-b dp-r', fed ? '✅ อิ่มแล้ววันนี้' : '🍖 ให้อาหาร'); fb.type = 'button'; fb.disabled = fed;
-    fb.addEventListener('click', () => { d.last = today; if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
-    box.appendChild(fb); cvs.parentElement.appendChild(box); if (window.__p3DogPlace) window.__p3DogPlace(); document.addEventListener('pointerdown', off, true);
+    const title = mk('span', 'dp-t'); title.appendChild(mk('span', null, house ? '🏠 บ้านสุนัข' : d.guard ? '🐕 หมาเฝ้าฟาร์ม' : '🐕 หมาจรจัด ' + (d.n || 0) + '/3'));
+    if (d.guard) { const bar = mk('span', 'dp-bar'), fill = mk('i'); fill.style.width = Math.round(food * 100) + '%'; fill.style.background = food > 0.5 ? '#22c55e' : food > 0.2 ? '#f59e0b' : '#ef4444'; bar.appendChild(fill); title.appendChild(bar); title.appendChild(mk('small', null, food > 0 ? 'อาหารเหลือ ' + Math.ceil(food * 100) + '%' : 'อาหารหมด')); }
+    box.appendChild(title);
+    const left = (label, fn) => { const b = mk('button', 'dp-b dp-l', label); b.type = 'button'; b.addEventListener('click', () => { close(); fn(); }); box.appendChild(b); };
+    if (house) left('✋ ย้าย', startDogHouseMove);
+    else if (!d.guard) left('👋 ไล่', () => { d.away = today; if (window.__p3DogRun) window.__p3DogRun(); log('👋 ไล่หมาออกจากฟาร์ม (พรุ่งนี้อาจกลับมา)'); });
+    else if (!d.house) left('🏠 สร้างบ้านสุนัข', () => { d.house = true; if (!(window.__p3DogHouseSpot && window.__p3DogHouseSpot())) { d.house = false; toast('ยังไม่มีพื้นราบว่างพอสำหรับบ้านหมา'); return; } log('🏠 สร้างบ้านสุนัขแล้ว'); startDogHouseMove(); });
+    if (!house || d.guard) {
+      const fb = mk('button', 'dp-b dp-r', canFeed ? '🍖 ให้อาหาร' : d.guard ? '🍖 ยังไม่หมด' : '✅ อิ่มแล้ววันนี้'); fb.type = 'button'; fb.disabled = !canFeed;
+      fb.addEventListener('click', () => { d.last = today; d.fedAt = dogNow(); if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
+      box.appendChild(fb);
+    }
+    cvs.parentElement.appendChild(box); if (window.__p3DogPlace) window.__p3DogPlace(); document.addEventListener('pointerdown', off, true);
   }
-  window.__onDogTap = openDogBox;
+  window.__onDogTap = () => openDogBox('dog'); window.__onDogHouseTap = () => openDogBox('house');
   let lastT = performance.now();
   // วัดเวลาที่ลูปเกม (250 ms) ใช้ต่อก้าว แยกตามความเร็ว — ไว้ไล่อาการ "ภาพสะดุดตอนกดเร่งเวลา" (เจ้าของแจ้ง 2026-12-14) : window.__tickStat() ดูในคอนโซล / ส่งไปกับรายงาน perf (scene.tick)
   const TK = {}; window.__tickStat = () => { const o = {}; Object.keys(TK).forEach((k) => { const a = TK[k].slice().sort((x, y) => x - y); o['x' + k] = { n: a.length, p50: Math.round(a[Math.floor(a.length * 0.5)] * 10) / 10, p95: Math.round(a[Math.floor(a.length * 0.95)] * 10) / 10, max: Math.round(a[a.length - 1] * 10) / 10, over50: a.filter((v) => v > 50).length }; }); return o; };

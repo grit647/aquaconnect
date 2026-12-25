@@ -2016,21 +2016,22 @@
       if (S.entryRoad && segDist(px, pz, S.entryRoad.a.x, S.entryRoad.a.z, S.entryRoad.b.x, S.entryRoad.b.z) < 3.2) return false;
       const y = groundY(px, pz); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
     }
-    if (ymax - ymin > 1.0) return false;
+    if (ymax - ymin > (key === 'dog' ? 0.15 : 1.0)) return false;   /* บ้านหมา: พื้นราบเท่านั้น และไม่ทับอุปกรณ์/ถังบนคัน */
+    if (key === 'dog') { const tx0 = -dxAt(RAMP + 1.2), obs = [[tx0, 0, 6], [tx0, 7, 4]]; ((window.__pond3dCfg || {}).equip || []).forEach((e) => { if (e.x != null) obs.push([e.x, e.z, 3.5]); }); for (const q of obs) if (Math.hypot(x - q[0], z - q[1]) < q[2] + 1.5) return false; }
     for (const k2 of Object.keys(S.bldObj)) if (k2 !== key) { const o2 = S.bldObj[k2], ox = o2.holder.position.x, oz = o2.holder.position.z; if (Math.hypot(x - ox, z - oz) < (Math.max(o.size[0], o.size[2]) + Math.max(o2.size[0], o2.size[2])) / 2 + 1) return false; }
     return true;
   }
   function bldApply(key, x, z, r) {
     const o = S.bldObj && S.bldObj[key]; if (!o) return; const gy = groundY(x, z) - 0.05; o.holder.position.set(x, gy, z); o.holder.rotation.y = r;
     if (o.sg) { o.sg.position.set(x, gy, z); o.sg.rotation.y = r; } if (o.gh) { o.gh.position.set(x, gy, z); o.gh.rotation.y = r; }
-    if (key === 'shed') { if (S.shedBox) { S.shedBox.cx = x; S.shedBox.cz = z; S.shedBox.th = r; } if (window.__shedInfo) { window.__shedInfo.cx = x; window.__shedInfo.cz = z; } } else if (window.__whInfo) { window.__whInfo.cx = x; window.__whInfo.cz = z; }
+    if (key === 'shed') { if (S.shedBox) { S.shedBox.cx = x; S.shedBox.cz = z; S.shedBox.th = r; } if (window.__shedInfo) { window.__shedInfo.cx = x; window.__shedInfo.cz = z; } } else if (key === 'wh' && window.__whInfo) { window.__whInfo.cx = x; window.__whInfo.cz = z; }
   }
   function bldTick() {   // โหลดตำแหน่งที่เซฟไว้ครั้งเดียวต่ออาคาร (หลังโมเดลโหลดเสร็จ)
     if (S && S.vehicles && S.vehicles.length !== S.vehChk) { S.vehChk = S.vehicles.length; if (S.vehicles.length >= 2 && vehSeparate()) vehPersist(); }
     if (!S || !S.bldObj || !window.__bldStore) return; for (const k of Object.keys(S.bldObj)) { const o = S.bldObj[k]; if (o.done) continue; if (k === 'shed' && !(o.sg && o.gh)) continue; o.done = true; const v = window.__bldStore[k]; if (v && typeof v.x === 'number') bldApply(k, v.x, v.z, v.r); }
   }
   function bldMoveTo(e) {
-    const key = moveId === '__bShed' ? 'shed' : 'wh', o = S.bldObj && S.bldObj[key]; if (!o) return; tapRay.setFromCamera(ptrNdc(e), R.camera); const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4), pt)) return;
+    const key = moveId === '__bShed' ? 'shed' : moveId === '__bDog' ? 'dog' : 'wh', o = S.bldObj && S.bldObj[key]; if (!o) return; tapRay.setFromCamera(ptrNdc(e), R.camera); const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.4), pt)) return;
     const ok = bldValid(key, pt.x, pt.z, o.holder.rotation.y); if (ok) { bldApply(key, pt.x, pt.z, o.holder.rotation.y); const st = window.__bldStore; if (st) st[key] = { x: +pt.x.toFixed(2), z: +pt.z.toFixed(2), r: +o.holder.rotation.y.toFixed(4) }; }
     moveGhostAt(pt.x, pt.z, 0.4); moveGhost.scale.setScalar(6); moveGhost.material.color.set(ok ? 0x22ee88 : 0xff4444);   // เขียว = วางได้ / แดง = วางตรงนี้ไม่ได้ (ทับบ่อ ถนน คลอง อาคาร หรือพื้นเอียง)
   }
@@ -2699,16 +2700,40 @@
   }
   window.__p3DogRun = () => { DOG.run = 2.5; };
   window.__p3DogPlace = () => {   /* วางเมนูเล็กให้ตรงตัวหมาบนจอ (พิกัดในกรอบ canvas จึงหมุนตามจอมือถือเอง) */
-    const el = $('dogBox'); if (!el) return; if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) { el.remove(); return; }
-    const v = DOG.sp.position.clone(); v.y += 1.1; v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
-    el.style.left = Math.round(cv.offsetLeft + Math.max(110, Math.min(w - 110, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(70, Math.min(h - 30, (1 - v.y) / 2 * h))) + 'px';
+    const el = $('dogBox'); if (!el) return; const at = el.dataset.at === 'house' ? (DH.g && DH.g.parent ? DH.g : null) : (DOG.sp && DOG.sp.visible && !(DOG.run > 0) ? DOG.sp : null); if (!at) { el.remove(); return; }
+    const v = at.position.clone(); v.y += at === DH.g ? 1.8 : 1.1; v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
+    el.style.left = Math.round(cv.offsetLeft + Math.max(185, Math.min(w - 130, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(70, Math.min(h - 30, (1 - v.y) / 2 * h))) + 'px';
+  };
+  /* ===== บ้านหมา (เจ้าของสั่ง 2026-12-25) : ใช้ระบบย้ายอาคารเดิม (S.bldObj.dog, ตำแหน่งใน cfg.bld.dog) วางได้เฉพาะพื้นราบ ; มีแถบอาหารลอยเหนือหลังคา ===== */
+  const DH = { g: null, bar: null, key: '' }, DH_SIZE = [4.1, 3.3, 4.5];
+  function houseEnsure() {
+    if (!S || !S.scene || !THREE.GLTFLoader) return false;
+    if (!DH.g) { DH.g = new THREE.Group(); new THREE.GLTFLoader().load('/sim-assets/dog-house.glb', (gl) => { const o = gl.scene; o.scale.setScalar(5.2); o.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(o), c = bx.getCenter(new THREE.Vector3()); o.position.set(-c.x, -bx.min.y, -c.z); o.traverse((m) => { if (m.isMesh) { const t = m.material.map; if (t) { t.userData.keep = true; t.encoding = THREE.LinearEncoding; } m.material = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x2e2e2e }); } }); DH.g.add(o); });
+      const cvs = document.createElement('canvas'); cvs.width = 160; cvs.height = 40; DH.bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cvs), transparent: true, depthTest: false })); DH.bar.scale.set(4, 1, 1); DH.bar.renderOrder = 46; DH.cv = cvs; }
+    if (DH.g.parent !== S.scene) { S.scene.add(DH.g); S.scene.add(DH.bar); }
+    const B = S.bldObj || (S.bldObj = {}); if (!B.dog || B.dog.holder !== DH.g) B.dog = { holder: DH.g, size: DH_SIZE };
+    return true;
+  }
+  function houseFrame(info) {
+    if (!info || !info.house) { if (DH.g && DH.g.parent) { DH.g.parent.remove(DH.g); DH.bar.parent && DH.bar.parent.remove(DH.bar); } if (S && S.bldObj) delete S.bldObj.dog; return; }
+    if (!houseEnsure()) return;
+    DH.bar.visible = !!info.guard; DH.bar.position.set(DH.g.position.x, DH.g.position.y + 4.3, DH.g.position.z);
+    const key = String(Math.ceil(info.food * 20));
+    if (key !== DH.key) { DH.key = key; const g = DH.cv.getContext('2d'), f = info.food; g.clearRect(0, 0, 160, 40); g.fillStyle = 'rgba(15,23,42,.85)'; g.fillRect(0, 4, 160, 32); g.font = '22px sans-serif'; g.textBaseline = 'middle'; g.fillText('🍖', 5, 21); g.fillStyle = '#334155'; g.fillRect(36, 13, 116, 14);
+      if (f > 0) { g.fillStyle = f > 0.5 ? '#22c55e' : f > 0.2 ? '#f59e0b' : '#ef4444'; g.fillRect(36, 13, Math.max(4, 116 * f), 14); } else { g.strokeStyle = '#ef4444'; g.lineWidth = 3; g.strokeRect(36, 13, 116, 14); } DH.bar.material.map.needsUpdate = true; }
+    const el = $('dogBox'); if (el && el.dataset.at === 'house') window.__p3DogPlace();
+  }
+  window.__p3DogHouseSpot = () => {   /* หาที่ราบว่างใกล้คันบ่อด้านหน้าให้บ้านหลังใหม่ */
+    if (!houseEnsure() || !window.__bldStore) return false; const prefX = dxAt(0) * 0.6, prefZ = -dzAt(RAMP + TOP + OUT + 5); let best = null, bd = 1e9;
+    for (let x = F.x0 + 12; x < F.x1 - 12; x += 3) for (let z = F.z0 + 12; z < F.z1 - 12; z += 3) { const d = Math.hypot(x - prefX, z - prefZ); if (d < bd && bldValid('dog', x, z, 0)) { bd = d; best = [x, z]; } }
+    if (!best) return false; window.__bldStore.dog = { x: +best[0].toFixed(2), z: +best[1].toFixed(2), r: 0 }; bldApply('dog', best[0], best[1], 0); return true;
   };
   function dogFrame(dt, dtReal, tm) {
-    const info = window.__dogState ? window.__dogState() : null;
+    const info = window.__dogState ? window.__dogState() : null; houseFrame(info);
     if (!S || !S.scene || !info || (!info.show && !(DOG.run > 0))) { if (DOG.sp) DOG.sp.visible = false; return; }
     if (!DOG.sp) { if (!THREE.GLTFLoader) return; DOG.sp = dogBuild(); DOG.icon = emojiSprite('🍖', 0.8); DOG.icon.material.depthTest = false; DOG.icon.renderOrder = 46; }
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
-    let pose = DOG.st; const held = !!$('dogBox') && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
+    let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
     if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
     else if (held) pose = DOG.st === 'lie' ? 'lie' : 'stand';
     else {
@@ -3231,6 +3256,7 @@
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     if (!DR.on && !window.__spectate && window.__onDogTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick && dogHit(e)) { window.__onDogTap(); return; }
+    if (!DR.on && !window.__spectate && DH.g && DH.g.parent && window.__onDogHouseTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick) { DH.g.updateMatrixWorld(true); if (tapRay.intersectObject(DH.g, true)[0]) { window.__onDogHouseTap(); return; } }
     // รถทีมลาก: ไม่ใช่รถให้ขับ แตะ = สั่งงานลากกุ้ง (เจ้าของสั่ง 2026-12-20)
     if (!DR.on && !window.__spectate && S.vehicles && window.__onFlushTap && !window.__p3RitualPick && !window.__p3TruckPick) { const fc = S.vehicles.find((v) => v.key === 'flushCrew' && v.pick && tapRay.intersectObject(v.pick, false)[0]); if (fc) { window.__onFlushTap(); return; } }
     if (!DR.on && !window.__spectate && S.vehicles && window.__onDragCrewTap && !window.__p3RitualPick && !window.__p3TruckPick) { const dc = S.vehicles.find((v) => v.pick && /team-pickup/.test(v.key || '') && tapRay.intersectObject(v.pick, false)[0]); if (dc) { window.__onDragCrewTap(); return; } }
