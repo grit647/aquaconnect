@@ -2,7 +2,7 @@
    ความดังแยก 3 ค่าที่หลังบ้าน : หน้าต้อนรับ volWelcome / ตอนเล่นในบ่อ volDay / กลางคืน volSongNight ; ตกค่ำค่อย ๆ เบาลง ให้เสียงกลางคืน (nightsound.js) เด่นแทน
    หน้าภาพรวมเล่นได้ทุกเวลา ส่วนความเบาตอนกลางคืนใช้เฉพาะตอนอยู่ในบ่อ ; ดูฟาร์มเพื่อน/พักจอ = หยุดพัก ; ไม่ผูกกับปุ่มลำโพง (เจ้าของสั่ง : เป็นเสียงที่ตั้งจากหลังบ้านเหมือนเสียงกลางคืน)
    ใครได้ยิน : แอดมินเสมอ ; ผู้เล่นตามที่เซิร์ฟเวอร์บอก (/api/game/welcome = เปิดให้ทุกคน หรืออยู่ในรายชื่อทดลองหลังบ้าน) */
-/* เพลงบ่าย (เจ้าของสั่ง 2026-12-25) : ในบ่อ 15:00 ถึงเย็น ค่อย ๆ เบาลง 18:00-19:00 พร้อมเสียงกลางคืนดังขึ้น ; ความดัง volEvening */
+/* เพลงบ่าย (เจ้าของสั่ง 2026-12-25) : ในบ่อ 15:00-17:00 ค่อย ๆ เบาลงช่วง 16:00-17:00 (เจ้าของสั่ง 2026-12-26) ; ความดัง volEvening */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -11,13 +11,13 @@
   const DAY = track('/music/welcome.mp3', 'เพลงต้อนรับ'), PM = track('/music/afternoon.mp3', 'เพลงบ่าย');
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
-  /* เพลงกลางวันถึง 11:00 เวลาในเกม : ดังเต็มถึง 10:00 แล้วค่อย ๆ เบาจนเงียบตอน 11:00 (เจ้าของสั่ง 2026-12-25) */
+  /* เพลงเช้าถึง 08:00 เวลาในเกม : ดังเต็มถึง 07:00 แล้วค่อย ๆ เบาจนเงียบตอน 08:00 (เจ้าของสั่ง 2026-12-26) */
   const hour = () => { const s = window.__nightAudio ? window.__nightAudio() : null; return s ? ((6 + s.sec / 3600) % 24 + 24) % 24 : null; };
   const in3d = () => document.body.classList.contains('in-3d');
-  const morning = () => { const h = hour(); return h == null ? 1 : Math.max(0, Math.min(1, 11 - h)); };
+  const morning = () => { const h = hour(); return h == null ? 1 : Math.max(0, Math.min(1, 8 - h)); };
   const level = (t) => {
     const h = hour(), n = night();
-    if (t === PM) return in3d() && h != null && h >= 15 ? vol('volEvening', 60) * (1 - n) : 0;
+    if (t === PM) return in3d() && h != null && h >= 15 && h < 17 ? vol('volEvening', 60) * Math.min(1, 17 - h) : 0;
     if (!in3d()) return vol('volWelcome', 100);   /* หน้าภาพรวม = เพลงต้อนรับดังตามปกติ ไม่ว่าเวลาในเกมกี่โมง */
     return vol('volDay', 60) * morning() * (1 - n) + vol('volSongNight', 15) * n;
   };
