@@ -2682,6 +2682,47 @@
     rainGround(sc, dt, yw, cfg0, mmh);
   }
   let kbSkip = false;
+  /* ===== หมาในฟาร์ม (เจ้าของสั่ง 2026-12-25) : เดิน/ยืน/นอนบนคันบ่อ แตะแล้วเปิดเมนู (sim.js) ; หมาเฝ้าฟาร์มไล่นกที่อยู่ใกล้ตัว ===== */
+  const DOG = { sp: null, ang: 2.2, dir: 1, st: 'walk', left: 8, step: 0, lr: 'L', pp: null, run: 0, off: 0, since: 0, icon: null };
+  const DOG_SIZE = { lie: [418, 306], walk: [303, 337], stand: [288, 342] };
+  function dogCrest(a) {
+    const nT = 1 + (RAMP + TOP / 2) / REF(), dx = Math.cos(a), dz = Math.sin(a), s = (nT + DOG.off / REF()) / Math.max(1e-6, nrm(dx, dz)); let x = dx * s, z = dz * s;
+    const tx0 = -dxAt(RAMP + 1.2), obs = [[tx0, 0, 6], [tx0, 7, 4]]; ((window.__pond3dCfg || {}).equip || []).forEach((e) => { if (GROUND_T[e.type] && e.x != null) obs.push([e.x, e.z, 3.5]); });
+    obs.forEach((o) => { const ox = x - o[0], oz = z - o[1], d = Math.hypot(ox, oz); if (d < o[2] && d > 0.05) { x = o[0] + ox / d * o[2]; z = o[1] + oz / d * o[2]; } });
+    return [x, z];
+  }
+  window.__p3DogRun = () => { DOG.run = 2.5; };
+  window.__p3DogPlace = () => {   /* วางเมนูเล็กให้ตรงตัวหมาบนจอ (พิกัดในกรอบ canvas จึงหมุนตามจอมือถือเอง) */
+    const el = $('dogBox'); if (!el) return; if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) { el.remove(); return; }
+    const v = DOG.sp.position.clone(); v.y += 1.1; v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
+    el.style.left = Math.round(cv.offsetLeft + Math.max(110, Math.min(w - 110, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(70, Math.min(h - 30, (1 - v.y) / 2 * h))) + 'px';
+  };
+  function dogFrame(dt, dtReal, tm) {
+    const info = window.__dogState ? window.__dogState() : null;
+    if (!S || !S.scene || !info || (!info.show && !(DOG.run > 0))) { if (DOG.sp) DOG.sp.visible = false; return; }
+    if (!DOG.sp) { DOG.sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: img('dog_stand_L.png'), transparent: true, alphaTest: 0.3 })); DOG.sp.center.set(0.5, 0.02); DOG.sp.frustumCulled = false; DOG.icon = emojiSprite('🍖', 0.8); DOG.icon.material.depthTest = false; DOG.icon.renderOrder = 46; }
+    if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
+    let pose = DOG.st; const held = !!$('dogBox') && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
+    if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
+    else if (held) pose = DOG.st === 'lie' ? 'lie' : 'stand';
+    else {
+      DOG.left -= dt;
+      if (DOG.left <= 0) { const q = Math.random(); DOG.st = q < 0.55 ? 'walk' : q < 0.75 ? 'stand' : 'lie'; DOG.left = DOG.st === 'walk' ? 8 + Math.random() * 12 : DOG.st === 'stand' ? 3 + Math.random() * 3 : 6 + Math.random() * 9; if (Math.random() < 0.3) DOG.dir = -DOG.dir; }
+      pose = DOG.st;
+      if (pose === 'walk') { const p = dogCrest(DOG.ang); DOG.ang += DOG.dir * (1.1 / Math.max(8, Math.hypot(p[0], p[1]))) * dt; DOG.step += dt; pose = (Math.floor(DOG.step / 0.28) % 2) ? 'walk' : 'stand'; }
+    }
+    const p = dogCrest(DOG.ang), y = terrainY(p[0], p[1]) + 0.05;
+    if (DOG.pp) { const e = R.camera.matrixWorld.elements, dR = (p[0] - DOG.pp[0]) * e[0] + (p[1] - DOG.pp[1]) * e[2]; if (Math.abs(dR) > 0.002) DOG.lr = dR > 0 ? 'R' : 'L'; } DOG.pp = p;
+    const map = img('dog_' + pose + '_' + DOG.lr + '.png'); if (DOG.sp.material.map !== map) DOG.sp.material.map = map;
+    DOG.sp.scale.set(DOG_SIZE[pose][0] / 150, DOG_SIZE[pose][1] / 150, 1); DOG.sp.position.set(p[0], y, p[1]); DOG.sp.visible = true;
+    DOG.icon.visible = !!(info.guard && info.hungry); DOG.icon.position.set(p[0], y + 3.0 + 0.08 * Math.sin(tm * 4), p[1]);
+    if (info.guard && dt > 0 && window.__birdScare && !window.__spectate) { DOG.since += dt; if (DOG.since > 0.5) { DOG.since = 0; window.__birdScare(p[0], p[1], 8); } }
+    window.__p3DogPlace();
+  }
+  function dogHit(e) {   /* แตะใกล้ตัวหมา (รัศมีกว้างขึ้นบนจอสัมผัส) */
+    if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) return false; const nd = ptrNdc(e), v = DOG.sp.position.clone(); v.y += 1.0; v.project(R.camera); if (v.z > 1) return false;
+    return Math.hypot((v.x - nd.x) * cv.clientWidth / 2, (v.y - nd.y) * cv.clientHeight / 2) < (e.pointerType === 'mouse' ? 40 : 60);
+  }
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame); if (window.__kbOpen) { kbSkip = !kbSkip; if (kbSkip) return; }   /* แป้นพิมพ์ในเกมเปิดอยู่: วาดภาพ 3 มิติเว้นเฟรม ให้การกดแป้นตอบสนองไวขึ้น */
     _pf0 = performance.now();
@@ -2692,7 +2733,7 @@
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); headTick(); lampTick(); } catch (e) { /* ข้าม */ }
-    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0);
+    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
@@ -3182,6 +3223,7 @@
     { const tch = e.pointerType === 'touch'; if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > (tch ? 18 : 8) || performance.now() - tapStart.t > (tch ? 900 : 500)) return; }   // นิ้วบนมือถือขยับ/แตะนานกว่าเมาส์ → ผ่อนเกณฑ์ 'แตะ' (เจ้าของแจ้ง 2026-12-16: แตะยอไม่ค่อยติด)
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
+    if (!DR.on && !window.__spectate && window.__onDogTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick && dogHit(e)) { window.__onDogTap(); return; }
     // รถทีมลาก: ไม่ใช่รถให้ขับ แตะ = สั่งงานลากกุ้ง (เจ้าของสั่ง 2026-12-20)
     if (!DR.on && !window.__spectate && S.vehicles && window.__onFlushTap && !window.__p3RitualPick && !window.__p3TruckPick) { const fc = S.vehicles.find((v) => v.key === 'flushCrew' && v.pick && tapRay.intersectObject(v.pick, false)[0]); if (fc) { window.__onFlushTap(); return; } }
     if (!DR.on && !window.__spectate && S.vehicles && window.__onDragCrewTap && !window.__p3RitualPick && !window.__p3TruckPick) { const dc = S.vehicles.find((v) => v.pick && /team-pickup/.test(v.key || '') && tapRay.intersectObject(v.pick, false)[0]); if (dc) { window.__onDragCrewTap(); return; } }

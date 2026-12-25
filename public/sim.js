@@ -2963,6 +2963,28 @@
   $('chipTimeBtn').addEventListener('click', openAlBox); $('chipTimeBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAlBox(); } });
   $('alAdd').addEventListener('click', () => { const box = $('alList'), em = box.querySelector('.al-empty'); if (em) em.remove(); const n = alNow(), t = ((Math.floor(n.sec / 3600) + 1) % 24); box.appendChild(alRow({ time: String(t).padStart(2, '0') + ':00', type: noShrimp() ? 'note' : 'feed', note: '', daily: true })); box.lastElementChild.dataset.oldType = ''; });   // ไม่โฟกัสช่องข้อความอัตโนมัติ — คีย์บอร์ดมือถือจะเด้งทันที (เจ้าของสั่ง 2026-12-03) ให้แตะช่องเองเมื่อจะพิมพ์
   $('alSave').addEventListener('click', () => closeAlBox(true)); $('alClose').addEventListener('click', () => closeAlBox(false)); $('alBox').addEventListener('click', (e) => { if (e.target === $('alBox')) closeAlBox(false); });
+  /* ===== หมาในฟาร์ม (เจ้าของสั่ง 2026-12-25) : หมาจรจัด ไล่ได้/ให้อาหารได้ ; ให้อาหารครบ 3 ครั้ง (นับวันละครั้ง) = หมาเฝ้าฟาร์ม ต้องเลี้ยงทุกวัน ขาดเต็มวัน = กลับเป็นหมาจรจัด ===== */
+  const dogDay = () => Math.floor((6 * 3600 + state.simSec) / 86400);
+  const dogCfg = () => state.cfg.dog || (state.cfg.dog = { n: 0, last: null, guard: false, away: null });
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}; return { show: d.away !== dogDay(), guard: !!d.guard, hungry: d.last !== dogDay() }; };
+  function dogTick() {
+    if (window.__spectate || !state.started || !state.cfg || !state.cfg.dog) return; const d = state.cfg.dog, today = dogDay();
+    if (d.last != null && d.last > today) d.last = today - 1;   // เวลาเกมถูกรีเซ็ต
+    if (d.away != null && d.away > today) d.away = null;
+    if (d.guard && today - d.last >= 2) { d.guard = false; d.n = 0; log('🐕 หมาเฝ้าฟาร์มไม่ได้กินข้าวเต็มวัน — กลับเป็นหมาจรจัด'); toast('🐕 หมาไม่ได้กินข้าว กลับเป็นหมาจรจัดแล้ว'); }
+  }
+  function openDogBox() {   /* เมนูเล็กล้อมตัวหมาแบบเกม The Sims (เจ้าของสั่ง 2026-12-25) : pond3d เลื่อนตำแหน่งตามตัวหมา ; แตะที่อื่น = ปิด */
+    if (!state.started || !state.cfg || window.__spectate) return; const cvs = $('pond3dCanvas'); if (!cvs) return; if ($('dogBox')) $('dogBox').remove();
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const d = dogCfg(), today = dogDay(), fed = d.last === today, box = mk('div', 'dog-pie'); box.id = 'dogBox';
+    const off = (ev) => { if (box.contains(ev.target)) return; close(); }, close = () => { document.removeEventListener('pointerdown', off, true); box.remove(); };
+    box.appendChild(mk('span', 'dp-t', d.guard ? (fed ? '🐕 หมาเฝ้าฟาร์ม' : '🐕 หมาเฝ้าฟาร์ม หิว') : '🐕 หมาจรจัด ' + (d.n || 0) + '/3'));
+    if (!d.guard) { const sh = mk('button', 'dp-b dp-l', '👋 ไล่'); sh.type = 'button'; sh.addEventListener('click', () => { d.away = today; if (window.__p3DogRun) window.__p3DogRun(); log('👋 ไล่หมาออกจากฟาร์ม (พรุ่งนี้อาจกลับมา)'); close(); }); box.appendChild(sh); }
+    const fb = mk('button', 'dp-b dp-r', fed ? '✅ อิ่มแล้ววันนี้' : '🍖 ให้อาหาร'); fb.type = 'button'; fb.disabled = fed;
+    fb.addEventListener('click', () => { d.last = today; if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
+    box.appendChild(fb); cvs.parentElement.appendChild(box); if (window.__p3DogPlace) window.__p3DogPlace(); document.addEventListener('pointerdown', off, true);
+  }
+  window.__onDogTap = openDogBox;
   let lastT = performance.now();
   // วัดเวลาที่ลูปเกม (250 ms) ใช้ต่อก้าว แยกตามความเร็ว — ไว้ไล่อาการ "ภาพสะดุดตอนกดเร่งเวลา" (เจ้าของแจ้ง 2026-12-14) : window.__tickStat() ดูในคอนโซล / ส่งไปกับรายงาน perf (scene.tick)
   const TK = {}; window.__tickStat = () => { const o = {}; Object.keys(TK).forEach((k) => { const a = TK[k].slice().sort((x, y) => x - y); o['x' + k] = { n: a.length, p50: Math.round(a[Math.floor(a.length * 0.5)] * 10) / 10, p95: Math.round(a[Math.floor(a.length * 0.95)] * 10) / 10, max: Math.round(a[a.length - 1] * 10) / 10, over50: a.filter((v) => v > 50).length }; }); return o; };
@@ -2977,7 +2999,7 @@
     const dt = dtReal * state.speed; state.simSec += dt;
     if (window.__spectate) { truckTick(dt); pumpTick(dt); overflowTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     if (resDepth) { resDepth = 1; resLeave(); }   /* กันค้างบริบทบ่อพัก (เหตุการณ์ที่ถูกหยุดส่งต่อ) */
-    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('pump', () => pumpTick(dt)); pt('rain', () => rainTick(dt)); pt('overflow', () => overflowTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
+    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('dog', dogTick); pt('pump', () => pumpTick(dt)); pt('rain', () => rainTick(dt)); pt('overflow', () => overflowTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
   }
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
