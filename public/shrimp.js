@@ -77,9 +77,12 @@
   // กฎผลของแอมโมเนีย/ไนไตรท์ (เจ้าของสั่ง 2026-12-15) — ใช้ร่วมกันทั้ง 2 เครื่องยนต์
   // แอมโมเนียรวม (TAN มก./ล. ตามค่าในแผงน้ำ): ≥1.5 → ลอกคราบแข็งช้าลง 30% + กินลด 10% • ≥2 → กุ้งที่กำลังลอกคราบ(ตัวนิ่ม)ตาย + กินลด 20% • ≥3 → + กินลด 30% + พลังชีวิตลด 10%/วัน • ≥4 → กินลด 50%
   // ไนไตรท์: ทนได้ = ความเค็ม÷2 (ความเค็ม 5 → 2.5 ; ความเค็ม 0 → 2) เกินนี้เริ่มส่งผลแบบเดียวกับแอมโมเนีย — ผมสมมติให้ระดับเทียบเท่า = 1.5×(ไนไตรท์÷ทนได้) แล้วใช้ตารางเดียวกัน (เริ่มระดับ 1 ที่ทนได้พอดี) ; ใช้ค่าสูงกว่าระหว่างแอมโมเนียกับไนไตรท์
-  function ammTier(tan, no2, sal) {
+  /* การตายจากแอมโมเนีย (เจ้าของสั่ง 2026-12-25 : ตายช้า ๆ ไม่ฉับพลัน ; TAN 5 จึงตายฉับพลัน ; อิงแอมโมเนียพิษ NH₃ ซึ่งขึ้นกับ pH) — อัตราต่อชั่วโมง เป็นค่าประมาณของผู้พัฒนา ปรับได้
+     ตัวลอกคราบ: NH₃ 0.1→1.0 มก./ล. หรือไนไตรท์เทียบเท่า 2→5 = 2%→10% • TAN ≥5 = 50% และกุ้งทุกตัว (massRate) 25% */
+  function ammTier(tan, no2, sal, nh3) {
     tan = Number(tan) || 0; no2 = Number(no2) || 0; sal = Number(sal) || 0; const tol = Math.max(2, sal / 2), eq = Math.max(tan, 1.5 * no2 / tol), t = eq >= 4 ? 4 : eq >= 3 ? 3 : eq >= 2 ? 2 : eq >= 1.5 ? 1 : 0;
-    return { tier: t, eat: [1, 0.9, 0.8, 0.7, 0.5][t], soft: t >= 1 ? 1.3 : 1, moltDeath: t >= 2, hpDay: t >= 3 ? 0.1 : 0, eq, tol };
+    const crash = tan >= 5, a = clamp((((Number(nh3) || 0) - 0.1) / 0.9), 0, 1), n = clamp((1.5 * no2 / tol - 2) / 3, 0, 1), slow = (Number(nh3) || 0) >= 0.1 || 1.5 * no2 / tol >= 2;
+    return { tier: t, eat: [1, 0.9, 0.8, 0.7, 0.5][t], soft: t >= 1 ? 1.3 : 1, moltRate: crash ? 0.5 : slow ? 0.02 + 0.08 * Math.max(a, n) : 0, massRate: crash ? 0.25 : 0, hpDay: t >= 3 ? 0.1 : 0, eq, tol };
   }
   // ประสิทธิภาพแปลงอาหารเป็นน้ำหนัก (กรัมโต ต่อ กรัมอาหารที่กิน) — เจ้าของสั่ง 2026-12-15: อุดมคติ 1:1 และที่ต่ำกว่า 1 ต้อง "เกิดเอง" จากสภาพจริงของกุ้งตัวนั้น ไม่ใช่เลขที่เรากำหนด
   // ปัจจัย: โปรตีนอาหารเทียบที่ไซส์นั้นต้องการ • ความเครียด • พลังชีวิต • ความแออัด (กก./ตร.ม.) • อุณหภูมินอกช่วงเหมาะ • เม็ดเก่า/ตะกอนเกาะ ; ค่าสัมประสิทธิ์เป็นค่าประมาณเริ่มต้น (ปรับได้)
@@ -100,7 +103,7 @@
     p.lastEnv = { fMin: clamp(Math.min(env.ca / (30 + 4 * env.sal), env.mg / (25 + 30 * env.sal)), 0, 1), fWater: 0, T: env.T, pH: env.pH, nh3: env.nh3, no2: env.no2 };
     // ความเค็มไม่มีผลต่อการกิน/การโตโดยตรง (เจ้าของสั่ง 2026-12-02): ความเค็มต่ำ → กุ้งลอกคราบต้องการแร่ธาตุ Ca/Mg/ด่างที่เหมาะสม ผู้เลี้ยงจัดการเอง ผลอยู่ที่เปลือก/การลอกคราบ (fMin ด้านล่าง) ไม่ใช่ตัวคูณการกิน
     const fSal = 1;
-    const AT = ammTier(env.tan, env.no2, env.sal), fNH3 = AT.eat, no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = 1; p.lastAmm = AT;   // ผลแอมโมเนีย/ไนไตรท์ ตามกฎเจ้าของ (แทนสูตรเดิม) — AT.eat คูณการกิน/โต
+    const AT = ammTier(env.tan, env.no2, env.sal, env.nh3), fNH3 = AT.eat, no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = 1; p.lastAmm = AT;   // ผลแอมโมเนีย/ไนไตรท์ ตามกฎเจ้าของ (แทนสูตรเดิม) — AT.eat คูณการกิน/โต
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
     const tox = env.tox || 0, fTox = Math.exp(-1.5 * tox);   // สารเคมีตกค้าง (ดัชนีพิษ 1.0 = LC50-96ชม.): กินน้อยลง/โตช้าลง และเครียดสะสมจนตาย
     const fWater = fNH3 * fNO2 * fpH * fSal * fTox, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
@@ -249,7 +252,8 @@
       if (!die && st === 2) { const pd = cellP[c * 3 + (p.y[i] >= 2 * D / 3 ? 2 : p.y[i] >= D / 3 ? 1 : 0)] / (area * D / 3), lam = KCAN * (pd / 75) * clamp((w - 0.05) / 1.5, 0, 1) * (1 - 0.5 * (env.refuge ? env.refuge[c] : 0));   // เสี่ยงตามจำนวน "นักล่า" (หิวจัด+หาอาหารอื่นไม่ได้) ในช่อง ไม่ใช่ความแออัดเฉย ๆ ; ที่หลบลดความเสี่ยง 50%
           if (rnd(p) < 1 - Math.exp(-lam * dth)) { die = true; cause = 'eaten'; } }
             if (!die && st === 2 && fMin < 0.6 && rnd(p) < (0.6 - fMin) * 0.12 * (dth / 8)) { die = true; cause = 'molt'; }
-      if (!die && st === 2 && AT.moltDeath && rnd(p) < 1 - Math.exp(-0.5 * dth)) { die = true; cause = 'water'; }   // แอมโมเนีย/ไนไตรท์สูง (ระดับ ≥2): ตัวที่กำลังลอกคราบตาย
+      if (!die && st === 2 && AT.moltRate && rnd(p) < 1 - Math.exp(-AT.moltRate * dth)) { die = true; cause = 'water'; }   /* แอมโมเนียพิษ/ไนไตรท์: ตัวที่กำลังลอกคราบทยอยตาย */
+      if (!die && AT.massRate && rnd(p) < 1 - Math.exp(-AT.massRate * dth)) { die = true; cause = 'water'; }   /* TAN ≥5: ตายฉับพลันทั้งบ่อ */
       if (!die && env.risk > 0 && rnd(p) < 1 - Math.exp(-env.risk * dtd)) { die = true; cause = 'disease'; }
       if (!die && rnd(p) < 1 - Math.exp(-0.0006 * dtd)) { die = true; cause = 'nat'; }   // ตายตามธรรมชาติพื้นฐาน ~0.06%/วัน
       if (die) { p.ok[i] = 0; p.alive--; out.dead++; const s = p.stats; s.dead++; if (cause === 'eaten') s.deadEaten++; else if (cause === 'starve') s.deadStarve++; else if (cause === 'molt') s.deadMolt++; else if (cause === 'disease') s.deadDisease++; else if (cause === 'nat') s.deadNat = (s.deadNat || 0) + 1; else if (cause === 'do') s.deadDO++; else s.deadWater++;
