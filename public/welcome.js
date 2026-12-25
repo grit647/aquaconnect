@@ -5,14 +5,14 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let allowed = false, askedFor = null, audio = null, gain = null, broken = false, blocked = false;
+  let ctxA = null, allowed = false, askedFor = null, askedAt = 0, audio = null, gain = null, broken = false, blocked = false;
   const muted = () => { try { return !!JSON.parse(localStorage.getItem('simMusic') || '{}').muted; } catch (e) { return false; } };
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
   const level = () => { const day = document.body.classList.contains('in-3d') ? vol('volDay', 60) : vol('volWelcome', 100), n = night(); return day * (1 - n) + vol('volSongNight', 15) * n; };
   const onPage = () => { const p3 = $('pond3d'), set = $('setup'); return !$('splash') && !window.__spectate && !!p3 && p3.hidden && !!set && set.hidden && !document.hidden; };
   function ask() {
-    const who = window.__simPlayer; if (!who || who === askedFor) return; askedFor = who;
+    const who = window.__simPlayer; if (!who || allowed || (who === askedFor && Date.now() - askedAt < 60000)) return; askedFor = who; askedAt = Date.now();   /* ยังไม่ได้รับอนุญาต = ถามซ้ำทุกนาที เผื่อเพิ่งเปิดสวิตช์ที่หลังบ้าน */
     if (window.__simAdmin) { allowed = true; return; }
     fetch('/api/game/welcome', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { allowed = !!(j && j.on); }).catch(() => {});
   }
@@ -24,13 +24,15 @@
       audio = new Audio('/music/welcome.mp3'); audio.loop = true; audio.addEventListener('error', fail);
       /* ปรับความดังผ่าน WebAudio เพราะ iPhone ไม่ยอมให้ตั้ง audio.volume */
       const ctx = window.__clickSound && window.__clickSound.context();
-      if (ctx) { gain = ctx.createGain(); gain.gain.value = level(); ctx.createMediaElementSource(audio).connect(gain); gain.connect(ctx.destination); }
+      if (ctx) { ctxA = ctx; gain = ctx.createGain(); gain.gain.value = level(); ctx.createMediaElementSource(audio).connect(gain); gain.connect(ctx.destination); }
     }
     apply(); blocked = false; audio.play().then(() => duck(true)).catch(() => { blocked = true; });
   }
   const want = () => allowed && !broken && !muted() && !document.hidden && !window.__spectate;
   const mayStart = () => (audio ? true : onPage() && night() < 1);
-  document.addEventListener('pointerdown', () => { if (blocked && want() && mayStart()) start(); });
+  /* iPhone ยอมให้เริ่มเสียงเฉพาะตอนนิ้วยกจากจอ (touchend/click) และตัวเสียงอาจค้าง "พัก" ทั้งที่เพลงเดินอยู่ = เงียบ จึงต้องปลุกตอนแตะด้วย */
+  const unlock = () => { if (ctxA && ctxA.state !== 'running') ctxA.resume(); if (want() && mayStart() && (!audio || audio.paused)) start(); };
+  ['pointerdown', 'touchend', 'click'].forEach((t) => document.addEventListener(t, unlock, true));
   setInterval(() => {
     ask();
     if (!want()) { if (audio && !audio.paused) audio.pause(); if (window.__welcomeOn && !document.hidden) duck(false); return; }

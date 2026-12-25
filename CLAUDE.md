@@ -3407,3 +3407,4 @@ UI = **เช็กลิสต์ขั้นตอนแบบไทม์ไ�
 - ป้ายความเร็ว: กระพริบเฉพาะตอนหยุด (ตอนเดินเวลานิ่ง เจ้าของสั่ง 2026-12-25)
 - เพลงต้อนรับ public/welcome.js + music/welcome.mp3 ; สวิตช์ welcomeSound (ค่าเริ่มต้นปิด) , volWelcome , รายชื่อทดลอง app_settings.welcome_testers , GET /api/game/welcome
 - เพลงต้อนรับเล่นวนต่อตอนเล่นกลางวัน ; volWelcome / volDay(60) / volSongNight(15) ; กลางคืนเบาลงตาม nightness ให้เสียงกลางคืนเด่น
+- เพลง: เริ่ม/ปลุก AudioContext ตอน touchend/click (iPhone) ; ถามสิทธิ์ซ้ำทุก 60 วิ ถ้ายังไม่ได้
