@@ -108,11 +108,13 @@
       b.textContent = (i === st.track && st.cur ? '▶ ' : '') + it.title; b.addEventListener('click', () => { st.muted = false; applyVol(); play(i); }); box.appendChild(b);
     });
     $('musicMute').textContent = st.muted ? '🔇 เปิดเสียง' : '🔊 ปิดเสียง';
-    $('musicBtn').textContent = st.muted || !st.cur ? '🔇' : '🎵'; $('musicVol').value = String(Math.round(st.vol * 100));
+    $('musicBtn').textContent = st.muted || (!st.cur && !window.__welcomeOn) ? '🔇' : '🎵';
+    const info = window.__welcomeStatus ? window.__welcomeStatus() : '';
+    if (info) { const p = document.createElement('p'); p.textContent = info; box.appendChild(p); } $('musicVol').value = String(Math.round(st.vol * 100));
   }
   function level() { const v = window.__simFlags && window.__simFlags.volMusic; return st.muted || window.__welcomeOn ? 0 : st.vol * (v == null ? 1 : Math.max(0, Math.min(200, v)) / 100); }   /* ระดับเพลงรวมตั้งที่หลังบ้าน */
   setInterval(() => { if (st.master) st.master.gain.setTargetAtTime(level(), st.ctx.currentTime, 0.2); }, 5000);
-  window.__musicApply = () => { if (st.master) st.master.gain.setTargetAtTime(level(), st.ctx.currentTime, 0.3); };
+  window.__musicApply = () => { if (st.master) st.master.gain.setTargetAtTime(level(), st.ctx.currentTime, 0.3); render(); };
   function applyVol() { if (st.master) st.master.gain.setTargetAtTime(level(), st.ctx.currentTime, 0.05); save(); render(); }
 
   async function loadList() { try { st.list = await (await fetch('/music/playlist.json')).json(); } catch (e) { st.list = []; } render(); }

@@ -42,6 +42,12 @@
   /* iPhone ยอมให้เริ่มเสียงเฉพาะตอนนิ้วยกจากจอ (touchend/click) และตัวเสียงอาจค้าง "พัก" ทั้งที่เพลงเดินอยู่ = เงียบ จึงต้องปลุกตอนแตะด้วย */
   const unlock = () => { if (ctx && ctx.state !== 'running') ctx.resume(); if (want() && mayStart()) start(); };
   ['pointerdown', 'touchend', 'click'].forEach((t) => document.addEventListener(t, unlock, true));
+  /* บรรทัดสถานะในกล่องเสียง (ปุ่มลำโพง) ไว้ดูว่าทำไมเงียบ */
+  window.__welcomeStatus = () => {
+    if (!allowed) return '';
+    const why = muted() ? 'ปิดเสียงเกมอยู่ (กดปุ่ม เปิดเสียง)' : broken ? 'โหลดเพลงไม่สำเร็จ' : loading ? 'กำลังโหลดเพลง' : !src ? 'ยังไม่เริ่มเล่น' : ctx.state !== 'running' ? 'เครื่องยังไม่ยอมให้มีเสียง — แตะจอหนึ่งครั้ง' : 'กำลังเล่น ดัง ' + Math.round(level() * 100) + '%';
+    return '🎶 เพลงต้อนรับ: ' + why;
+  };
   setInterval(() => {
     ask();
     if (!want()) { pause(); if (window.__welcomeOn && !document.hidden) duck(false); return; }
