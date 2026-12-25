@@ -1,11 +1,15 @@
-/* เพลงต้อนรับหน้าภาพรวมฟาร์ม (เจ้าของสั่ง 2026-12-25) : เล่นครั้งเดียวต่อการเปิดเกม ; ออกจากหน้านี้ = ค่อย ๆ หยุด ; ปิดเสียงเกม = ไม่เล่น
+/* เพลงต้อนรับ (เจ้าของสั่ง 2026-12-25) : เริ่มที่หน้าภาพรวมฟาร์ม แล้วเล่นวนต่อตอนเล่นเกมช่วงกลางวัน (แทนเพลงประกอบเดิม)
+   ความดังแยก 3 ค่าที่หลังบ้าน : หน้าต้อนรับ volWelcome / ตอนเล่นในบ่อ volDay / กลางคืน volSongNight ; ตกค่ำค่อย ๆ เบาลง ให้เสียงกลางคืน (nightsound.js) เด่นแทน
+   เปิดเกมตอนกลางคืน = ยังไม่เริ่มเพลง รอเช้า ; ปิดเสียงเกม/ดูฟาร์มเพื่อน/พักจอ = หยุดพัก
    ใครได้ยิน : แอดมินเสมอ ; ผู้เล่นตามที่เซิร์ฟเวอร์บอก (/api/game/welcome = เปิดให้ทุกคน หรืออยู่ในรายชื่อทดลองหลังบ้าน) */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let allowed = false, askedFor = null, audio = null, gain = null, done = false, stopping = false, blocked = false;
+  let allowed = false, askedFor = null, audio = null, gain = null, broken = false, blocked = false;
   const muted = () => { try { return !!JSON.parse(localStorage.getItem('simMusic') || '{}').muted; } catch (e) { return false; } };
-  const level = () => { const v = Number((window.__simFlags || {}).volWelcome == null ? 100 : window.__simFlags.volWelcome); return Math.max(0, Math.min(200, isFinite(v) ? v : 100)) / 100; };
+  const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
+  const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
+  const level = () => { const day = document.body.classList.contains('in-3d') ? vol('volDay', 60) : vol('volWelcome', 100), n = night(); return day * (1 - n) + vol('volSongNight', 15) * n; };
   const onPage = () => { const p3 = $('pond3d'), set = $('setup'); return !$('splash') && !window.__spectate && !!p3 && p3.hidden && !!set && set.hidden && !document.hidden; };
   function ask() {
     const who = window.__simPlayer; if (!who || who === askedFor) return; askedFor = who;
@@ -13,25 +17,24 @@
     fetch('/api/game/welcome', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { allowed = !!(j && j.on); }).catch(() => {});
   }
   const duck = (on) => { window.__welcomeOn = on; if (window.__musicApply) window.__musicApply(); };
-  function finish() { done = true; if (audio) { audio.pause(); audio.removeAttribute('src'); audio = null; } duck(false); }
+  const apply = () => { if (gain) gain.gain.setTargetAtTime(level(), gain.context.currentTime, 0.6); else audio.volume = Math.min(1, level()); };
+  const fail = () => { broken = true; duck(false); };
   function start() {
     if (!audio) {
-      audio = new Audio('/music/welcome.mp3'); audio.addEventListener('ended', finish); audio.addEventListener('error', finish);
+      audio = new Audio('/music/welcome.mp3'); audio.loop = true; audio.addEventListener('error', fail);
       /* ปรับความดังผ่าน WebAudio เพราะ iPhone ไม่ยอมให้ตั้ง audio.volume */
       const ctx = window.__clickSound && window.__clickSound.context();
-      if (ctx) { gain = ctx.createGain(); ctx.createMediaElementSource(audio).connect(gain); gain.connect(ctx.destination); }
+      if (ctx) { gain = ctx.createGain(); gain.gain.value = level(); ctx.createMediaElementSource(audio).connect(gain); gain.connect(ctx.destination); }
     }
-    if (gain) gain.gain.value = level(); else audio.volume = Math.min(1, level());
-    blocked = false; audio.play().then(() => duck(true)).catch(() => { blocked = true; });
+    apply(); blocked = false; audio.play().then(() => duck(true)).catch(() => { blocked = true; });
   }
-  document.addEventListener('pointerdown', () => { if (blocked && !done && allowed && onPage() && !muted()) start(); });
+  const want = () => allowed && !broken && !muted() && !document.hidden && !window.__spectate;
+  const mayStart = () => (audio ? true : onPage() && night() < 1);
+  document.addEventListener('pointerdown', () => { if (blocked && want() && mayStart()) start(); });
   setInterval(() => {
-    if (done) return; ask(); if (!allowed) return;
-    const playing = audio && !audio.paused;
-    if (document.hidden) { if (playing) audio.pause(); return; }
-    if (playing) {
-      if (muted() || !onPage()) { if (!stopping) { stopping = true; if (gain) gain.gain.setTargetAtTime(0, gain.context.currentTime, 0.25); setTimeout(finish, 900); } return; }
-      if (gain) gain.gain.value = level(); else audio.volume = Math.min(1, level());
-    } else if (onPage() && !muted() && !blocked && !stopping) start();
+    ask();
+    if (!want()) { if (audio && !audio.paused) audio.pause(); if (window.__welcomeOn && !document.hidden) duck(false); return; }
+    if (audio && !audio.paused) { apply(); return; }
+    if (!blocked && mayStart()) start();
   }, 700);
 })();
