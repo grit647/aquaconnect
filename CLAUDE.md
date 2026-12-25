@@ -3405,3 +3405,4 @@ UI = **เช็กลิสต์ขั้นตอนแบบไทม์ไ�
 - buildWater: ของเก่าต้องถอดออกจากทุกรายการใน S (clipped, dimMats, pipeMats, obst, phFx) ไม่งั้นค้าง ~8MB ต่อครั้ง -> คอมพุ่ง >1GB, มือถือโดนปิดเกม
 - เพิ่ม S.xxx.push ใน buildWater เมื่อไหร่ ต้องล้างตอนสร้างใหม่ด้วย ; วัดแล้วหลังแก้ นิ่งที่ ~90MB
 - ป้ายความเร็ว: กระพริบเฉพาะตอนหยุด (ตอนเดินเวลานิ่ง เจ้าของสั่ง 2026-12-25)
+- เพลงต้อนรับ public/welcome.js + music/welcome.mp3 ; สวิตช์ welcomeSound (ค่าเริ่มต้นปิด) , volWelcome , รายชื่อทดลอง app_settings.welcome_testers , GET /api/game/welcome

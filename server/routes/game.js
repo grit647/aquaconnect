@@ -287,6 +287,16 @@ router.get('/me', async (req, res) => {
   } catch (err) { console.error('GET /api/game/me error:', err); res.json({ player: null }); }
 });
 
+/* เพลงต้อนรับ : เปิดให้ทุกคน (สวิตช์หลังบ้าน) หรือผู้เล่นคนนี้อยู่ในรายชื่อทดลอง */
+router.get('/welcome', async (req, res) => {
+  try {
+    const f = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"); if (f.rows[0] && f.rows[0].value && f.rows[0].value.welcomeSound === true) return res.json({ on: true });
+    const t = readPlayer(req); if (!t) return res.json({ on: false });
+    const r = await query("SELECT value FROM app_settings WHERE key = 'welcome_testers'"), list = ((r.rows[0] && r.rows[0].value) || []).map((x) => String(x).toLowerCase()); if (!list.length) return res.json({ on: false });
+    const p = (await query('SELECT id, name FROM game_players WHERE id = $1', [t.pid])).rows[0]; res.json({ on: !!p && (list.includes(String(p.id).toLowerCase()) || list.includes(String(p.name).trim().toLowerCase())) });
+  } catch (err) { console.error('GET /api/game/welcome error:', err.message); res.json({ on: false }); }
+});
+
 router.post('/logout', (req, res) => { res.clearCookie(COOKIE); res.json({ ok: true }); });
 
 // ---- webhook ของ OA เกม ----
