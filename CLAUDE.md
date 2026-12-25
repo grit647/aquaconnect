@@ -3408,3 +3408,4 @@ UI = **เช็กลิสต์ขั้นตอนแบบไทม์ไ�
 - เพลงต้อนรับ public/welcome.js + music/welcome.mp3 ; สวิตช์ welcomeSound (ค่าเริ่มต้นปิด) , volWelcome , รายชื่อทดลอง app_settings.welcome_testers , GET /api/game/welcome
 - เพลงต้อนรับเล่นวนต่อตอนเล่นกลางวัน ; volWelcome / volDay(60) / volSongNight(15) ; กลางคืนเบาลงตาม nightness ให้เสียงกลางคืนเด่น
 - เพลง: เริ่ม/ปลุก AudioContext ตอน touchend/click (iPhone) ; ถามสิทธิ์ซ้ำทุก 60 วิ ถ้ายังไม่ได้
+- แก้: หน้าภาพรวมเล่นเพลงได้ทุกเวลาในเกม (เดิมกลางคืน = เงียบสนิทเพราะ volSongNight=0 และไม่เริ่มเลย)

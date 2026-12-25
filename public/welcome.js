@@ -1,6 +1,6 @@
 /* เพลงต้อนรับ (เจ้าของสั่ง 2026-12-25) : เริ่มที่หน้าภาพรวมฟาร์ม แล้วเล่นวนต่อตอนเล่นเกมช่วงกลางวัน (แทนเพลงประกอบเดิม)
    ความดังแยก 3 ค่าที่หลังบ้าน : หน้าต้อนรับ volWelcome / ตอนเล่นในบ่อ volDay / กลางคืน volSongNight ; ตกค่ำค่อย ๆ เบาลง ให้เสียงกลางคืน (nightsound.js) เด่นแทน
-   เปิดเกมตอนกลางคืน = ยังไม่เริ่มเพลง รอเช้า ; ปิดเสียงเกม/ดูฟาร์มเพื่อน/พักจอ = หยุดพัก
+   หน้าภาพรวมเล่นได้ทุกเวลา ส่วนความเบาตอนกลางคืนใช้เฉพาะตอนอยู่ในบ่อ ; ปิดเสียงเกม/ดูฟาร์มเพื่อน/พักจอ = หยุดพัก
    ใครได้ยิน : แอดมินเสมอ ; ผู้เล่นตามที่เซิร์ฟเวอร์บอก (/api/game/welcome = เปิดให้ทุกคน หรืออยู่ในรายชื่อทดลองหลังบ้าน) */
 (function () {
   'use strict';
@@ -9,7 +9,8 @@
   const muted = () => { try { return !!JSON.parse(localStorage.getItem('simMusic') || '{}').muted; } catch (e) { return false; } };
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
-  const level = () => { const day = document.body.classList.contains('in-3d') ? vol('volDay', 60) : vol('volWelcome', 100), n = night(); return day * (1 - n) + vol('volSongNight', 15) * n; };
+  const level = () => { if (!document.body.classList.contains('in-3d')) return vol('volWelcome', 100);   /* หน้าภาพรวม = เพลงต้อนรับดังตามปกติ ไม่ว่าเวลาในเกมกี่โมง */
+    const n = night(); return vol('volDay', 60) * (1 - n) + vol('volSongNight', 15) * n; };
   const onPage = () => { const p3 = $('pond3d'), set = $('setup'); return !$('splash') && !window.__spectate && !!p3 && p3.hidden && !!set && set.hidden && !document.hidden; };
   function ask() {
     const who = window.__simPlayer; if (!who || allowed || (who === askedFor && Date.now() - askedAt < 60000)) return; askedFor = who; askedAt = Date.now();   /* ยังไม่ได้รับอนุญาต = ถามซ้ำทุกนาที เผื่อเพิ่งเปิดสวิตช์ที่หลังบ้าน */
@@ -29,7 +30,7 @@
     apply(); blocked = false; audio.play().then(() => duck(true)).catch(() => { blocked = true; });
   }
   const want = () => allowed && !broken && !muted() && !document.hidden && !window.__spectate;
-  const mayStart = () => (audio ? true : onPage() && night() < 1);
+  const mayStart = () => (audio ? true : !$('splash') && (onPage() || night() < 1));   /* เล่นต่อจากที่บันทึกอาจเข้าบ่อเลย ก็เริ่มได้ถ้าเป็นกลางวัน */
   /* iPhone ยอมให้เริ่มเสียงเฉพาะตอนนิ้วยกจากจอ (touchend/click) และตัวเสียงอาจค้าง "พัก" ทั้งที่เพลงเดินอยู่ = เงียบ จึงต้องปลุกตอนแตะด้วย */
   const unlock = () => { if (ctxA && ctxA.state !== 'running') ctxA.resume(); if (want() && mayStart() && (!audio || audio.paused)) start(); };
   ['pointerdown', 'touchend', 'click'].forEach((t) => document.addEventListener(t, unlock, true));
