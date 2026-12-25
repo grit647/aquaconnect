@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  let ctxA = null, allowed = false, askedFor = null, askedAt = 0, audio = null, gain = null, broken = false, blocked = false;
+  let ctx = null, allowed = false, askedFor = null, askedAt = 0, gain = null, broken = false, buf = null, loading = false, src = null, off = 0, t0 = 0;
   const muted = () => { try { return !!JSON.parse(localStorage.getItem('simMusic') || '{}').muted; } catch (e) { return false; } };
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
@@ -18,26 +18,34 @@
     fetch('/api/game/welcome', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { allowed = !!(j && j.on); }).catch(() => {});
   }
   const duck = (on) => { window.__welcomeOn = on; if (window.__musicApply) window.__musicApply(); };
-  const apply = () => { if (gain) gain.gain.setTargetAtTime(level(), gain.context.currentTime, 0.6); else audio.volume = Math.min(1, level()); };
-  const fail = () => { broken = true; duck(false); };
-  function start() {
-    if (!audio) {
-      audio = new Audio('/music/welcome.mp3'); audio.loop = true; audio.addEventListener('error', fail);
-      /* ปรับความดังผ่าน WebAudio เพราะ iPhone ไม่ยอมให้ตั้ง audio.volume */
-      const ctx = window.__clickSound && window.__clickSound.context();
-      if (ctx) { ctxA = ctx; gain = ctx.createGain(); gain.gain.value = level(); ctx.createMediaElementSource(audio).connect(gain); gain.connect(ctx.destination); }
-    }
-    apply(); blocked = false; audio.play().then(() => duck(true)).catch(() => { blocked = true; });
+  /* เล่นแบบเดียวกับเสียงกลางคืน (ถอดรหัสแล้วเล่นผ่าน WebAudio) : ตัวเล่น <audio> บนมือถือ/ในแอป LINE ไม่ยอมดัง ; ถอดที่ 22 kHz รวมเป็นช่องเดียวให้กินหน่วยความจำน้อย (~19 MB) */
+  const apply = () => { if (gain) gain.gain.setTargetAtTime(level(), ctx.currentTime, 0.6); };
+  const decode = (ac, data) => new Promise((ok, no) => { ac.decodeAudioData(data, ok, no); });
+  function load() {
+    if (loading || buf || broken) return; loading = true;
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    fetch('/music/welcome.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((data) => { let ac = ctx; try { if (OC) ac = new OC(1, 1, 22050); } catch (e) { /* ใช้ตัวหลัก */ } return decode(ac, data); })
+      .then((x) => { const m = ctx.createBuffer(1, x.length, x.sampleRate), out = m.getChannelData(0); for (let c = 0; c < x.numberOfChannels; c++) { const d = x.getChannelData(c); for (let i = 0; i < d.length; i++) out[i] += d[i] / x.numberOfChannels; } buf = m; loading = false; })
+      .catch((e) => { broken = true; loading = false; console.warn('welcome song:', e); });
   }
+  function start() {
+    if (!ctx) { ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; }
+    if (!buf) { load(); return; }
+    if (src) return;
+    if (!gain) { gain = ctx.createGain(); gain.gain.value = level(); gain.connect(ctx.destination); }
+    src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain); t0 = ctx.currentTime; src.start(0, off % buf.duration); duck(true); apply();
+  }
+  function pause() { if (!src) return; off += ctx.currentTime - t0; try { src.stop(); } catch (e) { /* ข้าม */ } src.disconnect(); src = null; }
   const want = () => allowed && !broken && !muted() && !document.hidden && !window.__spectate;
-  const mayStart = () => (audio ? true : !$('splash') && (onPage() || night() < 1));   /* เล่นต่อจากที่บันทึกอาจเข้าบ่อเลย ก็เริ่มได้ถ้าเป็นกลางวัน */
+  const mayStart = () => (buf || loading ? true : !$('splash') && (onPage() || night() < 1));   /* เล่นต่อจากที่บันทึกอาจเข้าบ่อเลย ก็เริ่มได้ถ้าเป็นกลางวัน */
   /* iPhone ยอมให้เริ่มเสียงเฉพาะตอนนิ้วยกจากจอ (touchend/click) และตัวเสียงอาจค้าง "พัก" ทั้งที่เพลงเดินอยู่ = เงียบ จึงต้องปลุกตอนแตะด้วย */
-  const unlock = () => { if (ctxA && ctxA.state !== 'running') ctxA.resume(); if (want() && mayStart() && (!audio || audio.paused)) start(); };
+  const unlock = () => { if (ctx && ctx.state !== 'running') ctx.resume(); if (want() && mayStart()) start(); };
   ['pointerdown', 'touchend', 'click'].forEach((t) => document.addEventListener(t, unlock, true));
   setInterval(() => {
     ask();
-    if (!want()) { if (audio && !audio.paused) audio.pause(); if (window.__welcomeOn && !document.hidden) duck(false); return; }
-    if (audio && !audio.paused) { apply(); return; }
-    if (!blocked && mayStart()) start();
+    if (!want()) { pause(); if (window.__welcomeOn && !document.hidden) duck(false); return; }
+    if (src) { apply(); return; }
+    if (mayStart()) start();
   }, 700);
 })();
