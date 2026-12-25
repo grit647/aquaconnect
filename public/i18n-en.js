@@ -558,6 +558,8 @@ window.__EN = {
 "ออกซิเจนค่อนข้างต่ำ DO {} มก./ล.": "Rather low oxygen, DO {} mg/L",
 "ลอกคราบแข็งช้าลง 30% • กินลด 10%": "Shell hardening after molt 30% slower • eating down 10%",
 "กินลด 20%": "Eating down 20%",
+"ยังไม่มีกุ้งในบ่อ — ให้อาหารไม่ได้ ปล่อยกุ้งก่อน": "No shrimp in the pond yet: feeding is unavailable. Stock shrimp first",
+"ปิดเครื่องให้อาหาร ({}) เพราะไม่มีกุ้งในบ่อ": "Feeder ({}) switched off: no shrimp in the pond",
 "ระดับ 2: กินลด 20%": "Level 2: eating down 20%",
 "แอมโมเนียพิษ NH₃ {} มก./ล. — กุ้งลอกคราบทยอยตาย ลดอาหาร/ถ่ายน้ำ": "Toxic ammonia NH₃ {} mg/L: molting shrimp are dying. Cut feed / exchange water",
 "แอมโมเนียวิกฤตระดับ 4 (TAN {}) — กุ้งตายฉับพลัน": "Critical ammonia, level 4 (TAN {}): sudden die-off",
