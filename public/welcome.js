@@ -1,12 +1,11 @@
 /* เพลงต้อนรับ (เจ้าของสั่ง 2026-12-25) : เริ่มที่หน้าภาพรวมฟาร์ม แล้วเล่นวนต่อตอนเล่นเกมช่วงกลางวัน (แทนเพลงประกอบเดิม)
    ความดังแยก 3 ค่าที่หลังบ้าน : หน้าต้อนรับ volWelcome / ตอนเล่นในบ่อ volDay / กลางคืน volSongNight ; ตกค่ำค่อย ๆ เบาลง ให้เสียงกลางคืน (nightsound.js) เด่นแทน
-   หน้าภาพรวมเล่นได้ทุกเวลา ส่วนความเบาตอนกลางคืนใช้เฉพาะตอนอยู่ในบ่อ ; ปิดเสียงเกม/ดูฟาร์มเพื่อน/พักจอ = หยุดพัก
+   หน้าภาพรวมเล่นได้ทุกเวลา ส่วนความเบาตอนกลางคืนใช้เฉพาะตอนอยู่ในบ่อ ; ดูฟาร์มเพื่อน/พักจอ = หยุดพัก ; ไม่ผูกกับปุ่มลำโพง (เจ้าของสั่ง : เป็นเสียงที่ตั้งจากหลังบ้านเหมือนเสียงกลางคืน)
    ใครได้ยิน : แอดมินเสมอ ; ผู้เล่นตามที่เซิร์ฟเวอร์บอก (/api/game/welcome = เปิดให้ทุกคน หรืออยู่ในรายชื่อทดลองหลังบ้าน) */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   let ctx = null, allowed = false, askedFor = null, askedAt = 0, gain = null, broken = false, buf = null, loading = false, src = null, off = 0, t0 = 0;
-  const muted = () => { try { return !!JSON.parse(localStorage.getItem('simMusic') || '{}').muted; } catch (e) { return false; } };
   const vol = (k, d) => { const x = (window.__simFlags || {})[k], v = x == null ? d : Number(x); return Math.max(0, Math.min(200, isFinite(v) ? v : d)) / 100; };
   const night = () => { const s = window.__nightAudio ? window.__nightAudio() : null; if (!s) return 0; const h = ((6 + s.sec / 3600) % 24 + 24) % 24; return h >= 19 || h < 4.5 ? 1 : h >= 18 ? h - 18 : h < 6 ? (6 - h) / 1.5 : 0; };   /* สูตรเดียวกับ nightsound.js */
   const level = () => { if (!document.body.classList.contains('in-3d')) return vol('volWelcome', 100);   /* หน้าภาพรวม = เพลงต้อนรับดังตามปกติ ไม่ว่าเวลาในเกมกี่โมง */
@@ -37,7 +36,7 @@
     src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain); t0 = ctx.currentTime; src.start(0, off % buf.duration); duck(true); apply();
   }
   function pause() { if (!src) return; off += ctx.currentTime - t0; try { src.stop(); } catch (e) { /* ข้าม */ } src.disconnect(); src = null; }
-  const want = () => allowed && !broken && !muted() && !document.hidden && !window.__spectate;
+  const want = () => allowed && !broken && !document.hidden && !window.__spectate;
   const mayStart = () => (buf || loading ? true : !$('splash') && (onPage() || night() < 1));   /* เล่นต่อจากที่บันทึกอาจเข้าบ่อเลย ก็เริ่มได้ถ้าเป็นกลางวัน */
   /* iPhone ยอมให้เริ่มเสียงเฉพาะตอนนิ้วยกจากจอ (touchend/click) และตัวเสียงอาจค้าง "พัก" ทั้งที่เพลงเดินอยู่ = เงียบ จึงต้องปลุกตอนแตะด้วย */
   const unlock = () => { if (ctx && ctx.state !== 'running') ctx.resume(); if (want() && mayStart()) start(); };
@@ -45,7 +44,7 @@
   /* บรรทัดสถานะในกล่องเสียง (ปุ่มลำโพง) ไว้ดูว่าทำไมเงียบ */
   window.__welcomeStatus = () => {
     if (!allowed) return '';
-    const why = muted() ? 'ปิดเสียงเกมอยู่ (กดปุ่ม เปิดเสียง)' : broken ? 'โหลดเพลงไม่สำเร็จ' : loading ? 'กำลังโหลดเพลง' : !src ? 'ยังไม่เริ่มเล่น' : ctx.state !== 'running' ? 'เครื่องยังไม่ยอมให้มีเสียง — แตะจอหนึ่งครั้ง' : 'กำลังเล่น ดัง ' + Math.round(level() * 100) + '%';
+    const why = broken ? 'โหลดเพลงไม่สำเร็จ' : loading ? 'กำลังโหลดเพลง' : !src ? 'ยังไม่เริ่มเล่น' : ctx.state !== 'running' ? 'เครื่องยังไม่ยอมให้มีเสียง — แตะจอหนึ่งครั้ง' : 'กำลังเล่น ดัง ' + Math.round(level() * 100) + '%';
     return '🎶 เพลงต้อนรับ: ' + why;
   };
   setInterval(() => {
