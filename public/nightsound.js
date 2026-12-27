@@ -49,6 +49,18 @@
     let t = ctx.currentTime + 0.05;
     for (let i = 0, count = 2 + Math.floor(Math.random() * 2); i < count; i++) { const s = ctx.createBufferSource(); s.buffer = DOG.buf; s.connect(g); s.start(t, x[0], len); t += len + 0.12; }
   }
+  /* โจร (เจ้าของสั่ง 2026-12-27) : เสียงคนย่องเข้าฟาร์ม (ฝีเท้าเบาๆ ในหญ้า) และไซเรนตอนโทรแจ้ง — สังเคราะห์ในเครื่อง ไม่ใช้ไฟล์ */
+  function thiefCtx() { if (document.hidden || window.__sfxOff) return null; if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; }
+  function sneak() {
+    if (!thiefCtx()) return; const n = Math.round(ctx.sampleRate * 0.16), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5) * (Math.random() < 0.5 ? 1 : 0.35);
+    for (let i = 0; i < 8; i++) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rnd(0.8, 1.2); f.type = 'bandpass'; f.frequency.value = i % 2 ? 900 : 1500; f.Q.value = 0.8; g.gain.value = 0.35 + i * 0.05; s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(ctx.currentTime + 0.1 + i * 0.42 + rnd(0, 0.08)); }
+  }
+  function siren() {
+    if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);
+    for (let i = 0; i < 5; i++) { o.frequency.linearRampToValueAtTime(1250, t + i + 0.5); o.frequency.linearRampToValueAtTime(600, t + i + 1); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.05); g.gain.setValueAtTime(0.16, t + 4.5); g.gain.linearRampToValueAtTime(0.0001, t + 5); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 5);
+  }
   /* ฝน + ฟ้าร้อง (ดังทั้งกลางวันกลางคืน) : ก่อนฝน 1 ชม.เกม มีฟ้าร้องไกลๆ ; ตอนฝนตกฟ้าร้องสุ่ม ใกล้บ้างไกลบ้าง */
   const RAIN = { url: '/sim-assets/rain.mp3?v=1', base: 3 };   /* ไฟล์ต้นฉบับเสียงเบา จึงขยาย */
   const THUNDER = [1, 2, 3].map((i) => ({ url: '/sim-assets/thunder-' + i + '.mp3?v=1' }));
@@ -147,7 +159,7 @@
   window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); testRain = 0; testThunder = null; thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; },
     rain: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); testRain = Date.now() + 15000; },
     thunder: (dist) => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); THUNDER.forEach(load); testThunder = dist; },
-    guardBark,
+    guardBark, sneak, siren,
     bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
     state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, flashes, phase } }) };
 })();

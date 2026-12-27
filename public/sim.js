@@ -1865,7 +1865,7 @@
       busy = false;
     }
     let nextAt = 0; const flash = (msg) => { const wait = Math.max(0, nextAt - Date.now()); nextAt = Date.now() + wait + 700; setTimeout(() => { const d = document.createElement('div'); d.className = 'credit-float'; d.textContent = msg; d.style.marginLeft = Math.round(Math.random() * 60 - 30) + 'px'; $('stage').appendChild(d); if (window.__clickSound) window.__clickSound.coin(); setTimeout(() => d.remove(), 3800); }, wait); };   /* ได้เครดิต = ป้ายลอยขึ้นแบบสติกเกอร์ + เสียงหยอดกระปุก ; ได้พร้อมกันหลายอย่างขึ้นทีละอัน */
-    const gain = (j) => { if (!j || !j.got) return; flash('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
+    const gain = (j) => { if (!j || !j.got) return; if (j.got < 0) { flash('💸 −' + (-j.got).toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = j.balance; chip(); } return; } flash('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
     window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then(gain).catch(() => {}); };
     setTimeout(refresh, 4000); setInterval(refresh, 20000);   /* รายการฝั่งเซิร์ฟเวอร์ (สติกเกอร์ • เยี่ยม • อันดับ) */ setInterval(chip, 2000);
     let wasFull = null;   // เอาน้ำเข้าจนถึงระดับที่ตั้งไว้ (นับตอนเปลี่ยนจากยังไม่เต็ม → เต็ม)
@@ -3081,7 +3081,27 @@
   const dogCfg = () => state.cfg.dog || (state.cfg.dog = { n: 0, last: null, guard: false, away: null });
   /* อาหารหมาเฝ้าฟาร์ม: ให้ 1 ครั้งพอ 1 วันเกม (หลอดลดลงเรื่อย ๆ) หมดแล้วจึงให้ได้อีก ; ปล่อยหมดต่ออีก 1 วัน = กลับเป็นหมาจรจัด */
   const dogNow = () => 6 * 3600 + state.simSec, dogFood = (d) => (d.guard && d.fedAt != null ? Math.max(0, Math.min(1, 1 - (dogNow() - d.fedAt) / 86400)) : 0);
-  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0 }; };
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), night: isNight() }; };
+  /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
+  function thiefTick() {
+    if (!window.__thiefOn || window.__spectate || !state.started || !state.cfg || !state.stocked || !(state.water > 0.1) || !window.__p3Thief) return;
+    if (state.cfg.harvest && state.cfg.harvest.tow) return;
+    const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, night = Math.floor(since / 86400), off = since - night * 86400, c = state.cfg.thief || (state.cfg.thief = { n: 0 });
+    if (c.night !== night) { c.night = night; c.at = Math.random() < 0.75 ? Math.floor(Math.random() * 36000) : -1; c.done = false; }
+    if (c.done || c.at < 0 || off < c.at || off >= 36000) return;
+    if (window.__p3Thief((c.n || 0) > 0 && Math.random() < 0.65)) { c.done = true; c.n = (c.n || 0) + 1; toast('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม... มองหาให้เจอ'); log('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม'); if (window.__vehSaved) window.__vehSaved(); }
+  }
+  window.__onThiefSteal = () => { log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
+  window.__onThiefDog = () => { log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); toast('🐕 หมาไล่โจรหนีไปแล้ว!'); };
+  window.__onThiefGone = () => {};
+  window.__onThiefTap = () => {
+    const host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || $('thiefBox')) return;
+    const box = dogMk('div', 'dog-pie thief-pie'); box.id = 'thiefBox';
+    box.appendChild(dogMk('span', 'dp-t', '🕵️ พบคนแปลกหน้าในฟาร์ม!'));
+    const call = dogMk('button', 'dp-b dp-l', '📞 โทรแจ้ง'); call.type = 'button'; call.addEventListener('click', () => { box.remove(); if (window.__p3ThiefFlee && window.__p3ThiefFlee('phone')) { if (window.__nightSound && window.__nightSound.siren) window.__nightSound.siren(); log('📞 โทรแจ้งแล้ว โจรหนีไป'); toast('🚨 โจรได้ยินไซเรนแล้วหนีไป'); } });
+    const no = dogMk('button', 'dp-b dp-r', '✕ ปิด'); no.type = 'button'; no.addEventListener('click', () => box.remove());
+    box.appendChild(call); box.appendChild(no); host.appendChild(box);
+  };
   function dogTick() {
     if (window.__spectate || !state.started || !state.cfg || !state.cfg.dog) return; const d = state.cfg.dog, today = dogDay(), now = dogNow();
     if (d.last != null && d.last > today) d.last = today - 1;   // เวลาเกมถูกรีเซ็ต
@@ -3157,7 +3177,7 @@
     const dt = dtReal * state.speed; state.simSec += dt;
     if (window.__spectate) { truckTick(dt); pumpTick(dt); overflowTick(dt); if (!state.pop) ensurePop(); if (state.pop) window.__shrimpPop = state.pop; refreshSim(); if (window.__p3Tick) window.__p3Tick(dt); return; }   // ผู้ชมฟาร์ม = โหมดเบา (เจ้าของสั่ง 2026-12-14): ไม่คำนวณชีวภาพ/กุ้ง/สารเคมี/อุปกรณ์เองทุกก้าว ใช้ค่าจากสแนปช็อตของเจ้าของ (ดึงทุก 8 วิ) เดินแค่นาฬิกา+รถ+ปั๊ม+ภาพ 3 มิติ
     if (resDepth) { resDepth = 1; resLeave(); }   /* กันค้างบริบทบ่อพัก (เหตุการณ์ที่ถูกหยุดส่งต่อ) */
-    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('dog', dogTick); pt('pump', () => pumpTick(dt)); pt('rain', () => rainTick(dt)); pt('overflow', () => overflowTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
+    const _l0 = performance.now(); pt('truck', () => truckTick(dt)); pt('alarm', alarmCheck); pt('dog', dogTick); pt('thief', thiefTick); pt('pump', () => pumpTick(dt)); pt('rain', () => rainTick(dt)); pt('overflow', () => overflowTick(dt)); pt('hvPump', () => hvPumpTick(dt)); pt('equip', () => equipTick(dt)); pt('autoFeed', () => { if (!hvStarted()) autoFeedTick(); }); pt('boat', () => { if (!hvStarted()) boatTick(dt); }); pt('tank', () => tankTick(dt)); pt('ptank', () => ptankTick(dt)); pt('tankR', () => resTick(dt)); pt('chem', () => { if (!hvStarted()) chemTick(dt); }); pt('bio', () => { if (!hvStarted()) bioTick(dt); }); pt('shrimp', () => shrimpTick(dt)); pt('journal', jrTick); pt('risk', () => { if (!hvStarted()) riskTick(); }); pt('refresh', refreshSim); pt('p3Tick', () => { if (window.__p3Tick) window.__p3Tick(dt); }); pt('LOOP_total', () => 0, performance.now() - _l0);
   }
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
@@ -3730,7 +3750,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'english', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'volWelcome', 'volDay', 'volSongNight', 'volEvening', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'english', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'volWelcome', 'volDay', 'volSongNight', 'volEvening', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct', 'thiefMode'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -3753,7 +3773,7 @@
     }
     // โหมดจับกุ้ง (เครื่องสูบ): เปิดให้แอดมิน + ผู้เล่นทดสอบ werty647 เสมอ ; คนอื่นต้องให้เจ้าของเปิดสวิตช์ "โหมดจับกุ้ง" ในหลังบ้าน (ปิด = ซ่อนเครื่องสูบ โชว์ป้ายหลุมจับ)
     const HM_TESTERS = ['werty647'];
-    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); { const pb = document.querySelector('[data-act=perf]'); if (pb) pb.style.display = window.__harvestModeOn ? '' : 'none'; } window.__driveOn = !!(f.driveMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
+    function hmUpd() { const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase(); window.__harvestModeOn = !!(f.harvestMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); { const pb = document.querySelector('[data-act=perf]'); if (pb) pb.style.display = window.__harvestModeOn ? '' : 'none'; } window.__thiefOn = !!(f.thiefMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); window.__driveOn = !!(f.driveMode || window.__simAdminUi || window.__simAdmin || pl.admin || HM_TESTERS.indexOf(nm) >= 0); }
     hmUpd(); setInterval(hmUpd, 3000); window.addEventListener('sim-player', hmUpd);
     poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     async function doUpdate() {

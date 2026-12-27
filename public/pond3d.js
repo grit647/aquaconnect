@@ -2771,6 +2771,7 @@
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
     let atPost = false; let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
     if (DOG.fetch && !(DOG.run > 0)) { dogFetchStep(dtReal); return; }
+    if (!(DOG.run > 0) && !held && dogHunt(info)) return;
     if (DOG.drill > 0) { DOG.drill -= dtReal; DOG.ang += DOG.dir * dtReal * 6 / 40; DOG.step += dtReal * 2; DOG.st = 'walk'; DOG.left = 4; }
     if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
     else if (held) pose = info.guard && info.hungry ? 'sit' : DOG.st === 'lie' ? 'lie' : 'stand';
@@ -2783,6 +2784,7 @@
       }
     }
     else {
+      if (info.guard && info.chase > 0 && info.night) { DOG.st = 'walk'; DOG.left = 5; DOG.ang += DOG.dir * (1.3 / 40) * dt; }   /* ฝึกไล่โจรแล้ว: กลางคืนเดินตรวจรอบบ่อ */
       DOG.left -= dt;
       if (DOG.left <= 0) { const q = Math.random(); DOG.st = q < 0.55 ? 'walk' : q < 0.75 ? 'stand' : 'lie'; DOG.left = DOG.st === 'walk' ? 8 + Math.random() * 12 : DOG.st === 'stand' ? 3 + Math.random() * 3 : 6 + Math.random() * 9; if (Math.random() < 0.3) DOG.dir = -DOG.dir; }
       pose = DOG.st;
@@ -2802,6 +2804,61 @@
     if (info.guard && dt > 0 && window.__birdScare && !window.__spectate) { DOG.since += dt; if (DOG.since > 0.5) { DOG.since = 0; window.__birdScare(p[0], p[1], 8); } }
     window.__p3DogPlace();
   }
+  /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : คลานเข้ามาจากทิศสุ่มรอบบ่อ • ขโมย = ยืนหว่านแห แล้วกลับ • ครั้งแรกมาดูลาดตระเวนเฉยๆ • เดินเวลาเฉพาะตอนเกมเดิน ===== */
+  const TH = { on: null, models: {} };
+  function thiefLoad(k) {
+    const h = new THREE.Group(); h.visible = false;
+    new THREE.GLTFLoader().load('/sim-assets/thief-' + k + '.glb', (gl) => { const o = gl.scene; o.scale.setScalar(3); o.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(o), c = bx.getCenter(new THREE.Vector3()); o.position.set(-c.x, -bx.min.y, -c.z); o.traverse((m) => { if (m.isMesh && m.material) { m.material.metalness = 0; m.material.roughness = 1; if (m.material.alphaTest) m.material.needsUpdate = true; if (m.material.map) { m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.22; } } }); h.add(o); });
+    return h;
+  }
+  function thiefEnd() {
+    const t = TH.on; if (!t) return; TH.on = null; Object.keys(TH.models).forEach((k) => { TH.models[k].visible = false; }); const b = $('thiefBox'); if (b) b.remove(); if (window.__onThiefGone) window.__onThiefGone(t);
+  }
+  window.__p3Thief = (steal) => {
+    if (TH.on || !open || !S || !S.scene || !THREE.GLTFLoader) return false;
+    if (!TH.models.crawl) { TH.models.crawl = thiefLoad('b'); TH.models.cast = thiefLoad('a'); }
+    const a = Math.random() * Math.PI * 2, keep = DOG.off; DOG.off = 0; const e = dogCrest(a); DOG.off = keep; const r = Math.hypot(e[0], e[1]) || 1;
+    TH.on = { a, steal: !!steal, phase: 'in', k: 0, s: [e[0] + e[0] / r * 14, e[1] + e[1] / r * 14], e, x: 0, z: 0, fled: '', last: 0 };
+    if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak();
+    return true;
+  };
+  window.__p3ThiefPos = () => (TH.on && TH.on.phase !== 'flee' ? { x: TH.on.x, z: TH.on.z, a: TH.on.a } : null);
+  window.__p3ThiefFlee = (by) => { const t = TH.on; if (!t || t.phase === 'flee') return false; t.fled = by; t.k = Math.hypot(t.x - t.s[0], t.z - t.s[1]) / Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1])); t.phase = 'flee'; const b = $('thiefBox'); if (b) b.remove(); return true; };
+  function thiefFrame(running) {
+    const t = TH.on; if (!t) return; const now = performance.now(), dt = running ? Math.min(0.5, (now - (t.last || now)) / 1000) : 0; t.last = now;
+    const L = Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1]));
+    if (t.phase === 'in') { t.k += dt * 0.9 / L; if (t.k >= 1) { t.k = 1; t.phase = 'act'; t.wait = t.steal ? 9 : 7; } }
+    else if (t.phase === 'act') { t.wait -= dt; if (t.wait <= 0) { t.phase = 'out'; if (t.steal && window.__onThiefSteal) window.__onThiefSteal(); } }
+    else { t.k -= dt * (t.phase === 'flee' ? 5 : 1.2) / L; if (t.k <= 0) { thiefEnd(); return; } }
+    t.x = t.s[0] + (t.e[0] - t.s[0]) * t.k; t.z = t.s[1] + (t.e[1] - t.s[1]) * t.k;
+    const cast = t.phase === 'act' && t.steal, m = TH.models[cast ? 'cast' : 'crawl'], o = TH.models[cast ? 'crawl' : 'cast']; o.visible = false; if (m.parent !== S.scene) S.scene.add(m);
+    const back = t.phase === 'out' || t.phase === 'flee', dx = back ? t.s[0] - t.e[0] : t.e[0] - t.s[0], dz = back ? t.s[1] - t.e[1] : t.e[1] - t.s[1];
+    m.visible = true; m.rotation.y = Math.atan2(dx, dz) + (cast ? -Math.PI / 2 : 0); m.position.set(t.x, Math.max(-0.2, terrainY(t.x, t.z)) + (cast ? 0 : Math.abs(Math.sin(t.k * L * 3)) * 0.08), t.z);
+  }
+  function thiefHit(e) {
+    const t = TH.on; if (!t || t.phase === 'flee') return false; const nd = ptrNdc(e), v = new THREE.Vector3(t.x, Math.max(-0.2, terrainY(t.x, t.z)) + 1.0, t.z); v.project(R.camera); if (v.z > 1) return false;
+    return Math.hypot((v.x - nd.x) * cv.clientWidth / 2, (v.y - nd.y) * cv.clientHeight / 2) < (e.pointerType === 'mouse' ? 40 : 60);
+  }
+  /* หมาที่ฝึกไล่โจร : 20% เห็นเฉพาะตอนโจรอยู่ใกล้ ; ยิ่งฝึกยิ่งได้ยินไกล ; 100% รู้ทิศทันทีแล้ววิ่งไป */
+  const HUNT_R = [0, 8, 13, 19, 27, 1e9];
+  function dogHunt(info) {
+    const th = window.__p3ThiefPos(), lv = info.guard && !info.hungry ? info.chase || 0 : 0;
+    if (!th || !lv) { if (!DOG.hp) return false; }
+    const now = performance.now(), dt = ((window.__pond3dCfg || {}).speed || 0) > 0 ? Math.min(0.5, (now - (DOG.hpT || now)) / 1000) : 0; DOG.hpT = now;
+    if (!DOG.hp) { const p = dogCrest(DOG.ang); if (Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
+    let gx, gz; const back = !th || !lv;
+    if (back) { const p = dogCrest(DOG.ang); gx = p[0]; gz = p[1]; }
+    else { const d = Math.atan2(Math.sin(th.a - DOG.ang), Math.cos(th.a - DOG.ang)), p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), sp = 5 + lv;
+      if (Math.abs(d) * rad > 2) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; DOG.hp = [gx, gz]; } else { gx = th.x; gz = th.z; } }
+    const dx = gx - DOG.hp[0], dz = gz - DOG.hp[1], dist = Math.hypot(dx, dz), step = Math.min(dist, (5 + lv) * dt);
+    if (dist > 0.01) { DOG.hp[0] += dx / dist * step; DOG.hp[1] += dz / dist * step; DOG.yaw = Math.atan2(dx, dz); }
+    else if (!back) { const q = dogCrest(DOG.ang), qx = q[0] - (DOG.pp ? DOG.pp[0] : q[0]), qz = q[1] - (DOG.pp ? DOG.pp[1] : q[1]); if (Math.hypot(qx, qz) > 0.002) DOG.yaw = Math.atan2(qx, qz); DOG.pp = q; }
+    DOG.step += dt * 2; const pose = (Math.floor(DOG.step / 0.18) % 2) ? 'walk' : 'stand', y = Math.max(-0.2, terrainY(DOG.hp[0], DOG.hp[1])) + 0.05;
+    Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(DOG.hp[0], y, DOG.hp[1]); DOG.sp.visible = true; DOG.icon.visible = false; window.__p3DogPlace();
+    if (!back && Math.hypot(th.x - DOG.hp[0], th.z - DOG.hp[1]) < 2.2) { if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); if (window.__p3ThiefFlee('dog') && window.__onThiefDog) window.__onThiefDog(); }
+    if (back && dist < 0.3) DOG.hp = null;
+    return true;
+  }
   function dogHit(e) {   /* แตะใกล้ตัวหมา (รัศมีกว้างขึ้นบนจอสัมผัส) */
     if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) return false; const nd = ptrNdc(e), v = DOG.sp.position.clone(); v.y += 1.0; v.project(R.camera); if (v.z > 1) return false;
     return Math.hypot((v.x - nd.x) * cv.clientWidth / 2, (v.y - nd.y) * cv.clientHeight / 2) < (e.pointerType === 'mouse' ? 40 : 60);
@@ -2816,7 +2873,7 @@
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); headTick(); lampTick(); } catch (e) { /* ข้าม */ }
-    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
+    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { thiefFrame(run); dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
@@ -3306,6 +3363,7 @@
     { const tch = e.pointerType === 'touch'; if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > (tch ? 18 : 8) || performance.now() - tapStart.t > (tch ? 900 : 500)) return; }   // นิ้วบนมือถือขยับ/แตะนานกว่าเมาส์ → ผ่อนเกณฑ์ 'แตะ' (เจ้าของแจ้ง 2026-12-16: แตะยอไม่ค่อยติด)
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
+    if (!DR.on && !window.__spectate && thiefHit(e)) { if (window.__onThiefTap) window.__onThiefTap(); return; }
     if (window.__p3FetchPick && !DR.on && !window.__spectate) { fetchFromTap(); return; }
     if (!DR.on && !window.__spectate && window.__onDogTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick && dogHit(e)) { window.__onDogTap(); return; }
     if (!DR.on && !window.__spectate && DH.g && DH.g.parent && window.__onDogHouseTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick) { DH.g.updateMatrixWorld(true); if (tapRay.intersectObject(DH.g, true)[0]) { window.__onDogHouseTap(); return; } }
