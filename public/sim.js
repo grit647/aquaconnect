@@ -1968,6 +1968,7 @@
         Object.keys(t.dis).forEach((k2) => { elemAdd(k2, (t.dis[k2] || 0) * fr); }); Object.keys(t.amt).forEach((k2) => { t.amt[k2] *= (1 - fr); }); Object.keys(t.dis).forEach((k2) => { t.dis[k2] *= (1 - fr); }); t.vol -= dv; state.water += dv / 1000 / area;
       }
     }
+    { const S = Object.keys(t.solids).reduce((a, id) => a + (t.solids[id] || 0), 0); if (S >= 0.05) t.melting = true; else if (t.melting && t.pump && t.valve) { t.pump = false; t.melting = false; log('ปั๊มถังผสมตัดอัตโนมัติ: วัสดุในถังละลายหมดแล้ว (วาล์วยังเปิดปล่อยน้ำในถังลงบ่อ)'); toast('🔌 ละลายหมดแล้ว — ปั๊มตัดอัตโนมัติ'); } }   /* เจ้าของสั่ง 2026-12-27 */
   }
   function applyBioAdd(c, add, Vp) {   // เติมปุ๋ย/น้ำตาล/กรด/อินทรีย์ (กรัม) เข้าแกนชีวภาพ → มก./ล. ในบ่อ
     const b = c.bio; if (!b || !add) return; ['urea', 'sug', 'cit', 'cr'].forEach((k) => { if (!(b[k] >= 0)) b[k] = 0; }); const f = 1000 / Math.max(1, Vp);
@@ -1987,13 +1988,18 @@
   const tankView = () => { const c = state.cfg; if (!c || !c.tank) return null; const sl = tankSol(); return { solid: Object.keys(c.tank.solids).reduce((a, k2) => a + (c.tank.solids[k2] || 0), 0), diss: Object.keys(c.tank.dis).reduce((a, k2) => a + (c.tank.dis[k2] || 0), 0), vol: c.tank.vol, ph: sl ? sl.ph : null, alk: sl ? sl.alk : null, ca: sl ? sl.ca : null, mg: sl ? sl.mg : null, sal: sl ? sl.sal : null, pump: !!c.tank.pump, valve: !!c.tank.valve, status: tankStatus(c), kwh: c.tank.kwh || 0, baht: (c.tank.kwh || 0) * PRICE.kwh }; };
   // หมวดในคลัง (จัดหน้าตาเท่านั้น ไม่กระทบสูตร): ปูน • ด่างอ่อน/บัฟเฟอร์ (เบกกิ้งโซดา ไม่ใช่ปูน) • เกลือแร่/แร่ธาตุ • ปุ๋ย/อินทรีย์/กรด
   const CHEM_CAT = { cao: 0, caoh2: 0, cement: 0, caco3: 0, dolo: 0, nahco3: 1, na2co3: 1, gyp: 2, cacl2: 2, epsom: 2, mgcl2: 2, kcl: 2, nacl: 2 }, CHEM_CAT_NAME = ['ปูน', 'ด่างอ่อน / บัฟเฟอร์ (ไม่ใช่ปูน)', 'เกลือแร่ / แร่ธาตุ', 'ปุ๋ย / อินทรีย์ / กรด'];
+  const tkHas = (t, id) => !!t && ((t.solids || {})[id] || 0) + ((t.dis || {})[id] || 0) > 0.05;
+  function tkOptions() {   /* สร้างรายการใหม่เฉพาะตอนของในถังเปลี่ยน (ไม่ให้ dropdown ที่เปิดค้างเด้ง) */
+    const sel = $('tkMat'), list = CHEM.filter((m) => !tkHas(state.cfg.tank, m.id)), key = 'k' + list.map((m) => m.id).join(); if (sel.dataset.k === key) return; const old = sel.value; sel.dataset.k = key; sel.textContent = '';
+    list.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; sel.appendChild(o); }); if (list.some((m) => m.id === old)) sel.value = old; $('tkAdd').disabled = !list.length;
+  }
   function renderChemBox() {
     const box = $('chemList'); box.textContent = ''; let lastCat = -1;
     CHEM.slice().sort((x, y) => (CHEM_CAT[x.id] == null ? 3 : CHEM_CAT[x.id]) - (CHEM_CAT[y.id] == null ? 3 : CHEM_CAT[y.id])).forEach((m) => {
       const cg = CHEM_CAT[m.id] == null ? 3 : CHEM_CAT[m.id]; if (cg !== lastCat) { lastCat = cg; const h = document.createElement('div'); h.className = 'tk-t'; h.style.margin = '10px 0 4px'; h.textContent = CHEM_CAT_NAME[cg]; box.appendChild(h); }
       const r = document.createElement('div'); r.className = 'chem-item';
       const mn = document.createElement('div'); mn.className = 'ci-main'; const b = document.createElement('b'); b.textContent = m.name + ' (' + m.f + ')'; const sm = document.createElement('small'); sm.textContent = 'ละลายได้ ~' + m.sol + ' ก./ล.' + (m.ph ? ' • pH ของสาร: ' + m.ph : '') + ' • ' + m.tip; mn.append(b, sm);
-      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = '➕ ใส่ถัง'; bt.addEventListener('click', () => { $('chemBox').hidden = true; openTank(m.id); });
+      const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; const had = tkHas(state.cfg && (uiRes() ? state.cfg.tankR : state.cfg.tank), m.id); bt.textContent = had ? '✓ อยู่ในถังแล้ว' : '➕ ใส่ถัง'; bt.disabled = had; bt.addEventListener('click', () => { $('chemBox').hidden = true; openTank(m.id); });
       r.append(mn, bt); box.appendChild(r);
     });
   }
@@ -2005,19 +2011,19 @@
     $('tkVals').innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
     $('tkWarn').textContent = (t.pump || t.valve) && !state.speed ? '⏸ ตั้งปั๊ม/วาล์วไว้แล้ว แต่เวลาเกมหยุดอยู่ — กดเล่นเวลา ปั๊มถึงจะทำงาน' : sl && sl.ph > 9.5 ? '⚠️ ด่างแรงมาก ปล่อยเร็วๆ ลงบ่อจะทำให้ pH บ่อพุ่งเป็นอันตรายต่อสัตว์น้ำ ควรปล่อยช้าๆ' : '';
     const lines = Object.keys(t.solids).concat(Object.keys(t.dis).filter((k2) => !(k2 in t.solids))).filter((id, i, a) => a.indexOf(id) === i).map((id) => { const m = CHEM_BY[id], s = t.solids[id] || 0, d = t.dis[id] || 0; return (s > 0.05 || d > 0.05) ? m.name.split(' ')[0] + ': วัสดุยังไม่ละลาย ' + s.toFixed(1) + ' กก. • ละลายแล้ว ' + d.toFixed(2) + ' กก.' : ''; }).filter(Boolean);
+    tkOptions();
     $('tkSolids').innerHTML = lines.length ? lines.join('<br>') : 'ยังไม่มีวัสดุในถัง';
   }
   function openTank(preId) {
     if (!state.started || !state.cfg) { toast('กด "เริ่มเกม" ก่อนครับ'); return; } wqInit(state.cfg); tankInit(state.cfg);
-    if (!$('tkMat').options.length) CHEM.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; $('tkMat').appendChild(o); });
-    if (preId) $('tkMat').value = preId; $('tkAmtV').textContent = $('tkAmt').value; $('tkRate').value = state.cfg.tank.rate; $('tkRateV').textContent = state.cfg.tank.rate; $('tankCard').hidden = false; $('eqCard').hidden = true; fillTankUI();
+    tkOptions(); if (preId && !tkHas(state.cfg.tank, preId)) $('tkMat').value = preId; $('tkAmtV').textContent = $('tkAmt').value; $('tkRate').value = state.cfg.tank.rate; $('tkRateV').textContent = state.cfg.tank.rate; $('tankCard').hidden = false; $('eqCard').hidden = true; fillTankUI();
   }
   $('tkAmt').addEventListener('input', () => { $('tkAmtV').textContent = $('tkAmt').value; });
   $('tkRate').addEventListener('input', () => { state.cfg.tank.rate = Number($('tkRate').value); $('tkRateV').textContent = $('tkRate').value; });
-  $('tkAdd').addEventListener('click', () => { const t = state.cfg.tank, id = $('tkMat').value, kg = Number($('tkAmt').value); t.solids[id] = (t.solids[id] || 0) + kg; log('ใส่ ' + CHEM_BY[id].name + ' ' + kg + ' กก. ลงถังผสม'); { const cb = matCost(id, kg, 'matBaht'); if (cb) { log('💰 ค่าวัสดุ ' + CHEM_BY[id].name + ' ' + kg + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท'); refreshSim(); } } fillTankUI(); });
+  $('tkAdd').addEventListener('click', () => { const t = state.cfg.tank, id = $('tkMat').value, kg = Number($('tkAmt').value); if (!CHEM_BY[id] || tkHas(t, id)) return; t.solids[id] = (t.solids[id] || 0) + kg; log('ใส่ ' + CHEM_BY[id].name + ' ' + kg + ' กก. ลงถังผสม'); { const cb = matCost(id, kg, 'matBaht'); if (cb) { log('💰 ค่าวัสดุ ' + CHEM_BY[id].name + ' ' + kg + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท'); refreshSim(); } } fillTankUI(); });
   $('tkPump').addEventListener('click', () => { const t = state.cfg.tank; if (!t.pump && state.water < 0.1) { toast('บ่อเลี้ยงยังไม่มีน้ำให้ปั๊มดูด'); return; } t.pump = !t.pump; log((t.pump ? 'เปิด' : 'ปิด') + 'ปั๊ม 2 นิ้วของถังผสม'); fillTankUI(); });
   $('tkValve').addEventListener('click', () => { const t = state.cfg.tank; t.valve = !t.valve; log((t.valve ? 'เปิด' : 'ปิด') + 'วาล์วปล่อยจากถังผสมลงบ่อ'); fillTankUI(); });
-  $('tkClear').addEventListener('click', () => { const t = state.cfg.tank; t.solids = {}; t.dis = {}; t.bio = {}; t.amt = { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }; t.vol = 0; t.pump = false; t.valve = false; log('เคลียร์ถังผสม (ทิ้งตะกอนและน้ำที่เหลือ)'); toast('เคลียร์ถังแล้ว'); fillTankUI(); });
+  $('tkClear').addEventListener('click', () => { const t = state.cfg.tank; t.solids = {}; t.dis = {}; t.bio = {}; t.amt = { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }; t.vol = 0; t.pump = false; t.valve = false; t.melting = false; log('เคลียร์ถังผสม (ทิ้งตะกอนและน้ำที่เหลือ)'); toast('เคลียร์ถังแล้ว'); fillTankUI(); });
   function startRelMove(id) {
     $('tankCard').hidden = true; $('ptankCard').hidden = true; $('eqCard').hidden = true; eqSel = null; eqMove = id; selPush(); $('eqBanner').hidden = false; $('eqDial').hidden = true;
     $('eqBannerTxt').textContent = id === '__relC' || id === '__relRC' ? '📍 ลากจุดปล่อยปูน/สารเคมี (วงสีฟ้า) ไปวางในบ่อ' : '📍 ลากจุดปล่อยจุลินทรีย์ (จุดสีส้ม) ไปวางในบ่อ'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id);
@@ -2394,6 +2400,7 @@
     $('efRest').addEventListener('input', rest); $('efRestU').addEventListener('change', rest);
     $('efTank').addEventListener('input', () => { const e = cur(); if (e) { e.tank = Number($('efTank').value); e.tankSet = e.tank; upd(); } });
     // ปุ่ม −/＋ (กดค้างเพื่อปรับต่อเนื่อง) — แถบเลื่อนกดตรงๆ ไม่ได้ (pointer-events:none ใน CSS)
+    qsa('.stp-chips .chip-s.on').forEach((c) => { (window.__stpUser || (window.__stpUser = {}))[c.closest('.stp-chips').dataset.for] = Number(c.dataset.v); });
     qsa('.stp-chips').forEach((g) => { g.querySelectorAll('.chip-s').forEach((c) => c.addEventListener('click', () => { (window.__stpUser || (window.__stpUser = {}))[g.dataset.for] = Number(c.dataset.v); g.querySelectorAll('.chip-s').forEach((x) => x.classList.toggle('on', x === c)); })); });   // ชิปเลือกขั้น −/＋ (เจ้าของสั่ง 2026-12-14: ปุ่มเล็ก 1 5 10)
     qsa('[data-stp]').forEach((b) => { let t1 = 0, t2 = 0; const inp = $(b.dataset.stp), d = Number(b.dataset.d);
       const go = () => { const us = Number((window.__stpUser || {})[b.dataset.stp]) || 0, st = Number(inp.step) || 1, mn = Number(inp.min), mx = Number(inp.max); let v = us > 0 ? Number(inp.value) + d * us : Math.round((Number(inp.value) + d * st) / st) * st; v = Math.max(mn, Math.min(mx, v)); if (v !== Number(inp.value)) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); } };   // us = ขั้นที่ผู้เล่นเลือกจากชิป 1/5/10 (ถ้ามี)
