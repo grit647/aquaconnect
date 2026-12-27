@@ -109,7 +109,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <a class="btn ghost small exit-game" href="/" id="backBtn">← <span class="lbl">ออกจากเกม</span></a>
     <div class="chips">
       <span class="chip"><span class="lbl">อากาศ </span>🌤 <b id="chipWx">–</b></span>
-      <span class="chip cash"><span class="lbl">เครดิต </span>💰 <b id="chipCash">–</b></span>
+      <span class="chip cash" id="creditChip" role="button" tabindex="0" style="cursor:pointer"><span class="lbl">เครดิต </span>💰 <b id="chipCash">–</b></span>
       <button class="chip upd" id="chipUpd" type="button" hidden title="มีเวอร์ชันใหม่ของเกม — กดเพื่ออัปเดต (เกมจะบันทึกให้ก่อนโหลดใหม่)">🔄 <span class="lbl">อัปเดต </span><b id="chipUpdN">0</b></button>
     </div>
     <div class="actfeed" id="actFeed" aria-live="off"></div>
@@ -604,6 +604,13 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="visitNo" type="button">ปฏิเสธ</button><button class="btn" id="visitYes" type="button">✅ อนุญาต</button></div>
   </div>
 </div>
+<div id="creditBox" class="modal" hidden style="z-index:60">
+  <div class="card cat-card" style="max-width:560px">
+    <div class="cat-head"><div class="card-t">💰 เครดิต</div><button type="button" class="btn small" id="creditClose">✕ ปิด</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" class="btn small" data-ct="earn">🎁 สิทธิ์การได้รับเครดิต</button><button type="button" class="btn small ghost" data-ct="camp">📣 แคมเปญ</button><button type="button" class="btn small ghost" data-ct="top">➕ การเติมเครดิต</button></div>
+    <div class="adm-body" id="creditBody" style="padding-right:10px"></div>
+  </div>
+</div>
 <div id="feeBox" class="modal" hidden style="z-index:59">
   <div class="card pick-card">
     <div class="card-t" id="feeTitle">🚚 ค่าขนส่ง</div>
@@ -913,7 +920,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/shrimp.js?v=15"></script>
 <script src="/shrimp_pop.js?v=14"></script>
 <script src="/nightbugs.js?v=2"></script>
-<script src="/i18n-en.js?v=16"></script>
+<script src="/i18n-en.js?v=17"></script>
 <script src="/i18n.js?v=3"></script>
 <script src="/pond3d.js?v=438"></script>
 <script src="/clicksound.js?v=6"></script>
@@ -925,7 +932,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=488"></script>
+<script src="/sim.js?v=489"></script>
 <script src="/survey.js?v=4"></script>
 <script src="/cloudsave.js?v=3"></script>
 <script src="/coach.js?v=11"></script>

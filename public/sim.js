@@ -1816,6 +1816,23 @@
   }
   $('costPlRow').addEventListener('click', openPlEdit); $('costPlRow').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openPlEdit(); });
   $('plEditCancel').addEventListener('click', () => { $('plEditBox').hidden = true; }); $('plEditOk').addEventListener('click', savePlEdit); $('plEditBox').addEventListener('click', (e) => { if (e.target === $('plEditBox')) $('plEditBox').hidden = true; });
+  /* ===== หน้าต่างเครดิต (เจ้าของสั่ง 2026-12-27): สิทธิ์การได้รับ • แคมเปญ • เติมเครดิต (2 หัวข้อหลังรออัปเดต) ===== */
+  (function creditBox() {
+    const box = $('creditBox'), body = $('creditBody'); let tab = 'earn', data = null;
+    const line = (l, r) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid rgba(148,163,184,.18)'; const a = document.createElement('span'); a.textContent = l; const b = document.createElement('b'); b.style.textAlign = 'right'; b.textContent = r; d.append(a, b); body.appendChild(d); };
+    const note = (t) => { const d = document.createElement('div'); d.className = 'muted'; d.style.cssText = 'padding:10px 0'; d.textContent = t; body.appendChild(d); };
+    function draw() {
+      body.textContent = ''; qsa('#creditBox [data-ct]').forEach((b) => b.classList.toggle('ghost', b.dataset.ct !== tab));
+      if (tab !== 'earn') { note('⏳ รออัปเดต'); return; }
+      if (!data) { note('กำลังโหลด…'); return; }
+      if (data.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
+      if (!data.on) note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต');
+      data.rules.forEach((r) => line(r.label, '+' + r.amt + ' เครดิต' + (r.limit ? ' • สูงสุด ' + r.limit + ' ' + r.per : '')));
+    }
+    async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
+    $('creditChip').addEventListener('click', open); $('creditClose').addEventListener('click', () => { box.hidden = true; });
+    box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; const b = e.target.closest('[data-ct]'); if (b) { tab = b.dataset.ct; draw(); } });
+  })();
   // ===== แป้นตัวเลขในเกม: มือถือแนวตั้ง (เวทีหมุน) ใช้แป้นของเกมแทนแป้นเครื่อง — ช่องที่มี data-numpad =====
   (function numpad() {
     const kb = $('numKb'); let cur = null; const portrait = () => !!(window.matchMedia && window.matchMedia('(orientation: portrait)').matches);
