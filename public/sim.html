@@ -457,11 +457,9 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="tankbar"><i id="tkBar"></i></div>
     <div class="row"><button class="btn" id="tkPump" type="button">🔌 เปิดปั๊ม</button></div>
   </div>
-  <div class="tk-sec"><div class="tk-t">③ ค่าน้ำละลายในถัง</div>
-    <div class="tk-vals" id="tkVals"></div>
-    <div class="tk-warn" id="tkWarn"></div>
-  </div>
-  <div class="tk-sec"><div class="tk-t">④ วาล์วปล่อยลงบ่อ</div>
+  <div style="display:none"><div class="tk-vals" id="tkVals"></div></div>
+  <div class="tk-warn" id="tkWarn"></div>
+  <div class="tk-sec"><div class="tk-t">③ วาล์วปล่อยลงบ่อ</div>
     <div class="efl">อัตราปล่อย <b id="tkRateV"></b> ลิตร/นาที<div class="stp"><button type="button" class="btn small ghost" data-stp="tkRate" data-d="-1">−</button><input type="range" id="tkRate" min="5" max="333" step="1" value="60"><button type="button" class="btn small ghost" data-stp="tkRate" data-d="1">＋</button></div></div>
     <div class="row"><button class="btn ghost" id="tkRel" type="button">📍 ย้ายจุดปล่อย (วงสีฟ้า)</button></div>
     <div class="row"><button class="btn" id="tkValve" type="button">🚰 เปิดวาล์วปล่อยลงบ่อ</button></div>
@@ -914,7 +912,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/bio-mods/recycle.js?v=2"></script>
 <script src="/bio-mods/core.js?v=4"></script>
 <script src="/bio-parts/weather.js?v=2"></script>
-<script src="/bio-parts/brucite.js"></script>
+<script src="/bio-parts/brucite.js?v=2"></script>
 <script src="/bio-parts/display.js"></script>
 <script src="/bio.js?v=6"></script>
 <script src="/shrimp.js?v=15"></script>
@@ -932,7 +930,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=500"></script>
+<script src="/sim.js?v=501"></script>
 <script src="/survey.js?v=4"></script>
 <script src="/cloudsave.js?v=3"></script>
 <script src="/coach.js?v=11"></script>

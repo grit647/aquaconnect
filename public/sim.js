@@ -260,7 +260,7 @@
       if (vol > 0) { bioFlow('culture', 'waste', vol); state.water = Math.max(0, state.water - vol / flArea()); c.wasteLevel = Math.min(2.5, (c.wasteLevel || 0) + vol / 3900); state.cost.fuelL += flFuel(thr) * h / 3600; }
       else if (!f.auto) f.drain = false;
     }
-    if (f.st === 'run' && f.done >= f.need - 0.5) { f.st = 'drain'; (c.prep || (c.prep = {})).flush = true; log('💦 ทีมฉีดเลนล้างบ่อเสร็จแล้ว'); toast('💦 ฉีดเลนเสร็จแล้ว ทีมกลับ' + (state.water > 0.05 ? ' — ดูดน้ำก้นบ่อให้แห้ง' : '')); saveGame(true); refreshSim(); }
+    if (f.st === 'run' && f.done >= f.need - 0.5) { f.st = 'drain'; (c.prep || (c.prep = {})).flush = true; c.mgSed = 0; c.dolMg = 0; log('💦 ทีมฉีดเลนล้างบ่อเสร็จแล้ว'); toast('💦 ฉีดเลนเสร็จแล้ว ทีมกลับ' + (state.water > 0.05 ? ' — ดูดน้ำก้นบ่อให้แห้ง' : '')); saveGame(true); refreshSim(); }
   }
   setInterval(() => {
     const c = state.cfg, f = c && c.flush; if (!f || window.__spectate || !state.started) return;
@@ -353,7 +353,7 @@
     // ปูนที่หว่านไว้บนพื้นแห้ง เริ่มละลายลงน้ำเมื่อสูบน้ำเข้า (≥ 0.3 ม.)
     const c = state.cfg; if (!c || !c.floorLime || window.__spectate || state.water < 0.3 || !window.__p3Inject) return;
     Object.keys(c.floorLime).forEach((id) => { const kg = c.floorLime[id], m = CHEM_BY[id], mol = kg * 1000 / m.M;
-      if (window.__p3Inject(id === 'caco3' || id === 'dolo' ? 'lime' : 'chem', 0, 0, id === 'caco3' || id === 'dolo' ? { g: kg * 1000 } : { ca: mol * m.ca, mg: mol * m.mg, alk: mol * m.alk, ct: mol * m.ct, tds: mol * m.dm })) delete c.floorLime[id]; });
+      if (window.__p3Inject(id === 'caco3' || id === 'dolo' ? 'lime' : 'chem', 0, 0, id === 'caco3' || id === 'dolo' ? { g: id === 'dolo' ? kg * 1000 * 100.09 / 184.4 : kg * 1000 } : { ca: mol * m.ca, mg: mol * m.mg, alk: mol * m.alk, ct: mol * m.ct, tds: mol * m.dm })) { if (id === 'dolo') dolSplit(kg * 1000); delete c.floorLime[id]; } });
     if (!Object.keys(c.floorLime).length) c.floorLime = null;
   }, 500);
   setInterval(() => {
@@ -994,7 +994,11 @@
   // เคมีคาร์บอเนต (ระบบปิด: A = ความเป็นด่างรวม อีควิวาเลนต์/ลิตร, Ct = คาร์บอนอนินทรีย์รวม โมล/ลิตร) ค่าคงที่ปรับตามความเค็ม
   let WQ_T = 29;   // อุณหภูมิน้ำ °C — อัปเดตทุกก้าวเวลาจากอากาศจริง (น้ำ = อากาศ − 2) ผ่าน bioTick
   const wqLogKsp = (tc) => { const T = tc + 273.15; return -171.9065 - 0.077993 * T + 2839.319 / T + 71.595 * Math.log10(T); };   // log Ksp ของแคลไซต์ (Plummer & Busenberg 1982)
-  const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal)), K2: Math.pow(10, -(10.33 - 0.0389 * sal)), Kw: 1.4e-14, Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
+  /* ค่าการแตกตัวเปลี่ยนตามอุณหภูมิ: K1/K2 ใช้ส่วนต่างจาก 29°C (สูตรน้ำจืด Plummer & Busenberg 1982) ค่าที่ 29°C จึงเท่าเดิม ; pKw สูตรมาตรฐานของน้ำ */
+  const wqPK1 = (tc) => { const T = tc + 273.15; return 356.3094 + 0.06091964 * T - 21834.37 / T - 126.8339 * Math.log10(T) + 1684915 / (T * T); };
+  const wqPK2 = (tc) => { const T = tc + 273.15; return 107.8871 + 0.03252849 * T - 5151.79 / T - 38.92561 * Math.log10(T) + 563713.9 / (T * T); };
+  const wqKw = (tc) => Math.pow(10, -(4470.99 / (tc + 273.15) - 6.0875 + 0.01706 * (tc + 273.15)));
+  const wqK = (sal) => ({ K1: Math.pow(10, -(6.35 - 0.0143 * sal + wqPK1(WQ_T) - wqPK1(29))), K2: Math.pow(10, -(10.33 - 0.0389 * sal + wqPK2(WQ_T) - wqPK2(29))), Kw: wqKw(WQ_T), Ksp: Math.pow(10, wqLogKsp(WQ_T) + 0.0594 * sal) });
   const OMEGA_CRIT = 20;   // CaCO₃ จะตกตะกอนจริงก็ต่อเมื่ออิ่มตัวเกินแคลไซต์ราว 20 เท่า: น้ำทะเล/บ่อกุ้งอิ่มตัวเกินได้หลายเท่า (น้ำทะเล Ω≈5) โดยไม่ตกตะกอน เพราะ Mg/สารอินทรีย์ยับยั้ง — ใช้ Ksp ตรงๆ ทำให้ Ca ตามตารางเริ่มต้นหายเกือบหมดทันที (เจอ Ca=11 มก./ล. ที่ 11 ppt)
   function wqPH(A, Ct, sal) {
     const c = wqK(sal); let lo = 3, hi = 13.8;
@@ -1962,6 +1966,8 @@
   function tankSol() { const t = state.cfg.tank, v = t.vol; if (v < 1) return null; const a = t.amt, sal = a.tds / v; return { ph: wqPH(a.alk / v, a.ct / v, sal), alk: a.alk / v * 50000, ca: a.ca / v * 40078, mg: a.mg / v * 24305, sal }; }
   function pondVolL(c) { return c.rai * 1600 * Math.max(0, state.water) * 1000; }
   const MIX_TAU = 8 * 3600;   /* สารที่เติมรวมเข้าน้ำหลัก ~95% ใน 1 วันเกม (ค่าประมาณ) */
+  /* โดโลไมท์ที่ลงพื้นบ่อ: ส่วนแคลเซียมไปเป็นกองปูน (เทียบเป็นกรัม CaCO₃) ส่วนแมกนีเซียมคาร์บอเนตเก็บไว้ใน c.dolMg (โมล) ค่อยๆ ละลายใน chemTick */
+  function dolSplit(g) { const n = g / 184.4; state.cfg.dolMg = (state.cfg.dolMg || 0) + n; return n * 100.09; }
   function plumeMix(dt) {
     const c = state.cfg; if (window.__spectate || !window.__p3PlumeMerge || !c || !c.wq || state.water < 0.05 || !(dt > 0)) return;
     const m = window.__p3PlumeMerge(1 - Math.exp(-dt / MIX_TAU)); if (!m) return; const w = c.wq;
@@ -1983,13 +1989,17 @@
       b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
     }
     /* Mg(OH)₂ ตกตะกอนเมื่อ pH สูงมาก เก็บเป็นตะกอนแมกนีเซียม (c.mgSed โมล) แล้วละลายคืนเป็น Mg เมื่อ pH ลดต่ำกว่า 9.3 (~5 วัน ค่าประมาณ) */
-    { const x0 = Bio.brucite(b.mg, b.alk, b.ct, b.sal, wqPH), V = pondVolL(c);
+    { const x0 = Bio.brucite(b.mg, b.alk, b.ct, b.sal, wqPH, wqKw(WQ_T)), V = pondVolL(c);
       if (x0 > 0) { let x = x0 * (1 - Math.exp(-dt / (2 * 3600))); x = Math.max(0, Math.min(x, Math.max(0, w.mg) * 0.999, Math.max(0, w.alk) / 2)); b.mg -= x; b.alk -= 2 * x; c.mgSed = (c.mgSed || 0) + x * V; }
       else if (c.mgSed > 0 && V > 0 && wqPH(b.alk, b.ct, b.sal) < 9.3) { const mol = c.mgSed * (1 - Math.exp(-dt / (5 * 86400))); c.mgSed -= mol; b.mg += mol / V; b.alk += 2 * mol / V; } }
+    { const V = pondVolL(c); if (c.dolMg > 0 && V > 0) { const tau = (wqPH(b.alk, b.ct, b.sal) < 7.6 ? 5 : 60) * 86400, mol = c.dolMg * (1 - Math.exp(-dt / tau)); c.dolMg -= mol; b.mg += mol / V; b.alk += 2 * mol / V; b.ct += mol / V; } }
     { const ex = b.alk - 250 / 50000, dca = ex > 0 ? Math.min(ex * (1 - Math.exp(-dt / (6 * 3600))) / 2, Math.max(0, w.alk) / 2, Math.max(0, b.ca - 100 / 40078), Math.max(0, w.ca) * 0.999, Math.max(0, w.ct) * 0.999) : 0;   /* เกิน 250 ด่างส่วนเกินค่อย ๆ กลายเป็นตะกอนปูน (เจ้าของสั่ง 2026-12-27) ต้องมีแคลเซียมให้จับ */
       if (dca > 0) { b.ca -= dca; b.ct -= dca; b.alk -= 2 * dca; if (window.__p3Precip) window.__p3Precip(dca * pondVolL(c) * 100.09); } }
     w.ca = Math.max(0, w.ca + b.ca - bk.ca); w.mg = Math.max(0, w.mg + b.mg - bk.mg); w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
   }
+  /* พิกัดละลายของปูน: น้ำเค็มต่ำละลายได้มากกว่า (น้ำเค็มมีแคลเซียมอยู่มากแล้ว) และน้ำร้อนละลายได้น้อยลง — ค่าประมาณ, ค่าอ้างอิง = เค็ม 5, 29°C */
+  const LIME_IDS = ['cao', 'caoh2', 'cement', 'caco3', 'dolo'];
+  const limeSolF = (sal) => (1.25 / (1 + Math.max(0, sal) / 20)) * Math.max(0.85, Math.min(1.15, 1 - 0.007 * (WQ_T - 29)));
   function tankTick(dt) {
     const c = state.cfg; if (!c || !c.tank || !c.wq) return; const t = c.tank, w = wqBulk(), area = c.rai * 1600;
     if (t.pump && state.water <= 0.1) { t.pump = false; log('ปั๊มถังผสมหยุด: ไม่มีน้ำในบ่อให้ดูด'); toast('ปั๊มถังผสมหยุด — บ่อไม่มีน้ำ'); }
@@ -2001,7 +2011,7 @@
     if (t.vol > 1) {   // ละลายตามเวลา จนอิ่มตัว (เหลือเป็นตะกอน)
       const mix = t.pump ? 1 : 0.15;
       Object.keys(t.solids).forEach((id) => {
-        const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000;
+        const m = CHEM_BY[id], s = t.solids[id] || 0; if (!m || s <= 0) return; const dis = t.dis[id] || 0, sat = m.sol * t.vol / 1000 * (LIME_IDS.includes(id) ? limeSolF(w.sal) : 1);
         // ปูนคาร์บอเนตถูกกรดกัดละลายได้ (CaCO₃ + 2H⁺ → Ca²⁺ + CO₂ + H₂O): ถ้าในถังมีกรดเหลือ (ด่างรวมของสารละลายติดลบ) ละลายได้เกินพิกัดปกติเท่าที่กรดเหลือจะกินหมด และเร็วขึ้นมาก (เจ้าของสั่ง 2026-12-03) — Ca/Mg/CO₂ ออกมาตามเดิม ด่างที่ได้หักล้างกรดเอง จึงใช้กรดหมดเป็นขีดจำกัด
         const acidF = (id === 'caco3' || id === 'dolo' || id === 'cement') && m.alk > 0 ? Math.max(0, -t.amt.alk) : 0, tgt = Math.min(s + dis, Math.max(dis, sat) + (acidF > 0 ? acidF / m.alk * m.M / 1000 : 0)), tauE = acidF > 0 ? m.tau * 0.02 : m.tau;
         let dd = (tgt - dis) * (1 - Math.exp(-dt * mix / (tauE * 60))); if (dd <= 0) return; dd = Math.min(dd, s); t.solids[id] = s - dd; t.dis[id] = dis + dd;
@@ -2015,7 +2025,7 @@
         const am = { ca: t.amt.ca * fr, mg: t.amt.mg * fr, alk: t.amt.alk * fr, ct: t.amt.ct * fr, tds: t.amt.tds * fr }, susp = t.pump ? 0.8 : 0.05, bioAdd = {}; let limeG = 0;   // น้ำที่ถูกปั๊มกวนเป็นสารละลายข้น (slurry) ผงปูนที่ยังไม่ละลายแขวนลอยอยู่ในน้ำ ปล่อยวาล์วแล้วหลุดลงบ่อไปด้วยมาก; ถ้าไม่กวน ผงจะนอนก้นถัง
         Object.keys(t.solids).forEach((id) => {   // ผงละเอียดที่ยังไม่ละลายถูกพาออกไปกับน้ำ (ยิ่งกวนยิ่งหลุดมาก): ปูนไฮดรอกไซด์/ยิปซัมละลายต่อในบ่อทันที ส่วนปูนคาร์บอเนต/โดโลไมท์ละลายยากกลายเป็นตะกอนขาว
           const m = CHEM_BY[id], cr = (t.solids[id] || 0) * susp * fr; if (!m || cr <= 0) return; t.solids[id] -= cr; elemAdd(id, cr);
-          if (id === 'caco3' || id === 'dolo' || id === 'cement') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; if (m.bio) Object.keys(m.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + cr * 1000 * m.bio[k3]; }); }
+          if (id === 'dolo') limeG += dolSplit(cr * 1000); else if (id === 'caco3' || id === 'cement') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; if (m.bio) Object.keys(m.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + cr * 1000 * m.bio[k3]; }); }
         });
         if (t.bio) Object.keys(t.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + t.bio[k3] * fr; t.bio[k3] *= (1 - fr); });
         if (['cao', 'caoh2', 'cement', 'caco3', 'dolo'].some((id) => (t.solids[id] || 0) + (t.dis[id] || 0) > 0.05)) {   /* บ่อด่างถึง 250 แล้ว ปูนแตกตัวต่อได้ช้า: ส่วนที่ไม่แตกตัวลงพื้นเป็นตะกอน (เจ้าของสั่ง 2026-12-27) */
@@ -2302,11 +2312,11 @@
   function resEnter() {
     const c = state.cfg; if (!c || !c.rwq || !c.rbio || !c.reservoir) return false; if (resDepth++ > 0) return true; resInit(c);
     resSave = { tank: c.tank, ptank: c.ptank, wq: c.wq, bio: c.bio, rai: c.rai, water: state.water, inj: window.__p3Inject, plm: window.__p3PlumeMean, mrg: window.__p3PlumeMerge, prc: window.__p3Precip, kwh: state.cost.kwh, fuel: state.cost.fuelL, mat: state.cost.matBaht || 0, mic: state.cost.micBaht || 0 };
-    c.tank = c.tankR; c.ptank = c.ptankR; c.wq = c.rwq; c.bio = c.rbio; c.rai = c.reservoir.rai; state.water = c.reservoir.level; window.__p3Inject = null; window.__p3PlumeMean = null; window.__p3PlumeMerge = null; window.__p3Precip = null; return true;
+    resSave.mgs = c.mgSed; resSave.dol = c.dolMg; c.mgSed = c.rmgSed; c.dolMg = c.rdolMg; c.tank = c.tankR; c.ptank = c.ptankR; c.wq = c.rwq; c.bio = c.rbio; c.rai = c.reservoir.rai; state.water = c.reservoir.level; window.__p3Inject = null; window.__p3PlumeMean = null; window.__p3PlumeMerge = null; window.__p3Precip = null; return true;
   }
   function resLeave() {
     if (resDepth <= 0) { resDepth = 0; return; } if (--resDepth > 0) return; const c = state.cfg, v = resSave; resSave = null; if (!c || !v) return;
-    c.tankR = c.tank; c.ptankR = c.ptank; c.reservoir.level = state.water; c.tank = v.tank; c.ptank = v.ptank; c.wq = v.wq; c.bio = v.bio; c.rai = v.rai; state.water = v.water; window.__p3Inject = v.inj; window.__p3PlumeMean = v.plm; window.__p3PlumeMerge = v.mrg; window.__p3Precip = v.prc;
+    c.rmgSed = c.mgSed; c.rdolMg = c.dolMg; c.mgSed = v.mgs; c.dolMg = v.dol; c.tankR = c.tank; c.ptankR = c.ptank; c.reservoir.level = state.water; c.tank = v.tank; c.ptank = v.ptank; c.wq = v.wq; c.bio = v.bio; c.rai = v.rai; state.water = v.water; window.__p3Inject = v.inj; window.__p3PlumeMean = v.plm; window.__p3PlumeMerge = v.mrg; window.__p3Precip = v.prc;
     const R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }); R.kwh += state.cost.kwh - v.kwh; R.fuelL += state.cost.fuelL - v.fuel; R.matBaht = (R.matBaht || 0) + (state.cost.matBaht || 0) - v.mat; R.micBaht = (R.micBaht || 0) + (state.cost.micBaht || 0) - v.mic;
   }
   function withRes(fn) { if (!resEnter()) return undefined; try { return fn(); } finally { resLeave(); } }
