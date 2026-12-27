@@ -31,12 +31,14 @@ const num = (v, d, max) => { const n = Number(v); return v !== '' && v != null &
 // ค่าที่บันทึกไว้ทับค่าเริ่มต้น ; สวิตช์รวมปิดจนกว่าแอดมินจะเปิด
 function merge(saved) {
   const s = saved && typeof saved === 'object' ? saved : {}, rules = s.rules || {};
-  return { on: s.on === true, rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: o.on !== false }; }) };
+  /* testOnly (ค่าเริ่มต้น = ใช่) : แจกเฉพาะชื่อ/รหัสผู้เล่นใน testers */
+  return { on: s.on === true, testOnly: s.testOnly !== false, testers: (Array.isArray(s.testers) ? s.testers : []).map((x) => String(x).trim().slice(0, 100)).filter(Boolean).slice(0, 30), rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: o.on !== false }; }) };
 }
 function toStore(body) {
   const b = body || {}, rules = {};
   merge({ rules: Object.fromEntries((Array.isArray(b.rules) ? b.rules : []).map((r) => [r && r.id, r])) }).rules.forEach((r) => { rules[r.id] = { amt: r.amt, limit: r.limit, on: r.on, ...(r.step ? { step: r.step } : {}) }; });
-  return { on: b.on === true, rules };
+  const m = merge({ testOnly: b.testOnly, testers: b.testers });
+  return { on: b.on === true, testOnly: m.testOnly, testers: m.testers, rules };
 }
 
 const CROP = new Set(['stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
@@ -77,17 +79,24 @@ async function give(pid, id, key, units) {
   if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, id, like]) >= rule.limit) return 0;
   return insert(pid, id, day + '|' + key, amount);
 }
+// สวิตช์รวมเปิด และ (โหมดทดลอง) ผู้เล่นคนนี้อยู่ในรายชื่อ
+async function allowed(pid) {
+  const c = await config(); if (!c.on) return false; if (!c.testOnly) return true;
+  const list = c.testers.map((x) => x.toLowerCase()); if (!list.length) return false;
+  const p = (await query('SELECT name FROM game_players WHERE id = $1', [pid])).rows[0];
+  return !!p && (list.includes(String(pid).toLowerCase()) || list.includes(String(p.name).trim().toLowerCase()));
+}
 // เข้าคิวทีละรายการ (เซิร์ฟเวอร์ตัวเดียว) กันสองคำขอชนกันจนเกินเพดาน ; พลาดแล้วไม่ทำให้งานหลักของผู้เรียกพัง
 function serial(job) { const p = chain.then(job).catch((e) => { console.error('game credit:', e.message); return 0; }); chain = p; return p; }
 function award(pid, id, key, units) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
-  return serial(async () => { if (!(await config()).on) return 0; await ensure(); return give(pid, id, String(key == null ? 1 : key).slice(0, 80), units == null ? 1 : units); });
+  return serial(async () => { if (!await allowed(pid)) return 0; await ensure(); return give(pid, id, String(key == null ? 1 : key).slice(0, 80), units == null ? 1 : units); });
 }
 // เข้าเกม: ครั้งแรกของวัน • คนที่ 1-3 ของวัน • ติดกัน 7 วัน
 function onLogin(pid) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!(await config()).on) return 0; await ensure(); const day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
+    if (!await allowed(pid)) return 0; await ensure(); const day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
     if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST, day + '|%'])) {
       for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [id, day + '|%'])) { got += await give(pid, id, 1, 1); break; }
     }
@@ -99,7 +108,7 @@ function onLogin(pid) {
 function onPlay(pid, sec, ranks) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!(await config()).on) return 0; await ensure(); let got = 0; const day = bkkDay();
+    if (!await allowed(pid)) return 0; await ensure(); let got = 0; const day = bkkDay();
     for (let h = 1; h <= Math.min(24, Math.floor(sec / 3600)); h++) got += await give(pid, 'play_hour', h, 1);
     const now = ranks || {}, best = Math.min(99, ...Object.values(now));
     if (best <= 3 && !await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, RANKS, day + '|%'])) got += await give(pid, RANKS[best - 1], 1, 1);
@@ -120,6 +129,6 @@ async function fromGame(pid, body) {
 }
 async function balance(pid) {
   if (!UUID.test(String(pid))) return { on: false, balance: 0 };
-  const on = (await config()).on; await ensure(); return { on, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1', [pid]) };
+  const on = await allowed(pid); await ensure(); return { on, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1', [pid]) };
 }
-module.exports = { RULES, merge, toStore, ensure, forget, award, onLogin, onPlay, fromGame, balance };
+module.exports = { RULES, merge, toStore, ensure, forget, allowed, award, onLogin, onPlay, fromGame, balance };

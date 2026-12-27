@@ -163,7 +163,8 @@ let sponsorCache = null;   // { t, body } — หลังบ้านแก้�
 /* กติกาการได้เครดิตในเกม (หน้าต่างเครดิตของผู้เล่น) — ส่งเฉพาะข้อที่เปิด */
 router.get('/credit-rules', async (req, res) => {
   try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = gameCredits.merge(r.rows[0] && r.rows[0].value);
-    res.json({ on: m.on, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
+    const t = readPlayer(req), on = m.on && (!m.testOnly || (!!t && await gameCredits.allowed(t.pid)));
+    res.json({ on, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
   catch (err) { console.error('game credit-rules error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.get('/sponsors', async (req, res) => {
