@@ -50,11 +50,13 @@ const FROM_GAME = new Set(['fill_pond', 'first_equip', 'game_day', 'bird_hit', '
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const query = (sql, p) => require('./db').query(sql, p);
+const ADMIN = '00000000-0000-0000-0000-000000000000';   /* แอดมินที่ไม่มีบัญชีผู้เล่น: ได้เครดิตจำลองเฉพาะช่วงทดลอง */
 const bkkDay = (t) => new Date((t || Date.now()) + 7 * 3600 * 1000).toISOString().slice(0, 10);
 let ready = null, cfg = null, cfgAt = 0, chain = Promise.resolve();
 function ensure() {
   if (!ready) ready = query('CREATE TABLE IF NOT EXISTS game_credit_ledger (id bigserial PRIMARY KEY, player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, rule_id text NOT NULL, ref text NOT NULL, amount int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, rule_id, ref))')
     .then(() => query('ALTER TABLE game_credit_ledger ENABLE ROW LEVEL SECURITY'))
+    .then(() => query('ALTER TABLE game_credit_ledger DROP CONSTRAINT IF EXISTS game_credit_ledger_player_id_fkey'))   /* ให้บันทึกรายการของ ADMIN ได้ */
     .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_state (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, ranks jsonb NOT NULL DEFAULT '{}'::jsonb)"))
     .then(() => query('ALTER TABLE game_credit_state ENABLE ROW LEVEL SECURITY'))
     .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_pool (id bigserial PRIMARY KEY, amount int NOT NULL, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())"))
@@ -103,7 +105,7 @@ async function give(pid, id, key, units) {
 const tag = (c, id) => (c.testOnly ? 'test:' : '') + id;
 // สวิตช์รวมเปิด และ (โหมดทดลอง) ผู้เล่นคนนี้อยู่ในรายชื่อ
 async function allowed(pid) {
-  const c = await config(); if (!c.on) return false; if (!c.testOnly) return true;
+  const c = await config(); if (!c.on) return false; if (pid === ADMIN) return c.testOnly; if (!c.testOnly) return true;
   const list = c.testers.map((x) => x.toLowerCase()); if (!list.length) return false;
   const p = (await query('SELECT name FROM game_players WHERE id = $1', [pid])).rows[0];
   return !!p && (list.includes(String(pid).toLowerCase()) || list.includes(String(p.name).trim().toLowerCase()));
@@ -154,4 +156,4 @@ async function balance(pid) {
   const on = await allowed(pid), sim = on && (await config()).testOnly; await ensure();   // คนที่กำลังทดลองเห็นยอดรวมจำลองด้วย คนอื่นเห็นเฉพาะของจริง
   return { on, sim, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1' + (sim ? '' : " AND rule_id NOT LIKE 'test:%'"), [pid]) };
 }
-module.exports = { RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

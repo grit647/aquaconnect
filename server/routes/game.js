@@ -163,7 +163,7 @@ let sponsorCache = null;   // { t, body } — หลังบ้านแก้�
 /* กติกาการได้เครดิตในเกม (หน้าต่างเครดิตของผู้เล่น) — ส่งเฉพาะข้อที่เปิด */
 router.get('/credit-rules', async (req, res) => {
   try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = gameCredits.merge(r.rows[0] && r.rows[0].value);
-    const t = readPlayer(req), on = m.on && (!m.testOnly || (!!t && await gameCredits.allowed(t.pid)));
+    const pid = await creditPid(req), on = m.on && (!m.testOnly || (!!pid && await gameCredits.allowed(pid)));
     res.json({ on, sim: on && m.testOnly, pool: on ? await gameCredits.pool() : null, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
   catch (err) { console.error('game credit-rules error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
@@ -437,6 +437,12 @@ router.get('/ranking', async (req, res) => {
     res.json({ total: snap.rows.size, updatedAt: new Date(snap.at).toISOString(), everyHours: RANK_TTL / 3600000, inSnapshot: !!me, topics: RANK_TOPICS.map(([key, title, unit]) => { const v = me ? me[key] : 0; let top = 0; snap.rows.forEach((x) => { if (x[key] > top) top = x[key]; }); return { key, title, unit, value: v, top, rank: me && v > 0 ? denseRank(snap, key, v) : null }; }) });
   } catch (e) { console.error('GET /api/game/ranking error:', e.message); res.status(500).json({ error: 'โหลดอันดับไม่สำเร็จ' }); }
 });
+/* ผู้เล่น หรือแอดมิน (ไม่มีบัญชีผู้เล่น) สำหรับทดลองเครดิต */
+async function creditPid(req) {
+  const t = readPlayer(req); if (t) return t.pid;
+  const au = require('../auth').getUserFromReq(req); if (!au) return null;
+  const r = await query("SELECT is_admin FROM users WHERE id = $1 AND status = 'active'", [au.id]); return r.rows[0] && r.rows[0].is_admin ? gameCredits.ADMIN : null;
+}
 /* เครดิตในเกม: ครบชั่วโมง + อันดับ (เรียกจาก /playtime) • ยอดคงเหลือ • เหตุการณ์จากตัวเกม */
 async function creditPlay(pid) {
   try {
@@ -446,11 +452,11 @@ async function creditPlay(pid) {
   } catch (e) { console.error('game credit play:', e.message); }
 }
 router.get('/credits', async (req, res) => {
-  try { const t = requirePlayer(req, res); if (!t) return; res.json(await gameCredits.balance(t.pid)); }
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json(await gameCredits.balance(pid)); }
   catch (e) { console.error('GET /api/game/credits error:', e.message); res.status(500).json({ error: 'โหลดเครดิตไม่สำเร็จ' }); }
 });
 router.post('/credit-event', rl('credit', 900), async (req, res) => {
-  try { const t = requirePlayer(req, res); if (!t) return; res.json({ got: await gameCredits.fromGame(t.pid, req.body) }); }
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json({ got: await gameCredits.fromGame(pid, req.body) }); }
   catch (e) { console.error('POST /api/game/credit-event error:', e.message); res.json({ got: 0 }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
