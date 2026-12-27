@@ -14,8 +14,8 @@
   /* กันกุ้งหาย (เจ้าของสั่ง 2026-12-27): สรุปฟาร์มไว้เทียบกัน — "หายผิดปกติ" = ฟาร์มเดียวกัน ไม่ได้จับกุ้ง เวลาเกมใกล้กัน แต่กุ้งเหลือไม่ถึง 10% โดยยอดตายไม่ได้เพิ่มตาม */
   const sum = (d) => { const g = (d && d.game) || {}, c = g.cfg || {}, p = g.pop || {}, st = p.stats || {};
     const dead = Math.max(Number(st.dead) || 0, Object.keys(st).reduce((a, k) => a + (/^dead./.test(k) ? Number(st[k]) || 0 : 0), 0));
-    return { name: c.name || '', t: Number(g.simSec) || 0, at: (d && d.savedAt) || 0, on: !!g.stocked, alive: g.stocked ? Math.round(Number(p.alive) || 0) : 0, dead, harv: (c.harvestLog || []).length + (c.harvest ? 1000 : 0) }; };
-  const lost = (poor, rich) => rich.alive > 1000 && poor.alive < rich.alive * 0.1 && poor.name === rich.name && poor.harv === rich.harv && Math.abs(poor.t - rich.t) <= 2 * 86400 && poor.dead - rich.dead < (rich.alive - poor.alive) * 0.5;
+    return { name: c.name || '', t: Number(g.simSec) || 0, at: (d && d.savedAt) || 0, on: !!g.stocked, alive: g.stocked ? Math.round(Number(p.alive) || 0) : 0, dead, harv: (c.harvestLog || []).length + (c.harvest ? 1000 : 0), got: ((c.harvest && c.harvest.hauls) || []).length }; };
+  const lost = (poor, rich) => !((poor.got || 0) > (rich.got || 0)) /* ลากอวนเพิ่ม = จับออกเอง ไม่ใช่กุ้งหาย */ && rich.alive > 1000 && poor.alive < rich.alive * 0.1 && poor.name === rich.name && poor.harv === rich.harv && Math.abs(poor.t - rich.t) <= 2 * 86400 && poor.dead - rich.dead < (rich.alive - poor.alive) * 0.5;
   const tell = (where, poor, rich) => { if (window.__report) window.__report('shrimp-lost', 'กุ้งหายผิดปกติ (' + where + ')', { poor, rich }); };
   let keepAsked = false;
 
