@@ -3093,7 +3093,10 @@
   }
   window.__onThiefSteal = () => { log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
   window.__onThiefDog = () => { log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); toast('🐕 หมาไล่โจรหนีไปแล้ว!'); };
-  window.__onThiefGone = () => {};
+  /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
+  let thiefSpeed = 0;
+  window.__onThiefCome = () => { thiefSpeed = state.speed; if (state.speed > 0) setSpeed(0); };
+  window.__onThiefGone = () => { if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0; };
   /* นกกาน้ำกินกุ้งแล้วไม่ไล่ = หักเครดิต ; นก 1 ตัวโดนหักได้วันละครั้งเดียว (วันในเกม) (เจ้าของสั่ง 2026-12-27) ; เปิดพร้อมสวิตช์จอมโจร */
   window.__onBirdFee = (i) => {
     if (!window.__thiefOn || window.__spectate || !state.cfg || !window.__credit) return;

@@ -2820,16 +2820,17 @@
     const a = Math.random() * Math.PI * 2, keep = DOG.off; DOG.off = 0; const e = dogCrest(a); DOG.off = keep; const r = Math.hypot(e[0], e[1]) || 1;
     TH.on = { a, steal: !!steal, phase: 'in', k: 0, s: [e[0] + e[0] / r * 14, e[1] + e[1] / r * 14], e, x: 0, z: 0, fled: '', last: 0 };
     if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak();
+    if (window.__onThiefCome) window.__onThiefCome();
     return true;
   };
   window.__p3ThiefPos = () => (TH.on && TH.on.phase !== 'flee' ? { x: TH.on.x, z: TH.on.z, a: TH.on.a } : null);
   window.__p3ThiefFlee = (by) => { const t = TH.on; if (!t || t.phase === 'flee') return false; t.fled = by; t.k = Math.hypot(t.x - t.s[0], t.z - t.s[1]) / Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1])); t.phase = 'flee'; const b = $('thiefBox'); if (b) b.remove(); return true; };
-  function thiefFrame(running) {
-    const t = TH.on; if (!t) return; const now = performance.now(), dt = running ? Math.min(0.5, (now - (t.last || now)) / 1000) : 0; t.last = now;
+  function thiefFrame() {   /* โจรเดินตามเวลาจริง แม้เวลาในเกมหยุดอยู่ */
+    const t = TH.on; if (!t) return; const now = performance.now(), dt = Math.min(0.5, (now - (t.last || now)) / 1000); t.last = now;
     const L = Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1]));
-    if (t.phase === 'in') { t.k += dt * 0.9 / L; if (t.k >= 1) { t.k = 1; t.phase = 'act'; t.wait = t.steal ? 9 : 7; } }
+    if (t.phase === 'in') { t.k += dt * 0.5 / L; if (t.k >= 1) { t.k = 1; t.phase = 'act'; t.wait = t.steal ? 15 : 12; } }
     else if (t.phase === 'act') { t.wait -= dt; if (t.wait <= 0) { t.phase = 'out'; if (t.steal && window.__onThiefSteal) window.__onThiefSteal(); } }
-    else { t.k -= dt * (t.phase === 'flee' ? 5 : 1.2) / L; if (t.k <= 0) { thiefEnd(); return; } }
+    else { t.k -= dt * (t.phase === 'flee' ? 5 : 0.8) / L; if (t.k <= 0) { thiefEnd(); return; } }
     t.x = t.s[0] + (t.e[0] - t.s[0]) * t.k; t.z = t.s[1] + (t.e[1] - t.s[1]) * t.k;
     const cast = t.phase === 'act' && t.steal, m = TH.models[cast ? 'cast' : 'crawl'], o = TH.models[cast ? 'crawl' : 'cast']; o.visible = false; if (m.parent !== S.scene) S.scene.add(m);
     const back = t.phase === 'out' || t.phase === 'flee', dx = back ? t.s[0] - t.e[0] : t.e[0] - t.s[0], dz = back ? t.s[1] - t.e[1] : t.e[1] - t.s[1];
@@ -2844,7 +2845,7 @@
   function dogHunt(info) {
     const th = window.__p3ThiefPos(), lv = info.guard && !info.hungry ? info.chase || 0 : 0;
     if (!th || !lv) { if (!DOG.hp) return false; }
-    const now = performance.now(), dt = ((window.__pond3dCfg || {}).speed || 0) > 0 ? Math.min(0.5, (now - (DOG.hpT || now)) / 1000) : 0; DOG.hpT = now;
+    const now = performance.now(), dt = TH.on || ((window.__pond3dCfg || {}).speed || 0) > 0 ? Math.min(0.5, (now - (DOG.hpT || now)) / 1000) : 0; DOG.hpT = now;
     if (!DOG.hp) { const p = dogCrest(DOG.ang); if (Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
     let gx, gz; const back = !th || !lv;
     if (back) { const p = dogCrest(DOG.ang); gx = p[0]; gz = p[1]; }
@@ -2873,7 +2874,7 @@
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); headTick(); lampTick(); } catch (e) { /* ข้าม */ }
-    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { thiefFrame(run); dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
+    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { thiefFrame(); dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
