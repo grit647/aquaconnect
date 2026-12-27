@@ -20,6 +20,8 @@ const RULES = [
   { id: 'streak7', label: 'เข้าเกมติดกัน 7 วัน', amt: 30, limit: 1, per: 'ครั้ง/7 วัน' },
   { id: 'weigh', label: 'สุ่มชั่งกุ้ง', amt: 1, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'tray', label: 'เช็กยอหลังให้อาหาร', amt: 1, limit: 4, per: 'ครั้ง/วัน' },
+  { id: 'fill_pond', label: 'เอาน้ำเข้าบ่อเลี้ยงเต็มระดับ', amt: 5, limit: 1, per: 'ครั้ง/รุ่น' },
+  { id: 'first_equip', label: 'วางอุปกรณ์ลงบ่อเลี้ยงชิ้นแรก', amt: 5, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'stock', label: 'ปล่อยกุ้ง', amt: 10, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'harvest', label: 'จับกุ้งจบรอบ', amt: 50, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'survival70', label: 'อัตรารอดถึง 70% ตอนจับ', amt: 30, limit: 1, per: 'ครั้ง/รุ่น' },
@@ -43,8 +45,8 @@ function toStore(body) {
   return { on: b.on === true, testOnly: m.testOnly, testers: m.testers, rules };
 }
 
-const CROP = new Set(['stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const FROM_GAME = new Set(['game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
+const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
+const FROM_GAME = new Set(['fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const query = (sql, p) => require('./db').query(sql, p);
