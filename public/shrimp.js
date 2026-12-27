@@ -77,6 +77,8 @@
   // กฎผลของแอมโมเนีย/ไนไตรท์ (เจ้าของสั่ง 2026-12-15) — ใช้ร่วมกันทั้ง 2 เครื่องยนต์
   // แอมโมเนียรวม (TAN มก./ล. ตามค่าในแผงน้ำ): ≥1.5 → ลอกคราบแข็งช้าลง 30% + กินลด 10% • ≥2 → กุ้งที่กำลังลอกคราบ(ตัวนิ่ม)ตาย + กินลด 20% • ≥3 → + กินลด 30% + พลังชีวิตลด 10%/วัน • ≥4 → กินลด 50%
   // ไนไตรท์: ทนได้ = ความเค็ม÷2 (ความเค็ม 5 → 2.5 ; ความเค็ม 0 → 2) เกินนี้เริ่มส่งผลแบบเดียวกับแอมโมเนีย — ผมสมมติให้ระดับเทียบเท่า = 1.5×(ไนไตรท์÷ทนได้) แล้วใช้ตารางเดียวกัน (เริ่มระดับ 1 ที่ทนได้พอดี) ; ใช้ค่าสูงกว่าระหว่างแอมโมเนียกับไนไตรท์
+  /* ด่างเกิน 250 มก./ล. กุ้งเครียด กินลด/โตช้า หนักขึ้นเมื่อความเค็มต่ำกว่า 5 หรือ pH เกิน 8.5 (เจ้าของสั่ง 2026-12-27: คำนวณเบื้องหลัง ไม่แสดง) — ตัวเลขเป็นค่าประมาณของเกม */
+  function alkStress(alk, sal, pH) { if (!(alk > 250)) return 1; const k = 1 + (sal < 5 ? 0.5 : 0) + (pH > 8.5 ? 0.5 : 0); return Math.max(0.5, 1 - 0.2 * Math.min(1, (alk - 250) / 250) * k); }
   /* การตายจากแอมโมเนีย (เจ้าของสั่ง 2026-12-25 : ตายช้า ๆ ไม่ฉับพลัน ; TAN 5 จึงตายฉับพลัน ; อิงแอมโมเนียพิษ NH₃ ซึ่งขึ้นกับ pH) — อัตราต่อชั่วโมง เป็นค่าประมาณของผู้พัฒนา ปรับได้
      ตัวลอกคราบ: NH₃ 0.1→1.0 มก./ล. หรือไนไตรท์เทียบเท่า 2→5 = 2%→10% • TAN ≥5 = 50% และกุ้งทุกตัว (massRate) 25% */
   function ammTier(tan, no2, sal, nh3) {
@@ -106,7 +108,7 @@
     const AT = ammTier(env.tan, env.no2, env.sal, env.nh3), fNH3 = AT.eat, no2Tol = env.sal < 5 ? 0.4 : 2.0, fNO2 = 1; p.lastAmm = AT;   // ผลแอมโมเนีย/ไนไตรท์ ตามกฎเจ้าของ (แทนสูตรเดิม) — AT.eat คูณการกิน/โต
     const fpH = env.pH >= 7.3 && env.pH <= 8.9 ? 1 : env.pH < 7.3 ? Math.max(0.1, 1 - (7.3 - env.pH) * 0.5) : Math.max(0.1, 1 - (env.pH - 8.9) * 0.6);
     const tox = env.tox || 0, fTox = Math.exp(-1.5 * tox);   // สารเคมีตกค้าง (ดัชนีพิษ 1.0 = LC50-96ชม.): กินน้อยลง/โตช้าลง และเครียดสะสมจนตาย
-    const fWater = fNH3 * fNO2 * fpH * fSal * fTox, caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
+    const fWater = fNH3 * fNO2 * fpH * fSal * fTox * alkStress(env.alk, env.sal, env.pH), caNeed = 30 + 4 * env.sal, mgNeed = 25 + 30 * env.sal, fMin = clamp(Math.min(env.ca / caNeed, env.mg / mgNeed), 0, 1);
     const cellN = env.cellN || (env.cellN = new Float32Array(N)), cellD = env.cellD || (env.cellD = new Float32Array(N)); cellN.fill(0); cellD.fill(0);
     const cellL = env.cellL || (env.cellL = new Float32Array(N * 3)); cellL.fill(0);   // จำนวนกุ้งต่อเซลล์ต่อชั้นน้ำ (0 พื้น • 1 กลาง • 2 ผิว) → ความหนาแน่นเป็น ตัว/ลบ.ม. ในชั้นที่กุ้งอยู่ (ปริมาตรชั้น = พื้นที่เซลล์ × ความลึก ÷ 3)
     const cellW = env.cellW || (env.cellW = new Float32Array(N)), cellHx = env.cellHx || (env.cellHx = new Float32Array(N)), cellHz = env.cellHz || (env.cellHz = new Float32Array(N)), cellHn = env.cellHn || (env.cellHn = new Float32Array(N)); cellW.fill(0); cellHx.fill(0); cellHz.fill(0); cellHn.fill(0);   // น้ำหนักรวม/ทิศเฉลี่ย/จำนวนตัวหิว ต่อเซลล์ (ใช้แย่งอาหาร + ไปเป็นฝูง)
@@ -297,7 +299,7 @@
   // การกิน/การโตเทียบปกติ ตามอุณหภูมิน้ำ (ตารางขั้นบันไดที่เจ้าของกำหนด 2026-12-02 แทนเส้นโค้งเดิม — ค่าเดียวกับ fT ในโมเดล ใช้กับความอยากอาหารและศักยภาพการโต)
   // 28–31 °C = 100% • 32–33 = 90% • ≥34 = 80% • 25–27 = 80% • 21–24 = 70% • 18–20 = 50% • ต่ำกว่า 18 = ไม่กิน (0%)
   function fTemp(T) { return T >= 34 ? 0.8 : T >= 32 ? 0.9 : T >= 28 ? 1 : T >= 25 ? 0.8 : T >= 21 ? 0.7 : T >= 18 ? 0.5 : 0; }
-    const Shrimp = { convEff, ammTier, pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
+    const Shrimp = { convEff, ammTier, alkStress, pelletFactor, fTemp, FCE, GROWTH_CAL, STRAINS, PCT_DEFAULT, CFG_DEFAULT, setCfg, setPct, FEED_STD, REF, adgRef, appetite, molt_days, create, stepSlice, summary, inspect, sampleWeigh, renderSample, save, load, mulberry32 };
   // เครื่องยนต์ "ค่าคาดหมาย" (shrimp_pop.js) — ใช้เมื่อสร้างประชากรด้วย o.popEngine=true ; ประชากรแบบนั้นมี p.isPop และทุกฟังก์ชันด้านล่างส่งต่อไปให้เอง
   const PE = () => root.ShrimpPop || (typeof require === 'function' && typeof module !== 'undefined' ? require('./shrimp_pop.js') : null);
   const _create = create, _step = stepSlice, _sum = summary, _insp = inspect, _sw = sampleWeigh, _rs = renderSample, _save = save, _load = load;
