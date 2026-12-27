@@ -482,6 +482,7 @@ router.put('/game-credits', async (req, res) => {
     await query("INSERT INTO app_settings (key, value) VALUES ('game_credits', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(v)]); gc.forget(); res.json(gc.merge(v)); }
   catch (err) { console.error('admin game-credits save error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
+router.get('/game-credit-players', async (req, res) => { try { res.json((await query("SELECT id, name FROM game_players WHERE status = 'active' ORDER BY lower(name) LIMIT 1000")).rows); } catch (err) { console.error('admin credit-players error:', err.message); res.json([]); } });   /* รายชื่อให้เลือกผู้ทดลองเครดิต */
 router.get('/game-credit-pool', async (req, res) => { try { res.json(await require('../gameCredits').poolAdmin()); } catch (err) { console.error('admin credit-pool error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
 router.post('/game-credit-pool', async (req, res) => {
   try { const gc = require('../gameCredits'), b = req.body || {}; if (!await gc.topUp(b.amount, b.note)) return res.status(400).json({ error: 'จำนวนเครดิตไม่ถูกต้อง' }); res.json(await gc.poolAdmin()); }
