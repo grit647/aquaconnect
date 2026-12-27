@@ -1827,7 +1827,8 @@
       try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = Number(j.balance) || 0; chip(); } } catch (e) { /* ข้าม */ }
       busy = false;
     }
-    const gain = (j) => { if (!j || !j.got) return; toast('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
+    let ft = 0; const flash = (msg) => { const f = $('creditFlash'), pb = $('playBanner'), pill = pb && !pb.hidden && pb.querySelector('.pb-pill'); f.style.top = (pill && pill.offsetHeight ? pb.offsetTop + pill.offsetHeight + 6 : 56) + 'px'; f.textContent = msg; f.hidden = false; clearTimeout(ft); ft = setTimeout(() => { f.hidden = true; }, 2600); };   /* ป้ายได้เครดิต อยู่ใต้ป้ายเดินเวลา ไม่ทับเมนูล่าง */
+    const gain = (j) => { if (!j || !j.got) return; flash('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
     window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then(gain).catch(() => {}); };
     setTimeout(refresh, 4000); setInterval(refresh, 20000);   /* รายการฝั่งเซิร์ฟเวอร์ (สติกเกอร์ • เยี่ยม • อันดับ) */ setInterval(chip, 2000);
     let wasFull = null;   // เอาน้ำเข้าจนถึงระดับที่ตั้งไว้ (นับตอนเปลี่ยนจากยังไม่เต็ม → เต็ม)
