@@ -1823,6 +1823,9 @@
     function show(inp) { if (cur && cur !== inp) cur.classList.remove('np-on'); cur = inp; inp.classList.add('np-on'); if (kb.hidden) { render(); kb.hidden = false; document.body.classList.add('numpad-open'); } }
     function hide() { if (cur) cur.classList.remove('np-on'); cur = null; kb.hidden = true; document.body.classList.remove('numpad-open'); }
     function apply(inp) { if (portrait()) { inp.readOnly = true; inp.setAttribute('inputmode', 'none'); } else { inp.readOnly = false; inp.setAttribute('inputmode', inp.dataset.int === '1' ? 'numeric' : 'decimal'); } }
+    /* ช่องตัวเลขที่สร้างทีหลัง (จำนวนลูกกุ้ง ราคา ค่าจ้าง ฯลฯ) ก็ใช้แป้นของเกมด้วย — แปลงตั้งแต่ตอนช่องถูกสร้าง (แปลงตอนแตะจะทำให้แตะครั้งแรกไม่ขึ้นแป้น) ; หน้าตั้งค่าฟาร์มตั้งตรงอยู่แล้วจึงเว้น (เจ้าของแจ้ง 2026-12-27) */
+    function adopt(root) { if (!root || !root.querySelectorAll) return; const list = Array.from(root.querySelectorAll('input[type=number]')); if (root.matches && root.matches('input[type=number]')) list.push(root); list.forEach((i) => { if (i.closest('#setup')) return; if (i.inputMode === 'numeric') i.dataset.int = '1'; i.type = 'text'; i.setAttribute('data-numpad', '1'); apply(i); }); }
+    adopt($('stage')); try { new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(adopt))).observe($('stage'), { childList: true, subtree: true }); } catch (e) { /* ข้าม */ }
     window.__numpadApply = apply; qsa('[data-numpad]').forEach(apply);
     try { window.matchMedia('(orientation: portrait)').addEventListener('change', () => { qsa('[data-numpad]').forEach(apply); hide(); }); } catch (e) { /* ข้าม */ }
     document.addEventListener('click', (e) => { const t = e.target, inp = t.closest && t.closest('[data-numpad]'); if (inp && portrait()) { show(inp); return; } if (t.closest && t.closest('#numKb')) return; if (!kb.hidden) hide(); });
