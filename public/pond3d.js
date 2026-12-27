@@ -2703,6 +2703,38 @@
     return [x, z];
   }
   window.__p3DogRun = () => { DOG.run = 2.5; };
+  window.__p3DogDrill = () => { DOG.drill = 3; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); };
+  /* คาบของ (เจ้าของสั่ง 2026-12-27) : เดินตามสันคันไปมุมเดียวกับไม้ แล้วค่อยออกไปหาไม้ (ไม่ตัดผ่านบ่อ) คาบกลับมาที่เดิม */
+  function dogFetchEnd() { const f = DOG.fetch; if (f && f.stick.parent) f.stick.parent.remove(f.stick); DOG.fetch = null; }
+  window.__p3Fetch = (x, z) => {
+    if (!DOG.sp || !S || !S.scene) return; dogFetchEnd();
+    const a0 = DOG.ang, a1 = Math.atan2(z, x), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), n = Math.max(1, Math.ceil(Math.abs(d) / 0.05)), pts = [];
+    for (let i = 0; i <= n; i++) pts.push(dogCrest(a0 + d * i / n)); pts.push([x, z]);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 1.1, 8), new THREE.MeshLambertMaterial({ color: 0x8b5a2b, emissive: 0x2a1a08 })); stick.rotation.z = Math.PI / 2; stick.position.set(x, terrainY(x, z) + 0.12, z); S.scene.add(stick);
+    const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    DOG.fetch = { pts, acc, len: acc[acc.length - 1], s: 0, back: false, wait: 0, stick };
+  };
+  function dogFetchStep(dt) {
+    const f = DOG.fetch, nowF = performance.now(); dt = Math.min(0.5, (nowF - (f.last || nowF)) / 1000); f.last = nowF;   /* ใช้เวลาจริง: เครื่องช้าก็ยังวิ่งเร็วเท่าเดิม */ if (f.stick.parent !== S.scene) S.scene.add(f.stick);
+    if (f.wait > 0) f.wait -= dt; else f.s += (f.back ? -1 : 1) * 9 * dt;
+    if (!f.back && f.s >= f.len) { f.s = f.len; f.back = true; f.wait = 0.8; }
+    const done = f.back && f.s <= 0; f.s = Math.max(0, Math.min(f.len, f.s));
+    let i = 1; while (i < f.pts.length - 1 && f.acc[i] < f.s) i++;
+    const A = f.pts[i - 1], B = f.pts[i], u = (f.s - f.acc[i - 1]) / Math.max(1e-6, f.acc[i] - f.acc[i - 1]), px = A[0] + (B[0] - A[0]) * u, pz = A[1] + (B[1] - A[1]) * u, y = terrainY(px, pz) + 0.05;
+    const dx = (B[0] - A[0]) * (f.back ? -1 : 1), dz = (B[1] - A[1]) * (f.back ? -1 : 1); if (f.wait <= 0 && Math.hypot(dx, dz) > 0.01) DOG.yaw = Math.atan2(dx, dz);
+    DOG.step += dt * 2; const pose = f.wait > 0 ? 'stand' : (Math.floor(DOG.step / 0.18) % 2) ? 'walk' : 'stand';
+    Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(px, y, pz); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.woof) DOG.woof.visible = false;
+    if (f.back) { f.stick.position.set(px + Math.sin(DOG.yaw) * 0.75, y + 0.85, pz + Math.cos(DOG.yaw) * 0.75); f.stick.rotation.set(0, DOG.yaw, Math.PI / 2); }
+    window.__p3DogPlace();
+    if (done) { dogFetchEnd(); if (window.__onFetchDone) window.__onFetchDone(); }
+  }
+  window.__p3FetchPick = false;
+  function fetchFromTap() {   /* ไล่ตามลำแสงจนชนพื้น : วางได้บนคันบ่อ/พื้นดินรอบบ่อเลี้ยง (ไม่ใช่ในบ่อหรือในคลอง) */
+    const o = tapRay.ray.origin, d = tapRay.ray.direction; let hit = null;
+    for (let t = 0; t < 900; t += 0.4) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= terrainY(x, z)) { hit = { x, z }; break; } }
+    const ok = !!hit && (nrm(hit.x, hit.z) - 1) * REF() > RAMP * 0.8 && (nrm(hit.x, hit.z) - 1) * REF() < 45 && farmSample(hit.x, hit.z).h > -0.75;
+    if (window.__onFetchSpot) window.__onFetchSpot(ok ? hit : null);
+  }
   window.__p3DogPlace = () => {   /* วางเมนูเล็กให้ตรงตัวหมาบนจอ (พิกัดในกรอบ canvas จึงหมุนตามจอมือถือเอง) */
     const el = $('dogBox'); if (!el) return; const at = el.dataset.at === 'house' ? (DH.g && DH.g.parent ? DH.g : null) : (DOG.sp && DOG.sp.visible && !(DOG.run > 0) ? DOG.sp : null); if (!at) { el.remove(); return; }
     const v = at.position.clone(); v.y += at === DH.g ? 1.8 : 1.1; v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
@@ -2738,6 +2770,8 @@
     if (!DOG.sp) { if (!THREE.GLTFLoader) return; DOG.sp = dogBuild(); DOG.icon = emojiSprite('🍖', 0.8); DOG.icon.material.depthTest = false; DOG.icon.renderOrder = 46; }
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
     let atPost = false; let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
+    if (DOG.fetch && !(DOG.run > 0)) { dogFetchStep(dtReal); return; }
+    if (DOG.drill > 0) { DOG.drill -= dtReal; DOG.ang += DOG.dir * dtReal * 6 / 40; DOG.step += dtReal * 2; DOG.st = 'walk'; DOG.left = 4; }
     if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
     else if (held) pose = info.guard && info.hungry ? 'sit' : DOG.st === 'lie' ? 'lie' : 'stand';
     else if (info.guard && info.hungry) {   /* หมาเฝ้าฟาร์มหิว : เดินไปยืนเห่าที่สามแยกถนนเข้าบ่อ (เจ้าของสั่ง 2026-12-27) */
@@ -3272,6 +3306,7 @@
     { const tch = e.pointerType === 'touch'; if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > (tch ? 18 : 8) || performance.now() - tapStart.t > (tch ? 900 : 500)) return; }   // นิ้วบนมือถือขยับ/แตะนานกว่าเมาส์ → ผ่อนเกณฑ์ 'แตะ' (เจ้าของแจ้ง 2026-12-16: แตะยอไม่ค่อยติด)
     if (moveId) return;
     tapRay.setFromCamera(ptrNdc(e), R.camera);
+    if (window.__p3FetchPick && !DR.on && !window.__spectate) { fetchFromTap(); return; }
     if (!DR.on && !window.__spectate && window.__onDogTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick && dogHit(e)) { window.__onDogTap(); return; }
     if (!DR.on && !window.__spectate && DH.g && DH.g.parent && window.__onDogHouseTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick) { DH.g.updateMatrixWorld(true); if (tapRay.intersectObject(DH.g, true)[0]) { window.__onDogHouseTap(); return; } }
     // รถทีมลาก: ไม่ใช่รถให้ขับ แตะ = สั่งงานลากกุ้ง (เจ้าของสั่ง 2026-12-20)
