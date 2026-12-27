@@ -35,6 +35,10 @@
   /* กริ่ง "กริ๊งๆ" ตอนมีคนส่งสติกเกอร์ให้ (เจ้าของสั่ง 2026-12-24) : สองช่วง ช่วงละ 7 เคาะถี่ */
   const BELL = [0, 0.42].reduce((a, s) => a.concat(...[0, 1, 2, 3, 4, 5, 6].map((i) => [['sine', 2093, 2093, s + i * 0.042, i === 6 ? 0.28 : 0.05, 1], ['triangle', 3136, 3136, s + i * 0.042, i === 6 ? 0.2 : 0.04, 0.5]])), []);
   const bell = () => tone(BELL, 0.2 * mix('volBell'));
+  /* เสียงหยอดกระปุก ตอนได้เครดิต (เจ้าของสั่ง 2026-12-27) : เหรียญกระทบช่อง 2 ที → ตกก้นกระปุก "กุ๊ง" → กลิ้งเบา ๆ */
+  const clink = (at, k, v, len) => [['sine', 2630 * k, 2630 * k, at, len, v], ['sine', 4170 * k, 4170 * k, at, len * 0.7, v * 0.6], ['triangle', 5590 * k, 5590 * k, at, len * 0.45, v * 0.35]];
+  const COIN = [].concat(clink(0, 1, 1, 0.09), clink(0.075, 1.07, 0.7, 0.07), [['sine', 760, 620, 0.21, 0.22, 1], ['triangle', 1540, 1360, 0.21, 0.12, 0.45]], clink(0.215, 0.82, 0.8, 0.16), clink(0.33, 0.9, 0.4, 0.09), clink(0.4, 0.95, 0.22, 0.12));
+  const coin = () => tone(COIN, 0.2 * mix('volBell'));
   let tapped = false, seen = {}; const lastAt = {};
   const alarm = (lv) => tone(ALARMS[lv >= 2 ? 1 : 0], 0.3 * mix('volAlarm'));
   /* เกมส่งรายการเตือนปัจจุบันมาเรื่อย ๆ {ค่า: ระดับ} → ดังเมื่อมีค่าใหม่หรือหนักขึ้น ; ค่าเดิมแกว่งเข้าออกไม่ดังซ้ำใน 60 วิ */
@@ -44,7 +48,7 @@
     Object.keys(keys).forEach((k) => { const lv = keys[k]; if (lv > (seen[k] || 0) && now - (lastAt[k + lv] || 0) > 60000) { lastAt[k + lv] = now; if (lv > top) top = lv; } });
     seen = Object.assign({}, keys); if (top) alarm(top);
   }
-  window.__clickSound = { play, random, alarm, bell, watch, context, names: SOUNDS.map((s) => s[0]) };
+  window.__clickSound = { play, random, alarm, bell, coin, watch, context, names: SOUNDS.map((s) => s[0]) };
   if (!document.getElementById('musicBtn')) return;   /* หลังบ้าน: ใช้แค่ปุ่มลองฟัง */
   document.addEventListener('pointerdown', () => { tapped = true; if (ctx && ctx.state === 'suspended') ctx.resume(); }, true);
   document.addEventListener('click', (e) => {
