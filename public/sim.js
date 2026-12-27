@@ -3094,6 +3094,13 @@
   window.__onThiefSteal = () => { log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
   window.__onThiefDog = () => { log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); toast('🐕 หมาไล่โจรหนีไปแล้ว!'); };
   window.__onThiefGone = () => {};
+  /* นกกาน้ำกินกุ้งแล้วไม่ไล่ = หักเครดิต ; นก 1 ตัวโดนหักได้วันละครั้งเดียว (วันในเกม) (เจ้าของสั่ง 2026-12-27) ; เปิดพร้อมสวิตช์จอมโจร */
+  window.__onBirdFee = (i) => {
+    if (!window.__thiefOn || window.__spectate || !state.cfg || !window.__credit) return;
+    const day = dogDay(); let f = state.cfg.birdFee; if (!f || f.day !== day) f = state.cfg.birdFee = { day, ids: [] };
+    if (f.ids.includes(i)) return; f.ids.push(i); log('🐦 นกกาน้ำกินกุ้ง (ไล่ไม่ทัน หักเครดิต)');
+    window.__credit('bird_eat', 'd' + day + '.b' + i + '.r' + (state.cfg.harvestLog || []).length); if (window.__vehSaved) window.__vehSaved();
+  };
   window.__onThiefTap = () => {
     const host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || $('thiefBox')) return;
     const box = dogMk('div', 'dog-pie thief-pie'); box.id = 'thiefBox';
