@@ -2805,7 +2805,7 @@
     window.__p3DogPlace();
   }
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : คลานเข้ามาจากทิศสุ่มรอบบ่อ • ขโมย = ยืนหว่านแห แล้วกลับ • ครั้งแรกมาดูลาดตระเวนเฉยๆ • เดินเวลาเฉพาะตอนเกมเดิน ===== */
-  const TH = { on: null, models: {} };
+  const TH = { on: null, models: {}, fx: [] };
   function thiefLoad(k) {
     const h = new THREE.Group(); h.visible = false;
     new THREE.GLTFLoader().load('/sim-assets/thief-' + k + '.glb', (gl) => { const o = gl.scene; o.scale.setScalar(3); o.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(o), c = bx.getCenter(new THREE.Vector3()); o.position.set(-c.x, -bx.min.y, -c.z); o.traverse((m) => { if (m.isMesh && m.material) { m.material.metalness = 0; m.material.roughness = 1; if (m.material.alphaTest) m.material.needsUpdate = true; if (m.material.map) { m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 0.22; } } }); h.add(o); });
@@ -2816,7 +2816,7 @@
   }
   window.__p3Thief = (steal) => {
     if (TH.on || !open || !S || !S.scene || !THREE.GLTFLoader) return false;
-    if (!TH.models.crawl) { TH.models.crawl = thiefLoad('b'); TH.models.cast = thiefLoad('a'); }
+    if (!TH.models.crawl) { TH.models.crawl = thiefLoad('b'); TH.models.cast = thiefLoad('a'); TH.models.prone = thiefLoad('c'); }
     const a = Math.random() * Math.PI * 2, keep = DOG.off; DOG.off = 0; const e = dogCrest(a); DOG.off = keep; const r = Math.hypot(e[0], e[1]) || 1;
     TH.on = { a, steal: !!steal, phase: 'in', k: 0, s: [e[0] + e[0] / r * 14, e[1] + e[1] / r * 14], e, x: 0, z: 0, fled: '', last: 0 };
     if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak();
@@ -2825,15 +2825,35 @@
   };
   window.__p3ThiefPos = () => (TH.on && TH.on.phase !== 'flee' ? { x: TH.on.x, z: TH.on.z, a: TH.on.a } : null);
   window.__p3ThiefFlee = (by) => { const t = TH.on; if (!t || t.phase === 'flee') return false; t.fled = by; t.k = Math.hypot(t.x - t.s[0], t.z - t.s[1]) / Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1])); t.phase = 'flee'; const b = $('thiefBox'); if (b) b.remove(); return true; };
+  /* น้ำกระเพื่อมตอนแหลงน้ำ (แบบเดียวกับตอนปล่อยลูกกุ้ง) : วงคลื่นขยายออก + หยดน้ำกระเซ็นรอบวง */
+  function thiefSplashSpot(t) {
+    const yw = -MAXD + ((S.cfg && S.cfg.water) || 0); if (!(S.cfg && S.cfg.water > 0.05)) return null; const r = Math.hypot(t.e[0], t.e[1]) || 1;
+    for (let d = 1; d < r; d += 0.5) { const x = t.e[0] - t.e[0] / r * d, z = t.e[1] - t.e[1] / r * d; if (terrainY(x, z) < yw - 0.1) return { x: x - t.e[0] / r * 2, z: z - t.e[1] / r * 2, y: yw }; }
+    return null;
+  }
+  function thiefRipple(p, delay) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 6, 40), new THREE.MeshBasicMaterial({ color: 0xdff8ff, transparent: true, opacity: 0.9 })); m.rotation.x = Math.PI / 2; m.position.set(p.x, p.y + 0.12, p.z); S.scene.add(m); TH.fx.push({ m, t0: performance.now() + delay, ring: true }); }
+  function thiefSplash(p) {
+    [0, 280, 560].forEach((d) => thiefRipple(p, d));
+    const g = new THREE.SphereGeometry(0.09, 6, 5); for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, m = new THREE.Mesh(g.clone(), new THREE.MeshBasicMaterial({ color: 0xeffcff, transparent: true })); S.scene.add(m); TH.fx.push({ m, t0: performance.now(), x: p.x + Math.cos(a) * 1.6, y: p.y, z: p.z + Math.sin(a) * 1.6, a, up: 0.6 + Math.random() * 0.9 }); }
+  }
+  function thiefFx() {
+    const now = performance.now(); for (let i = TH.fx.length - 1; i >= 0; i--) {
+      const f = TH.fx[i], a = (now - f.t0) / (f.ring ? 2200 : 800); if (a < 0) { f.m.visible = false; continue; }
+      if (a >= 1) { if (f.m.parent) f.m.parent.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); TH.fx.splice(i, 1); continue; }
+      f.m.visible = true; f.m.material.opacity = 0.9 * (1 - a);
+      if (f.ring) { const k = 1 + a * 3.5; f.m.scale.set(k, k, k); } else f.m.position.set(f.x + Math.cos(f.a) * a * 0.9, f.y + Math.sin(a * Math.PI) * f.up, f.z + Math.sin(f.a) * a * 0.9);
+    }
+  }
   function thiefFrame() {   /* โจรเดินตามเวลาจริง แม้เวลาในเกมหยุดอยู่ */
-    const t = TH.on; if (!t) return; const now = performance.now(), dt = Math.min(0.5, (now - (t.last || now)) / 1000); t.last = now;
+    thiefFx(); const t = TH.on; if (!t) return; const now = performance.now(), dt = Math.min(0.5, (now - (t.last || now)) / 1000); t.last = now;
     const L = Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1]));
     if (t.phase === 'in') { t.k += dt * 0.5 / L; if (t.k >= 1) { t.k = 1; t.phase = 'act'; t.wait = t.steal ? 15 : 12; } }
     else if (t.phase === 'act') { t.wait -= dt; if (t.wait <= 0) { t.phase = 'out'; if (t.steal && window.__onThiefSteal) window.__onThiefSteal(); } }
     else { t.k -= dt * (t.phase === 'flee' ? 5 : 0.8) / L; if (t.k <= 0) { thiefEnd(); return; } }
     t.x = t.s[0] + (t.e[0] - t.s[0]) * t.k; t.z = t.s[1] + (t.e[1] - t.s[1]) * t.k;
-    const cast = t.phase === 'act' && t.steal, m = TH.models[cast ? 'cast' : 'crawl'], o = TH.models[cast ? 'crawl' : 'cast']; o.visible = false; if (m.parent !== S.scene) S.scene.add(m);
+    const cast = t.phase === 'act' && t.steal && t.wait <= 11, prone = t.phase === 'out' || (t.phase === 'act' && !cast), pose = cast ? 'cast' : prone ? 'prone' : 'crawl', m = TH.models[pose]; Object.keys(TH.models).forEach((k) => { if (k !== pose) TH.models[k].visible = false; });   /* หมอบซุ่ม = ตอนดูลาดตระเวน/ก่อนหว่านแห 4 วิ และตอนคลานกลับ */ if (m.parent !== S.scene) S.scene.add(m);
     const back = t.phase === 'out' || t.phase === 'flee', dx = back ? t.s[0] - t.e[0] : t.e[0] - t.s[0], dz = back ? t.s[1] - t.e[1] : t.e[1] - t.s[1];
+    if (cast && now > (t.splashAt || 0)) { const sp = thiefSplashSpot(t); if (sp) { if (!t.splashAt) thiefSplash(sp); else thiefRipple(sp, 0); } t.splashAt = now + (t.splashAt ? 900 : 1500); }
     m.visible = true; m.rotation.y = Math.atan2(dx, dz) + (cast ? -Math.PI / 2 : 0); m.position.set(t.x, Math.max(-0.2, terrainY(t.x, t.z)) + (cast ? 0 : Math.abs(Math.sin(t.k * L * 3)) * 0.08), t.z);
   }
   function thiefHit(e) {

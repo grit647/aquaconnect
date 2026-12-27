@@ -3087,9 +3087,9 @@
     if (!window.__thiefOn || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
     if (state.cfg.harvest && state.cfg.harvest.tow) return;
     const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, night = Math.floor(since / 86400), off = since - night * 86400, c = state.cfg.thief || (state.cfg.thief = { n: 0 });
-    if (c.night !== night) { c.night = night; c.at = Math.random() < 0.75 ? Math.floor(Math.random() * 36000) : -1; c.done = false; }
+    if (c.night !== night) { c.night = night; c.count = 0; c.max = Math.random() < 0.5 ? 2 : 3; c.at = Math.random() < 0.75 ? Math.floor(Math.random() * 36000) : -1; c.done = false; }
     if (c.done || c.at < 0 || off < c.at || off >= 36000) return;
-    if (window.__p3Thief((c.n || 0) > 0 && Math.random() < 0.65)) { c.done = true; c.n = (c.n || 0) + 1; toast('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม... มองหาให้เจอ'); log('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม'); if (window.__vehSaved) window.__vehSaved(); }
+    if (window.__p3Thief((c.n || 0) > 0 && Math.random() < 0.65)) { c.done = true; c.n = (c.n || 0) + 1; c.count = (c.count || 0) + 1; toast('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม... มองหาให้เจอ'); log('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม'); if (window.__vehSaved) window.__vehSaved(); }
   }
   window.__onThiefSteal = () => {
     if (!(state.stocked && state.water > 0.1 && (!state.pop || state.pop.alive > 0))) { log('🕵️ โจรหว่านแห แต่ไม่ได้อะไร (บ่อยังไม่มีกุ้ง)'); toast('🕵️ โจรหว่านแหเปล่า บ่อยังไม่มีกุ้ง'); return; }
@@ -3098,7 +3098,13 @@
   /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
   let thiefSpeed = 0;
   window.__onThiefCome = () => { thiefSpeed = state.speed; if (state.speed > 0) setSpeed(0); };
-  window.__onThiefGone = () => { if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0; };
+  window.__onThiefGone = (t) => {
+    if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0;
+    /* ไม่ได้โทรแจ้ง/หมาไม่ได้ไล่ = กลับมาอีกในคืนเดียวกัน รวม 2–3 ครั้ง (เว้น 30 นาที–2.5 ชม.ในเกม) */
+    const c = state.cfg && state.cfg.thief; if (!c || !t || t.fled || window.__spectate || (c.count || 0) >= (c.max || 1)) return;
+    const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, off = since - Math.floor(since / 86400) * 86400; if (off >= 36000) return;
+    c.at = Math.min(35900, Math.floor(off + 1800 + Math.random() * 7200)); c.done = false;
+  };
   /* นกกาน้ำกินกุ้งแล้วไม่ไล่ = หักเครดิต ; นก 1 ตัวโดนหักได้วันละครั้งเดียว (วันในเกม) (เจ้าของสั่ง 2026-12-27) ; เปิดพร้อมสวิตช์จอมโจร */
   window.__onBirdFee = (i) => {
     if (!window.__thiefOn || window.__spectate || !state.cfg || !window.__credit) return;
