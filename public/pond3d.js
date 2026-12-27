@@ -2786,7 +2786,7 @@
     else {
       if (info.guard && info.chase > 0 && info.night) { DOG.st = 'walk'; DOG.left = 5; DOG.ang += DOG.dir * (1.3 / 40) * dt; }   /* ฝึกไล่โจรแล้ว: กลางคืนเดินตรวจรอบบ่อ */
       DOG.left -= dt;
-      if (DOG.left <= 0) { const q = Math.random(); DOG.st = q < 0.55 ? 'walk' : q < 0.75 ? 'stand' : 'lie'; DOG.left = DOG.st === 'walk' ? 8 + Math.random() * 12 : DOG.st === 'stand' ? 3 + Math.random() * 3 : 6 + Math.random() * 9; if (Math.random() < 0.3) DOG.dir = -DOG.dir; }
+      if (DOG.left <= 0) { const q = Math.random(), day = !info.night; DOG.st = q < (day ? 0.25 : 0.55) ? 'walk' : q < (day ? 0.4 : 0.75) ? 'stand' : 'lie'; DOG.left = DOG.st === 'walk' ? 8 + Math.random() * 12 : DOG.st === 'stand' ? 3 + Math.random() * 3 : day ? 25 + Math.random() * 35 : 6 + Math.random() * 9;   /* กลางวันนอนพักเป็นส่วนใหญ่ (เจ้าของสั่ง 2026-12-27) */ if (Math.random() < 0.3) DOG.dir = -DOG.dir; }
       pose = DOG.st;
       if (pose === 'walk') { const p = dogCrest(DOG.ang); DOG.ang += DOG.dir * (1.1 / Math.max(8, Math.hypot(p[0], p[1]))) * dt; DOG.step += dt; pose = (Math.floor(DOG.step / 0.28) % 2) ? 'walk' : 'stand'; }
     }
