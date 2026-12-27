@@ -503,7 +503,7 @@
     const crops = (state.cfg.past || []).concat(state.cfg.crops || []).reverse(); body.appendChild(el('div', 'font-weight:800;margin:6px 0', 'ประวัติรุ่นที่จับแล้ว'));
     if (!crops.length) body.appendChild(el('div', 'opacity:.7', 'ยังไม่มี — จะบันทึกเมื่อจับกุ้งจบรอบ'));
     const money = (v) => Math.round(v).toLocaleString('en-US') + ' บาท', CN = { pl: 'ลูกกุ้ง', feed: 'อาหาร', power: 'ค่าไฟ', fuel: 'น้ำมัน', brine: 'น้ำเค็ม', mat: 'วัสดุ/สารเคมี/จุลินทรีย์', team: 'ค่าทีมจับ', other: 'ค่าอื่น ๆ' };
-    crops.forEach((r, i) => { const no = crops.length - i; table('รุ่นที่ ' + no + ' • ผลการเลี้ยง', perfRows(r)); if (r.brine && r.brine.length) table('รุ่นที่ ' + no + ' • น้ำเค็มที่สั่ง', r.brine.map((q) => [q.ppt + ' ppt ' + q.vol + ' ลบ.ม. × ' + q.price.toLocaleString('en-US') + ' บาท', q.baht.toLocaleString('en-US') + ' บาท'])); if (!r.cost) return;
+    crops.forEach((r, i) => { const no = crops.length - i; table('รุ่นที่ ' + no + ' • ผลการเลี้ยง', perfRows(r)); if (r.brine && r.brine.length) table('รุ่นที่ ' + no + ' • น้ำเค็มที่สั่ง', r.brine.map((q) => [q.ppt + ' ppt ' + q.vol + ' ลบ.ม.', q.baht.toLocaleString('en-US') + ' บาท'])); if (!r.cost) return;
       table('รุ่นที่ ' + no + ' • กำไร/ขาดทุน', [['รายรับ (' + Math.round(r.kg).toLocaleString('en-US') + ' กก. × ' + r.price + ' บาท)', money(r.income)]].concat(Object.keys(CN).filter((k) => r.cost[k] > 0).map((k) => [CN[k], '− ' + money(r.cost[k])]), [['ต้นทุนรวม', money(r.total)], ['ต้นทุนต่อ กก.', r.kg > 0 ? money(r.total / r.kg) : '—'], [r.profit >= 0 ? '✅ กำไร' : '❌ ขาดทุน', money(Math.abs(r.profit))]])); });
     if (state.cost && state.cost.capexBaht) body.appendChild(el('div', 'opacity:.7', 'เงินลงทุนอุปกรณ์ (ไม่รวมในกำไรต่อรุ่น): ' + money(state.cost.capexBaht)));
   }
@@ -1654,7 +1654,7 @@
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + [80, 100, 200, 300].map((p) => '<button class="btn ghost" data-brp="' + p + '" type="button" style="' + (brSel.ppt === p ? 'outline:2px solid #7fe3ff' : '') + '">' + p + ' ppt</button>').join('') + '</div>';
     h += '<div class="row" style="flex-wrap:wrap;margin:6px 0">' + BRINE.types[brSel.ppt].prov.map((p) => '<button class="btn ghost" data-brv="' + p + '" type="button" style="' + (brSel.prov === p ? 'outline:2px solid #7fe3ff' : '') + '">📍 ' + p + '</button>').join('') + '</div>';
     const brIn = 'display:block;width:100%;box-sizing:border-box;margin-top:4px;height:48px;font-size:22px;font-weight:800;padding:4px 10px;border-radius:10px;border:2px solid #7fe3ff;background:#fff;color:#0e1a38';
-    h += '<div style="display:flex;gap:12px;margin-top:8px"><label style="flex:1;font-size:15px;font-weight:700">ราคา (บาท/ลบ.ม.)<input id="brPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="เช่น 300" style="' + brIn + '"></label></div>';
+    h += '<div style="display:flex;gap:12px;margin-top:8px"><label style="flex:1;font-size:15px;font-weight:700">ค่าน้ำต่อเที่ยว (บาท)<input id="brPrice" type="number" inputmode="decimal" min="0" step="1" placeholder="เช่น 3000" style="' + brIn + '"></label></div>';
     const brC = brPlan().coupled, brOpt = (on, t) => '<button class="btn ghost" data-brm="' + (t ? 'c' : 's') + '" type="button" style="flex:1;' + (on ? 'outline:2px solid #7fe3ff' : '') + '">' + (on ? '☑ ' : '☐ ') + (t ? '1 พ่วง (หัว+พ่วง)' : 'ท่อนหน้าอย่างเดียว') + '</button>';
     h += '<div style="font-size:15px;font-weight:700;margin-top:8px">การบรรทุก (เต็มความจุ)</div><div class="row" style="gap:8px;margin:4px 0">' + brOpt(!brC, false) + brOpt(brC, true) + '</div><input id="brVol" type="hidden">';
     h += '<div class="muted tiny" id="brSum" style="margin:6px 0"></div><div id="brTotal" style="font-size:24px;font-weight:800;text-align:center;margin:6px 0;color:#facc15"></div><div class="row"><button class="btn" id="brGo" type="button">🚛 ส่งรถไปรับ</button></div>';
@@ -1662,26 +1662,26 @@
   }
   function saltSum() {
     const pl = brPlan(), v = Math.min(pl.cap, Math.max(0, Number($('brVol').value) || 0)), pr = Math.max(0, Number($('brPrice').value) || 0);
-    $('brSum').textContent = 'ระยะทางจาก' + (pl.pin ? 'หมุดบ่อของคุณ' : 'จังหวัดฟาร์ม') + ' ' + Math.round(pl.km) + ' กม. (ไป-กลับ ' + Math.round(2 * pl.km) + ') • ใช้เวลา ' + brFmtT(pl.sec) + ' เวลาเกม • น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร ≈ ' + fmt(Math.round(pl.fuel * PRICE.diesel)) + ' บาท • รถจะกลับถึงฟาร์มราว ' + brClock(state.simSec + pl.sec) + ' • บรรทุก ' + pl.cap + ' ลบ.ม. (' + (pl.coupled ? '1 พ่วง' : 'ท่อนหน้าอย่างเดียว') + ') • ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' บาท'; brShowTotal(v, pr);
+    $('brSum').textContent = 'ระยะทางจาก' + (pl.pin ? 'หมุดบ่อของคุณ' : 'จังหวัดฟาร์ม') + ' ' + Math.round(pl.km) + ' กม. (ไป-กลับ ' + Math.round(2 * pl.km) + ') • ใช้เวลา ' + brFmtT(pl.sec) + ' เวลาเกม • น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร ≈ ' + fmt(Math.round(pl.fuel * PRICE.diesel)) + ' บาท • รถจะกลับถึงฟาร์มราว ' + brClock(state.simSec + pl.sec) + ' • บรรทุก ' + pl.cap + ' ลบ.ม. (' + (pl.coupled ? '1 พ่วง' : 'ท่อนหน้าอย่างเดียว') + ') • ค่าน้ำ ' + fmt(Math.round(pr)) + ' บาท/เที่ยว'; brShowTotal(v, pr);
   }
-  /* กดส่งรถต้องกด 2 ครั้ง: ครั้งแรกให้เห็นยอดเงินรวม กันพิมพ์ราคาทั้งคันลงช่องราคาต่อ ลบ.ม. */
+  /* กดส่งรถต้องกด 2 ครั้ง: ครั้งแรกให้เห็นยอดเงินรวม ราคาที่กรอกเป็นค่าน้ำต่อ 1 เที่ยว ไม่คูณปริมาตร (เจ้าของยืนยัน 2026-12-27) */
   let brAsk = '';
   function brShowTotal(v, pr) {
     const el = $('brTotal'), go = $('brGo'), ask = brAsk === v + '|' + pr && pr > 0;
-    if (el) el.textContent = pr > 0 ? 'ค่าน้ำรวม ' + fmt(Math.round(v * pr)) + ' บาท' : '';
-    if (go) go.textContent = ask ? '✅ ยืนยันส่งรถ — จ่ายค่าน้ำ ' + fmt(Math.round(v * pr)) + ' บาท' : '🚛 ส่งรถไปรับ';
+    if (el) el.textContent = pr > 0 ? 'ค่าน้ำเที่ยวนี้ ' + fmt(Math.round(pr)) + ' บาท' : '';
+    if (go) go.textContent = ask ? '✅ ยืนยันส่งรถ — จ่ายค่าน้ำ ' + fmt(Math.round(pr)) + ' บาท' : '🚛 ส่งรถไปรับ';
   }
   function saltOrder() {
     const c = state.cfg, pl = brPlan(), v = Math.min(pl.cap, Math.max(0, Number($('brVol').value) || 0)), pr = Math.max(0, Number($('brPrice').value) || 0);
-    if (!(v >= 1)) { toast('ใส่ปริมาตรอย่างน้อย 1 ลบ.ม. ครับ'); return; } if (!(pr > 0)) { toast('กรอกราคาน้ำเค็ม (บาท/ลบ.ม.) ก่อนครับ'); return; }
+    if (!(v >= 1)) { toast('ใส่ปริมาตรอย่างน้อย 1 ลบ.ม. ครับ'); return; } if (!(pr > 0)) { toast('กรอกค่าน้ำต่อเที่ยว (บาท) ก่อนครับ'); return; }
     const st = BRINE.types[brSel.ppt], mg = Math.round(39.1 * brSel.ppt * (0.95 + 0.1 * bioRnd(c))), ca = Math.min(BRINE.caMax, Math.round(11.6 * brSel.ppt)), alk = Math.round(BRINE.alkLo + (BRINE.alkHi - BRINE.alkLo) * bioRnd(c));
     if (brAsk !== v + '|' + pr) { brAsk = v + '|' + pr; brShowTotal(v, pr); return; } brAsk = '';
-    (c.brineLog || (c.brineLog = [])).push({ at: state.simSec, ppt: brSel.ppt, prov: brSel.prov, vol: v, price: pr, baht: Math.round(v * pr) });   /* เก็บราคาที่สั่งไว้ดูย้อนหลังในประวัติรุ่น */
-    state.cost.brineBaht = (state.cost.brineBaht || 0) + Math.round(v * pr);   /* ยอดค่าน้ำเค็มแยกบรรทัด (ยังรวมอยู่ใน matBaht ด้วย) */
-    state.cost.matBaht = (state.cost.matBaht || 0) + Math.round(v * pr); state.cost.fuelL = (state.cost.fuelL || 0) + pl.fuel;
+    (c.brineLog || (c.brineLog = [])).push({ at: state.simSec, ppt: brSel.ppt, prov: brSel.prov, vol: v, price: pr, baht: Math.round(pr) });   /* เก็บราคาที่สั่งไว้ดูย้อนหลังในประวัติรุ่น */
+    state.cost.brineBaht = (state.cost.brineBaht || 0) + Math.round(pr);   /* ยอดค่าน้ำเค็มแยกบรรทัด (ยังรวมอยู่ใน matBaht ด้วย) */
+    state.cost.matBaht = (state.cost.matBaht || 0) + Math.round(pr); state.cost.fuelL = (state.cost.fuelL || 0) + pl.fuel;
     c.brine = { st: 'away', ppt: brSel.ppt, prov: brSel.prov, price: pr, vol: v, km: pl.km, t0: state.simSec, dur: pl.sec, load: { ppt: brSel.ppt, vol: v, ca, mg, k: Math.round(10.9 * brSel.ppt), alk } };
     if (window.__p3SaltTrip) window.__p3SaltTrip(true); $('saltBox').hidden = true;
-    log('🚛 ส่งรถไปรับน้ำเค็ม ' + brSel.ppt + ' ppt จาก' + brSel.prov + ' ' + fmt(v) + ' ลบ.ม. ราคา ' + fmt(pr) + ' บาท/ลบ.ม. (ค่าน้ำ ' + fmt(Math.round(v * pr)) + ' + น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร) — ถึงฟาร์มอีก ~' + brFmtT(pl.sec) + ' (ราว ' + brClock(state.simSec + pl.sec) + ')'); saveGame(true); refreshSim();
+    log('🚛 ส่งรถไปรับน้ำเค็ม ' + brSel.ppt + ' ppt จาก' + brSel.prov + ' ' + fmt(v) + ' ลบ.ม. (ค่าน้ำต่อเที่ยว ' + fmt(Math.round(pr)) + ' + น้ำมัน ' + Math.round(pl.fuel) + ' ลิตร) — ถึงฟาร์มอีก ~' + brFmtT(pl.sec) + ' (ราว ' + brClock(state.simSec + pl.sec) + ')'); saveGame(true); refreshSim();
   }
   /* ปล่อยน้ำเค็มลงบ่อเลี้ยง (เจ้าของสั่ง 2026-12-22): ลากสายยางจากรถไปจุดที่เลือกบนผิวน้ำ ปล่อยทีละน้อยตามเวลาเกม ผสมด้วย bioFlow (แหล่ง 'brine': แร่ตามที่สุ่มได้ ไม่มีแพลงก์ตอน) */
   const HOSE_M = 45, BR_RATE = 30;   /* ม. / ลบ.ม.ต่อชม. — ค่าประมาณเอง (ปั๊มรถขนน้ำทั่วไป ~20–40 ลบ.ม./ชม.) */
