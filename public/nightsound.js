@@ -49,12 +49,14 @@
     let t = ctx.currentTime + 0.05;
     for (let i = 0, count = 2 + Math.floor(Math.random() * 2); i < count; i++) { const s = ctx.createBufferSource(); s.buffer = DOG.buf; s.connect(g); s.start(t, x[0], len); t += len + 0.12; }
   }
-  /* โจร (เจ้าของสั่ง 2026-12-27) : เสียงคนย่องเข้าฟาร์ม (ฝีเท้าเบาๆ ในหญ้า) และไซเรนตอนโทรแจ้ง — สังเคราะห์ในเครื่อง ไม่ใช้ไฟล์ */
+  /* โจร (เจ้าของสั่ง 2026-12-27) : เสียงคนย่องเข้าฟาร์ม และไซเรนตอนโทรแจ้ง (ไซเรนสังเคราะห์ในเครื่อง) */
   function thiefCtx() { if (document.hidden || window.__sfxOff) return null; if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; }
-  function sneak() {
-    if (!thiefCtx()) return; const n = Math.round(ctx.sampleRate * 0.16), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5) * (Math.random() < 0.5 ? 1 : 0.35);
-    for (let i = 0; i < 8; i++) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rnd(0.8, 1.2); f.type = 'bandpass'; f.frequency.value = i % 2 ? 900 : 1500; f.Q.value = 0.8; g.gain.value = 0.35 + i * 0.05; s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(ctx.currentTime + 0.1 + i * 0.42 + rnd(0, 0.08)); }
+  /* เสียงย่อง = เสียงอัดจริง ฝีเท้าช้าในหญ้า CC0 จาก bigsoundbank.com (s1253) เล่น 8 วิ แล้วค่อยๆ จาง */
+  const STEPS = { url: '/sim-assets/thief-steps.mp3?v=1' };
+  function sneak(tries) {
+    if (!thiefCtx()) return; load(STEPS); if (!STEPS.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 700); return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = STEPS.buf;
+    g.gain.setValueAtTime(1.6, t); g.gain.setValueAtTime(1.6, t + 6.5); g.gain.linearRampToValueAtTime(0.0001, t + 8); s.connect(g); g.connect(ctx.destination); s.start(t, 0, 8);
   }
   function siren() {
     if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);
