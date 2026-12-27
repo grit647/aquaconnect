@@ -391,11 +391,18 @@ async function rankSnapshot() {
     await ensureStats();
     const r = await query("WITH vis AS (SELECT player_id, sum(n)::bigint v FROM game_visit_counts GROUP BY 1), pt AS (SELECT player_id, sum(sec)::bigint s FROM game_play_time GROUP BY 1) SELECT p.id, COALESCE(vis.v, 0) AS visits, COALESCE(pt.s, 0) AS sec, CASE WHEN jsonb_typeof(p.last_status->'age') = 'number' AND (jsonb_typeof(p.last_status->'biomassKg') IS DISTINCT FROM 'number' OR (p.last_status->>'biomassKg')::numeric > 0) THEN (p.last_status->>'age')::numeric ELSE 0 END AS age, COALESCE(p.bird_hit, 0) AS bhit, COALESCE(p.bird_kill, 0) AS bkill, CASE WHEN jsonb_typeof(p.last_status->'biomassKg') = 'number' THEN (p.last_status->>'biomassKg')::numeric ELSE 0 END AS kg FROM game_players p LEFT JOIN vis ON vis.player_id = p.id LEFT JOIN pt ON pt.player_id = p.id WHERE p.status = 'active' LIMIT 50000");
     const rows = new Map(); r.rows.forEach((x) => rows.set(String(x.id), { visits: Number(x.visits), playSec: Number(x.sec), bestAge: Number(x.age), biomassKg: Number(x.kg), birdHit: Number(x.bhit), birdKill: Number(x.bkill) }));
+    /* เครดิตในเกมสะสม (2026-12-27): ตัวนับเครดิตจะเขียนลง game_credit_ledger ; อ่านแยกต่างหาก พลาดแล้วอันดับหัวข้ออื่นยังทำงาน */
+    rows.forEach((v) => { v.credits = 0; });
+    try {
+      await query("CREATE TABLE IF NOT EXISTS game_credit_ledger (id bigserial PRIMARY KEY, player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, rule_id text NOT NULL, ref text NOT NULL, amount int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, rule_id, ref))");
+      await query('ALTER TABLE game_credit_ledger ENABLE ROW LEVEL SECURITY');
+      (await query('SELECT player_id, sum(amount)::bigint AS c FROM game_credit_ledger GROUP BY 1')).rows.forEach((x) => { const v = rows.get(String(x.player_id)); if (v) v.credits = Number(x.c); });
+    } catch (e) { console.error('rank credits error:', e.message); }
     rankSnap = { at: Date.now(), rows }; return rankSnap;
   })().finally(() => { rankBusy = null; });
   return rankBusy;
 }
-const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งปัจจุบันสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกแม่นที่สุด', 'ครั้ง']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
+const RANK_TOPICS = [['visits', 'จำนวนครั้งที่เข้าเกม', 'ครั้ง'], ['playSec', 'เวลาในเกม', 'วินาที'], ['bestAge', 'อายุกุ้งปัจจุบันสูงสุด', 'วัน'], ['biomassKg', 'น้ำหนักกุ้งในบ่อสูงสุด', 'กก.'], ['birdHit', '🎯 ยิงนกแม่นที่สุด', 'ครั้ง'], ['credits', '💰 เครดิตในเกมสะสม', 'เครดิต']];   // เพิ่มหัวข้อ: เพิ่มคอลัมน์ในคิวรีด้านบน + บรรทัดนี้
 function denseRank(snap, key, mine) { const s = new Set(); snap.rows.forEach((v) => { if (v[key] > mine) s.add(v[key]); }); return 1 + s.size; }   /* คะแนนเท่ากันอันดับเดียวกัน อันดับถัดไปไม่ข้าม */
 // MISSION FAILED รายคน (เจ้าของสั่ง 2026-12-23) : 1 รุ่นเลี้ยง (key = เวลาเริ่มรุ่น) นับครั้งเดียว ; ใช้หลังบ้านเท่านั้น
 let mfReady = null;
