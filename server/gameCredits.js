@@ -72,8 +72,13 @@ const forget = () => { cfg = null; };
 const count = async (sql, p) => Number((await query(sql, p)).rows[0].c);
 /* กองเครดิตกลาง (สปอนเซอร์) : คงเหลือ = ที่เติมทั้งหมด − ที่แจกตั้งแต่เติมครั้งแรก ; ยอดเหลือยกไปสัปดาห์ถัดไป ; สัปดาห์ = จันทร์–อาทิตย์ เวลาไทย */
 const WEEK = "(date_trunc('week', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok')";
-async function pool() {
+const TEST_POOL = 3000;   /* กองกลางจำลองช่วงทดลอง (เจ้าของสั่ง 2026-12-27) ของจริงเติมที่หลังบ้าน */
+async function pool(sim) {
   await ensure();
+  if (sim) {
+    const t = (await query('SELECT COALESCE(sum(amount), 0) AS used, COALESCE(sum(amount) FILTER (WHERE created_at >= ' + WEEK + '), 0) AS wused FROM game_credit_ledger WHERE rule_id LIKE \'test:%\'')).rows[0];
+    return { total: TEST_POOL, used: Number(t.used), remaining: Math.max(0, TEST_POOL - Number(t.used)), weekAdded: TEST_POOL, weekUsed: Number(t.wused) };
+  }
   const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
   return { total: Number(x.total), used: Number(x.used), remaining: Math.max(0, Number(x.total) - Number(x.used)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
 }
