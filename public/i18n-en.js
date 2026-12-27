@@ -2297,6 +2297,8 @@ window.__EN = {
 "⚡ ค่าไฟ": "⚡ Electricity",
 "⛽ น้ำมัน": "⛽ Fuel",
 "🧂 ปูน/สารเคมี": "🧂 Lime / chemicals",
+"🌊 น้ำเค็ม": "🌊 Salt water",
+"น้ำเค็ม": "Salt water",
 "🧫 จุลินทรีย์": "🧫 Probiotics",
 "🧪 ค่าตรวจ/แรงงาน/อื่นๆ": "🧪 Testing / labor / other",
 "รวมต้นทุน": "Total cost",
