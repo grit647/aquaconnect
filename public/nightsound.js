@@ -57,12 +57,12 @@
   function sneakStop() { if (alertSrc) { try { alertSrc.stop(); } catch (e) { /* จบไปแล้ว */ } alertSrc = null; } }
   function sneak(tries) {
     if (!thiefCtx()) return; load(ALERT); if (!ALERT.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 500); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9; s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9 * vol('volThief'); s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
   }
   function siren() {
     if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);
     for (let i = 0; i < 5; i++) { o.frequency.linearRampToValueAtTime(1250, t + i + 0.5); o.frequency.linearRampToValueAtTime(600, t + i + 1); }
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.05); g.gain.setValueAtTime(0.16, t + 4.5); g.gain.linearRampToValueAtTime(0.0001, t + 5); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0001, 0.16 * vol('volSiren')), t + 0.05); g.gain.setValueAtTime(Math.max(0.0001, 0.16 * vol('volSiren')), t + 4.5); g.gain.linearRampToValueAtTime(0.0001, t + 5); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 5);
   }
   /* ฝน + ฟ้าร้อง (ดังทั้งกลางวันกลางคืน) : ก่อนฝน 1 ชม.เกม มีฟ้าร้องไกลๆ ; ตอนฝนตกฟ้าร้องสุ่ม ใกล้บ้างไกลบ้าง */
   const RAIN = { url: '/sim-assets/rain.mp3?v=1', base: 3 };   /* ไฟล์ต้นฉบับเสียงเบา จึงขยาย */
