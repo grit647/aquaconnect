@@ -635,7 +635,7 @@
     };
     const row = mk('div', 'mf-btns'), bSum = mk('button', 'btn ghost', '📋 ดูสรุปปัญหา'), bNew = mk('button', 'btn', '🆕 เริ่มเกมใหม่'), bX = mk('button', 'mf-x', '✕'); bSum.type = bNew.type = bX.type = 'button'; bX.title = 'ปิดแล้วเลี้ยงต่อ';
     bSum.addEventListener('click', () => { if (sum.hidden) fill(); sum.hidden = !sum.hidden; bSum.textContent = sum.hidden ? '📋 ดูสรุปปัญหา' : '▲ ซ่อนสรุป'; });
-    bNew.addEventListener('click', () => { const ng = document.getElementById('newGameBtn'); if (ng) ng.click(); });
+    bNew.addEventListener('click', () => { const ng = document.getElementById('newGameBtn'); if (ng) ng.dispatchEvent(new MouseEvent('click', { bubbles: true })); });   /* ปุ่มเป็น SVG <g> ไม่มี .click() */
     bX.addEventListener('click', () => box.remove());
     row.appendChild(bSum); row.appendChild(bNew); card.appendChild(bX); card.appendChild(img); card.appendChild(sub); card.appendChild(row); card.appendChild(sum); box.appendChild(card); ($('stage') || document.body).appendChild(box);
   }
