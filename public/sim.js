@@ -1838,10 +1838,11 @@
     const note = (t) => { const d = document.createElement('div'); d.className = 'muted'; d.style.cssText = 'padding:10px 0'; d.textContent = t; body.appendChild(d); };
     function draw() {
       body.textContent = ''; qsa('#creditBox [data-ct]').forEach((b) => b.classList.toggle('ghost', b.dataset.ct !== tab));
-      if (tab !== 'earn') { note('⏳ รออัปเดต'); return; }
+      if (tab !== 'earn' && tab !== 'week') { note('⏳ รออัปเดต'); return; }
       if (!data) { note('กำลังโหลด…'); return; }
       if (data.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
       if (!data.on) note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต');
+      if (tab === 'week') { const p = data.pool; if (!p) return; const f = (v) => v.toLocaleString('th-TH') + ' เครดิต'; line('เครดิตกลางคงเหลือ', f(p.remaining)); line('เติมสัปดาห์นี้', f(p.weekAdded)); line('แจกไปแล้วสัปดาห์นี้', f(p.weekUsed)); note('เครดิตที่ผู้เล่นได้รับจะหักจากกองกลาง • กองหมดจะหยุดแจกจนกว่าจะมีการเติม'); return; }
       else line('ยอดเครดิตของคุณ', (bal || 0).toLocaleString('th-TH') + ' เครดิต');
       data.rules.forEach((r) => line(r.label + (r.step ? ' (ต่อกำไรทุก ' + r.step.toLocaleString('th-TH') + ' บาท)' : ''), '+' + r.amt + ' เครดิต' + (r.limit ? ' • สูงสุด ' + r.limit + ' ' + r.per : '')));
     }

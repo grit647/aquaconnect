@@ -482,6 +482,11 @@ router.put('/game-credits', async (req, res) => {
     await query("INSERT INTO app_settings (key, value) VALUES ('game_credits', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(v)]); gc.forget(); res.json(gc.merge(v)); }
   catch (err) { console.error('admin game-credits save error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
+router.get('/game-credit-pool', async (req, res) => { try { res.json(await require('../gameCredits').poolAdmin()); } catch (err) { console.error('admin credit-pool error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
+router.post('/game-credit-pool', async (req, res) => {
+  try { const gc = require('../gameCredits'), b = req.body || {}; if (!await gc.topUp(b.amount, b.note)) return res.status(400).json({ error: 'จำนวนเครดิตไม่ถูกต้อง' }); res.json(await gc.poolAdmin()); }
+  catch (err) { console.error('admin credit-pool save error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
 /* ข้อความในแถบกิจกรรมของเกม (แสดงตอนแถบว่าง) : สูงสุด 10 ข้อความ ข้อความละ 100 ตัวอักษร */
 router.get('/ticker-notes', async (req, res) => { try { const r = await query("SELECT value FROM app_settings WHERE key = 'ticker_notes'"), v = r.rows[0] && r.rows[0].value; res.json({ notes: Array.isArray(v) ? v : [] }); } catch (err) { console.error('admin ticker-notes error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
 router.put('/ticker-notes', async (req, res) => {

@@ -57,6 +57,8 @@ function ensure() {
     .then(() => query('ALTER TABLE game_credit_ledger ENABLE ROW LEVEL SECURITY'))
     .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_state (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, ranks jsonb NOT NULL DEFAULT '{}'::jsonb)"))
     .then(() => query('ALTER TABLE game_credit_state ENABLE ROW LEVEL SECURITY'))
+    .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_pool (id bigserial PRIMARY KEY, amount int NOT NULL, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())"))
+    .then(() => query('ALTER TABLE game_credit_pool ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { ready = null; throw e; });
   return ready;
 }
@@ -66,7 +68,20 @@ async function config() {
 }
 const forget = () => { cfg = null; };
 const count = async (sql, p) => Number((await query(sql, p)).rows[0].c);
+/* กองเครดิตกลาง (สปอนเซอร์) : คงเหลือ = ที่เติมทั้งหมด − ที่แจกตั้งแต่เติมครั้งแรก ; ยอดเหลือยกไปสัปดาห์ถัดไป ; สัปดาห์ = จันทร์–อาทิตย์ เวลาไทย */
+const WEEK = "(date_trunc('week', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok')";
+async function pool() {
+  await ensure();
+  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
+  return { total: Number(x.total), used: Number(x.used), remaining: Math.max(0, Number(x.total) - Number(x.used)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
+}
+async function poolAdmin() { const p = await pool(); p.list = (await query('SELECT amount, note, created_at FROM game_credit_pool ORDER BY id DESC LIMIT 20')).rows; return p; }
+function topUp(amount, note) {
+  const n = Math.trunc(Number(amount)); if (!Number.isFinite(n) || !n || Math.abs(n) > 10000000) return Promise.resolve(false);
+  return serial(async () => { await ensure(); await query('INSERT INTO game_credit_pool (amount, note) VALUES ($1, $2)', [n, String(note || '').trim().slice(0, 100)]); return true; });
+}
 async function insert(pid, id, ref, amount) {
+  amount = Math.min(amount, (await pool()).remaining); if (!(amount > 0)) return 0;   // กองหมด = ไม่แจก
   const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, id, ref, amount]);
   return r.rows.length ? amount : 0;
 }
@@ -135,4 +150,4 @@ async function balance(pid) {
   if (!UUID.test(String(pid))) return { on: false, balance: 0 };
   const on = await allowed(pid); await ensure(); return { on, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1', [pid]) };
 }
-module.exports = { RULES, merge, toStore, ensure, forget, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

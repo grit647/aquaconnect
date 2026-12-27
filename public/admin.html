@@ -140,6 +140,8 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   <main id="creditsMain" hidden>
     <h2>เครดิตในเกม</h2>
     <div class="muted" style="margin:4px 0 8px;line-height:1.7">แยกจากเครดิตที่เติมด้วยเงิน • เปิดสวิตช์แล้วเริ่มนับทันที (ไม่ย้อนหลัง) • ปิดสวิตช์ = หยุดแจก ยอดที่ได้แล้วยังอยู่ • แก้ตัวเลขแล้วมีผลภายในครึ่งนาที</div>
+    <div class="box" style="margin-bottom:8px;line-height:1.8"><b>🏦 กองเครดิตกลาง (สปอนเซอร์)</b><br><span class="muted">เครดิตที่ผู้เล่นได้ทุกครั้งหักจากกองนี้ • กองหมด = หยุดแจก • ยอดเหลือยกไปสัปดาห์ถัดไป • ใส่เลขติดลบเพื่อแก้ยอดที่เติมผิด</span><div id="gpSum" style="margin:6px 0"></div>
+      <input type="number" id="gpAmt" step="1" placeholder="จำนวนเครดิต" style="width:150px"> <input type="text" id="gpNote" maxlength="100" placeholder="ที่มา เช่น ชื่อสปอนเซอร์" style="width:240px"> <button class="act" id="gpAdd" type="button">➕ เติมเครดิตกลาง</button><div id="gpList" class="muted" style="margin-top:6px"></div></div>
     <div class="box"><label><input type="checkbox" id="gcOn"> <b>เปิดใช้ระบบเครดิตในเกม</b></label><br><label><input type="checkbox" id="gcTest"> <b>ทดลองเฉพาะรายชื่อด้านล่าง</b> (เอาติ๊กออก = เปิดให้ทุกคน)</label><textarea id="gcTesters" rows="3" style="width:100%;margin-top:6px" placeholder="1 บรรทัด = 1 คน : ชื่อในเกม (ชื่อ LINE) หรือรหัสผู้เล่น — ต้องเข้าเกมด้วย LINE"></textarea></div>
     <div class="box tablewrap" style="margin-top:8px"><table id="gcTbl"></table></div>
     <button class="act" id="gcSave" type="button" style="margin-top:10px">บันทึก</button>
@@ -730,7 +732,12 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     gcRows = c.rules.map((r) => { const tr = t.insertRow(), on = el('input'), amt = el('input'), lim = el('input'); on.type = 'checkbox'; on.checked = r.on; [amt, lim].forEach((i) => { i.type = 'number'; i.min = 0; i.step = 1; i.style.width = '80px'; }); amt.value = r.amt; lim.value = r.limit;
       tr.insertCell().appendChild(on); tr.insertCell().textContent = r.label; tr.insertCell().appendChild(amt); const c4 = tr.insertCell(); c4.append(lim, document.createTextNode(' ' + r.per)); let step = null; if (r.step) { step = el('input'); step.type = 'number'; step.min = 1; step.step = 1; step.style.width = '110px'; step.value = r.step; c4.append(document.createElement('br'), document.createTextNode('ต่อกำไรทุก '), step, document.createTextNode(' บาท')); } return { id: r.id, on, amt, lim, step }; });
   }
-  $('goCredits').addEventListener('click', async () => { showView('credits'); try { gcRender(await api('GET', '/api/admin/game-credits')); } catch (e) { toast(e.message); } });
+  function gpRender(p) {
+    const f = (v) => Number(v).toLocaleString('th-TH'); $('gpSum').textContent = 'คงเหลือ ' + f(p.remaining) + ' เครดิต • สัปดาห์นี้เติม ' + f(p.weekAdded) + ' แจกไป ' + f(p.weekUsed) + ' • รวมทั้งหมด เติม ' + f(p.total) + ' แจก ' + f(p.used);
+    const l = $('gpList'); l.textContent = ''; p.list.forEach((x) => l.appendChild(el('div', fmtDT(x.created_at) + ' • ' + (x.amount > 0 ? '+' : '') + f(x.amount) + (x.note ? ' • ' + x.note : ''))));
+  }
+  $('gpAdd').addEventListener('click', async () => { try { gpRender(await api('POST', '/api/admin/game-credit-pool', { amount: $('gpAmt').value, note: $('gpNote').value })); $('gpAmt').value = ''; $('gpNote').value = ''; toast('เติมแล้ว'); } catch (e) { toast(e.message); } });
+  $('goCredits').addEventListener('click', async () => { showView('credits'); api('GET', '/api/admin/game-credit-pool').then(gpRender).catch((e) => toast(e.message)); try { gcRender(await api('GET', '/api/admin/game-credits')); } catch (e) { toast(e.message); } });
   $('gcSave').addEventListener('click', async () => { if (!gcRows.length) return; try { gcRender(await api('PUT', '/api/admin/game-credits', { on: $('gcOn').checked, testOnly: $('gcTest').checked, testers: $('gcTesters').value.split('\n'), rules: gcRows.map((r) => ({ id: r.id, on: r.on.checked, amt: r.amt.value, limit: r.lim.value, step: r.step ? r.step.value : undefined })) })); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
   $('goSound').addEventListener('click', () => showView('sound'));
   $('goBroadcast').addEventListener('click', () => showView('broadcast'));
