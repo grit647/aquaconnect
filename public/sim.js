@@ -1930,6 +1930,8 @@
       b.ca -= x; b.ct -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 100.09);   // กรัม CaCO₃ ตกตะกอนลงพื้น
     }
     { const x0 = Bio.brucite(b.mg, b.alk, b.ct, b.sal, wqPH); if (x0 > 0) { let x = x0 * (1 - Math.exp(-dt / (2 * 3600))); x = Math.min(x, Math.max(0, w.mg) * 0.999); b.mg -= x; b.alk -= 2 * x; if (window.__p3Precip) window.__p3Precip(x * pondVolL(c) * 58.32); } }   // Mg(OH)₂ ตกตะกอนเมื่อ pH สูงมาก
+    { const ex = b.alk - 250 / 50000, dca = ex > 0 ? Math.min(ex * (1 - Math.exp(-dt / (6 * 3600))) / 2, Math.max(0, b.ca - 100 / 40078), Math.max(0, w.ca) * 0.999, Math.max(0, w.ct) * 0.999) : 0;   /* เกิน 250 ด่างส่วนเกินค่อย ๆ กลายเป็นตะกอนปูน (เจ้าของสั่ง 2026-12-27) ต้องมีแคลเซียมให้จับ */
+      if (dca > 0) { b.ca -= dca; b.ct -= dca; b.alk -= 2 * dca; if (window.__p3Precip) window.__p3Precip(dca * pondVolL(c) * 100.09); } }
     w.ca = Math.max(0, w.ca + b.ca - bk.ca); w.mg = Math.max(0, w.mg + b.mg - bk.mg); w.alk += b.alk - bk.alk; w.ct += b.ct - bk.ct; w.sal += b.sal - bk.sal; w.ph = wqPH(b.alk, b.ct, b.sal);
   }
   function tankTick(dt) {
@@ -1960,6 +1962,8 @@
           if (id === 'caco3' || id === 'dolo' || id === 'cement') limeG += cr * 1000; else { const mol = cr * 1000 / m.M; am.ca += mol * m.ca; am.mg += mol * m.mg; am.alk += mol * m.alk; am.ct += mol * m.ct; am.tds += mol * m.dm; if (m.bio) Object.keys(m.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + cr * 1000 * m.bio[k3]; }); }
         });
         if (t.bio) Object.keys(t.bio).forEach((k3) => { bioAdd[k3] = (bioAdd[k3] || 0) + t.bio[k3] * fr; t.bio[k3] *= (1 - fr); });
+        if (['cao', 'caoh2', 'cement', 'caco3', 'dolo'].some((id) => (t.solids[id] || 0) + (t.dis[id] || 0) > 0.05)) {   /* บ่อด่างถึง 250 แล้ว ปูนแตกตัวต่อได้ช้า: ส่วนที่ไม่แตกตัวลงพื้นเป็นตะกอน (เจ้าของสั่ง 2026-12-27) */
+          const bw = wqBulk(), pass = Math.max(0.1, Math.min(1, 1 - (bw.alk * 50000 - 250) / 50)), cut = Math.min(am.alk * (1 - pass), 2 * am.ca); if (cut > 0) { am.alk -= cut; am.ca -= cut / 2; am.ct = Math.max(0, am.ct - cut / 2); limeG += cut / 2 * 100.09; } }
         applyBioAdd(c, bioAdd, Vp);   // ปุ๋ย/น้ำตาล/กรด/อินทรีย์ เข้าแกนชีวภาพของบ่อ (ผสมทั้งบ่อ — ยังไม่แยกก้อนสารตามกระแสน้ำ)
         if (limeG > 0 && window.__p3Inject) window.__p3Inject('lime', c.rel.chem.x, c.rel.chem.z, { g: limeG });
         if (!(window.__p3Inject && window.__p3Inject('chem', c.rel.chem.x, c.rel.chem.z, am))) {
