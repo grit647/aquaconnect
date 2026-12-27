@@ -2866,7 +2866,7 @@
   function dogHunt(info) {
     const th = window.__p3ThiefPos(), lv = info.guard && !info.hungry ? info.chase || 0 : 0;
     if (!th || !lv) { if (!DOG.hp) return false; }
-    const now = performance.now(), dt = TH.on || ((window.__pond3dCfg || {}).speed || 0) > 0 ? Math.min(0.5, (now - (DOG.hpT || now)) / 1000) : 0; DOG.hpT = now;
+    const now = performance.now(), dt = Math.min(0.5, (now - (DOG.hpT || now)) / 1000); DOG.hpT = now;
     if (!DOG.hp) { const p = dogCrest(DOG.ang); if (Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
     let gx, gz; const back = !th || !lv;
     if (back) { const p = dogCrest(DOG.ang); gx = p[0]; gz = p[1]; }
@@ -2895,7 +2895,7 @@
         // ต้องช้าต่อเนื่อง 2 ครั้งติด (≈5 วินาที) ถึงลด — กระตุกครั้งเดียว (เช่น ตอนโหลดกุ้ง) ไม่นับ
       if (adaptBad >= 2 && cur > 0.55) { adaptBad = 0; const np = Math.max(0.5, +(cur * 0.8).toFixed(2)); R.renderer.setPixelRatio(np); resize(); adaptEma = 0; try { localStorage.setItem('p3pr', JSON.stringify({ v: np, t: Date.now() })); } catch (e) { /* ข้าม */ } } }
     const c = R.camera, time = t / 1000; syncZoom(); try { harvestVis(); bldTick(); if (S && S.shedSign) S.shedSign(); driveTick(); pumpFxTick(); hvFxTick(); hvDriveTick(); ftTick(); headTick(); lampTick(); } catch (e) { /* ข้าม */ }
-    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { thiefFrame(); dogFrame(dtRun, dtR0, time); } catch (e) { /* ข้าม */ }
+    const dtR0 = Math.min(0.05, Math.max(0, time - (lastFt || time))); lastFt = time; const run = ((window.__pond3dCfg || {}).speed || 0) > 0; if (run) ptime += dtR0; const dtRun = run ? dtR0 : 0; syncTrucks(dtR0); try { thiefFrame(); dogFrame(dtR0, dtR0, time);   /* หมาทำกิจกรรมเองแม้เวลาในเกมหยุด เหมือนนกและโจร */ } catch (e) { /* ข้าม */ }
     if (time - lastChk > 0.3) {   // ระดับน้ำ/การสูบเปลี่ยน → สร้างเฉพาะส่วนน้ำใหม่ (ถ้าขนาดบ่อ/กุ้งเปลี่ยนค่อยสร้างทั้งฉาก)
       lastChk = time; const nc = getCfg();
       if (keyOf(nc) !== staticKey) { buildStatic(nc); setMode(btnKey); }
