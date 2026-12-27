@@ -72,7 +72,7 @@ const count = async (sql, p) => Number((await query(sql, p)).rows[0].c);
 const WEEK = "(date_trunc('week', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZONE 'Asia/Bangkok')";
 async function pool() {
   await ensure();
-  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
+  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
   return { total: Number(x.total), used: Number(x.used), remaining: Math.max(0, Number(x.total) - Number(x.used)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
 }
 async function poolAdmin() { const p = await pool(); p.list = (await query('SELECT amount, note, created_at FROM game_credit_pool ORDER BY id DESC LIMIT 20')).rows; return p; }
@@ -81,23 +81,26 @@ function topUp(amount, note) {
   return serial(async () => { await ensure(); await query('INSERT INTO game_credit_pool (amount, note) VALUES ($1, $2)', [n, String(note || '').trim().slice(0, 100)]); return true; });
 }
 async function insert(pid, id, ref, amount) {
-  amount = Math.min(amount, (await pool()).remaining); if (!(amount > 0)) return 0;   // กองหมด = ไม่แจก
+  if (!id.startsWith('test:')) amount = Math.min(amount, (await pool()).remaining);   // กองหมด = ไม่แจก ; เครดิตจำลอง (test:) ไม่หักกอง
+  if (!(amount > 0)) return 0;
   const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, id, ref, amount]);
   return r.rows.length ? amount : 0;
 }
 async function give(pid, id, key, units) {
   const rule = (await config()).rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
   const amount = rule.amt * units; if (!(amount > 0)) return 0;
-  const day = bkkDay(), like = day + '|%';
-  if (rule.per === 'ครั้งเดียว') return insert(pid, id, 'once', amount);
+  const day = bkkDay(), like = day + '|%', rid = tag(await config(), id);
+  if (rule.per === 'ครั้งเดียว') return insert(pid, rid, 'once', amount);
   if (CROP.has(id)) {
-    if (await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '1 day'", [pid, id]) >= CROP_PER_DAY) return 0;
-    return insert(pid, id, String(key), amount);
+    if (await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '1 day'", [pid, rid]) >= CROP_PER_DAY) return 0;
+    return insert(pid, rid, String(key), amount);
   }
-  if (id === 'streak7' && await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '6 days 12 hours'", [pid, id])) return 0;
-  if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, id, like]) >= rule.limit) return 0;
-  return insert(pid, id, day + '|' + key, amount);
+  if (id === 'streak7' && await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '6 days 12 hours'", [pid, rid])) return 0;
+  if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, like]) >= rule.limit) return 0;
+  return insert(pid, rid, day + '|' + key, amount);
 }
+// โหมดทดลองรายชื่อ = เครดิตจำลอง : เก็บด้วยชื่อกติกานำหน้า test: แยกจากของจริงทุกอย่าง (เพดาน • คนแรกของวัน • กองกลาง • อันดับ)
+const tag = (c, id) => (c.testOnly ? 'test:' : '') + id;
 // สวิตช์รวมเปิด และ (โหมดทดลอง) ผู้เล่นคนนี้อยู่ในรายชื่อ
 async function allowed(pid) {
   const c = await config(); if (!c.on) return false; if (!c.testOnly) return true;
@@ -115,9 +118,9 @@ function award(pid, id, key, units) {
 function onLogin(pid) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!await allowed(pid)) return 0; await ensure(); const day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
-    if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST, day + '|%'])) {
-      for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [id, day + '|%'])) { got += await give(pid, id, 1, 1); break; }
+    if (!await allowed(pid)) return 0; await ensure(); const c = await config(), day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
+    if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST.map((x) => tag(c, x)), day + '|%'])) {
+      for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [tag(c, id), day + '|%'])) { got += await give(pid, id, 1, 1); break; }
     }
     if (await count("SELECT count(*) AS c FROM game_visit_counts WHERE player_id = $1 AND day > (now() AT TIME ZONE 'Asia/Bangkok')::date - 7", [pid]) >= 7) got += await give(pid, 'streak7', 1, 1);
     return got;
@@ -127,10 +130,10 @@ function onLogin(pid) {
 function onPlay(pid, sec, ranks) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!await allowed(pid)) return 0; await ensure(); let got = 0; const day = bkkDay();
+    if (!await allowed(pid)) return 0; await ensure(); const c = await config(); let got = 0; const day = bkkDay();
     for (let h = 1; h <= Math.min(24, Math.floor(sec / 3600)); h++) got += await give(pid, 'play_hour', h, 1);
     const now = ranks || {}, best = Math.min(99, ...Object.values(now));
-    if (best <= 3 && !await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, RANKS, day + '|%'])) got += await give(pid, RANKS[best - 1], 1, 1);
+    if (best <= 3 && !await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, RANKS.map((x) => tag(c, x)), day + '|%'])) got += await give(pid, RANKS[best - 1], 1, 1);
     const old = (await query('SELECT ranks FROM game_credit_state WHERE player_id = $1', [pid])).rows[0];
     if (old && Object.keys(now).some((k) => old.ranks[k] > now[k])) got += await give(pid, 'rank_up', 1, 1);
     if (!old || JSON.stringify(old.ranks) !== JSON.stringify(now)) await query('INSERT INTO game_credit_state (player_id, ranks) VALUES ($1, $2::jsonb) ON CONFLICT (player_id) DO UPDATE SET ranks = EXCLUDED.ranks', [pid, JSON.stringify(now)]);
@@ -148,6 +151,7 @@ async function fromGame(pid, body) {
 }
 async function balance(pid) {
   if (!UUID.test(String(pid))) return { on: false, balance: 0 };
-  const on = await allowed(pid); await ensure(); return { on, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1', [pid]) };
+  const on = await allowed(pid), sim = on && (await config()).testOnly; await ensure();   // คนที่กำลังทดลองเห็นยอดรวมจำลองด้วย คนอื่นเห็นเฉพาะของจริง
+  return { on, sim, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1' + (sim ? '' : " AND rule_id NOT LIKE 'test:%'"), [pid]) };
 }
 module.exports = { RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

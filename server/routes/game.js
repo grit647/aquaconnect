@@ -164,7 +164,7 @@ let sponsorCache = null;   // { t, body } — หลังบ้านแก้�
 router.get('/credit-rules', async (req, res) => {
   try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = gameCredits.merge(r.rows[0] && r.rows[0].value);
     const t = readPlayer(req), on = m.on && (!m.testOnly || (!!t && await gameCredits.allowed(t.pid)));
-    res.json({ on, pool: on ? await gameCredits.pool() : null, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
+    res.json({ on, sim: on && m.testOnly, pool: on ? await gameCredits.pool() : null, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
   catch (err) { console.error('game credit-rules error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.get('/sponsors', async (req, res) => {
@@ -397,7 +397,7 @@ async function rankSnapshot() {
     rows.forEach((v) => { v.credits = 0; });
     try {
       await gameCredits.ensure();
-      (await query('SELECT player_id, sum(amount)::bigint AS c FROM game_credit_ledger GROUP BY 1')).rows.forEach((x) => { const v = rows.get(String(x.player_id)); if (v) v.credits = Number(x.c); });
+      (await query('SELECT player_id, sum(amount)::bigint AS c FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' GROUP BY 1')).rows.forEach((x) => { const v = rows.get(String(x.player_id)); if (v) v.credits = Number(x.c); });
     } catch (e) { console.error('rank credits error:', e.message); }
     rankSnap = { at: Date.now(), rows }; return rankSnap;
   })().finally(() => { rankBusy = null; });
