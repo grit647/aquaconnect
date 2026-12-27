@@ -1841,10 +1841,10 @@
       if (tab !== 'earn' && tab !== 'week') { note('⏳ รออัปเดต'); return; }
       if (!data) { note('กำลังโหลด…'); return; }
       if (data.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
-      if (!data.on) note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต');
+      if (!data.on) { note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต'); if (data.why) note('🔧 แอดมิน: ' + data.why); }
       if (data.sim) note('🧪 โหมดทดลอง — เครดิตจำลอง ไม่หักกองกลาง');
       if (tab === 'week') { const p = data.pool; if (!p) return; const f = (v) => v.toLocaleString('th-TH') + ' เครดิต'; line('เครดิตกลางคงเหลือ', f(p.remaining)); line('เติมสัปดาห์นี้', f(p.weekAdded)); line('แจกไปแล้วสัปดาห์นี้', f(p.weekUsed)); note('เครดิตที่ผู้เล่นได้รับจะหักจากกองกลาง • กองหมดจะหยุดแจกจนกว่าจะมีการเติม'); return; }
-      else line('ยอดเครดิตของคุณ', (bal || 0).toLocaleString('th-TH') + ' เครดิต');
+      if (data.on) line('ยอดเครดิตของคุณ', (bal || 0).toLocaleString('th-TH') + ' เครดิต');
       data.rules.forEach((r) => line(r.label + (r.step ? ' (ต่อกำไรทุก ' + r.step.toLocaleString('th-TH') + ' บาท)' : ''), '+' + r.amt + ' เครดิต' + (r.limit ? ' • สูงสุด ' + r.limit + ' ' + r.per : '')));
     }
     async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); await refresh(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
