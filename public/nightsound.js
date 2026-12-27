@@ -55,9 +55,11 @@
   const ALERT = { url: '/sim-assets/thief-alert.wav?v=1' };
   let alertSrc = null;
   function sneakStop() { if (alertSrc) { try { alertSrc.stop(); } catch (e) { /* จบไปแล้ว */ } alertSrc = null; } }
-  function sneak(tries) {
-    if (!thiefCtx()) return; load(ALERT); if (!ALERT.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 500); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9 * vol('volThief'); s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
+  const HEART = { url: '/sim-assets/thief-heart.wav?v=1' };   /* หัวใจเต้นเร่ง (แบบที่ 1) : ดังตอนโจรหว่านแห */
+  function sneak(kind, tries) {
+    const A = kind === 'heart' ? HEART : ALERT;
+    if (!thiefCtx()) return; load(A); if (!A.buf) { if ((tries || 0) < 8) setTimeout(() => sneak(kind, (tries || 0) + 1), 500); return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = A.buf; g.gain.value = 0.9 * vol('volThief'); s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
   }
   function siren() {
     if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);

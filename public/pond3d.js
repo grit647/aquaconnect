@@ -2818,7 +2818,7 @@
     if (TH.on || !open || !S || !S.scene || !THREE.GLTFLoader) return false;
     if (!TH.models.crawl) { TH.models.crawl = thiefLoad('b'); TH.models.cast = thiefLoad('a'); TH.models.prone = thiefLoad('c'); }
     const a = Math.random() * Math.PI * 2, keep = DOG.off; DOG.off = 0; const e = dogCrest(a); DOG.off = keep; const r = Math.hypot(e[0], e[1]) || 1;
-    TH.on = { a, steal: !!steal, phase: 'in', k: 0, s: [e[0] + e[0] / r * 14, e[1] + e[1] / r * 14], e, x: 0, z: 0, fled: '', last: 0, nextAlert: performance.now() + 9000 };
+    TH.on = { a, steal: !!steal, phase: 'in', k: 0, s: [e[0] + e[0] / r * 14, e[1] + e[1] / r * 14], e, x: 0, z: 0, fled: '', last: 0, nextAlert: performance.now() + 15000 };
     if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak();
     if (window.__onThiefCome) window.__onThiefCome();
     return true;
@@ -2846,7 +2846,7 @@
   }
   function thiefFrame() {   /* โจรเดินตามเวลาจริง แม้เวลาในเกมหยุดอยู่ */
     thiefFx(); const t = TH.on; if (!t) return; const now = performance.now(), dt = Math.min(0.5, (now - (t.last || now)) / 1000); t.last = now;
-    if (t.phase !== 'flee' && now > t.nextAlert) { t.nextAlert = now + 9000; if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak(); }   /* เสียงเตือนวนซ้ำห่างๆ จนกว่าโจรจะกลับ/ถูกไล่ */
+    if (t.phase !== 'flee' && !t.beat && (t.steal ? t.phase === 'act' && t.wait <= 11 : now > t.nextAlert)) { t.beat = true; if (window.__nightSound && window.__nightSound.sneak) window.__nightSound.sneak('heart'); }   /* เสียงที่ 2 = หัวใจเต้น: ตอนหว่านแห ; ถ้าแค่มาดู = 15 วิหลังมา */
     const L = Math.max(0.1, Math.hypot(t.e[0] - t.s[0], t.e[1] - t.s[1]));
     if (t.phase === 'in') { t.k += dt * 0.5 / L; if (t.k >= 1) { t.k = 1; t.phase = 'act'; t.wait = t.steal ? 15 : 12; } }
     else if (t.phase === 'act') { t.wait -= dt; if (t.wait <= 0) { t.phase = 'out'; if (t.steal && window.__onThiefSteal) window.__onThiefSteal(); } }

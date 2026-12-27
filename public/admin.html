@@ -275,7 +275,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
 <div id="modal" hidden><div id="modalBox"></div></div>
 <div id="msg" hidden></div>
 <script src="/shrimp.js"></script>
-<script src="/nightsound.js?v=13"></script>
+<script src="/nightsound.js?v=14"></script>
 <script src="/clicksound.js?v=8"></script>
 <script src="/broadcast.js?v=6"></script>
 <script src="/survey.js?v=4"></script>
@@ -449,7 +449,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       const bar = el('div'); bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px';
       const add = (label, fn) => { const b = el('button', label, 'act'); b.type = 'button'; b.addEventListener('click', fn); bar.appendChild(b); };
       add('▶ ลองฟังเสียงกลางคืน', () => window.__nightSound && window.__nightSound.preview(15)); add('⏹ หยุด', () => { if (window.__nightSound) { window.__nightSound.stop(); window.__nightSound.sneakStop(); } });
-      add('▶ เสียงเตือนโจร', () => window.__nightSound && window.__nightSound.sneak()); add('▶ ไซเรน', () => window.__nightSound && window.__nightSound.siren());
+      add('▶ เสียงเตือนโจร', () => window.__nightSound && window.__nightSound.sneak()); add('▶ หัวใจเต้น (ตอนหว่านแห)', () => window.__nightSound && window.__nightSound.sneak('heart')); add('▶ ไซเรน', () => window.__nightSound && window.__nightSound.siren());
       add('▶ หมาเห่า', () => window.__nightSound && window.__nightSound.bark()); add('▶ ฝน', () => window.__nightSound && window.__nightSound.rain()); add('▶ ฟ้าร้องไกล', () => window.__nightSound && window.__nightSound.thunder(0.95)); add('▶ ฟ้าร้องใกล้', () => window.__nightSound && window.__nightSound.thunder(0.1)); add('▶ กดปุ่ม', () => window.__clickSound.random()); add('▶ แจ้งเตือน', () => window.__clickSound.alarm(1)); add('▶ กริ่งสติกเกอร์', () => window.__clickSound.bell());
       add('💾 บันทึกระดับเสียง', async () => { try { const o = {}; ins.forEach((p) => { o[p[0]] = Number(p[1].value); }); await api('PUT', '/api/admin/sim-flags', o); toast('บันทึกระดับเสียงแล้ว'); } catch (e) { toast(e.message); } });
       wrap.appendChild(bar); box.appendChild(wrap); }
