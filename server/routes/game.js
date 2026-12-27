@@ -164,7 +164,8 @@ let sponsorCache = null;   // { t, body } — หลังบ้านแก้�
 router.get('/credit-rules', async (req, res) => {
   try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = gameCredits.merge(r.rows[0] && r.rows[0].value);
     const pid = await creditPid(req), on = m.on && (!m.testOnly || (!!pid && await gameCredits.allowed(pid)));
-    res.json({ on, sim: on && m.testOnly, pool: on ? await gameCredits.pool() : null, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
+    const why = !on && pid === gameCredits.ADMIN ? (!m.on ? 'สวิตช์ "เปิดใช้ระบบเครดิตในเกม" ยังปิดอยู่ (หลังบ้านเมนู 12 ติ๊กแล้วกดบันทึก)' : 'เปิดให้ทุกคนแล้ว บัญชีแอดมินไม่สะสมเครดิต ใช้บัญชี LINE เล่น') : undefined;   /* บอกสาเหตุเฉพาะแอดมิน */
+    res.json({ on, why, sim: on && m.testOnly, pool: on ? await gameCredits.pool() : null, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
   catch (err) { console.error('game credit-rules error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.get('/sponsors', async (req, res) => {
