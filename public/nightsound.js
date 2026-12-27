@@ -53,9 +53,11 @@
   function thiefCtx() { if (document.hidden || window.__sfxOff) return null; if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; }
   /* เสียงเตือนเหตุผิดปกติตอนโจรมา : "สะดุ้ง" แบบที่ 2 ที่เจ้าของเลือก (2026-12-27) แต่งเอง */
   const ALERT = { url: '/sim-assets/thief-alert.wav?v=1' };
+  let alertSrc = null;
+  function sneakStop() { if (alertSrc) { try { alertSrc.stop(); } catch (e) { /* จบไปแล้ว */ } alertSrc = null; } }
   function sneak(tries) {
     if (!thiefCtx()) return; load(ALERT); if (!ALERT.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 500); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9; s.connect(g); g.connect(ctx.destination); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9; s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
   }
   function siren() {
     if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);
@@ -160,7 +162,7 @@
   window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); testRain = 0; testThunder = null; thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; },
     rain: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); testRain = Date.now() + 15000; },
     thunder: (dist) => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); THUNDER.forEach(load); testThunder = dist; },
-    guardBark, sneak, siren,
+    guardBark, sneak, sneakStop, siren,
     bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
     state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, flashes, phase } }) };
 })();
