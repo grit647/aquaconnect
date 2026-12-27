@@ -38,6 +38,17 @@
     }
     return true;
   }
+  /* หมาเฝ้าฟาร์มหิว : เห่าใกล้ๆ 2–3 ครั้ง (ใช้คลิปเดียวกัน ไม่กรองเสียงไกล) ดังได้ทั้งกลางวันกลางคืน */
+  function guardBark() {
+    if (!tapped || document.hidden || window.__sfxOff) return;
+    if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return;
+    load(DOG); if (!DOG.buf) { setTimeout(guardBark, 1500); return; }
+    const seg = DOG.seg || (DOG.seg = barks(DOG.buf)); if (!seg.length) return;
+    const g = ctx.createGain(); g.gain.value = 0.9 * vol('volDog'); g.connect(ctx.destination);
+    const x = seg[Math.floor(Math.random() * seg.length)], len = Math.min(x[1] - x[0], 0.9);
+    let t = ctx.currentTime + 0.05;
+    for (let i = 0, count = 2 + Math.floor(Math.random() * 2); i < count; i++) { const s = ctx.createBufferSource(); s.buffer = DOG.buf; s.connect(g); s.start(t, x[0], len); t += len + 0.12; }
+  }
   /* ฝน + ฟ้าร้อง (ดังทั้งกลางวันกลางคืน) : ก่อนฝน 1 ชม.เกม มีฟ้าร้องไกลๆ ; ตอนฝนตกฟ้าร้องสุ่ม ใกล้บ้างไกลบ้าง */
   const RAIN = { url: '/sim-assets/rain.mp3?v=1', base: 3 };   /* ไฟล์ต้นฉบับเสียงเบา จึงขยาย */
   const THUNDER = [1, 2, 3].map((i) => ({ url: '/sim-assets/thunder-' + i + '.mp3?v=1' }));
@@ -136,6 +147,7 @@
   window.__nightSound = { preview: (sec) => { previewUntil = Date.now() + (sec || 12) * 1000; night = null; }, stop: () => { previewUntil = 0; dogTest = false; halt(DOG); testRain = 0; testThunder = null; thunderSrcs.forEach((x) => { try { x.stop(); } catch (e) { /* จบไปแล้ว */ } }); thunderSrcs = []; },
     rain: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); testRain = Date.now() + 15000; },
     thunder: (dist) => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); THUNDER.forEach(load); testThunder = dist; },
+    guardBark,
     bark: () => { if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (!ctx) return; ctx.resume && ctx.resume(); load(DOG); dogTest = true; },
     state: () => Object.assign(Object.fromEntries(Object.entries(LAYERS).map(([k, L]) => [k, { loaded: !!L.buf, sec: L.buf ? +L.buf.duration.toFixed(1) : 0, playing: !!L.bus }])), { dog: { loaded: !!DOG.buf, barks: DOG.seg ? DOG.seg.map((x) => +(x[1] - x[0]).toFixed(2)) : null }, rain: { loaded: !!RAIN.buf, playing: !!RAIN.bus }, thunder: { loaded: THUNDER.filter((T) => T.buf).length, played: thunderSrcs.length, flashes, phase } }) };
 })();
