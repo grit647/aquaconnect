@@ -2690,7 +2690,7 @@
   /* ===== หมาในฟาร์ม (เจ้าของสั่ง 2026-12-25) : เดิน/ยืน/นอนบนคันบ่อ แตะแล้วเปิดเมนู (sim.js) ; หมาเฝ้าฟาร์มไล่นกที่อยู่ใกล้ตัว ===== */
   const DOG = { sp: null, models: {}, yaw: 0, ang: 2.2, dir: 1, st: 'walk', left: 8, step: 0, pp: null, run: 0, off: 0, since: 0, icon: null };
   /* โมเดล 3 มิติ 3 ท่า (เจ้าของสร้างเอง) : s = ตัวคูณขนาด, off = มุมที่ต้องหมุนเพิ่มให้หัวชี้ทิศเดิน (ท่านอนหันข้าง) ; โหลดครั้งเดียว */
-  const DOG_M = { walk: { s: 1.62, off: 0 }, stand: { s: 1.59, off: 0 }, lie: { s: 1.5, off: Math.PI / 2 } };
+  const DOG_M = { walk: { s: 1.62, off: 0 }, stand: { s: 1.59, off: 0 }, lie: { s: 1.5, off: Math.PI / 2 }, sit: { s: 1.6, off: Math.PI / 2 } };
   function dogBuild() {
     const g = new THREE.Group(); Object.keys(DOG_M).forEach((k) => { const holder = new THREE.Group(); holder.visible = false; g.add(holder); DOG.models[k] = holder;
       new THREE.GLTFLoader().load('/sim-assets/dog-' + k + '.glb', (gl) => { const o = gl.scene; o.scale.setScalar(DOG_M[k].s); o.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(o), c = bx.getCenter(new THREE.Vector3()); o.position.set(-c.x, -bx.min.y, -c.z); o.traverse((m) => { if (m.isMesh) { const t = m.material.map; if (t) { t.userData.keep = true; t.encoding = THREE.LinearEncoding; } m.material = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x2e2e2e });   /* ฉากนี้ไม่ได้แปลงสี sRGB : ถ้าใช้วัสดุเดิมของโมเดลจะมืดเกือบดำ */ } }); holder.add(o); }); });
@@ -2739,12 +2739,12 @@
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
     let atPost = false; let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
     if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
-    else if (held) pose = DOG.st === 'lie' ? 'lie' : 'stand';
+    else if (held) pose = info.guard && info.hungry ? 'sit' : DOG.st === 'lie' ? 'lie' : 'stand';
     else if (info.guard && info.hungry) {   /* หมาเฝ้าฟาร์มหิว : เดินไปยืนเห่าที่สามแยกถนนเข้าบ่อ (เจ้าของสั่ง 2026-12-27) */
       const q = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(q[0], q[1])), d = Math.atan2(Math.sin(TR.TH0 - DOG.ang), Math.cos(TR.TH0 - DOG.ang));
       if (Math.abs(d) * rad > 0.6) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), 4 * dt / rad); DOG.step += dt; pose = (Math.floor(DOG.step / 0.18) % 2) ? 'walk' : 'stand'; }
       else {
-        pose = 'stand'; atPost = true;
+        pose = 'sit'; atPost = true;   /* นั่งเห่าขออาหาร (โมเดล dog-sit.glb ของเจ้าของ) */
         if (dt > 0) { DOG.barkT = (DOG.barkT == null ? 0.3 : DOG.barkT) - dtReal; if (DOG.barkT <= 0) { DOG.barkT = 4 + Math.random() * 4; DOG.hop = 1.4; if (!window.__spectate && window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); } }
       }
     }
@@ -2762,7 +2762,7 @@
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(p[0], y, p[1]); DOG.sp.visible = true;
     DOG.icon.visible = !!(info.guard && info.hungry); DOG.icon.position.set(p[0], y + 2.3 + 0.08 * Math.sin(tm * 4), p[1]);
     DOG.hop = Math.max(0, (DOG.hop || 0) - dtReal); const barking = atPost && DOG.hop > 0;
-    if (barking) DOG.sp.position.y += Math.abs(Math.sin(DOG.hop * 9)) * 0.25;
+    if (barking) DOG.sp.position.y += Math.abs(Math.sin(DOG.hop * 9)) * 0.12;
     if (barking && !DOG.woof) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1e293b'; g.strokeText('โฮ่ง! โฮ่ง!', 128, 48); g.fillStyle = '#fff'; g.fillText('โฮ่ง! โฮ่ง!', 128, 48); DOG.woof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); DOG.woof.scale.set(3.2, 1.2, 1); DOG.woof.renderOrder = 47; }
     if (DOG.woof) { if (DOG.woof.parent !== S.scene) S.scene.add(DOG.woof); DOG.woof.visible = barking; DOG.woof.position.set(p[0], y + 3.3, p[1]); }
     if (info.guard && dt > 0 && window.__birdScare && !window.__spectate) { DOG.since += dt; if (DOG.since > 0.5) { DOG.since = 0; window.__birdScare(p[0], p[1], 8); } }
