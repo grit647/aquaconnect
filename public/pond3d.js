@@ -1204,7 +1204,7 @@
         }, undefined, () => { /* ข้าม */ });
         // รถกระบะใช้งานในฟาร์ม จอดหน้าโรงคัด (เจ้าของสั่ง 2026-12-17) — farm-truck.glb (Hunyuan3D) จอดขนานถนนใหญ่ ระหว่างลานโรงคัดกับถนน
         new THREE.GLTFLoader().load('/sim-assets/farm-truck.glb', (g2) => {
-          const th = holder.rotation.y, ox = (typeof window.__truckX === 'number' ? window.__truckX : -3), oz = SZ_[2] / 2 + (typeof window.__truckZ === 'number' ? window.__truckZ : 2.6), wx = cx + ox * Math.cos(th) + oz * Math.sin(th), wz = cz - ox * Math.sin(th) + oz * Math.cos(th);
+          const th = holder.rotation.y, ox = (typeof window.__truckX === 'number' ? window.__truckX : -3), oz = SZ_[2] / 2 + (typeof window.__truckZ === 'number' ? window.__truckZ : 9.6), wx = cx + ox * Math.cos(th) + oz * Math.sin(th), wz = cz - ox * Math.sin(th) + oz * Math.cos(th);
           const tm = g2.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), along = Math.max(sz.x, sz.z), kk = (typeof window.__truckLen === 'number' ? window.__truckLen : 5.4) / along, hold = new THREE.Group();
           tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); hold.scale.setScalar(kk);
@@ -1216,7 +1216,7 @@
         }, undefined, () => { /* ข้าม */ });
         // รถห้องเย็น 10 ล้อ + 6 ล้อ จอดข้างโรงคัด (ฝั่งขวา หันหัวไปทางถนนใหญ่) — ขับได้ด้วยโลจิกเดียวกับรถกระบะ (เจ้าของสั่ง 2026-12-18)
         const addVeh = (url, len, lx, lz, flip, op) => new THREE.GLTFLoader().load(url, (g3) => { op = op || {};
-          const th = holder.rotation.y, wx = holder.position.x + lx * Math.cos(th) + lz * Math.sin(th), wz = holder.position.z - lx * Math.sin(th) + lz * Math.cos(th), psi = Math.atan2(dz, -dx);
+          const th = holder.rotation.y, wx = holder.position.x + lx * Math.cos(th) + lz * Math.sin(th), wz = holder.position.z - lx * Math.sin(th) + lz * Math.cos(th), psi = op.along ? th : Math.atan2(dz, -dx);
           const tm = g3.scene; tm.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, color: m0.color ? m0.color.clone() : 0xcccccc, transparent: !!m0.transparent, opacity: m0.opacity == null ? 1 : m0.opacity, alphaTest: m0.alphaTest || 0, side: m0.side, emissive: 0x2a2a2a, emissiveMap: m0.map || null }); } });
           const bx = new THREE.Box3().setFromObject(tm), sz = bx.getSize(new THREE.Vector3()), kk = len / Math.max(sz.x, sz.z), hold = new THREE.Group();
           tm.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); if (sz.z > sz.x) tm.rotation.y = Math.PI / 2; hold.add(tm); if (op.sign) truckSign(hold, tm, op.sign); hold.scale.setScalar(kk);
@@ -1238,7 +1238,7 @@
           cargo: (hold, L, kk) => new THREE.GLTFLoader().load('/sim-assets/flush-pump.glb', (gp) => { const m = gp.scene; m.traverse((o) => { if (o.isMesh && o.material) { const m0 = o.material; o.material = new THREE.MeshLambertMaterial({ map: m0.map || null, emissive: 0x333333, emissiveMap: m0.map || null }); } });
             const bx = new THREE.Box3().setFromObject(m), z = bx.getSize(new THREE.Vector3()), k = (typeof window.__flushLen === 'number' ? window.__flushLen : 2.3) / kk / Math.max(z.x, z.z), g = new THREE.Group(); m.position.set(-(bx.min.x + bx.max.x) / 2, -bx.min.y, -(bx.min.z + bx.max.z) / 2); g.add(m); if (z.z > z.x) g.rotation.y = Math.PI / 2; g.scale.setScalar(k); g.position.set(-L * 0.3, (typeof window.__flushY === 'number' ? window.__flushY : 1.05) / kk, 0); hold.add(g); }) });
         S.harvestVeh.dragCrew = () => addVeh('/sim-assets/team-pickup.glb', 5.4, VX + 11.4, 1.8, typeof window.__teamPickFlip === 'number' ? window.__teamPickFlip : Math.PI, { icon: '🚚', label: 'แตะสั่งลากกุ้ง', temp: 1, at: () => { const th = Math.atan2(PIT.sz * dzAt(RAMP + TOP * 0.6), PIT.sx * A() * 0.3), q = trRingPt(th, 2.2), q2 = trRingPt(th + 0.05, 2.2); return { x: q.x, z: q.z, r: Math.atan2(q2.z - q.z, -(q2.x - q.x)) }; } });   // ทีมลาก: บนคันข้างบ่อฝั่งท่อสูบ ห่างหลุมจับพอให้จุดขึ้นกุ้งว่าง (เจ้าของสั่ง 2026-12-20)   // รถกระบะ = รถทีมลากตอนจับกุ้ง (เจ้าของสั่ง 2026-12-20)
-        addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 4.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9 });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
+        addVeh('/sim-assets/tractor.glb', 5.2, 5.2, SZ_[2] / 2 + 17.6, typeof window.__tractorFlip === 'number' ? window.__tractorFlip : 0, { tractor: true, icon: '🚜', maxv: 9, along: true });   // รถไถ: ขับด้วยโลจิกเดียวกัน แต่ไต่คันบ่อ/ลาดได้ และลากรถคันอื่นได้
         // รถ 10 ล้อวิ่งน้ำเค็ม + พวง (เจ้าของสั่ง 2026-12-22): 2 โมเดล (salt-truck / salt-trailer) ; จอดต่อพวงอยู่หลังโรงคัด/หน้าโรงคัด ที่แรกที่ว่าง ; ขับรถหัวลาก → ปุ่ม 🔗 ต่อพวง / ⛓️ ถอดพวง ; ตำแหน่ง+สถานะต่อพวงจำในเซฟ (salt-truck / salt-trailer)
         {
           const RK = 8.9, th0 = holder.rotation.y, c0 = Math.cos(th0), s0 = Math.sin(th0), psi0 = Math.atan2(dz, -dx), SZZ = SZ_[2], got = {};
@@ -2063,8 +2063,9 @@
     return true;
   }
   // ===== จำตำแหน่งรถที่จอด (เจ้าของสั่ง 2026-12-18): เก็บใน state.cfg.veh ผ่านเซฟเกม → อัปเดตเว็บแล้วรถจอดตรงที่เคยจอด =====
+  const FARM_PARK = { 'farm-truck': 2, '/sim-assets/tractor.glb': 2 };
   function vehApply(v, key) {
-    v.key = key; try { const st = window.__vehStore, o = st && st[key]; if (!o || typeof o.x !== 'number') return; v.wx = o.x; v.wz = o.z; v.rot = o.r;
+    v.key = key; try { const st = window.__vehStore, o = st && st[key]; if (!o || typeof o.x !== 'number') return; if (FARM_PARK[key] && o.p !== FARM_PARK[key]) return;   /* ช่องจอดย้าย 2026-12-27: ตำแหน่งจำเก่าไม่ใช้ */ v.wx = o.x; v.wz = o.z; v.rot = o.r;
       v.hold.position.set(v.wx, groundY(v.wx, v.wz) - 0.03, v.wz); v.hold.rotation.y = v.rot + (v.flip || 0); if (v.label) v.label.position.set(v.wx, groundY(v.wx, v.wz) + (v.lh || 4.2), v.wz); } catch (e) { /* ข้าม */ }
   }
   // กันรถจอดซ้อนกัน (เจ้าของแจ้ง 2026-12-18: รีเฟรชแล้วรถ 2 คันทับกัน): ตรวจทุกคู่ด้วยสี่เหลี่ยมหมุน (SAT) ถ้าทับกันให้ถอยคันหลังออกจากคันแรกจนพ้น (ไม่แตะรถที่กำลังขับ/ถูกลาก)
@@ -2085,7 +2086,7 @@
     return moved;
   }
   function vehPersist(noSave) {
-    try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) { st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; if (v.rig === 'r') st[v.key].c = v.cplTo ? 1 : 0; } }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
+    try { const st = window.__vehStore; if (!st || !S || !S.vehicles) return; S.vehicles.forEach((v) => { if (v.key) { st[v.key] = { x: +v.wx.toFixed(2), z: +v.wz.toFixed(2), r: +v.rot.toFixed(4) }; if (FARM_PARK[v.key]) st[v.key].p = FARM_PARK[v.key]; if (v.rig === 'r') st[v.key].c = v.cplTo ? 1 : 0; } }); if (!noSave && window.__vehSaved) window.__vehSaved(); } catch (e) { /* ข้าม */ }
   }
   function driveUi() {
     if (DR.ui) return DR.ui; const host = document.getElementById('pond3d'); if (!host) return null;
@@ -2219,6 +2220,7 @@
     const fx = -Math.cos(DR.psi), fz = Math.sin(DR.psi), nx = DR.x + fx * DR.v * dt, nz = DR.z + fz * DR.v * dt;
     const Lh = (DR.len || 5.4) * 0.5, rpv = S.parkTruck.cpl ? rigPose(S.parkTruck, nx, nz, DR.psi) : null; let okMove = drivable(nx, nz) && drivable(nx + fx * Lh, nz + fz * Lh) && drivable(nx - fx * Lh, nz - fz * Lh);
     if (rpv) { const rf = rigF(rpv.rot), hh = S.parkTruck.cpl.len * 0.5; okMove = okMove && Math.abs(rigAng(DR.psi - rpv.rot)) < 1.45 && drivable(rpv.wx, rpv.wz) && drivable(rpv.wx - rf.x * hh, rpv.wz - rf.z * hh) && drivable(rpv.wx + rf.x * hh, rpv.wz + rf.z * hh); }
+    if (!okMove && !rpv) { const bad = (x, z, p) => [0, 1, -1].filter((i) => !drivable(x - Math.cos(p) * Lh * i, z + Math.sin(p) * Lh * i)).length, stuck = bad(DR.x, DR.z, psi0); okMove = stuck > 0 && bad(nx, nz, DR.psi) <= stuck; }   /* รถที่จอดล้ำเขตกันชนอยู่แล้วต้องขับออกได้ (เจ้าของแจ้ง 2026-12-27: ขับออกไม่ได้) */
     if (okMove) { const sl = Math.abs(groundY(nx, nz) - groundY(DR.x, DR.z)) / Math.max(0.01, Math.abs(DR.v) * dt); if (sl < (S.parkTruck.tractor ? 1.2 : 0.55)) { DR.x = nx; DR.z = nz; if (rpv) { const rt = S.parkTruck.cpl; rt.wx = rpv.wx; rt.wz = rpv.wz; rt.rot = rpv.rot; } } else DR.v *= -0.2; } else { DR.v *= -0.25; if (rpv) DR.psi = psi0; }
     const pv = S.parkTruck, pt = pv.hold, hl = (pv.len || 5.4) * 0.45, yF = groundY(DR.x + fx * hl, DR.z + fz * hl), yB = groundY(DR.x - fx * hl, DR.z - fz * hl);
     pt.rotation.order = 'YXZ'; pt.position.set(DR.x, groundY(DR.x, DR.z) - 0.03, DR.z); pt.rotation.set(0, DR.psi + (pv.flip || 0), (pv.flip ? 1 : -1) * Math.atan2(yF - yB, hl * 2)); pv.wx = DR.x; pv.wz = DR.z; pv.rot = DR.psi; towStep(dt, fx, fz); if (pv.cpl) rigPlace(pv.cpl); if (pv.passThru && !vehOverlap(pv, pv.passThru)) pv.passThru = null;
