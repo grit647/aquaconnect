@@ -1956,7 +1956,7 @@
     }
     histSample(c, hrs);
   }
-  function wqBulk() { const w = state.cfg.wq, pm = window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: Math.max(0, w.ca + pm.ca), mg: Math.max(0, w.mg + pm.mg), alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal, k: w.k } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal, k: w.k }; }
+  function wqBulk() { const w = state.cfg.wq, hc = window.__spectate && state.hostChem, pm = hc ? hc.pm : window.__p3PlumeMean ? window.__p3PlumeMean() : null; return pm ? { ca: Math.max(0, w.ca + pm.ca), mg: Math.max(0, w.mg + pm.mg), alk: w.alk + pm.alk, ct: w.ct + pm.ct, sal: w.sal + pm.sal, k: w.k } : { ca: w.ca, mg: w.mg, alk: w.alk, ct: w.ct, sal: w.sal, k: w.k }; }
   window.__wqPH = (A, Ct, sal) => wqPH(A, Ct, sal);
   function tankInit(c) { relInit(c); if (!c.tank) c.tank = { vol: 0, solids: {}, dis: {}, amt: { ca: 0, mg: 0, alk: 0, ct: 0, tds: 0 }, pump: false, valve: false, rate: 60 }; }
   function tankSol() { const t = state.cfg.tank, v = t.vol; if (v < 1) return null; const a = t.amt, sal = a.tds / v; return { ph: wqPH(a.alk / v, a.ct / v, sal), alk: a.alk / v * 50000, ca: a.ca / v * 40078, mg: a.mg / v * 24305, sal }; }
@@ -2097,7 +2097,8 @@
   $('twBox').addEventListener('click', (ev) => { if (ev.target === $('twBox')) $('twBox').hidden = true; });
   setInterval(() => { if (!$('twBox').hidden && state.cfg) renderTwBox(); }, 3000);
   function pondPH() {   // pH ของทั้งบ่อ = เฉลี่ยของ pH เฉพาะจุดทุกเซลล์ (ถ้ายังมีก้อนสารที่ไม่กระจายทั่ว pH จะค่อยๆ เปลี่ยนตามการผสม) — คำนวณทุก ~1.5 วินาที
-    const w = state.cfg.wq, now = performance.now(); if (now - (pondPH._t || 0) > 1500) { pondPH._t = now; pondPH._v = window.__p3PHMean ? window.__p3PHMean() : null; }
+    const w = state.cfg.wq, now = performance.now(), hc = window.__spectate && state.hostChem; if (hc) return hc.ph != null ? hc.ph : wqPH(w.alk, w.ct, w.sal);
+    if (now - (pondPH._t || 0) > 1500) { pondPH._t = now; pondPH._v = window.__p3PHMean ? window.__p3PHMean() : null; }
     return pondPH._v != null ? pondPH._v : wqPH(w.alk, w.ct, w.sal);
   }
   function updateParams() {   // แสดงค่าน้ำจริงของบ่อที่เลือก (บ่อเลี้ยง/บ่อพัก/คลอง) จากแกนจำลองเคมี+ชีวภาพ
@@ -3159,6 +3160,7 @@
   ['delBtn', 'hDel'].forEach((id) => $(id).addEventListener('click', askDelete));
   function applyGameData(d, full) {
     const g = d.game; if (full) applyForm(d.form || {});
+    if (window.__spectate) state.hostChem = g.chem || null;
     Object.assign(state, { cfg: g.cfg, started: true, stocked: !!g.stocked, water: g.water || 0, simSec: g.simSec || 0, cost: g.cost || { fuelL: 0, kwh: 0 }, pumps: g.pumps || { reservoir: null, culture: null }, speed: window.__spectate ? state.speed : 0 });
     if (window.__spectate && (Number(g.speed) || 0) !== state.speed) setSpeed(Number(g.speed) || 0);   /* ผู้ชมเห็นเกมเดินตามเจ้าของ: เล่น/หยุด/เร่งเวลา เหมือนกัน */
     if (full) { if (window.__p3Import) window.__p3Import(g.floor || null); state.pop = null; state.popSaved = g.pop || null; state.massSaved = g.mass || null; trNormalize(); ritualWatch(); paintGame(); } else { trSync(); refreshSim(); }
@@ -3939,7 +3941,8 @@
       if (!(window.__socWatchers > 0) || !state.started || window.__spectate || document.hidden || snapBusy) return;
       snapBusy = true;
       try { const full = Date.now() - lastFull > 60000;   // ส่งเต็ม (พื้นบ่อ+ประชากรกุ้ง ซึ่งหนัก) นาทีละครั้ง ที่เหลือส่งแบบเบา (ลดการกระตุกของเครื่องเจ้าของฟาร์ม)
-        const sd = buildSaveData(!full); sd.log = Array.from($('logBody').children).slice(0, 80).map((x) => ((window.__thText ? window.__thText(x) : x.textContent) || '').slice(0, 300)); const json = JSON.stringify({ full, data: sd });   /* แนบบันทึกเหตุการณ์ล่าสุด 80 รายการให้ผู้ชมดู */ let body, type = 'application/octet-stream';
+        const sd = buildSaveData(!full); if (sd.game) sd.game.chem = { pm: window.__p3PlumeMean ? window.__p3PlumeMean() : null, ph: window.__p3PHMean ? window.__p3PHMean() : null };   /* สารที่ยังกระจายไม่หมด + pH ที่เจ้าของเห็น ส่งให้ผู้ชมใช้ชุดเดียวกัน */
+        sd.log = Array.from($('logBody').children).slice(0, 80).map((x) => ((window.__thText ? window.__thText(x) : x.textContent) || '').slice(0, 300)); const json = JSON.stringify({ full, data: sd });   /* แนบบันทึกเหตุการณ์ล่าสุด 80 รายการให้ผู้ชมดู */ let body, type = 'application/octet-stream';
         if (window.CompressionStream) body = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); else { body = json; type = 'application/json'; }
         const r = await fetch('/api/game/social/snapshot', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type }, body });
         if (r.status === 409) lastFull = 0; else if (r.ok && full) lastFull = Date.now();
