@@ -24,6 +24,8 @@ const RULES = [
   { id: 'harvest', label: 'จับกุ้งจบรอบ', amt: 50, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'survival70', label: 'อัตรารอดถึง 70% ตอนจับ', amt: 30, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'visit', label: 'เยี่ยมฟาร์มเพื่อน', amt: 2, limit: 5, per: 'ครั้ง/วัน' },
+  { id: 'visited', label: 'เพื่อนเข้าเยี่ยมฟาร์มของเรา (นับคนละ 1 ครั้ง/วัน)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'visited_long', label: 'เพื่อนอยู่เยี่ยมครบ 5 นาที (ได้เพิ่มอีก)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'survey', label: 'ตอบแบบสอบถาม', amt: 20, limit: 1, per: 'ครั้งเดียว' },
   { id: 'feedback', label: 'แจ้งปัญหา / เสนอแนะ', amt: 10, limit: 1, per: 'ครั้ง/วัน' },
 ];
