@@ -119,8 +119,8 @@
   function hvApptTime() { const hr = HV_APPT_HOURS[Math.floor(Math.random() * HV_APPT_HOURS.length)]; let t = Math.floor(hvNow() / 86400) * 86400 + hr * 3600; while (t < hvNow() + 6 * 3600) t += 86400; return t; }
   // ===== เครื่องสูบจับกุ้ง (เจ้าของสั่ง 2026-12-20): โหมดรอจับ → แตะเครื่องสูบ → ติดเครื่อง/ปิดเครื่อง + คันเร่ง ≤100% ; ท่อ 12 นิ้ว เครื่อง 185 แรงม้า
   // ค่าประมาณ: ที่ 100% สูบ ~1,000 ลบ.ม./ชม. (ท่อ 12" ความเร็วน้ำ ~3.8 ม./วิ) ; อัตราไหลแปรตามคันเร่ง ; ดีเซล ≈ 4 + 28×คันเร่ง³ ลิตร/ชม. (กำลังแปรตามรอบยกกำลังสาม)
-  const HV_Q_MAX = 1000, HV_MIN_WATER = 0;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
-  Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started) });
+  const HV_Q_MAX = 1000, HV_MIN_WATER = 0, HV_PART_FLOOR = 0.5;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
+  Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started && !state.cfg.harvest.part) });
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
   const hvTubSum = () => ((state.cfg && state.cfg.harvest && state.cfg.harvest.tubs) || []).reduce((a, b) => a + b, 0);
   const HV_DRY = 0.05, HV_LOW_HAUL = 100, HV_CLEAN_SEC = 10 * 60;   // น้ำแห้ง (ม.) • อวนล่าสุดได้ไม่เกินนี้ = หยุดลาก รอจับก้นบ่อ (กก.) • เวลาทีมคัดเก็บของ/ล้างโรงคัด (เวลาเกม)
@@ -132,7 +132,7 @@
   Object.defineProperty(window, '__p3HvFx', { configurable: true, get: () => { const f = state.cfg && state.cfg.flush; if (f && f.drain) return { on: true, thr: 0.45, playing: state.speed > 0 }; const h = state.cfg && state.cfg.harvest, q = h && h.pump; return { on: !!(q && q.on && hvActive()), thr: q ? q.thr : 0, playing: state.speed > 0 }; } });   // ให้ภาพ 3 มิติวาดน้ำพุ่ง/ควัน/ฟันเฟืองตามคันเร่ง
   const hvPumpState = () => { const h = hvData(); return h.pump || (h.pump = { on: false, thr: 0.7 }); };
   // ติดเครื่องครั้งแรกแล้ว = หยุดกิจกรรมการเลี้ยง (เจ้าของสั่ง 2026-12-20): ไม่แสดงข้อมูลกุ้ง/น้ำ, หยุดคำนวณค่าน้ำ/ให้อาหาร, คลังเหลือแค่เสาไฟ, เครื่องลอยน้ำเก็บเข้าคลังเองเมื่อน้ำตื้นเกินลอย
-  const hvStarted = () => hvActive() && !!state.cfg.harvest.started;
+  const hvStarted = () => hvActive() && !!state.cfg.harvest.started && !state.cfg.harvest.part;
   const HV_FLOAT_MIN = 0.3;   // ความลึกขั้นต่ำ (ม.) ที่เครื่องตีน้ำ/เครื่องหว่านยังลอยได้ — ค่าประมาณ
   function hvStoreFloats() {
     const c = state.cfg; if (!c || !c.equip || !window.__p3Floor) return; const yw = -3 + state.water, gone = [];
@@ -167,7 +167,7 @@
   function hvPumpTick(dt) {
     const lim = hvSpeedLimit(); if (lim && state.speed > lim) { setSpeed(lim); toast('⏰ ถึงเวลานัดแพแล้ว เร่งได้แค่ ×' + lim); }
     if (!hvActive() || !(dt > 0)) return; const q = state.cfg.harvest.pump; if (!q || !q.on) return;
-    state.water = Math.max(HV_MIN_WATER, state.water - (HV_Q_MAX * q.thr * dt / 3600) / hvArea());
+    const floor = state.cfg.harvest.part ? Math.min(state.water, HV_PART_FLOOR) : HV_MIN_WATER; state.water = Math.max(floor, state.water - (HV_Q_MAX * q.thr * dt / 3600) / hvArea()); if (state.cfg.harvest.part && state.water <= HV_PART_FLOOR + 1e-6) { q.on = false; log('เครื่องสูบดับเอง: พาเชียนไม่สูบแห้ง น้ำเหลือ ' + state.water.toFixed(2) + ' ม.'); toast('💧 ดับเครื่องสูบแล้ว พาเชียนไม่สูบแห้ง'); return; }
     state.cost.fuelL = (state.cost.fuelL || 0) + (4 + 28 * q.thr * q.thr * q.thr) * dt / 3600;
     if (state.water <= HV_MIN_WATER + 1e-6) { q.on = false; log('เครื่องสูบจับกุ้งดับเอง: สูบแห้งแล้ว เหลือน้ำขังในหลุมจับ'); toast('💧 สูบแห้งแล้ว กุ้งรวมอยู่ที่หลุมจับ'); }
   }
@@ -381,26 +381,41 @@
   function hvHaulTick() {
     const h = hvActive() ? state.cfg.harvest : null; if (!h || !h.haul || hvNow() < h.haul.end || !hvPond().loaded) return;
     const p = hvPond(); if (!(p.kg > 0)) { h.haul = null; return; } h.haul = null;
-    if (!h.snap) { try { const pop = window.__shrimpPop || state.pop, sm = Shrimp.summary(pop), st = pop.stats || {}; h.snap = { age: Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), stocked: st.stocked || Number(state.cfg.stock) || 0, alive: Math.round(sm.alive), mean: sm.mean }; } catch (e) { /* ไม่มีข้อมูลรุ่น */ } } let f = hvCatchFrac(); if (h.bottom || p.kg * (1 - f) < 30 || state.water <= 0.12) f = 1; const kg = p.kg * f; hvRemove(f);
+    if (!h.snap) { try { const pop = window.__shrimpPop || state.pop, sm = Shrimp.summary(pop), st = pop.stats || {}; h.snap = { age: Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), stocked: st.stocked || Number(state.cfg.stock) || 0, alive: Math.round(sm.alive), mean: sm.mean }; } catch (e) { /* ไม่มีข้อมูลรุ่น */ } } let f = hvCatchFrac(); if (h.part) f = Math.min(f, 0.9, hvPartWant(h) / p.kg); else if (h.bottom || p.kg * (1 - f) < 30 || state.water <= 0.12) f = 1; const kg = p.kg * f; if (h.part) h.partN = (h.partN || 0) + Math.round(((window.__shrimpPop || state.pop || {}).alive || 0) * f); hvRemove(f);
     h.hauls = (h.hauls || []).concat(Math.round(kg)); h.onBank = (h.onBank || 0) + kg;
-    if (!h.bottom && Math.round(kg) <= HV_LOW_HAUL && f < 1) { h.final = 1; log('อวนนี้ได้น้อยแล้ว หยุดลาก รอสูบน้ำให้แห้ง แล้วจับก้นบ่อ'); }
-    const msg = h.bottom ? '🧺 เก็บกุ้งก้นบ่อขึ้นหมดแล้ว พร้อมขนเที่ยวสุดท้าย' : '🕸️ อวนที่ ' + h.hauls.length + ' ขึ้นแล้ว พร้อมขน'; log(msg); toast(msg); saveGame(true);
+    if (!h.part && !h.bottom && Math.round(kg) <= HV_LOW_HAUL && f < 1) { h.final = 1; log('อวนนี้ได้น้อยแล้ว หยุดลาก รอสูบน้ำให้แห้ง แล้วจับก้นบ่อ'); }
+    const msg = h.bottom ? '🧺 เก็บกุ้งก้นบ่อขึ้นหมดแล้ว พร้อมขนเที่ยวสุดท้าย' : '🕸️ อวนที่ ' + h.hauls.length + ' ขึ้นแล้ว พร้อมขน'; log(msg); toast(msg); if (h.part && !h.partEnd && hvHauled(h) >= h.part * 0.9) h.partAsk = 1; saveGame(true);
+  }
+  /* ===== พาเชียน = จับออกบางส่วน ไม่สูบแห้ง (เจ้าของสั่ง 2026-12-27): h.part = น้ำหนักที่นัดแพ (กก.) ; จบแล้วเลี้ยงต่อ ===== */
+  const HV_PART_MIN_KG = 500;   // ในบ่อต้องมีเกินนี้จึงพาเชียนได้
+  const hvHauled = (h) => (h.hauls || []).reduce((a, b) => a + b, 0);
+  const hvPartWant = (h) => { const left = h.part - hvHauled(h); return left > h.part * 0.1 ? left * (0.9 + 0.2 * Math.random()) : Math.max(50, h.part * 0.3) * (0.6 + 0.4 * Math.random()); };   // ใกล้เป้าแล้วแต่สั่งลากอีกรอบ = ได้อีกประมาณไม่เกิน 30% ของเป้า
+  const partialsSum = (k) => ((state.cfg && state.cfg.partials) || []).reduce((a, q) => a + (q[k] || 0), 0);
+  function hvPartFinish() { const h = state.cfg.harvest; if (!h || !h.part) return; delete h.partAsk; h.partEnd = 1; log('จบการลากพาเชียน ได้ประมาณ ' + Math.round(hvHauled(h)).toLocaleString('en-US') + ' กก. รอขนและชั่ง'); saveGame(true); }
+  function hvPartPopup() {
+    if (document.getElementById('hvPartAsk')) return; const h = state.cfg.harvest, o = document.createElement('div'); o.id = 'hvPartAsk'; o.style.cssText = 'position:absolute;inset:0;z-index:74;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:2px solid #3b82f6;border-radius:16px;padding:18px;max-width:330px;width:100%;color:#e8eefc;text-align:center';
+    const t = document.createElement('div'); t.style.cssText = 'font-size:18px;font-weight:900;margin-bottom:6px'; t.textContent = '🕸️ ใกล้ถึงน้ำหนักที่นัดแล้ว'; const d = document.createElement('div'); d.textContent = 'ลากได้ประมาณ ' + Math.round(hvHauled(h)).toLocaleString('en-US') + ' กก. จากที่นัด ' + Math.round(h.part).toLocaleString('en-US') + ' กก. (น้ำหนักจริงรู้ตอนชั่ง)'; box.append(t, d);
+    const add = (lb, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.style.cssText = 'display:block;width:100%;margin-top:10px'; b.textContent = lb; b.addEventListener('click', () => { o.remove(); fn(); }); box.appendChild(b); };
+    add('🕸️ ลากอีกรอบ', 'btn ghost', () => { const q = state.cfg.harvest; if (!q) return; delete q.partAsk; q.haul = { end: hvNow() + HV_HAUL_SEC }; log('ทีมลากลากอีกรอบ'); saveGame(true); });
+    add('✅ จบการพาเชียน', 'btn', hvPartFinish);
+    o.appendChild(box); ($('stage') || document.body).appendChild(o);
   }
   function openDragCard() {
     if (!hvActive()) return; hvCloseOthers(); let o = document.getElementById('hvDragBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvDragBox'; o.style.cssText = 'position:absolute;right:12px;bottom:165px;z-index:57;width:300px;max-width:86vw;background:rgba(16,26,51,.96);border:1px solid #2b3a63;border-radius:14px;padding:14px;color:#e8eefc;max-height:calc(100% - 230px);overflow:auto';
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     o.appendChild(el('div', 'font-weight:800;margin-bottom:6px', '🕸️ ทีมลากกุ้ง')); const stat = el('div', 'font-size:13px;line-height:1.7;margin-bottom:8px'); o.appendChild(stat);
-    const go = el('button', 'width:100%', '🕸️ ลากกุ้ง'); go.type = 'button'; go.className = 'btn'; o.appendChild(go); const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
-    const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const h = state.cfg.harvest, p = hvPond(), here = !!(h.tow && hvNow() >= h.tow.at), why = !here ? 'ทีมลากยังไม่มา' : !h.started ? 'ติดเครื่องสูบลดน้ำก่อน' : !h.crewReady ? 'รอทีมคัดมาเตรียมอุปกรณ์ก่อน' : !(p.kg > 0) ? 'ลากหมดบ่อแล้ว' : h.final && state.water > HV_DRY ? 'รอน้ำแห้ง แล้วจับก้นบ่อ' : ['ready', 'toPickup', 'loading', 'loaded', 'toShed', 'unloading'].indexOf(h.phase) >= 0 ? 'ขนกุ้งที่ลากขึ้นมาก่อน (แตะการ์ดมุมขวาบน)' : '';
-      stat.textContent = ''; ['💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม. (น้ำตื้น ลากได้มากกว่า)', '🕸️ ลากแล้ว ' + (h.hauls || []).length + ' อวน', '⚖️ น้ำหนักรู้ตอนชั่งที่โรงคัด'].forEach((t) => stat.appendChild(el('div', '', t)));
-      go.disabled = !!(why || h.haul); go.style.opacity = go.disabled ? '.45' : ''; go.textContent = h.haul ? '⏳ กำลังลากอวน… อีก ' + Math.max(1, Math.ceil((h.haul.end - hvNow()) / 60)) + ' นาที (เวลาเกม)' : why || '🕸️ ลากกุ้ง'; if (h.haul && !state.speed) go.textContent += ' — กดเล่นเกม'; };
+    const go = el('button', 'width:100%', '🕸️ ลากกุ้ง'); go.type = 'button'; go.className = 'btn'; o.appendChild(go); const end = el('button', 'margin-top:8px;width:100%', '✅ จบการพาเชียน'); end.type = 'button'; end.className = 'btn small ghost'; end.hidden = true; end.addEventListener('click', () => { hvPartFinish(); paint(); }); o.appendChild(end); const cl = el('button', 'margin-top:8px;width:100%', 'ปิดหน้าต่าง'); cl.type = 'button'; cl.className = 'btn small ghost'; o.appendChild(cl);
+    const paint = () => { if (!o.isConnected || !hvActive()) { clearInterval(tm); o.remove(); return; } const h = state.cfg.harvest, p = hvPond(), here = !!(h.tow && hvNow() >= h.tow.at), why = !here ? 'ทีมลากยังไม่มา' : h.partEnd ? 'จบการพาเชียนแล้ว รอขนและชั่ง' : h.partAsk ? 'เลือกก่อนว่าจะลากอีกรอบหรือจบ' : !h.started && !h.part ? 'ติดเครื่องสูบลดน้ำก่อน' : !h.crewReady ? 'รอทีมคัดมาเตรียมอุปกรณ์ก่อน' : !(p.kg > 0) ? 'ลากหมดบ่อแล้ว' : h.final && state.water > HV_DRY ? 'รอน้ำแห้ง แล้วจับก้นบ่อ' : ['ready', 'toPickup', 'loading', 'loaded', 'toShed', 'unloading'].indexOf(h.phase) >= 0 ? 'ขนกุ้งที่ลากขึ้นมาก่อน (แตะการ์ดมุมขวาบน)' : '';
+      stat.textContent = ''; ['💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม. (น้ำตื้น ลากได้มากกว่า)', '🕸️ ลากแล้ว ' + (h.hauls || []).length + ' อวน', h.part ? '🎯 นัดพาเชียน ' + Math.round(h.part).toLocaleString('en-US') + ' กก. • ลากได้ประมาณ ' + Math.round(hvHauled(h)).toLocaleString('en-US') + ' กก.' : '⚖️ น้ำหนักรู้ตอนชั่งที่โรงคัด'].forEach((t) => stat.appendChild(el('div', '', t)));
+      go.disabled = !!(why || h.haul); go.style.opacity = go.disabled ? '.45' : ''; go.textContent = h.haul ? '⏳ กำลังลากอวน… อีก ' + Math.max(1, Math.ceil((h.haul.end - hvNow()) / 60)) + ' นาที (เวลาเกม)' : why || '🕸️ ลากกุ้ง'; if (h.haul && !state.speed) go.textContent += ' — กดเล่นเกม'; end.hidden = !(h.part && !h.partEnd && !h.haul && (h.hauls || []).length); };
     go.addEventListener('click', () => { const h = state.cfg.harvest; if (h.haul) return; h.haul = { end: hvNow() + HV_HAUL_SEC }; log('ทีมลากเริ่มลากอวน'); saveGame(true); paint(); });
     cl.addEventListener('click', () => { clearInterval(tm); o.remove(); }); ($('stage') || document.body).appendChild(o); const tm = setInterval(paint, 500); paint();
   }
   // ===== โฟลขนกุ้ง: การ์ดมุมขวาบนเป็นศูนย์สั่งงาน (เจ้าของสั่ง 2026-12-20): ทีมลาก → ลากกุ้ง → ไปจุดรับ (Auto/ขับเอง) → ย้ายไปโรงคัด (Auto/ขับเอง) → กลับมาสั่งลากต่อ จนหมดบ่อ
   const HV_LOAD_KGM = 90, HV_UNLOAD_KGM = 150, HV_SORT_KGM = 40, HV_TUB_KG = 300;   // กก./นาที (เวลาเกม) ของการตักขึ้นรถ / เทลงถัง / คัด+ชั่ง และความจุถังน็อค — ค่าประมาณ รอเจ้าของยืนยัน
   const HV_TRIP_KG = 900;   // ถัง 200 ล. 6 ใบ × 150 กก.
-  const hvOn = () => { const h = hvActive() ? state.cfg.harvest : null; return h && h.tow && hvNow() >= h.tow.at && h.started ? h : null; };
+  const hvOn = () => { const h = hvActive() ? state.cfg.harvest : null; return h && h.tow && hvNow() >= h.tow.at && (h.started || h.part) ? h : null; };
   const hvLeft = () => { const h = state.cfg && state.cfg.harvest, d = h && h.appt ? h.appt - hvNow() : 0; if (!(d > 0)) return ''; const m = Math.ceil(d / 60); return m >= 60 ? 'อีก ' + Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาที' : 'อีก ' + m + ' นาที'; };   // นับถอยหลังถึงเวลานัดแพ
   function hvCard() {
     const h = state.cfg.harvest, ph = hvOn() ? h.phase || 'idle' : '', left = h.haul ? Math.max(1, Math.ceil((h.haul.end - hvNow()) / 60)) : 0;
@@ -410,7 +425,8 @@
     if (ph === 'idle' && hvWaitDry()) T.idle = ['⏳ รอน้ำแห้ง จับก้นบ่อ', h.pump && h.pump.on ? 'น้ำเหลือ ' + state.water.toFixed(2) + ' ม.' : 'แตะเพื่อติดเครื่องสูบ'];
     else if (ph === 'idle' && !h.crewReady) T.idle = h.appt && hvNow() >= h.appt ? ['🚛 ทีมคัดกำลังเข้าฟาร์ม', 'รอเตรียมอุปกรณ์'] : ['🕸️ ทีมลากรอทีมคัด', '📅 แพนัด ' + hvWhen(h.appt)];
     if (ph === 'idle' && (h.hauls || []).length && !(state.water > HV_DRY) && hvPond().loaded && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5)) T.idle = ['⚖️ กำลังคัดและชั่ง', 'ชั่งครบแล้วจึงสรุปน้ำหนัก'];
-    const left_ = hvLeft(), r = T[ph] || ['🎣 รอจับกุ้ง', '📅 แพนัด ' + hvWhen(h.appt)]; return left_ ? [r[0] + ' • ⏳ ' + left_, r[1]] : r;
+    if (ph === 'idle' && h.partEnd) T.idle = ['⚖️ กำลังคัดและชั่ง', 'ชั่งครบแล้วจึงสรุปน้ำหนัก']; if (ph === 'done' && h.part) T.done[0] = '🧹 พาเชียนเสร็จ ทีมคัดเก็บของ';
+    const left_ = hvLeft(), r = T[ph] || [h.part ? '🎣 รอพาเชียน' : '🎣 รอจับกุ้ง', '📅 แพนัด ' + hvWhen(h.appt)]; return left_ ? [r[0] + ' • ⏳ ' + left_, r[1]] : r;
   }
   function hvChoose(title, dest, next) {   // เลือก Auto หรือขับเอง
     hvCloseOthers(); let o = document.getElementById('hvAsk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvAsk'; o.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
@@ -426,7 +442,7 @@
   }
   function hvDonePopup() {
     const h = state.cfg.harvest, o = document.createElement('div'); o.style.cssText = 'position:absolute;inset:0;z-index:74;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px'; const box = document.createElement('div'); box.style.cssText = 'background:#0f2417;border:3px solid #22c55e;border-radius:16px;padding:20px;max-width:360px;width:100%;color:#fff;text-align:center';
-    const t = document.createElement('div'); t.style.cssText = 'font-size:20px;font-weight:900;margin-bottom:8px'; t.textContent = '✅ จับกุ้งเสร็จแล้วครับ'; const d = document.createElement('div'); d.textContent = 'ลาก ' + (h.hauls || []).length + ' อวน • ชั่งได้รวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก. • ดูกำไร/ขาดทุนได้ที่ ☰ จัดการ → 📈 สรุปผลการเลี้ยง (หลังทีมคัดกลับ)'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:14px;width:100%'; b.textContent = 'ตกลง'; b.addEventListener('click', () => o.remove()); box.append(t, d, b); o.appendChild(box); ($('stage') || document.body).appendChild(o);
+    const t = document.createElement('div'); t.style.cssText = 'font-size:20px;font-weight:900;margin-bottom:8px'; t.textContent = h.part ? '✅ พาเชียนเสร็จแล้วครับ' : '✅ จับกุ้งเสร็จแล้วครับ'; const d = document.createElement('div'); d.textContent = 'ลาก ' + (h.hauls || []).length + ' อวน • ชั่งได้รวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.' + (h.part ? ' • กุ้งที่เหลือเลี้ยงต่อได้ รายรับจะรวมในสรุปครอปตอนจับหมดบ่อ' : ' • ดูกำไร/ขาดทุนได้ที่ ☰ จัดการ → 📈 สรุปผลการเลี้ยง (หลังทีมคัดกลับ)'); const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:14px;width:100%'; b.textContent = 'ตกลง'; b.addEventListener('click', () => o.remove()); box.append(t, d, b); o.appendChild(box); ($('stage') || document.body).appendChild(o);
   }
   let hvStepAt = 0;
   setInterval(() => {
@@ -441,7 +457,7 @@
     if (ph === 'hauling' && !h.haul) h.phase = (h.onBank || 0) > 0.5 ? 'ready' : 'idle';
     const dt = Math.max(0, Math.min(600, hvNow() - (h.lastT || hvNow()))); h.lastT = hvNow();
     const dest = ph === 'toPickup' ? 'pickup' : ph === 'toShed' ? 'bay' : null;
-    if (dest) { if (F.at(dest)) { if (!h.auto2) F.stopDrive(); F.park(dest); h.phase = dest === 'pickup' ? 'loading' : 'unloading'; if (dest === 'pickup') { h.carry = Math.min(HV_TRIP_KG, h.onBank || 0); h.onBank = Math.max(0, (h.onBank || 0) - h.carry); delete h.actEnd; } else { h.unloadFrom = h.carry; h.tubIdx = 0; const p = hvPond(); if (!h.dragGone && p.loaded && !(p.kg > 0.5) && !((h.onBank || 0) > 0.5)) { h.dragGone = 1; log('🚚 เที่ยวสุดท้ายถึงโรงคัดแล้ว ทีมลากเก็บอวนกลับ'); toast('🚚 ทีมลากกุ้งกลับแล้ว'); } } hvStepAt = Date.now(); saveGame(true); } else if (h.auto2 && !F.moving()) F.go(dest); }
+    if (dest) { if (F.at(dest)) { if (!h.auto2) F.stopDrive(); F.park(dest); h.phase = dest === 'pickup' ? 'loading' : 'unloading'; if (dest === 'pickup') { h.carry = Math.min(HV_TRIP_KG, h.onBank || 0); h.onBank = Math.max(0, (h.onBank || 0) - h.carry); delete h.actEnd; } else { h.unloadFrom = h.carry; h.tubIdx = 0; const p = hvPond(); if (!h.dragGone && (h.partEnd || (p.loaded && !(p.kg > 0.5))) && !((h.onBank || 0) > 0.5)) { h.dragGone = 1; log('🚚 เที่ยวสุดท้ายถึงโรงคัดแล้ว ทีมลากเก็บอวนกลับ'); toast('🚚 ทีมลากกุ้งกลับแล้ว'); } } hvStepAt = Date.now(); saveGame(true); } else if (h.auto2 && !F.moving()) F.go(dest); }
     else if (ph === 'loading') {   // ตักกุ้งใส่ถังท้ายรถ: ใช้เวลาตามน้ำหนัก
       if (!h.actEnd) { h.actDur = Math.max(60, (h.carry || 0) / HV_LOAD_KGM * 60); h.actEnd = hvNow() + h.actDur; }
       if (hvNow() >= h.actEnd) { delete h.actEnd; h.phase = 'loaded'; log('🧺 ขึ้นกุ้งเสร็จแล้ว'); toast('🧺 ขึ้นกุ้งเสร็จแล้ว'); saveGame(true); } }
@@ -457,10 +473,13 @@
     if (hvOn() && h.crewReady && (h.phase || 'idle') === 'idle' && !h.haul && h.final && state.water <= HV_DRY && hvPond().loaded && hvPond().kg > 0.5) { h.bottom = 1; h.haul = { end: hvNow() + HV_HAUL_SEC }; log('น้ำแห้งแล้ว เริ่มเก็บกุ้งก้นบ่อ'); toast('💧 น้ำแห้งแล้ว เริ่มเก็บกุ้งก้นบ่อ'); saveGame(true); }
     // ป้ายเหนือรถบอกว่ากำลังทำอะไรอยู่
     { const ph2 = h.phase || 'idle'; let tx = '', fr = 0; if (ph2 === 'loading' && h.actEnd) { fr = 1 - (h.actEnd - hvNow()) / h.actDur; tx = '🧺 กำลังขึ้นกุ้ง'; } else if (ph2 === 'unloading') { fr = 1 - (h.carry || 0) / (h.unloadFrom || h.carry || 1); tx = h.shiftEnd ? '🚚 ขยับรถไปถังถัดไป' : h.full ? '⏳ ถังเต็ม รอทีมคัด' : '🧊 กำลังลงกุ้ง'; } F.label(tx, Math.max(0, Math.min(1, fr))); }
-    if (h.phase === 'done' && hvPond().loaded && hvPond().kg > 0.5) { h.phase = 'idle'; saveGame(true); log('↩️ ยังมีกุ้งในบ่อ กลับไปจับต่อ'); }   // กู้เซฟที่ขึ้น "จับเสร็จ" ผิดตอนเกมยังโหลดกุ้งไม่เสร็จ
-    if (hvOn() && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && state.water <= HV_DRY && hvPond().loaded && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !((h.carry || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.dragGone = 1; h.doneAt = hvNow(); h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
+    if (h.phase === 'done' && !h.part && hvPond().loaded && hvPond().kg > 0.5) { h.phase = 'idle'; saveGame(true); log('↩️ ยังมีกุ้งในบ่อ กลับไปจับต่อ'); }   // กู้เซฟที่ขึ้น "จับเสร็จ" ผิดตอนเกมยังโหลดกุ้งไม่เสร็จ
+    if (h.partAsk) hvPartPopup();
+    if (hvOn() && h.part && h.partEnd && (h.phase || 'idle') === 'idle' && !h.haul && !((h.onBank || 0) > 0.5) && !((h.carry || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.dragGone = 1; h.doneAt = hvNow(); h.phase = 'done'; if (h.pump) h.pump.on = false; saveGame(true); hvDonePopup(); log('✅ พาเชียนเสร็จ ชั่งได้ ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
+    if (hvOn() && !h.part && (h.phase || 'idle') === 'idle' && (h.hauls || []).length && state.water <= HV_DRY && hvPond().loaded && !(hvPond().kg > 0.5) && !((h.onBank || 0) > 0.5) && !((h.carry || 0) > 0.5) && !(hvTubSum() > 0.5)) { h.dragGone = 1; h.doneAt = hvNow(); h.phase = 'done'; const q = h.pump; if (q) q.on = false; saveGame(true); hvDonePopup(); log('✅ จับกุ้งเสร็จแล้ว ชั่งรวม ' + Math.round(h.weighed || 0).toLocaleString('en-US') + ' กก.'); }
     // ทีมคัดเก็บของ/ล้างโรงคัดเสร็จ → รถกลับ แล้วจบโหมดจับ กลับสู่โหมดปกติ
-    if (h.phase === 'done') { if (!h.doneAt) h.doneAt = hvNow(); if (hvNow() >= h.doneAt + HV_CLEAN_SEC) { state.cfg.harvestLog = (state.cfg.harvestLog || []).concat({ at: hvNow(), kg: Math.round(h.weighed || 0), price: h.price, hauls: h.hauls, fee: h.tow, snap: h.snap }); hvRemove(1); cropClose(); delete state.cfg.harvest; hvBye = true; setSpeed(1); F.barrels(0); F.mark(null); F.label(''); log('✅ ทีมคัดกับรถห้องเย็นกลับแล้ว จบรอบจับกุ้ง กลับสู่โหมดปกติ'); toast('✅ จบรอบจับกุ้ง กลับสู่โหมดปกติ'); saveGame(true); refreshSim(); return; } }
+    if (h.phase === 'done') { if (!h.doneAt) h.doneAt = hvNow(); if (hvNow() >= h.doneAt + HV_CLEAN_SEC && h.part) { const c_ = state.cfg, kg = Math.round(h.weighed || 0), fee = h.tow ? Math.round(h.tow.unit === 'kg' ? h.tow.fee * kg : h.tow.fee) : 0; c_.partials = (c_.partials || []).concat({ at: hvNow(), kg, price: Number(h.price) || 0, income: Math.round((Number(h.price) || 0) * kg), fee, n: h.partN || 0, hauls: (h.hauls || []).length }); delete c_.harvest; hvBye = true; setSpeed(1); F.barrels(0); F.mark(null); F.label(''); log('✅ พาเชียนจบ ได้ ' + kg.toLocaleString('en-US') + ' กก. กลับมาเลี้ยงต่อ'); toast('✅ พาเชียนจบ กลับมาเลี้ยงต่อ'); saveGame(true); refreshSim(); return; }
+      if (hvNow() >= h.doneAt + HV_CLEAN_SEC) { state.cfg.harvestLog = (state.cfg.harvestLog || []).concat({ at: hvNow(), kg: Math.round(h.weighed || 0), price: h.price, hauls: h.hauls, fee: h.tow, snap: h.snap }); hvRemove(1); cropClose(); delete state.cfg.harvest; hvBye = true; setSpeed(1); F.barrels(0); F.mark(null); F.label(''); log('✅ ทีมคัดกับรถห้องเย็นกลับแล้ว จบรอบจับกุ้ง กลับสู่โหมดปกติ'); toast('✅ จบรอบจับกุ้ง กลับสู่โหมดปกติ'); saveGame(true); refreshSim(); return; } }
     if (hvActive()) { const c = hvCard(); $('stageMain').textContent = c[0]; $('stageSub').textContent = c[1]; }
   }, 500);
   window.__onDragCrewTap = openDragCard;
@@ -469,21 +488,21 @@
   // ===== สรุปผลการเลี้ยง (เจ้าของสั่ง 2026-12-20): รุ่นปัจจุบัน (คำนวณสด) + ประวัติรุ่นที่จับแล้ว (state.cfg.crops — ขั้นสรุปรอบของโหมดจับจะเพิ่มรายการ) =====
   function perfNow() {
     const c = state.cfg, pop = window.__shrimpPop || state.pop; if (!c || !state.stocked || !pop || !window.Shrimp) return null; let sm; try { sm = Shrimp.summary(pop); } catch (e) { return null; }
-    const stocked = pop.stats.stocked || pop.n || 0, alive = pop.alive || 0, age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), kg = sm.biomassKg || 0, w0 = Number(c.stockW0) || 0.01, gain = Math.max(0, kg - stocked * w0 / 1000), feed = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0)), rai = Number(c.rai) || 1.5;
-    return { age, stocked, alive, surv: stocked ? alive / stocked * 100 : 0, mean: sm.mean || 0, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: age > 0 ? (sm.mean - w0) / age : null };
+    const stocked = pop.stats.stocked || pop.n || 0, alive = pop.alive || 0, age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), kg = sm.biomassKg || 0, w0 = Number(c.stockW0) || 0.01, pN = partialsSum('n'), gain = Math.max(0, kg + partialsSum('kg') - stocked * w0 / 1000), feed = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0)), rai = Number(c.rai) || 1.5;
+    return { age, stocked, alive: alive + pN, surv: stocked ? (alive + pN) / stocked * 100 : 0, mean: sm.mean || 0, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: age > 0 ? (sm.mean - w0) / age : null };
   }
   // ===== สรุปครอป กำไร/ขาดทุน (เจ้าของยืนยัน 2026-12-20): รายรับ = น้ำหนักชั่ง × ราคาแพ − ต้นทุนของรุ่นนั้น ; ของซื้อครั้งเดียว (เสาไฟ) เป็นเงินลงทุน ไม่รวม =====
   const costNow = () => { const k = state.cost || {}; return { pl: k.plBaht || 0, feed: k.feedBaht || 0, power: (k.kwh || 0) * PRICE.kwh, fuel: (k.fuelL || 0) * PRICE.diesel, brine: k.brineBaht || 0, mat: Math.max(0, (k.matBaht || 0) + (k.micBaht || 0) - (k.capexBaht || 0) - (k.brineBaht || 0)), other: k.otherBaht || 0 }; };   // ยอดสะสมทั้งฟาร์ม ; ต้นทุนรุ่น = ยอดนี้ − ยอดตอนปิดรุ่นก่อน (c.costBase)
   const cropKey = (n) => { const c = state.cfg; if (!c.cid) c.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return c.cid + '-' + n; };   /* รหัสรุ่น ใช้กันแจกเครดิตซ้ำ */
   function cropClose() {   // เรียกครั้งเดียวต่อรอบจับ (จาก harvestLog รายการที่ยังไม่มีสรุป)
     const c = state.cfg; if (!c) return; const lg = c.harvestLog || [], crops = c.crops || (c.crops = []); if (lg.length <= crops.length) return; const h = lg[lg.length - 1], pop = window.__shrimpPop || state.pop || state.popSaved, st = (pop && pop.stats) || {};
-    const stocked = st.stocked || (pop && pop.n) || Number(c.stock) || 0, alive = Math.max(0, stocked - (st.dead || 0)), kg = h.kg || 0, rai = Number(c.rai) || 1.5, w0 = Number(c.stockW0) || 0.01, age = pop ? Math.max(0, Math.floor((h.at - 6 * 3600 - (pop.t0 || 0)) / 86400)) : 0;
+    const stocked = st.stocked || (pop && pop.n) || Number(c.stock) || 0, alive = Math.max(0, stocked - (st.dead || 0)), parts = c.partials || [], pKg = partialsSum('kg'), pN = partialsSum('n'), kg = (h.kg || 0) + pKg, rai = Number(c.rai) || 1.5, w0 = Number(c.stockW0) || 0.01, age = pop ? Math.max(0, Math.floor((h.at - 6 * 3600 - (pop.t0 || 0)) / 86400)) : 0;
     const sn = h.snap, mean = sn ? sn.mean : c.harvest && c.harvest.countPerKg ? 1000 / c.harvest.countPerKg : (alive ? kg * 1000 / alive : 0), gain = Math.max(0, kg - stocked * w0 / 1000), feed = Math.max(0, (state.cost.feedKg || 0) - (c.feedAtStock || 0));
     const now = costNow(), base = c.costBase || {}, cost = {}; Object.keys(now).forEach((k) => { cost[k] = Math.max(0, Math.round(now[k] - (base[k] || 0))); });
-    const fee = h.fee ? Math.round(h.fee.unit === 'kg' ? h.fee.fee * kg : h.fee.fee) : 0; cost.team = fee;
-    const total = Object.values(cost).reduce((a, b) => a + b, 0), price = Number(h.price) || 0, income = Math.round(price * kg);
-    crops.push({ age: sn ? sn.age : age, stocked: sn ? sn.stocked : stocked, alive: sn ? sn.alive : alive, surv: sn ? (sn.stocked ? sn.alive / sn.stocked * 100 : 0) : stocked ? alive / stocked * 100 : 0, mean, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: (sn ? sn.age : age) > 0 ? (mean - w0) / (sn ? sn.age : age) : null, price, income, cost, total, profit: income - total });
-    { const lastR = crops[crops.length - 1]; lastR.brine = c.brineLog || []; c.brineLog = []; }
+    const fee = h.fee ? Math.round(h.fee.unit === 'kg' ? h.fee.fee * kg : h.fee.fee) : 0; cost.team = fee + partialsSum('fee');
+    const total = Object.values(cost).reduce((a, b) => a + b, 0), price = Number(h.price) || 0, income = Math.round(price * (h.kg || 0)) + partialsSum('income');
+    crops.push({ age: sn ? sn.age : age, stocked: sn ? sn.stocked : stocked, alive: sn ? sn.alive + pN : alive, surv: sn ? (sn.stocked ? (sn.alive + pN) / sn.stocked * 100 : 0) : stocked ? alive / stocked * 100 : 0, mean, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: (sn ? sn.age : age) > 0 ? (mean - w0) / (sn ? sn.age : age) : null, price, income, cost, total, profit: income - total });
+    { const lastR = crops[crops.length - 1]; lastR.brine = c.brineLog || []; c.brineLog = []; if (parts.length) { lastR.partials = parts.concat({ kg: h.kg || 0, price, income: Math.round(price * (h.kg || 0)), last: 1 }); c.partials = []; } }
     c.costBase = now;
     if (window.__credit) { const r = crops[crops.length - 1], k = cropKey(lg.length - 1); window.__credit('harvest', k); if (r.profit > 0) window.__credit('profit', k, { profit: Math.round(r.profit) }); if (r.surv >= 70) window.__credit('survival70', k); }
   }
@@ -496,15 +515,15 @@
     const card = el('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px'; const hd = el('div'); hd.className = 'cat-head'; const tt = el('div', '', '📈 สรุปผลการเลี้ยง'); tt.className = 'card-t'; const cl = el('button', '', '✕ ปิด'); cl.type = 'button'; cl.className = 'btn small'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
     const body = el('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
     const table = (title, rows) => { const b = el('div', 'margin-bottom:12px'); b.className = 'adm-card'; b.appendChild(el('b', '', title)); rows.forEach(([k, v]) => { const l = el('div', 'display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid rgba(148,163,184,.18)'); l.append(el('span', 'opacity:.8', k), el('span', 'font-weight:800;text-align:right', v)); b.appendChild(l); }); body.appendChild(b); };
-    const catching = !!(state.cfg.harvest && state.cfg.harvest.hauls && state.cfg.harvest.hauls.length); const now = catching ? null : perfNow(); if (catching) body.appendChild(el('div', 'opacity:.8;margin-bottom:10px', 'กำลังจับกุ้ง — ผลจะแสดงหลังชั่งน้ำหนัก')); else if (now) table('รุ่นที่กำลังเลี้ยง', perfRows(now)); else body.appendChild(el('div', 'opacity:.8;margin-bottom:10px', 'ยังไม่มีกุ้งในบ่อ'));
+    const catching = !!(state.cfg.harvest && state.cfg.harvest.hauls && state.cfg.harvest.hauls.length); const now = catching ? null : perfNow(); if (catching) body.appendChild(el('div', 'opacity:.8;margin-bottom:10px', 'กำลังจับกุ้ง — ผลจะแสดงหลังชั่งน้ำหนัก')); else if (now) { table('รุ่นที่กำลังเลี้ยง', perfRows(now)); const ps = state.cfg.partials || []; if (ps.length) table('พาเชียนในรุ่นนี้', ps.map((q, i) => ['ครั้งที่ ' + (i + 1) + ' • ' + q.kg.toLocaleString('en-US') + ' กก. × ' + q.price + ' บาท', q.income.toLocaleString('en-US') + ' บาท'])); } else body.appendChild(el('div', 'opacity:.8;margin-bottom:10px', 'ยังไม่มีกุ้งในบ่อ'));
     if ((state.cfg.harvestLog || []).length > (state.cfg.crops || []).length && !state.cfg.harvest && !window.__spectate) { cropClose(); saveGame(true); }   /* รอบที่จบไปก่อนมีระบบสรุป → สรุปย้อนให้ */
     { const c = state.cfg, j = c.journal, days = j ? Object.keys(j.f || {}).filter((d) => j.f[d] > 0).map(Number) : [];
       (c.crops || []).forEach((r, i) => { const h = (c.harvestLog || [])[i]; if (!h || h.snap || r.est) return; r.est = true; r.surv = null; const age = i === 0 && days.length ? Math.floor(h.at / 86400) - Math.min.apply(null, days) : 0; if (age > 0) { r.age = age; r.adg = r.mean > (Number(c.stockW0) || 0.01) ? (r.mean - (Number(c.stockW0) || 0.01)) / age : null; } }); }
     const crops = (state.cfg.past || []).concat(state.cfg.crops || []).reverse(); body.appendChild(el('div', 'font-weight:800;margin:6px 0', 'ประวัติรุ่นที่จับแล้ว'));
     if (!crops.length) body.appendChild(el('div', 'opacity:.7', 'ยังไม่มี — จะบันทึกเมื่อจับกุ้งจบรอบ'));
-    const money = (v) => Math.round(v).toLocaleString('en-US') + ' บาท', CN = { pl: 'ลูกกุ้ง', feed: 'อาหาร', power: 'ค่าไฟ', fuel: 'น้ำมัน', brine: 'น้ำเค็ม', mat: 'วัสดุ/สารเคมี/จุลินทรีย์', team: 'ค่าทีมจับ', other: 'ค่าอื่น ๆ' };
+    const money = (v) => Math.round(v).toLocaleString('en-US') + ' บาท', inRows = (r) => r.partials ? r.partials.map((q, i) => [(q.last ? 'รายรับจับหมดบ่อ' : 'รายรับพาเชียนครั้งที่ ' + (i + 1)) + ' (' + Math.round(q.kg).toLocaleString('en-US') + ' กก. × ' + q.price + ' บาท)', money(q.income)]) : [['รายรับ (' + Math.round(r.kg).toLocaleString('en-US') + ' กก. × ' + r.price + ' บาท)', money(r.income)]], CN = { pl: 'ลูกกุ้ง', feed: 'อาหาร', power: 'ค่าไฟ', fuel: 'น้ำมัน', brine: 'น้ำเค็ม', mat: 'วัสดุ/สารเคมี/จุลินทรีย์', team: 'ค่าทีมจับ', other: 'ค่าอื่น ๆ' };
     crops.forEach((r, i) => { const no = crops.length - i; table('รุ่นที่ ' + no + ' • ผลการเลี้ยง', perfRows(r)); if (r.brine && r.brine.length) table('รุ่นที่ ' + no + ' • น้ำเค็มที่สั่ง', r.brine.map((q) => [q.ppt + ' ppt ' + q.vol + ' ลบ.ม.', q.baht.toLocaleString('en-US') + ' บาท'])); if (!r.cost) return;
-      table('รุ่นที่ ' + no + ' • กำไร/ขาดทุน', [['รายรับ (' + Math.round(r.kg).toLocaleString('en-US') + ' กก. × ' + r.price + ' บาท)', money(r.income)]].concat(Object.keys(CN).filter((k) => r.cost[k] > 0).map((k) => [CN[k], '− ' + money(r.cost[k])]), [['ต้นทุนรวม', money(r.total)], ['ต้นทุนต่อ กก.', r.kg > 0 ? money(r.total / r.kg) : '—'], [r.profit >= 0 ? '✅ กำไร' : '❌ ขาดทุน', money(Math.abs(r.profit))]])); });
+      table('รุ่นที่ ' + no + ' • กำไร/ขาดทุน', inRows(r).concat(Object.keys(CN).filter((k) => r.cost[k] > 0).map((k) => [CN[k], '− ' + money(r.cost[k])]), [['ต้นทุนรวม', money(r.total)], ['ต้นทุนต่อ กก.', r.kg > 0 ? money(r.total / r.kg) : '—'], [r.profit >= 0 ? '✅ กำไร' : '❌ ขาดทุน', money(Math.abs(r.profit))]])); });
     if (state.cost && state.cost.capexBaht) body.appendChild(el('div', 'opacity:.7', 'เงินลงทุนอุปกรณ์ (ไม่รวมในกำไรต่อรุ่น): ' + money(state.cost.capexBaht)));
   }
   const hvCloseOthers = () => { ['hvPumpBox', 'hvBox', 'perfBox', 'hvDragBox', 'hvAsk'].forEach((id) => { const x = document.getElementById(id); if (x) x.remove(); }); };   // เปิดได้ทีละหน้าต่าง (เจ้าของแจ้ง: ซ้อนทับกัน)
@@ -516,17 +535,18 @@
   setInterval(() => { const sb = $('stageBadge'); if (sb) sb.classList.toggle('hv-soon', !!(hvActive() && state.cfg.harvest.appt && state.cfg.harvest.appt - hvNow() <= 3600)); }, 500);
   // แตะการ์ด "รอจับกุ้ง • แพนัด" มุมขวาบน → เปิดเช็กลิสต์จับกุ้ง
   { const sb = $('stageBadge'); if (sb) sb.addEventListener('click', (e) => { if (!hvActive()) return; e.stopImmediatePropagation(); hvCardTap(); }, true); }
-  function openHarvest() {
+  function openHarvest(wantPart) {
     if (window.__spectate || !state.cfg) return;
+    { const q = state.cfg.harvest; if (wantPart === true && q && q.appt && !q.part) { toast('มีนัดจับกุ้งหมดบ่ออยู่แล้ว ยกเลิกนัดก่อนจึงพาเชียนได้'); return; } }
     hvCloseOthers(); let o = document.getElementById('hvBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'hvBox'; o.className = 'modal'; o.style.zIndex = '58';
     const card = document.createElement('div'); card.className = 'card cat-card'; card.style.maxWidth = '520px';
-    const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; tt.textContent = '🎣 จับกุ้ง'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
+    const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; const qh = state.cfg.harvest, isPart = qh && qh.appt ? !!qh.part : wantPart === true; tt.textContent = isPart ? '🕸️ พาเชียนกุ้ง (จับบางส่วน)' : '🎣 จับกุ้ง'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => o.remove()); hd.append(tt, cl);
     const body = document.createElement('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
     const el = (tag, css, txt) => { const x = document.createElement(tag); if (css) x.style.cssText = css; if (txt != null) x.textContent = txt; return x; };
     const INP = 'background:#0b1326;color:#e8eefc;border:1px solid #2b3a63;border-radius:8px;padding:8px 10px;font:inherit;min-width:0;width:130px';
     const paint = () => {
       body.textContent = ''; const h = hvData(), p = hvPond();
-      const steps = [{ t: 'กุ้งถึงเกณฑ์จับ', done: p.ok }, { t: 'ติดต่อแพ (ผู้รับซื้อ)', done: !!h.appt }, { t: 'ติดต่อทีมลากกุ้ง', done: !!h.tow }, { t: 'สูบน้ำลดระดับ', done: !!h.started }, { t: 'ลากอวน และขนกุ้งขึ้นรถ' }, { t: 'คัด/ชั่งที่โรงคัด ขึ้นรถห้องเย็น', soon: true }, { t: 'สรุปรอบ และจ่ายค่าทีมจับ', soon: true }];
+      const can = isPart ? p.kg > HV_PART_MIN_KG || !!h.appt : p.ok; const steps = [{ t: isPart ? 'กุ้งในบ่อเกิน ' + HV_PART_MIN_KG + ' กก.' : 'กุ้งถึงเกณฑ์จับ', done: can }, { t: 'ติดต่อแพ (ผู้รับซื้อ)', done: !!h.appt }, { t: 'ติดต่อทีมลากกุ้ง', done: !!h.tow }, { t: isPart ? 'สูบน้ำลดระดับ (ไม่บังคับ ไม่สูบแห้ง)' : 'สูบน้ำลดระดับ', done: !!h.started || (isPart && !!h.tow) }, { t: 'ลากอวน และขนกุ้งขึ้นรถ' }, { t: 'คัด/ชั่งที่โรงคัด ขึ้นรถห้องเย็น', soon: true }, { t: 'สรุปรอบ และจ่ายค่าทีมจับ', soon: true }];
       let cur = steps.findIndex((q) => !q.done); if (cur < 0) cur = steps.length;
       steps.forEach((q, i) => {
         const row = el('div', 'display:flex;gap:12px;align-items:stretch'), rail = el('div', 'display:flex;flex-direction:column;align-items:center;width:34px;flex:none');
@@ -536,15 +556,15 @@
         const main = el('div', 'flex:1;padding-bottom:14px;min-width:0'); main.appendChild(el('div', 'font-weight:800;padding-top:5px', (i + 1) + '. ' + q.t));
         if (state_ === 'cur') main.appendChild(el('span', 'display:inline-block;background:#3b82f6;color:#fff;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:800;margin:3px 0', '● อยู่ตรงนี้'));
         const note = (txt) => main.appendChild(el('div', 'font-size:13px;opacity:.85;margin-top:2px', txt));
-        if (i === 0) { note(h.hauls && h.hauls.length ? 'กำลังจับ — น้ำหนักรู้ตอนชั่ง' : 'ในบ่อ: ' + p.kg.toFixed(0) + ' กก. • เฉลี่ย ' + p.g.toFixed(p.g < 1 ? 3 : 1) + ' กรัม' + (p.g > 0 ? ' (≈' + Math.round(1000 / p.g).toLocaleString('en-US') + ' ตัว/กก.)' : '')); note('เกณฑ์เริ่มจับ: อายุกุ้งมากกว่า ' + HV_MIN_AGE + ' วัน (ตอนนี้ ' + p.age + ' วัน) และน้ำหนักรวมในบ่อตั้งแต่ ' + HV_MIN_KG + ' กก. ขึ้นไป'); }
+        if (i === 0) { note(h.hauls && h.hauls.length ? 'กำลังจับ — น้ำหนักรู้ตอนชั่ง' : 'ในบ่อ: ' + p.kg.toFixed(0) + ' กก. • เฉลี่ย ' + p.g.toFixed(p.g < 1 ? 3 : 1) + ' กรัม' + (p.g > 0 ? ' (≈' + Math.round(1000 / p.g).toLocaleString('en-US') + ' ตัว/กก.)' : '')); note(isPart ? 'พาเชียนได้เมื่อกุ้งในบ่อรวมเกิน ' + HV_PART_MIN_KG + ' กก. • จับออกบางส่วนแล้วเลี้ยงต่อ' : 'เกณฑ์เริ่มจับ: อายุกุ้งมากกว่า ' + HV_MIN_AGE + ' วัน (ตอนนี้ ' + p.age + ' วัน) และน้ำหนักรวมในบ่อตั้งแต่ ' + HV_MIN_KG + ' กก. ขึ้นไป'); }
         if (i === 1) {
-          if (h.appt) { note('ราคารับซื้อ ' + Number(h.price).toLocaleString('en-US') + ' บาท/กก.' + (h.countPerKg ? ' (ไซส์ ' + h.countPerKg + ' ตัว/กก.)' : '')); note('📅 แพนัดทีมคัดมาถึง: ' + hvWhen(h.appt) + (hvLeft() ? ' (' + hvLeft() + ')' : '')); }
-          else if (p.ok) {
+          if (h.appt) { if (h.part) note('🎯 นัดจับออก ' + Math.round(h.part).toLocaleString('en-US') + ' กก.'); note('ราคารับซื้อ ' + Number(h.price).toLocaleString('en-US') + ' บาท/กก.' + (h.countPerKg ? ' (ไซส์ ' + h.countPerKg + ' ตัว/กก.)' : '')); note('📅 แพนัดทีมคัดมาถึง: ' + hvWhen(h.appt) + (hvLeft() ? ' (' + hvLeft() + ')' : '')); }
+          else if (can) {
             note('กรอกราคาที่ตกลงกับแพ ตามไซส์ตอนนี้ (บาท/กก.) แล้วโทรนัด — แพเป็นคนกำหนดเวลา');
             const r = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center'), inp = el('input', INP); inp.type = 'number'; inp.min = '1'; inp.inputMode = 'decimal'; inp.placeholder = 'บาท/กก.';
-            const b = el('button', null, '📞 โทรแพ นัดวันจับ'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(inp.value); if (!(v > 0)) { toast('กรอกราคา บาท/กก. ก่อนครับ'); return; } h.price = v; h.countPerKg = p.g > 0 ? Math.round(1000 / p.g) : 0; h.appt = hvApptTime(); log('ติดต่อแพ: ราคา ' + v + ' บาท/กก. • แพนัด ' + hvWhen(h.appt)); saveGame(true); paint(); });
-            r.append(inp, b); main.appendChild(r);
-          } else note('รอให้กุ้งถึงเกณฑ์ก่อน');
+            const want = el('input', INP); want.type = 'number'; want.min = '1'; want.inputMode = 'numeric'; want.placeholder = 'จะจับออก (กก.)'; const b = el('button', null, '📞 โทรแพ นัดวันจับ'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(inp.value); if (!(v > 0)) { toast('กรอกราคา บาท/กก. ก่อนครับ'); return; } const w = Math.round(Number(want.value)); if (isPart) { if (!(w > 0)) { toast('กรอกน้ำหนักที่จะจับออก (กก.) ก่อนครับ'); return; } if (w >= p.kg) { toast('ในบ่อมีประมาณ ' + p.kg.toFixed(0) + ' กก. กรอกให้น้อยกว่านี้ (ถ้าจะจับหมดใช้ 🎣 จับกุ้ง)'); return; } h.part = w; } else delete h.part; h.price = v; h.countPerKg = p.g > 0 ? Math.round(1000 / p.g) : 0; h.appt = hvApptTime(); log('ติดต่อแพ: ราคา ' + v + ' บาท/กก.' + (h.part ? ' • พาเชียน ' + h.part + ' กก.' : '') + ' • แพนัด ' + hvWhen(h.appt)); saveGame(true); paint(); });
+            if (isPart) r.append(inp, want, b); else r.append(inp, b); main.appendChild(r);
+          } else note(isPart ? 'กุ้งในบ่อยังไม่เกิน ' + HV_PART_MIN_KG + ' กก.' : 'รอให้กุ้งถึงเกณฑ์ก่อน');
         }
         if (i === 2) {
           if (h.tow) { note('ค่าทีมลาก: ' + Number(h.tow.fee).toLocaleString('en-US') + (h.tow.unit === 'kg' ? ' บาท/กก.' : ' บาท (เหมาครั้ง)')); note('🚚 ทีมลากเข้าบ่อ: ' + hvWhen(h.tow.at)); }
@@ -556,15 +576,15 @@
             const fee = el('input', INP); fee.type = 'number'; fee.min = '0'; fee.inputMode = 'decimal'; fee.placeholder = 'ค่าทีมจับ';
             const b = el('button', null, '📞 แจ้งทีมลาก'); b.type = 'button'; b.className = 'btn small'; b.addEventListener('click', () => { const v = Number(fee.value); if (fee.value === '' || !(v >= 0)) { toast('กรอกค่าทีมจับก่อนครับ'); return; } const at = h.appt - Number(when.value) * 3600; if (at <= hvNow()) { toast('เวลานั้นเลยมาแล้ว เลือกให้ใกล้เวลาแพกว่านี้ครับ'); return; } h.tow = { fee: v, unit: unit.value, at }; log('ติดต่อทีมลาก: เข้าบ่อ ' + hvWhen(at)); saveGame(true); paint(); });
             r.append(when, unit, fee, b); main.appendChild(r);
-            const est = el('div', 'font-size:13px;font-weight:800;color:#fbbf24;margin-top:4px'), upd = () => { const v = Number(fee.value); est.textContent = fee.value === '' || !(v >= 0) ? '' : unit.value === 'kg' ? '≈ ฿' + Math.round(v * p.kg).toLocaleString('en-US') + ' (฿' + v.toLocaleString('en-US') + '/กก. × ' + p.kg.toFixed(0) + ' กก. ในบ่อตอนนี้)' : 'ค่าทีมจับรวม ≈ ฿' + v.toLocaleString('en-US'); }; fee.addEventListener('input', upd); unit.addEventListener('change', upd); main.appendChild(est);
+            const est = el('div', 'font-size:13px;font-weight:800;color:#fbbf24;margin-top:4px'), upd = () => { const v = Number(fee.value); est.textContent = fee.value === '' || !(v >= 0) ? '' : unit.value === 'kg' ? '≈ ฿' + Math.round(v * (h.part || p.kg)).toLocaleString('en-US') + ' (฿' + v.toLocaleString('en-US') + '/กก. × ' + (h.part || p.kg).toFixed(0) + (h.part ? ' กก. ที่นัด)' : ' กก. ในบ่อตอนนี้)') : 'ค่าทีมจับรวม ≈ ฿' + v.toLocaleString('en-US'); }; fee.addEventListener('input', upd); unit.addEventListener('change', upd); main.appendChild(est);
           } else note('ติดต่อแพให้ได้เวลานัดก่อน');
         }
-        if (i === 3) note(h.started ? 'เริ่มลดน้ำแล้ว • ตอนนี้ ' + state.water.toFixed(2) + ' ม.' : h.tow ? 'แตะที่เครื่องสูบจับกุ้งมุมบ่อ แล้วกดติดเครื่อง (ลดน้ำล่วงหน้าก่อนเวลานัดได้)' : 'นัดแพและทีมลากก่อน');
+        if (i === 3) note(isPart && !h.started ? 'ลากได้เลยโดยไม่ต้องสูบ • ถ้าลดน้ำจะลากได้มากขึ้นต่ออวน (ลดแล้วอย่าลืมเติมน้ำกลับ)' : h.started ? 'เริ่มลดน้ำแล้ว • ตอนนี้ ' + state.water.toFixed(2) + ' ม.' : h.tow ? 'แตะที่เครื่องสูบจับกุ้งมุมบ่อ แล้วกดติดเครื่อง (ลดน้ำล่วงหน้าก่อนเวลานัดได้)' : 'นัดแพและทีมลากก่อน');
         if (i === 4) { note(h.hauls && h.hauls.length ? 'ลากแล้ว ' + h.hauls.length + ' อวน' : 'แตะรถทีมลาก แล้วกด "ลากกุ้ง"'); note('การขนด้วยรถฟาร์ม — กำลังสร้าง'); }
         if (q.soon) note('กำลังสร้าง — จะมาในรอบถัดไป');
         row.append(rail, main); body.appendChild(row);
       });
-      if (h.appt) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.lit; delete h.haul; delete h.hauls; delete h.onBank; delete h.phase; delete h.carry; delete h.inTank; delete h.tubs; delete h.weighed; delete h.actEnd; delete h.shiftEnd; delete h.full; delete h.tubIdx; delete h.lastT; delete h.truckReady; delete h.auto2; delete h.final; delete h.bottom; delete h.dragGone; delete h.crewReady; delete h.doneAt; delete h.price; delete h.countPerKg; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
+      if (h.appt && !(h.part && (h.hauls || []).length)) { const c = el('button', 'margin-top:4px', 'ยกเลิกนัดทั้งหมด'); c.type = 'button'; c.className = 'btn ghost small'; c.addEventListener('click', () => { delete h.appt; delete h.tow; delete h.pump; delete h.started; delete h.cold; delete h.lit; delete h.haul; delete h.hauls; delete h.onBank; delete h.phase; delete h.carry; delete h.inTank; delete h.tubs; delete h.weighed; delete h.actEnd; delete h.shiftEnd; delete h.full; delete h.tubIdx; delete h.lastT; delete h.truckReady; delete h.auto2; delete h.final; delete h.bottom; delete h.dragGone; delete h.crewReady; delete h.doneAt; delete h.price; delete h.countPerKg; delete h.part; delete h.partN; delete h.partEnd; delete h.partAsk; log('ยกเลิกนัดจับกุ้ง'); saveGame(true); paint(); }); body.appendChild(c); }
     };
     paint();
   }
@@ -587,6 +607,7 @@
     if (b.dataset.act === 'probiotic') { renderProbioBox(); $('probioBox').hidden = false; return; }
     if (b.dataset.act === 'perf') { openPerf(); return; }
     if (b.dataset.act === 'harvest' && window.__harvestModeOn) { openHarvest(); return; }
+    if (b.dataset.act === 'partial' && window.__harvestModeOn) { openHarvest(true); return; }
     toast(ACTS[b.dataset.act] || 'เร็วๆ นี้');
   }));
 
@@ -617,7 +638,7 @@
     const c = state.cfg, pop = state.pop; if (!c || window.__spectate || !state.started || !state.stocked || !pop || !pop.stats) return null;
     const st = pop.stats, stocked = st.stocked || 0, t0 = pop.t0 || 0; if (!(stocked > 0) || !(pop.alive >= 0)) return null;
     if ((c.harvest && (c.harvest.snap || c.harvest.haul)) || (c.harvestLog || []).some((h) => h && h.at > t0)) return null;   /* มีการจับแล้ว = ไม่ใช่ความล้มเหลว */
-    return { c, pop, st, stocked, alive: Math.round(pop.alive), surv: pop.alive / stocked, key: String(t0) };
+    return { c, pop, st, stocked, alive: Math.round(pop.alive), surv: (pop.alive + partialsSum('n')) / stocked, key: String(t0) };
   }
   function mfOpen(d) {
     const box = document.createElement('div'); box.id = 'mfBox'; box.className = 'modal';
@@ -1376,7 +1397,7 @@
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
-    w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.feedPondAtStock = c.feedPond || 0; c.wlog = []; if (window.__credit) window.__credit('stock', cropKey((c.harvestLog || []).length)); const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
+    w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.partials = []; c.feedPondAtStock = c.feedPond || 0; c.wlog = []; if (window.__credit) window.__credit('stock', cropKey((c.harvestLog || []).length)); const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
     if (p.isPop) log('🌟 ใช้โหมด Full Management (เครื่องยนต์กุ้งแบบใหม่ ทดสอบใช้งานฟรี) ในรอบนี้'); log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   // กุ้งกินอาหารธรรมชาติ → หักออกจากแหล่งอาหารในบ่อจริง (เจ้าของสั่ง 2026-12-07 "ก"): สัดส่วนเหมือนที่ใช้คิดความอุดมสมบูรณ์ (nat): แพลงก์ตอนพืช 50% • แพลงก์ตอนสัตว์ (โรติเฟอร์/โคพีพอด) 30% • สัตว์หน้าดิน 20%
@@ -1421,7 +1442,7 @@
       const f = window.__p3ShrimpField ? window.__p3ShrimpField(c.bio.do, aer) : null; if (!f) break;
       let bio = 0; for (const kk in c.bio.ben) bio += c.bio.ben[kk] * (kk === 'poly' ? 5 : kk === 'mol' ? 8 : 1.2) / 1000;
       const nat = Math.min(1, 1.25 * (0.5 * Math.min(1, vw.Pt / 2) + 0.3 * Math.min(1, (c.bio.zoo.cop + c.bio.zoo.rot) / 0.1) + 0.2 * Math.min(1, bio / 5)));   // ความอุดมสมบูรณ์ของอาหารธรรมชาติ (แพลงก์ตอน/สัตว์หน้าดิน)
-      const fs = feedSz(), env = { harvest: !!(c.harvest && c.harvest.started), depth: state.water, hour: ((6 * 3600 + state.simSec) / 3600) % 24, floatFeed: feedIsFloat(), tox: vw.tox || 0, tan: c.bio.tan, grid: pop.grid, doL: f.doL, feed: f.feed, feedOld: f.feedOld, natAvail: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).tot : undefined, natAvailBy: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).by : undefined, refuge: f.refuge, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
+      const fs = feedSz(), env = { harvest: !!(c.harvest && c.harvest.started && !c.harvest.part), depth: state.water, hour: ((6 * 3600 + state.simSec) / 3600) % 24, floatFeed: feedIsFloat(), tox: vw.tox || 0, tan: c.bio.tan, grid: pop.grid, doL: f.doL, feed: f.feed, feedOld: f.feedOld, natAvail: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).tot : undefined, natAvailBy: pop.isPop ? natAvailable(c.bio, c.rai * 1600 * state.water * 1000, c.rai * 1600).by : undefined, refuge: f.refuge, T, sal: bk.sal, pH, nh3: vw.nh3, no2: vw.no2, ca: bk.ca * 40078, mg: bk.mg * 24305, alk: bk.alk * 50000, protein: (c.feed ? c.feed.protein : 38) / 100, nat, risk: c.bio.ems > 0 ? 0.5 * Math.min(1, c.bio.ems / 1e3) : 0, dmm: fs ? fs.d : 0, fouling: Math.max(0, Math.min(1, c.bio.det / 3 + vw.Pt / 8 + c.bio.turb / 120)), cellN: pop.envCellN, cellD: pop.envCellD };
       const trays = []; (c.equip || []).forEach((e) => { if (e.type === 'tray') { const g = pop.grid, ci = Math.round((e.x - g.x0) / g.cs), cj = Math.round((e.z - g.z0) / g.cs), cc = Math.max(0, Math.min(g.nz - 1, cj)) * g.nx + Math.max(0, Math.min(g.nx - 1, ci)); trays.push({ e, cc, f0: f.feed[cc] }); } });
       { const gN = pop.grid.nx * pop.grid.nz; if (!pop._digCell || pop._digCell.length !== gN) pop._digCell = new Float32Array(gN); else pop._digCell.fill(0); env.digCell = pop._digCell; }   // เก็บว่ากุ้งคุ้ยพื้นที่เซลล์ไหนแรงแค่ไหน
       const r = Shrimp.stepSlice(pop, env, dts, k, nS);
@@ -2918,7 +2939,7 @@
     updateBars(); updateParams();
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
-    { const lb = $('p3Lv'); if (lb) lb.style.visibility = hvActive() ? 'hidden' : ''; }   // โหมดรอจับ: ซ่อนหลอดระดับน้ำมุมซ้าย (เจ้าของสั่ง — ดูระดับน้ำจากแถบกลางบนแทน)
+    { const lb = $('p3Lv'); if (lb) lb.style.visibility = hvActive() && !state.cfg.harvest.part ? 'hidden' : ''; }   // โหมดรอจับ: ซ่อนหลอดระดับน้ำมุมซ้าย (เจ้าของสั่ง — ดูระดับน้ำจากแถบกลางบนแทน)
     { const lv0 = state.water || 0, pc = Math.min(100, lv0 / 3 * 100) + '%', tk = (Math.min(3, state.cfg.level || 0) / 3 * 100) + '%', tx = 'ระดับน้ำ ' + lv0.toFixed(3) + ' / 3.0 ม.'; if ($('p3LvFill')) { $('p3LvFill').style.width = pc; $('p3LvTick').style.left = tk; $('p3LvTxt').textContent = tx; } const b3 = state.cfg.brine, t3 = $('p3Truck'); if (t3) { const on3 = !!(b3 && b3.st === 'away'); t3.hidden = !on3; if (on3) { const rem3 = b3.t0 + b3.dur - state.simSec; t3.textContent = '🚛 ถึงฟาร์ม ' + brClock(b3.t0 + b3.dur) + ' (อีก ' + brFmtT(Math.max(0, rem3)) + ')'; t3.classList.toggle('near', rem3 <= 3600); } }
       const s3 = $('p3Salt'); if (s3) { const ld = b3 && b3.load, on4 = !!(ld && b3.st === 'back' && ld.vol > 0.01); s3.hidden = !on4; if (on4) { const pc = Math.max(0, Math.min(100, Math.round(ld.vol / (b3.vol || ld.vol || 1) * 100))); s3.style.setProperty('--pc', pc + '%'); s3.textContent = (b3.rel ? (state.speed > 0 ? '💧 กำลังปล่อย' : '⏸ หยุดเวลาอยู่ — น้ำจะไหลเมื่อเวลาเดิน •') : '💧 น้ำเค็มในถัง') + ' เหลือ ' + (Math.round(ld.vol * 10) / 10) + ' / ' + (Math.round((b3.vol || 0) * 10) / 10) + ' ลบ.ม. (' + pc + '%)'; if (b3.rel && !$('saltBox').hidden && Date.now() - (window.__saltLiveT || 0) > 1000) { window.__saltLiveT = Date.now(); saltRender(); } } } }   // แถบระดับน้ำชุดใหม่ใต้ปุ่มมองรอบบ่อ
     qsa('.pl-bar').forEach((b) => { const v = b.dataset.lv === 'culture' ? state.water || 0 : Number(state.cfg.reservoir.level) || 0; b.firstElementChild.style.width = Math.max(0, Math.min(100, v / 3 * 100)) + '%'; b.lastElementChild.textContent = 'ระดับน้ำ ' + v.toFixed(2) + ' / 3.0 ม.'; });

@@ -2887,5 +2887,12 @@ window.__EN = {
 "ไทย": "ไทย",
 "ปูนร้อน (ปูนเผา CaO)": "Quicklime (burnt lime, CaO)",
 "ปูนขาว (ปูนไฮเดรต Ca(OH)₂)": "Hydrated lime Ca(OH)₂",
-"ปูนร้อน (CaO)": "Quicklime (CaO)"
+"ปูนร้อน (CaO)": "Quicklime (CaO)",
+"🕸️ พาเชียนกุ้ง": "🕸️ Partial harvest",
+"🕸️ พาเชียนกุ้ง (จับบางส่วน)": "🕸️ Partial harvest",
+"🎣 รอพาเชียน": "🎣 Waiting for partial harvest",
+"✅ จบการพาเชียน": "✅ Finish partial harvest",
+"🕸️ ลากอีกรอบ": "🕸️ Net once more",
+"🕸️ ใกล้ถึงน้ำหนักที่นัดแล้ว": "🕸️ Close to the booked weight",
+"✅ พาเชียนเสร็จแล้วครับ": "✅ Partial harvest complete"
 };
