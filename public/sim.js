@@ -1827,9 +1827,9 @@
       try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.on || j.balance > 0) { if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = j.balance; chip(); } } } catch (e) { /* ข้าม */ }
       busy = false;
     }
-    let soon = null; const later = () => { if (!soon) soon = setTimeout(() => { soon = null; refresh(); }, 2500); };
-    window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.got) later(); }).catch(() => {}); };
-    setTimeout(refresh, 4000); setInterval(refresh, 60000); setInterval(chip, 2000);
+    const gain = (j) => { if (!j || !j.got) return; toast('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
+    window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then(gain).catch(() => {}); };
+    setTimeout(refresh, 4000); setInterval(refresh, 20000);   /* รายการฝั่งเซิร์ฟเวอร์ (สติกเกอร์ • เยี่ยม • อันดับ) */ setInterval(chip, 2000);
     let wasFull = null;   // เอาน้ำเข้าจนถึงระดับที่ตั้งไว้ (นับตอนเปลี่ยนจากยังไม่เต็ม → เต็ม)
     setInterval(() => { const c = state.cfg; if (!c || !state.started || window.__spectate) { wasFull = null; return; } const full = state.water > 0.5 && state.water >= (Number(c.level) || 0) - 0.02; if (full && wasFull === false) window.__credit('fill_pond', cropKey((c.harvestLog || []).length)); wasFull = full; }, 2000);
     let lastDay = null, lastFarm = null;   // ผ่านไป 1 วันในเกม

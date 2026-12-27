@@ -456,7 +456,7 @@ router.get('/credits', async (req, res) => {
   catch (e) { console.error('GET /api/game/credits error:', e.message); res.status(500).json({ error: 'โหลดเครดิตไม่สำเร็จ' }); }
 });
 router.post('/credit-event', rl('credit', 900), async (req, res) => {
-  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json({ got: await gameCredits.fromGame(pid, req.body) }); }
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const got = await gameCredits.fromGame(pid, req.body); res.json({ got, balance: got ? (await gameCredits.balance(pid)).balance : undefined }); }
   catch (e) { console.error('POST /api/game/credit-event error:', e.message); res.json({ got: 0 }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
