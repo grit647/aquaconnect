@@ -1824,7 +1824,7 @@
     const chip = () => { if (bal != null && !window.__spectate) $('chipCash').textContent = bal.toLocaleString('th-TH'); };
     async function refresh() {   // ยอดเพิ่มขึ้น (จากฝั่งไหนก็ตาม) = บอกผู้เล่น
       if (busy || document.hidden) return; busy = true;
-      try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.on || j.balance > 0) { if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = j.balance; chip(); } } } catch (e) { /* ข้าม */ }
+      try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = Number(j.balance) || 0; chip(); } } catch (e) { /* ข้าม */ }
       busy = false;
     }
     const gain = (j) => { if (!j || !j.got) return; toast('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
