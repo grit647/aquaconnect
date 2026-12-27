@@ -484,6 +484,8 @@
     crops.push({ age: sn ? sn.age : age, stocked: sn ? sn.stocked : stocked, alive: sn ? sn.alive : alive, surv: sn ? (sn.stocked ? sn.alive / sn.stocked * 100 : 0) : stocked ? alive / stocked * 100 : 0, mean, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: (sn ? sn.age : age) > 0 ? (mean - w0) / (sn ? sn.age : age) : null, price, income, cost, total, profit: income - total });
     c.costBase = now;
   }
+  /* สถิติรุ่นที่เคยจับต้องอยู่ต่อแม้เริ่มเกมใหม่ (เจ้าของสั่ง 2026-12-27): อ่านจากเซฟเกมก่อนหน้าแล้วพกไปใน cfg.past (ขึ้นบัญชีไปกับเซฟ) */
+  function carriedCrops() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), c = d && d.game && d.game.cfg; return c ? (c.past || []).concat(c.crops || []).slice(-50) : (d && d.past) || []; } catch (e) { return []; } }
   const perfRows = (r) => { const n = (v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); return [['อายุกุ้ง ณ วันจับ', r.age > 0 ? r.age + ' วัน' + (r.est ? ' (ประมาณ)' : '') : '—'], ['ลูกกุ้งที่ปล่อย', n(r.stocked, 0) + ' ตัว'], ['เหลือรอด (ประมาณ)', r.surv == null ? 'ไม่มีข้อมูล' : n(r.alive, 0) + ' ตัว • ' + n(r.surv, 1) + '%'], ['น้ำหนักเฉลี่ย', n(r.mean, r.mean < 1 ? 3 : 2) + ' กรัม' + (r.mean > 0 ? ' (≈' + n(1000 / r.mean, 0) + ' ตัว/กก.)' : '')], ['โตเฉลี่ยต่อวัน (ADG)', r.adg == null ? '—' : n(r.adg, 3) + ' กรัม/วัน'], ['ผลผลิตในบ่อ', n(r.kg, 0) + ' กก. • ' + n(r.kgRai, 0) + ' กก./ไร่'], ['อาหารที่ให้', n(r.feed, 1) + ' กก.'], ['อัตราแลกเนื้อ (FCR)', r.fcr == null ? '—' : n(r.fcr, 2)]]; };
   function openPerf() {
     if (!state.cfg) return; hvCloseOthers(); let o = document.getElementById('perfBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'perfBox'; o.className = 'modal'; o.style.zIndex = '58';
@@ -495,7 +497,7 @@
     if ((state.cfg.harvestLog || []).length > (state.cfg.crops || []).length && !state.cfg.harvest && !window.__spectate) { cropClose(); saveGame(true); }   /* รอบที่จบไปก่อนมีระบบสรุป → สรุปย้อนให้ */
     { const c = state.cfg, j = c.journal, days = j ? Object.keys(j.f || {}).filter((d) => j.f[d] > 0).map(Number) : [];
       (c.crops || []).forEach((r, i) => { const h = (c.harvestLog || [])[i]; if (!h || h.snap || r.est) return; r.est = true; r.surv = null; const age = i === 0 && days.length ? Math.floor(h.at / 86400) - Math.min.apply(null, days) : 0; if (age > 0) { r.age = age; r.adg = r.mean > (Number(c.stockW0) || 0.01) ? (r.mean - (Number(c.stockW0) || 0.01)) / age : null; } }); }
-    const crops = (state.cfg.crops || []).slice().reverse(); body.appendChild(el('div', 'font-weight:800;margin:6px 0', 'ประวัติรุ่นที่จับแล้ว'));
+    const crops = (state.cfg.past || []).concat(state.cfg.crops || []).reverse(); body.appendChild(el('div', 'font-weight:800;margin:6px 0', 'ประวัติรุ่นที่จับแล้ว'));
     if (!crops.length) body.appendChild(el('div', 'opacity:.7', 'ยังไม่มี — จะบันทึกเมื่อจับกุ้งจบรอบ'));
     const money = (v) => Math.round(v).toLocaleString('en-US') + ' บาท', CN = { pl: 'ลูกกุ้ง', feed: 'อาหาร', power: 'ค่าไฟ', fuel: 'น้ำมัน', mat: 'วัสดุ/สารเคมี/จุลินทรีย์', team: 'ค่าทีมจับ', other: 'ค่าอื่น ๆ' };
     crops.forEach((r, i) => { const no = crops.length - i; table('รุ่นที่ ' + no + ' • ผลการเลี้ยง', perfRows(r)); if (!r.cost) return;
@@ -750,7 +752,7 @@
     if (!(i.v >= 100000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 100,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
-    state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: 'vannamei', system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
+    state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: 'vannamei', system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv }, past: carriedCrops() };
     state.started = true; gameEvent('start', { species: state.cfg.species, rai: state.cfg.rai, stock: state.cfg.stock });
     state.alMsg = null; state.pop = null; state.popSaved = null; state.massSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();
@@ -3045,7 +3047,7 @@
   /* บันทึกเหตุการณ์ + เหตุการณ์ตายหมู่ล่าสุด ต้องอยู่ในเซฟด้วย (เจ้าของแจ้ง 2026-12-25: กุ้งหายยกบ่อ แต่เปิดเกมใหม่แล้วบันทึกว่าง หาสาเหตุไม่ได้) */
   const logLines = () => Array.from($('logBody').children).filter((x) => !x.classList.contains('muted')).slice(0, 80).map((x) => ((window.__thText ? window.__thText(x) : x.textContent) || '').slice(0, 300));
   function restoreLog(list) { if (!Array.isArray(list) || !list.length) return; const lb = $('logBody'); lb.textContent = ''; list.forEach((m) => { const d = document.createElement('div'); d.textContent = m; lb.appendChild(d); }); }
-  function buildSaveData(light) { return { v: 1, savedAt: Date.now(), form: readForm(), log: state.started ? logLines() : [], game: state.started ? { mass: (state.pop ? state.pop.mass : state.massSaved) || null, speed: state.speed, cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: light ? null : (window.__p3Export ? window.__p3Export() : null), pop: light ? null : (state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null)) } : null }; }
+  function buildSaveData(light) { return { v: 1, savedAt: Date.now(), past: state.cfg ? undefined : carriedCrops(), /* ยังไม่เริ่มเกม: ปุ่มบันทึกหน้าตั้งค่าต้องไม่ล้างสถิติเก่า */ form: readForm(), log: state.started ? logLines() : [], game: state.started ? { mass: (state.pop ? state.pop.mass : state.massSaved) || null, speed: state.speed, cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: light ? null : (window.__p3Export ? window.__p3Export() : null), pop: light ? null : (state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null)) } : null }; }
   function saveGame(silent) {
     if (window.__spectate || window.__noSave) return;   // โหมดเข้าชม: ไม่เขียนทับเกมของผู้เข้าชม ; __noSave = กำลังโหลดฟาร์มจากบัญชี/ลบ
     const data = buildSaveData();
