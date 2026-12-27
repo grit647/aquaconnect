@@ -51,12 +51,11 @@
   }
   /* โจร (เจ้าของสั่ง 2026-12-27) : เสียงคนย่องเข้าฟาร์ม และไซเรนตอนโทรแจ้ง (ไซเรนสังเคราะห์ในเครื่อง) */
   function thiefCtx() { if (document.hidden || window.__sfxOff) return null; if (!ctx) ctx = window.__clickSound && window.__clickSound.context(); if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; }
-  /* เสียงย่อง = เสียงอัดจริง ฝีเท้าช้าในหญ้า CC0 จาก bigsoundbank.com (s1253) เล่น 8 วิ แล้วค่อยๆ จาง */
-  const STEPS = { url: '/sim-assets/thief-steps.mp3?v=1' };
+  /* เสียงเตือนเหตุผิดปกติตอนโจรมา : "สะดุ้ง" แบบที่ 2 ที่เจ้าของเลือก (2026-12-27) แต่งเอง */
+  const ALERT = { url: '/sim-assets/thief-alert.wav?v=1' };
   function sneak(tries) {
-    if (!thiefCtx()) return; load(STEPS); if (!STEPS.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 700); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = STEPS.buf;
-    g.gain.setValueAtTime(1.6, t); g.gain.setValueAtTime(1.6, t + 6.5); g.gain.linearRampToValueAtTime(0.0001, t + 8); s.connect(g); g.connect(ctx.destination); s.start(t, 0, 8);
+    if (!thiefCtx()) return; load(ALERT); if (!ALERT.buf) { if ((tries || 0) < 8) setTimeout(() => sneak((tries || 0) + 1), 500); return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = ALERT.buf; g.gain.value = 0.9; s.connect(g); g.connect(ctx.destination); s.start();
   }
   function siren() {
     if (!thiefCtx()) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(600, t);
