@@ -2,6 +2,7 @@
 // สมุดรายการ game_credit_ledger : UNIQUE (player_id, rule_id, ref) กันแจกซ้ำ ; ยอดคงเหลือ = ผลรวม
 // amt = เครดิตต่อครั้ง ; limit = จำนวนครั้งสูงสุดตามช่วงใน per (0 = ไม่จำกัด)
 const RULES = [
+  { id: 'starter', label: '🎁 เครดิตเริ่มต้น (คนละครั้งเดียว • ไม่หักกองกลาง • 0 = ไม่แจก)', amt: 0, limit: 1, per: 'ครั้งเดียว' },
   { id: 'play_hour', label: 'เล่นครบ 1 ชั่วโมง (เวลาจริง)', amt: 5, limit: 3, per: 'ครั้ง/วัน' },
   { id: 'game_day', label: 'ผ่าน 1 วันในเกม', amt: 1, limit: 30, per: 'ครั้ง/วัน' },
   { id: 'sticker', label: 'ได้รับสติกเกอร์ (นับคนส่งละ 1 ครั้ง/วัน)', amt: 2, limit: 10, per: 'ครั้ง/วัน' },
@@ -78,10 +79,10 @@ const TEST_POOL = 3000;   /* กองกลางจำลองช่วงท
 async function pool(sim) {
   await ensure();
   if (sim) {
-    const t = (await query('SELECT COALESCE(sum(amount), 0) AS used, COALESCE(sum(amount) FILTER (WHERE created_at >= ' + WEEK + '), 0) AS wused FROM game_credit_ledger WHERE rule_id LIKE \'test:%\'')).rows[0];
+    const t = (await query('SELECT COALESCE(sum(amount), 0) AS used, COALESCE(sum(amount) FILTER (WHERE created_at >= ' + WEEK + '), 0) AS wused FROM game_credit_ledger WHERE rule_id LIKE \'test:%\' AND rule_id <> \'test:starter\'')).rows[0];
     return { total: TEST_POOL, used: Number(t.used), remaining: Math.max(0, TEST_POOL - Number(t.used)), weekAdded: TEST_POOL, weekUsed: Number(t.wused) };
   }
-  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
+  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND rule_id <> \'starter\' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND rule_id <> \'starter\' AND created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
   return { total: Number(x.total), used: Number(x.used), remaining: Math.max(0, Number(x.total) - Number(x.used)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
 }
 async function poolAdmin() { const p = await pool(); p.list = (await query('SELECT amount, note, created_at FROM game_credit_pool ORDER BY id DESC LIMIT 20')).rows; return p; }
@@ -90,7 +91,7 @@ function topUp(amount, note) {
   return serial(async () => { await ensure(); await query('INSERT INTO game_credit_pool (amount, note) VALUES ($1, $2)', [n, String(note || '').trim().slice(0, 100)]); return true; });
 }
 async function insert(pid, id, ref, amount) {
-  if (!id.startsWith('test:')) amount = Math.min(amount, (await pool()).remaining);   // กองหมด = ไม่แจก ; เครดิตจำลอง (test:) ไม่หักกอง
+  if (!id.startsWith('test:') && id !== 'starter') amount = Math.min(amount, (await pool()).remaining);   // เครดิตเริ่มต้นไม่เกี่ยวกับกองกลาง   // กองหมด = ไม่แจก ; เครดิตจำลอง (test:) ไม่หักกอง
   if (!(amount > 0)) return 0;
   const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, id, ref, amount]);
   return r.rows.length ? amount : 0;
@@ -139,7 +140,7 @@ function lose(pid, id, key) {
 function onLogin(pid) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!await allowed(pid)) return 0; await ensure(); const c = await config(), day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
+    if (!await allowed(pid)) return 0; await ensure(); const c = await config(), day = bkkDay(); let got = await give(pid, 'starter', 1, 1); got += await give(pid, 'daily_login', 1, 1);
     if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST.map((x) => tag(c, x)), day + '|%'])) {
       for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [tag(c, id), day + '|%'])) { got += await give(pid, id, 1, 1); break; }
     }
