@@ -139,7 +139,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   </main>
   <main id="creditsMain" hidden>
     <h2>เครดิตในเกม</h2>
-    <div class="muted" style="margin:4px 0 8px;line-height:1.7">แยกจากเครดิตที่เติมด้วยเงิน • <b>ระบบนับและแจกเครดิตยังไม่ได้ทำ</b> หน้านี้ตอนนี้ใช้ตั้งกติกาไว้ก่อน เปิดสวิตช์แล้วผู้เล่นยังไม่ได้เครดิต</div>
+    <div class="muted" style="margin:4px 0 8px;line-height:1.7">แยกจากเครดิตที่เติมด้วยเงิน • เปิดสวิตช์แล้วเริ่มนับทันที (ไม่ย้อนหลัง) • ปิดสวิตช์ = หยุดแจก ยอดที่ได้แล้วยังอยู่ • แก้ตัวเลขแล้วมีผลภายในครึ่งนาที</div>
     <div class="box"><label><input type="checkbox" id="gcOn"> <b>เปิดใช้ระบบเครดิตในเกม</b></label></div>
     <div class="box tablewrap" style="margin-top:8px"><table id="gcTbl"></table></div>
     <button class="act" id="gcSave" type="button" style="margin-top:10px">บันทึก</button>
@@ -728,10 +728,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     $('gcOn').checked = c.on; const t = $('gcTbl'); t.textContent = '';
     const head = t.insertRow(); ['ใช้', 'กิจกรรม', 'เครดิต', 'เพดาน (0 = ไม่จำกัด)'].forEach((x) => head.appendChild(el('th', x)));
     gcRows = c.rules.map((r) => { const tr = t.insertRow(), on = el('input'), amt = el('input'), lim = el('input'); on.type = 'checkbox'; on.checked = r.on; [amt, lim].forEach((i) => { i.type = 'number'; i.min = 0; i.step = 1; i.style.width = '80px'; }); amt.value = r.amt; lim.value = r.limit;
-      tr.insertCell().appendChild(on); tr.insertCell().textContent = r.label; tr.insertCell().appendChild(amt); const c4 = tr.insertCell(); c4.append(lim, document.createTextNode(' ' + r.per)); return { id: r.id, on, amt, lim }; });
+      tr.insertCell().appendChild(on); tr.insertCell().textContent = r.label; tr.insertCell().appendChild(amt); const c4 = tr.insertCell(); c4.append(lim, document.createTextNode(' ' + r.per)); let step = null; if (r.step) { step = el('input'); step.type = 'number'; step.min = 1; step.step = 1; step.style.width = '110px'; step.value = r.step; c4.append(document.createElement('br'), document.createTextNode('ต่อกำไรทุก '), step, document.createTextNode(' บาท')); } return { id: r.id, on, amt, lim, step }; });
   }
   $('goCredits').addEventListener('click', async () => { showView('credits'); try { gcRender(await api('GET', '/api/admin/game-credits')); } catch (e) { toast(e.message); } });
-  $('gcSave').addEventListener('click', async () => { if (!gcRows.length) return; try { gcRender(await api('PUT', '/api/admin/game-credits', { on: $('gcOn').checked, rules: gcRows.map((r) => ({ id: r.id, on: r.on.checked, amt: r.amt.value, limit: r.lim.value })) })); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
+  $('gcSave').addEventListener('click', async () => { if (!gcRows.length) return; try { gcRender(await api('PUT', '/api/admin/game-credits', { on: $('gcOn').checked, rules: gcRows.map((r) => ({ id: r.id, on: r.on.checked, amt: r.amt.value, limit: r.lim.value, step: r.step ? r.step.value : undefined })) })); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
   $('goSound').addEventListener('click', () => showView('sound'));
   $('goBroadcast').addEventListener('click', () => showView('broadcast'));
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goItems').addEventListener('click', () => showView('items')); $('goRank').addEventListener('click', () => showView('rank')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });

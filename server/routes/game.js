@@ -49,6 +49,7 @@ function ensureTable() {
 const PROFILE_STATUS = { farmer: 'เกษตรกรเลี้ยงกุ้ง/สัตว์น้ำ', student: 'นักเรียน/นักศึกษา', business: 'ผู้ประกอบการ/ผู้ขายสินค้าและบริการด้านประมง', academic: 'นักวิชาการ/เจ้าหน้าที่/ครู', general: 'ผู้สนใจทั่วไป' };
 const PROFILE_EXP = { none: 'ยังไม่เคยเลี้ยง', lt1: 'น้อยกว่า 1 ปี', y1_3: '1–3 ปี', y3_5: '3–5 ปี', y5_10: '5–10 ปี', gt10: 'มากกว่า 10 ปี' };
 const FEEDBACK_KIND = { bug: 'แจ้งปัญหา/บั๊ก', idea: 'ข้อเสนอแนะ', praise: 'คำชม', other: 'อื่นๆ' };
+const gameCredits = require('../gameCredits');
 function requirePlayer(req, res) { const t = readPlayer(req); if (!t) { res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); return null; } return t; }
 router.get('/profile', async (req, res) => {
   try {
@@ -117,7 +118,7 @@ router.post('/survey', rl('survey', 20), async (req, res) => {
     const t = requirePlayer(req, res); if (!t) return; const b = req.body || {}, answers = cleanSurvey(b.answers), skipped = !Object.keys(answers).length;
     await ensureSurvey();
     await query('INSERT INTO game_surveys (player_id, answers, skipped, lang) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id) DO UPDATE SET answers = EXCLUDED.answers, skipped = EXCLUDED.skipped, lang = EXCLUDED.lang, created_at = now() WHERE game_surveys.skipped', [t.pid, JSON.stringify(answers), skipped, b.lang === 'en' ? 'en' : 'th']);
-    res.json({ ok: true });
+    res.json({ ok: true }); if (!skipped) gameCredits.award(t.pid, 'survey');
   } catch (err) { console.error('POST /api/game/survey error:', err.message); res.status(500).json({ error: 'ส่งไม่สำเร็จ' }); }
 });
 async function surveySummary() {
@@ -139,7 +140,7 @@ router.post('/feedback', rl('feedback', 20), async (req, res) => {
     const c = await query("SELECT count(*)::int AS c FROM game_feedback WHERE player_id = $1 AND created_at > now() - interval '1 day'", [t.pid]);
     if ((c.rows[0] || {}).c >= 10) return res.status(429).json({ error: 'ส่งได้วันละไม่เกิน 10 ครั้ง พรุ่งนี้ส่งใหม่ได้ครับ' });
     await query('INSERT INTO game_feedback (player_id, kind, message) VALUES ($1, $2, $3)', [t.pid, kind, msg]);
-    res.json({ ok: true });
+    res.json({ ok: true }); gameCredits.award(t.pid, 'feedback');
   } catch (err) { console.error('POST /api/game/feedback error:', err); res.status(500).json({ error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' }); }
 });
 
@@ -161,8 +162,8 @@ function ensureSponsorTable() {
 let sponsorCache = null;   // { t, body } — หลังบ้านแก้สปอนเซอร์แล้วผู้เล่นเห็นภายใน ~20 วินาที
 /* กติกาการได้เครดิตในเกม (หน้าต่างเครดิตของผู้เล่น) — ส่งเฉพาะข้อที่เปิด */
 router.get('/credit-rules', async (req, res) => {
-  try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = require('../gameCredits').merge(r.rows[0] && r.rows[0].value);
-    res.json({ on: m.on, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per })) }); }
+  try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"), m = gameCredits.merge(r.rows[0] && r.rows[0].value);
+    res.json({ on: m.on, rules: m.rules.filter((x) => x.on && x.amt > 0).map((x) => ({ label: x.label, amt: x.amt, limit: x.limit, per: x.per, step: x.step })) }); }
   catch (err) { console.error('game credit-rules error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.get('/sponsors', async (req, res) => {
@@ -362,7 +363,7 @@ router.post('/visit', rl('visit', 60), async (req, res) => {
     visitLast.set(t.pid, now); if (visitLast.size > 5000) visitLast.clear();
     await ensureStats(); await query("INSERT INTO game_visit_counts (player_id, day, n) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, 1) ON CONFLICT (player_id, day) DO UPDATE SET n = game_visit_counts.n + 1", [t.pid]);
     query('UPDATE game_broadcast_sends SET returned_at = now() WHERE player_id = $1 AND returned_at IS NULL', [t.pid]).catch(() => {});   // เข้าเกมหลังได้รับข้อความจากหลังบ้าน
-    res.json({ ok: true, counted: true });
+    res.json({ ok: true, counted: true }); gameCredits.onLogin(t.pid);
   } catch (e) { console.error('POST /api/game/visit error:', e.message); res.json({ ok: false }); }
 });
 // เวลาเล่นสะสม (สมุดบันทึกชั่วโมงบิน): เกมส่งทุก ~60 วินาทีขณะเปิดหน้าเกมและไม่ได้ซ่อนแท็บ ; กันโกง/กันรัว = ห่างกันอย่างน้อย 45 วินาที และบวกไม่เกิน 60 วินาทีต่อครั้ง
@@ -372,7 +373,7 @@ router.post('/playtime', rl('playtime', 60), async (req, res) => {
     const t = requirePlayer(req, res); if (!t) return; const now = Date.now(), last = ptLast.get(t.pid) || 0; if (now - last < 45000) return res.json({ ok: true, counted: false });
     ptLast.set(t.pid, now); if (ptLast.size > 5000) ptLast.clear(); const sec = Math.max(1, Math.min(60, Math.round(Number((req.body || {}).sec) || 60)));
     await ensureStats(); await query("INSERT INTO game_play_time (player_id, day, sec) VALUES ($1, (now() AT TIME ZONE 'Asia/Bangkok')::date, $2) ON CONFLICT (player_id, day) DO UPDATE SET sec = game_play_time.sec + $2", [t.pid, sec]);
-    res.json({ ok: true, counted: true });
+    res.json({ ok: true, counted: true }); creditPlay(t.pid);
   } catch (e) { console.error('POST /api/game/playtime error:', e.message); res.json({ ok: false }); }
 });
 // ประวัติการเล่นของผู้เล่นเอง: จำนวนครั้งที่เข้าเกม • เวลารวม • จำนวนวันที่เล่น • วันแรก/ล่าสุด ; missions = อนาคต (แต่ละมิชชันจะบอกอันดับของผู้เล่น)
@@ -391,11 +392,10 @@ async function rankSnapshot() {
     await ensureStats();
     const r = await query("WITH vis AS (SELECT player_id, sum(n)::bigint v FROM game_visit_counts GROUP BY 1), pt AS (SELECT player_id, sum(sec)::bigint s FROM game_play_time GROUP BY 1) SELECT p.id, COALESCE(vis.v, 0) AS visits, COALESCE(pt.s, 0) AS sec, CASE WHEN jsonb_typeof(p.last_status->'age') = 'number' AND (jsonb_typeof(p.last_status->'biomassKg') IS DISTINCT FROM 'number' OR (p.last_status->>'biomassKg')::numeric > 0) THEN (p.last_status->>'age')::numeric ELSE 0 END AS age, COALESCE(p.bird_hit, 0) AS bhit, COALESCE(p.bird_kill, 0) AS bkill, CASE WHEN jsonb_typeof(p.last_status->'biomassKg') = 'number' THEN (p.last_status->>'biomassKg')::numeric ELSE 0 END AS kg FROM game_players p LEFT JOIN vis ON vis.player_id = p.id LEFT JOIN pt ON pt.player_id = p.id WHERE p.status = 'active' LIMIT 50000");
     const rows = new Map(); r.rows.forEach((x) => rows.set(String(x.id), { visits: Number(x.visits), playSec: Number(x.sec), bestAge: Number(x.age), biomassKg: Number(x.kg), birdHit: Number(x.bhit), birdKill: Number(x.bkill) }));
-    /* เครดิตในเกมสะสม (2026-12-27): ตัวนับเครดิตจะเขียนลง game_credit_ledger ; อ่านแยกต่างหาก พลาดแล้วอันดับหัวข้ออื่นยังทำงาน */
+    /* เครดิตในเกมสะสม (2026-12-27) ; อ่านแยกต่างหาก พลาดแล้วอันดับหัวข้ออื่นยังทำงาน */
     rows.forEach((v) => { v.credits = 0; });
     try {
-      await query("CREATE TABLE IF NOT EXISTS game_credit_ledger (id bigserial PRIMARY KEY, player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, rule_id text NOT NULL, ref text NOT NULL, amount int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, rule_id, ref))");
-      await query('ALTER TABLE game_credit_ledger ENABLE ROW LEVEL SECURITY');
+      await gameCredits.ensure();
       (await query('SELECT player_id, sum(amount)::bigint AS c FROM game_credit_ledger GROUP BY 1')).rows.forEach((x) => { const v = rows.get(String(x.player_id)); if (v) v.credits = Number(x.c); });
     } catch (e) { console.error('rank credits error:', e.message); }
     rankSnap = { at: Date.now(), rows }; return rankSnap;
@@ -435,6 +435,22 @@ router.get('/ranking', async (req, res) => {
     const t = requirePlayer(req, res); if (!t) return; const snap = await rankSnapshot(), me = snap.rows.get(String(t.pid));
     res.json({ total: snap.rows.size, updatedAt: new Date(snap.at).toISOString(), everyHours: RANK_TTL / 3600000, inSnapshot: !!me, topics: RANK_TOPICS.map(([key, title, unit]) => { const v = me ? me[key] : 0; let top = 0; snap.rows.forEach((x) => { if (x[key] > top) top = x[key]; }); return { key, title, unit, value: v, top, rank: me && v > 0 ? denseRank(snap, key, v) : null }; }) });
   } catch (e) { console.error('GET /api/game/ranking error:', e.message); res.status(500).json({ error: 'โหลดอันดับไม่สำเร็จ' }); }
+});
+/* เครดิตในเกม: ครบชั่วโมง + อันดับ (เรียกจาก /playtime) • ยอดคงเหลือ • เหตุการณ์จากตัวเกม */
+async function creditPlay(pid) {
+  try {
+    const r = await query("SELECT sec FROM game_play_time WHERE player_id = $1 AND day = (now() AT TIME ZONE 'Asia/Bangkok')::date", [pid]), snap = await rankSnapshot(), me = snap.rows.get(String(pid)), ranks = {};
+    if (me) RANK_TOPICS.forEach(([k]) => { if (k !== 'credits' && me[k] > 0) ranks[k] = denseRank(snap, k, me[k]); });
+    await gameCredits.onPlay(pid, Number(r.rows[0] && r.rows[0].sec) || 0, ranks);
+  } catch (e) { console.error('game credit play:', e.message); }
+}
+router.get('/credits', async (req, res) => {
+  try { const t = requirePlayer(req, res); if (!t) return; res.json(await gameCredits.balance(t.pid)); }
+  catch (e) { console.error('GET /api/game/credits error:', e.message); res.status(500).json({ error: 'โหลดเครดิตไม่สำเร็จ' }); }
+});
+router.post('/credit-event', rl('credit', 900), async (req, res) => {
+  try { const t = requirePlayer(req, res); if (!t) return; res.json({ got: await gameCredits.fromGame(t.pid, req.body) }); }
+  catch (e) { console.error('POST /api/game/credit-event error:', e.message); res.json({ got: 0 }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
   try {

@@ -1,4 +1,5 @@
-// เครดิตในเกม (เจ้าของสั่ง 2026-12-27) — แยกจากเครดิตที่เติมด้วยเงิน (credits.js) ; ตอนนี้มีแค่การตั้งค่า ยังไม่นับ/แจกจริง
+// เครดิตในเกม (เจ้าของสั่ง 2026-12-27) — แยกจากเครดิตที่เติมด้วยเงิน (credits.js) ; นับ/แจกเฉพาะตอนสวิตช์รวมเปิด
+// สมุดรายการ game_credit_ledger : UNIQUE (player_id, rule_id, ref) กันแจกซ้ำ ; ยอดคงเหลือ = ผลรวม
 // amt = เครดิตต่อครั้ง ; limit = จำนวนครั้งสูงสุดตามช่วงใน per (0 = ไม่จำกัด)
 const RULES = [
   { id: 'play_hour', label: 'เล่นครบ 1 ชั่วโมง (เวลาจริง)', amt: 5, limit: 3, per: 'ครั้ง/วัน' },
@@ -7,7 +8,7 @@ const RULES = [
   { id: 'bird_hit', label: 'ยิงนกบาดเจ็บ', amt: 1, limit: 30, per: 'ครั้ง/วัน' },
   { id: 'bird_kill', label: 'ยิงนกตาย', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'dog_feed', label: 'ให้อาหารหมา', amt: 2, limit: 3, per: 'ครั้ง/วัน' },
-  { id: 'profit', label: 'กำไรจากการเลี้ยง (ต่อกำไรทุก 1,000 บาท)', amt: 1, limit: 0, per: 'ครั้ง/รุ่น' },
+  { id: 'profit', label: 'กำไรจากการเลี้ยง', amt: 1, limit: 0, per: 'ครั้ง/รุ่น', step: 1000 },
   { id: 'rank_up', label: 'เลื่อนอันดับ Ranking ขึ้นจากเดิม', amt: 5, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'rank_1', label: 'Ranking อันดับ 1 (ให้ใหม่ทุกวัน)', amt: 15, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'rank_2', label: 'Ranking อันดับ 2 (ให้ใหม่ทุกวัน)', amt: 10, limit: 1, per: 'ครั้ง/วัน' },
@@ -17,8 +18,8 @@ const RULES = [
   { id: 'first_3', label: 'เข้าเล่นคนที่ 3 ของวัน', amt: 7, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'daily_login', label: 'เข้าเกมครั้งแรกของวัน (ทุกคน)', amt: 5, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'streak7', label: 'เข้าเกมติดกัน 7 วัน', amt: 30, limit: 1, per: 'ครั้ง/7 วัน' },
-  { id: 'weigh', label: 'สุ่มชั่งกุ้ง', amt: 1, limit: 1, per: 'ครั้ง/วันในเกม' },
-  { id: 'tray', label: 'เช็กยอหลังให้อาหาร', amt: 1, limit: 4, per: 'ครั้ง/วันในเกม' },
+  { id: 'weigh', label: 'สุ่มชั่งกุ้ง', amt: 1, limit: 1, per: 'ครั้ง/วัน' },
+  { id: 'tray', label: 'เช็กยอหลังให้อาหาร', amt: 1, limit: 4, per: 'ครั้ง/วัน' },
   { id: 'stock', label: 'ปล่อยกุ้ง', amt: 10, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'harvest', label: 'จับกุ้งจบรอบ', amt: 50, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'survival70', label: 'อัตรารอดถึง 70% ตอนจับ', amt: 30, limit: 1, per: 'ครั้ง/รุ่น' },
@@ -30,11 +31,95 @@ const num = (v, d, max) => { const n = Number(v); return v !== '' && v != null &
 // ค่าที่บันทึกไว้ทับค่าเริ่มต้น ; สวิตช์รวมปิดจนกว่าแอดมินจะเปิด
 function merge(saved) {
   const s = saved && typeof saved === 'object' ? saved : {}, rules = s.rules || {};
-  return { on: s.on === true, rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: o.on !== false }; }) };
+  return { on: s.on === true, rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: o.on !== false }; }) };
 }
 function toStore(body) {
   const b = body || {}, rules = {};
-  merge({ rules: Object.fromEntries((Array.isArray(b.rules) ? b.rules : []).map((r) => [r && r.id, r])) }).rules.forEach((r) => { rules[r.id] = { amt: r.amt, limit: r.limit, on: r.on }; });
+  merge({ rules: Object.fromEntries((Array.isArray(b.rules) ? b.rules : []).map((r) => [r && r.id, r])) }).rules.forEach((r) => { rules[r.id] = { amt: r.amt, limit: r.limit, on: r.on, ...(r.step ? { step: r.step } : {}) }; });
   return { on: b.on === true, rules };
 }
-module.exports = { RULES, merge, toStore };
+
+const CROP = new Set(['stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
+const FROM_GAME = new Set(['game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
+const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const query = (sql, p) => require('./db').query(sql, p);
+const bkkDay = (t) => new Date((t || Date.now()) + 7 * 3600 * 1000).toISOString().slice(0, 10);
+let ready = null, cfg = null, cfgAt = 0, chain = Promise.resolve();
+function ensure() {
+  if (!ready) ready = query('CREATE TABLE IF NOT EXISTS game_credit_ledger (id bigserial PRIMARY KEY, player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, rule_id text NOT NULL, ref text NOT NULL, amount int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, rule_id, ref))')
+    .then(() => query('ALTER TABLE game_credit_ledger ENABLE ROW LEVEL SECURITY'))
+    .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_state (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, ranks jsonb NOT NULL DEFAULT '{}'::jsonb)"))
+    .then(() => query('ALTER TABLE game_credit_state ENABLE ROW LEVEL SECURITY'))
+    .catch((e) => { ready = null; throw e; });
+  return ready;
+}
+async function config() {
+  if (cfg && Date.now() - cfgAt < 30000) return cfg;
+  const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"); cfg = merge(r.rows[0] && r.rows[0].value); cfgAt = Date.now(); return cfg;
+}
+const forget = () => { cfg = null; };
+const count = async (sql, p) => Number((await query(sql, p)).rows[0].c);
+async function insert(pid, id, ref, amount) {
+  const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, id, ref, amount]);
+  return r.rows.length ? amount : 0;
+}
+async function give(pid, id, key, units) {
+  const rule = (await config()).rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
+  const amount = rule.amt * units; if (!(amount > 0)) return 0;
+  const day = bkkDay(), like = day + '|%';
+  if (rule.per === 'ครั้งเดียว') return insert(pid, id, 'once', amount);
+  if (CROP.has(id)) {
+    if (await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '1 day'", [pid, id]) >= CROP_PER_DAY) return 0;
+    return insert(pid, id, String(key), amount);
+  }
+  if (id === 'streak7' && await count("SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND created_at > now() - interval '6 days 12 hours'", [pid, id])) return 0;
+  if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, id, like]) >= rule.limit) return 0;
+  return insert(pid, id, day + '|' + key, amount);
+}
+// เข้าคิวทีละรายการ (เซิร์ฟเวอร์ตัวเดียว) กันสองคำขอชนกันจนเกินเพดาน ; พลาดแล้วไม่ทำให้งานหลักของผู้เรียกพัง
+function serial(job) { const p = chain.then(job).catch((e) => { console.error('game credit:', e.message); return 0; }); chain = p; return p; }
+function award(pid, id, key, units) {
+  if (!UUID.test(String(pid))) return Promise.resolve(0);
+  return serial(async () => { if (!(await config()).on) return 0; await ensure(); return give(pid, id, String(key == null ? 1 : key).slice(0, 80), units == null ? 1 : units); });
+}
+// เข้าเกม: ครั้งแรกของวัน • คนที่ 1-3 ของวัน • ติดกัน 7 วัน
+function onLogin(pid) {
+  if (!UUID.test(String(pid))) return Promise.resolve(0);
+  return serial(async () => {
+    if (!(await config()).on) return 0; await ensure(); const day = bkkDay(); let got = await give(pid, 'daily_login', 1, 1);
+    if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST, day + '|%'])) {
+      for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [id, day + '|%'])) { got += await give(pid, id, 1, 1); break; }
+    }
+    if (await count("SELECT count(*) AS c FROM game_visit_counts WHERE player_id = $1 AND day > (now() AT TIME ZONE 'Asia/Bangkok')::date - 7", [pid]) >= 7) got += await give(pid, 'streak7', 1, 1);
+    return got;
+  });
+}
+// ระหว่างเล่น: ครบชั่วโมง + อันดับ (ranks = { หัวข้อ: อันดับ } จากชุดอันดับล่าสุด ไม่รวมหัวข้อเครดิตเอง)
+function onPlay(pid, sec, ranks) {
+  if (!UUID.test(String(pid))) return Promise.resolve(0);
+  return serial(async () => {
+    if (!(await config()).on) return 0; await ensure(); let got = 0; const day = bkkDay();
+    for (let h = 1; h <= Math.min(24, Math.floor(sec / 3600)); h++) got += await give(pid, 'play_hour', h, 1);
+    const now = ranks || {}, best = Math.min(99, ...Object.values(now));
+    if (best <= 3 && !await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, RANKS, day + '|%'])) got += await give(pid, RANKS[best - 1], 1, 1);
+    const old = (await query('SELECT ranks FROM game_credit_state WHERE player_id = $1', [pid])).rows[0];
+    if (old && Object.keys(now).some((k) => old.ranks[k] > now[k])) got += await give(pid, 'rank_up', 1, 1);
+    if (!old || JSON.stringify(old.ranks) !== JSON.stringify(now)) await query('INSERT INTO game_credit_state (player_id, ranks) VALUES ($1, $2::jsonb) ON CONFLICT (player_id) DO UPDATE SET ranks = EXCLUDED.ranks', [pid, JSON.stringify(now)]);
+    return got;
+  });
+}
+// เหตุการณ์ที่ตัวเกมแจ้งมา
+async function fromGame(pid, body) {
+  const b = body || {}, id = String(b.type || ''); if (!FROM_GAME.has(id)) return 0;
+  const key = String(b.key == null ? '' : b.key).replace(/[^\w.:-]/g, '').slice(0, 60); if (!key) return 0;
+  if (id === 'profit') { const rule = (await config()).rules.find((x) => x.id === id), units = Math.min(5000, Math.floor((Number(b.profit) || 0) / (rule.step || 1000))); return units > 0 ? award(pid, id, key, units) : 0; }
+  let got = 0; const n = Math.max(1, Math.min(20, Math.floor(Number(b.n) || 1)));
+  for (let i = 0; i < n; i++) got += await award(pid, id, n > 1 ? key + '.' + i : key, 1);
+  return got;
+}
+async function balance(pid) {
+  if (!UUID.test(String(pid))) return { on: false, balance: 0 };
+  const on = (await config()).on; await ensure(); return { on, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1', [pid]) };
+}
+module.exports = { RULES, merge, toStore, ensure, forget, award, onLogin, onPlay, fromGame, balance };

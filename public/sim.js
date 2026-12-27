@@ -474,6 +474,7 @@
   }
   // ===== สรุปครอป กำไร/ขาดทุน (เจ้าของยืนยัน 2026-12-20): รายรับ = น้ำหนักชั่ง × ราคาแพ − ต้นทุนของรุ่นนั้น ; ของซื้อครั้งเดียว (เสาไฟ) เป็นเงินลงทุน ไม่รวม =====
   const costNow = () => { const k = state.cost || {}; return { pl: k.plBaht || 0, feed: k.feedBaht || 0, power: (k.kwh || 0) * PRICE.kwh, fuel: (k.fuelL || 0) * PRICE.diesel, mat: Math.max(0, (k.matBaht || 0) + (k.micBaht || 0) - (k.capexBaht || 0)), other: k.otherBaht || 0 }; };   // ยอดสะสมทั้งฟาร์ม ; ต้นทุนรุ่น = ยอดนี้ − ยอดตอนปิดรุ่นก่อน (c.costBase)
+  const cropKey = (n) => { const c = state.cfg; if (!c.cid) c.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return c.cid + '-' + n; };   /* รหัสรุ่น ใช้กันแจกเครดิตซ้ำ */
   function cropClose() {   // เรียกครั้งเดียวต่อรอบจับ (จาก harvestLog รายการที่ยังไม่มีสรุป)
     const c = state.cfg; if (!c) return; const lg = c.harvestLog || [], crops = c.crops || (c.crops = []); if (lg.length <= crops.length) return; const h = lg[lg.length - 1], pop = window.__shrimpPop || state.pop || state.popSaved, st = (pop && pop.stats) || {};
     const stocked = st.stocked || (pop && pop.n) || Number(c.stock) || 0, alive = Math.max(0, stocked - (st.dead || 0)), kg = h.kg || 0, rai = Number(c.rai) || 1.5, w0 = Number(c.stockW0) || 0.01, age = pop ? Math.max(0, Math.floor((h.at - 6 * 3600 - (pop.t0 || 0)) / 86400)) : 0;
@@ -483,6 +484,7 @@
     const total = Object.values(cost).reduce((a, b) => a + b, 0), price = Number(h.price) || 0, income = Math.round(price * kg);
     crops.push({ age: sn ? sn.age : age, stocked: sn ? sn.stocked : stocked, alive: sn ? sn.alive : alive, surv: sn ? (sn.stocked ? sn.alive / sn.stocked * 100 : 0) : stocked ? alive / stocked * 100 : 0, mean, kg, kgRai: kg / rai, feed, fcr: gain > 0 ? feed / gain : null, adg: (sn ? sn.age : age) > 0 ? (mean - w0) / (sn ? sn.age : age) : null, price, income, cost, total, profit: income - total });
     c.costBase = now;
+    if (window.__credit) { const r = crops[crops.length - 1], k = cropKey(lg.length - 1); window.__credit('harvest', k); if (r.profit > 0) window.__credit('profit', k, { profit: Math.round(r.profit) }); if (r.surv >= 70) window.__credit('survival70', k); }
   }
   /* สถิติรุ่นที่เคยจับต้องอยู่ต่อแม้เริ่มเกมใหม่ (เจ้าของสั่ง 2026-12-27): อ่านจากเซฟเกมก่อนหน้าแล้วพกไปใน cfg.past (ขึ้นบัญชีไปกับเซฟ) */
   function carriedCrops() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), c = d && d.game && d.game.cfg; return c ? (c.past || []).concat(c.crops || []).slice(-50) : (d && d.past) || []; } catch (e) { return []; } }
@@ -1369,7 +1371,7 @@
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
-    w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.feedPondAtStock = c.feedPond || 0; c.wlog = []; const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
+    w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.feedPondAtStock = c.feedPond || 0; c.wlog = []; if (window.__credit) window.__credit('stock', cropKey((c.harvestLog || []).length)); const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
     if (p.isPop) log('🌟 ใช้โหมด Full Management (เครื่องยนต์กุ้งแบบใหม่ ทดสอบใช้งานฟรี) ในรอบนี้'); log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
   }
   // กุ้งกินอาหารธรรมชาติ → หักออกจากแหล่งอาหารในบ่อจริง (เจ้าของสั่ง 2026-12-07 "ก"): สัดส่วนเหมือนที่ใช้คิดความอุดมสมบูรณ์ (nat): แพลงก์ตอนพืช 50% • แพลงก์ตอนสัตว์ (โรติเฟอร์/โคพีพอด) 30% • สัตว์หน้าดิน 20%
@@ -1525,7 +1527,7 @@
     $('spBox').hidden = false;
   }
   function recWeight(m, n, src) { const c = state.cfg; if (!c || !(m > 0) || !(n > 0)) return; const L = c.wlog || (c.wlog = []); L.push({ s: state.simSec, w: m, n, src }); if (L.length > 40) L.shift(); }
-  function weighShrimp(box) { if (!state.pop) return; const w = Shrimp.sampleWeigh(state.pop, 100, (Date.now() & 0xffff) + 1); state.weigh = { w, at: clockText().hhmm }; recWeight(w.reduce((a, b) => a + b, 0) / Math.max(1, w.length), w.length, 'เหวี่ยงแห ' + w.length + ' ตัว'); log('🎣 สุ่มชั่งกุ้ง ' + w.length + ' ตัว ' + clockText().hhmm); box.textContent = ''; shrimpPanel(box); }
+  function weighShrimp(box) { if (!state.pop) return; if (window.__credit) window.__credit('weigh'); const w = Shrimp.sampleWeigh(state.pop, 100, (Date.now() & 0xffff) + 1); state.weigh = { w, at: clockText().hhmm }; recWeight(w.reduce((a, b) => a + b, 0) / Math.max(1, w.length), w.length, 'เหวี่ยงแห ' + w.length + ' ตัว'); log('🎣 สุ่มชั่งกุ้ง ' + w.length + ' ตัว ' + clockText().hhmm); box.textContent = ''; shrimpPanel(box); }
   function weighDraw(box, wg) {
     const w = wg.w; if (!w.length) return; const n = w.length, m = w.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(w.reduce((a, b) => a + (b - m) * (b - m), 0) / n), mn = Math.min.apply(null, w), mx = Math.max.apply(null, w);
     const t = document.createElement('div'); t.className = 'muted tiny'; t.textContent = 'ผลสุ่มชั่ง (' + wg.at + '): ' + n + ' ตัว • เฉลี่ย ' + m.toFixed(2) + ' ก. • เล็กสุด ' + mn.toFixed(2) + ' • ใหญ่สุด ' + mx.toFixed(2) + ' • ส่วนเบี่ยงเบน ' + sd.toFixed(2) + ' (ซีวี ' + (m > 0 ? sd / m * 100 : 0).toFixed(0) + '%) • ไซส์ ~' + Math.round(1000 / Math.max(0.01, m)) + ' ตัว/กก.'; box.appendChild(t);
@@ -1818,7 +1820,18 @@
   $('plEditCancel').addEventListener('click', () => { $('plEditBox').hidden = true; }); $('plEditOk').addEventListener('click', savePlEdit); $('plEditBox').addEventListener('click', (e) => { if (e.target === $('plEditBox')) $('plEditBox').hidden = true; });
   /* ===== หน้าต่างเครดิต (เจ้าของสั่ง 2026-12-27): สิทธิ์การได้รับ • แคมเปญ • เติมเครดิต (2 หัวข้อหลังรออัปเดต) ===== */
   (function creditBox() {
-    const box = $('creditBox'), body = $('creditBody'); let tab = 'earn', data = null;
+    const box = $('creditBox'), body = $('creditBody'); let tab = 'earn', data = null, bal = null, seen = null, busy = false;
+    const chip = () => { if (bal != null && !window.__spectate) $('chipCash').textContent = bal.toLocaleString('th-TH'); };
+    async function refresh() {   // ยอดเพิ่มขึ้น (จากฝั่งไหนก็ตาม) = บอกผู้เล่น
+      if (busy || document.hidden) return; busy = true;
+      try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.on || j.balance > 0) { if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = j.balance; chip(); } } } catch (e) { /* ข้าม */ }
+      busy = false;
+    }
+    let soon = null; const later = () => { if (!soon) soon = setTimeout(() => { soon = null; refresh(); }, 2500); };
+    window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.got) later(); }).catch(() => {}); };
+    setTimeout(refresh, 4000); setInterval(refresh, 60000); setInterval(chip, 2000);
+    let lastDay = null, lastFarm = null;   // ผ่านไป 1 วันในเกม
+    setInterval(() => { const c = state.cfg; if (!c || !state.started || window.__spectate) { lastDay = null; return; } const d = Math.floor(state.simSec / 86400), farm = cropKey(0); if (farm === lastFarm && lastDay != null && d > lastDay) for (let i = Math.max(lastDay, d - 3) + 1; i <= d; i++) window.__credit('game_day', farm + '.' + i); lastDay = d; lastFarm = farm; }, 3000);
     const line = (l, r) => { const d = document.createElement('div'); d.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid rgba(148,163,184,.18)'; const a = document.createElement('span'); a.textContent = l; const b = document.createElement('b'); b.style.textAlign = 'right'; b.textContent = r; d.append(a, b); body.appendChild(d); };
     const note = (t) => { const d = document.createElement('div'); d.className = 'muted'; d.style.cssText = 'padding:10px 0'; d.textContent = t; body.appendChild(d); };
     function draw() {
@@ -1827,9 +1840,10 @@
       if (!data) { note('กำลังโหลด…'); return; }
       if (data.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
       if (!data.on) note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต');
-      data.rules.forEach((r) => line(r.label, '+' + r.amt + ' เครดิต' + (r.limit ? ' • สูงสุด ' + r.limit + ' ' + r.per : '')));
+      else line('ยอดเครดิตของคุณ', (bal || 0).toLocaleString('th-TH') + ' เครดิต');
+      data.rules.forEach((r) => line(r.label + (r.step ? ' (ต่อกำไรทุก ' + r.step.toLocaleString('th-TH') + ' บาท)' : ''), '+' + r.amt + ' เครดิต' + (r.limit ? ' • สูงสุด ' + r.limit + ' ' + r.per : '')));
     }
-    async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
+    async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); await refresh(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
     $('creditChip').addEventListener('click', open); $('creditClose').addEventListener('click', () => { box.hidden = true; });
     box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; const b = e.target.closest('[data-ct]'); if (b) { tab = b.dataset.ct; draw(); } });
   })();
@@ -2468,7 +2482,7 @@
     const lift = document.createElement('button'); lift.type = 'button'; lift.className = 'btn'; lift.textContent = '🪣 ยกยอดู'; lift.style.margin = '6px 0'; det.appendChild(lift);
     const cv = document.createElement('canvas'); cv.width = 180; cv.height = 180; cv.hidden = true; det.appendChild(cv); const txt = document.createElement('div'); txt.className = 'muted tiny'; det.appendChild(txt);
     const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'btn ghost'; clr.hidden = true; clr.textContent = '🗑️ เทอาหารทิ้ง วางยอคืน'; det.appendChild(clr);
-    lift.addEventListener('click', () => { const n = Math.round(e.pel || 0), s = feedSz(); trayDraw(e, cv); cv.hidden = false; txt.textContent = n < 1 ? 'ยกยอ ' + e.no + ': ไม่มีเม็ดอาหารเหลือในยอ' : 'ยกยอ ' + e.no + ': มีเม็ดอาหารในยอ ' + n.toLocaleString('th-TH') + ' เม็ด (~' + (n / s.ppg).toFixed(1) + ' กรัม, เบอร์ ' + s.k + ')'; clr.hidden = n < 1; log('ยกยอ ' + e.no + ' พบเม็ดอาหาร ' + n + ' เม็ด'); });
+    lift.addEventListener('click', () => { const n = Math.round(e.pel || 0), s = feedSz(); trayDraw(e, cv); cv.hidden = false; txt.textContent = n < 1 ? 'ยกยอ ' + e.no + ': ไม่มีเม็ดอาหารเหลือในยอ' : 'ยกยอ ' + e.no + ': มีเม็ดอาหารในยอ ' + n.toLocaleString('th-TH') + ' เม็ด (~' + (n / s.ppg).toFixed(1) + ' กรัม, เบอร์ ' + s.k + ')'; clr.hidden = n < 1; log('ยกยอ ' + e.no + ' พบเม็ดอาหาร ' + n + ' เม็ด'); if (window.__credit) window.__credit('tray'); });
     clr.addEventListener('click', () => { e.pel = 0; cv.hidden = true; clr.hidden = true; txt.textContent = 'เทอาหารทิ้งแล้ว วางยอ ' + e.no + ' คืนที่เดิม'; renderTrayBox(); });
   }
   $('trayBoxClose').addEventListener('click', () => { $('trayBox').hidden = true; if (window.__pond3dCfg) window.__pond3dCfg.selEq = eqSel || null; });
@@ -2482,7 +2496,7 @@
     $('trayLift').onclick = () => {
       const n = Math.round(e.pel || 0), s = feedSz();
       trayDraw(e); $('trayTxt').textContent = n < 1 ? 'ยกยอดู: ไม่มีเม็ดอาหารตกลงในยอ' : 'ยกยอดู: มีเม็ดอาหารในยอ ' + n.toLocaleString('th-TH') + ' เม็ด (~' + (n / s.ppg).toFixed(1) + ' กรัม, เบอร์ ' + s.k + ')';
-      $('trayClear').hidden = n < 1; log('ยกยอ (' + e.id + ') พบเม็ดอาหาร ' + n + ' เม็ด');
+      $('trayClear').hidden = n < 1; log('ยกยอ (' + e.id + ') พบเม็ดอาหาร ' + n + ' เม็ด'); if (window.__credit) window.__credit('tray');
     };
     $('trayClear').onclick = () => { e.pel = 0; $('trayPic').hidden = true; $('trayClear').hidden = true; $('trayTxt').textContent = 'เทอาหารทิ้งแล้ว วางยอคืนที่เดิม'; };
   }
@@ -3030,7 +3044,7 @@
     else if (!d.house) left('🏠 สร้างบ้านสุนัข', () => { d.house = true; if (!(window.__p3DogHouseSpot && window.__p3DogHouseSpot())) { d.house = false; toast('ยังไม่มีพื้นราบว่างพอสำหรับบ้านหมา'); return; } log('🏠 สร้างบ้านสุนัขแล้ว'); startDogHouseMove(); });
     if (!house || d.guard) {
       const fb = mk('button', 'dp-b dp-r', canFeed ? '🍖 ให้อาหาร' : d.guard ? '🍖 ยังไม่หมด' : '✅ อิ่มแล้ววันนี้'); fb.type = 'button'; fb.disabled = !canFeed;
-      fb.addEventListener('click', () => { d.last = today; d.fedAt = dogNow(); if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
+      fb.addEventListener('click', () => { d.last = today; d.fedAt = dogNow(); if (window.__credit) window.__credit('dog_feed'); if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
       box.appendChild(fb);
     }
     cvs.parentElement.appendChild(box); if (window.__p3DogPlace) window.__p3DogPlace(); document.addEventListener('pointerdown', off, true);
@@ -3208,7 +3222,7 @@
   function scopeFire() {
     const now = Date.now(); if (now - scope.cd < 700 || now - scope.openAt < 700) return;   // 700 มิลลิวินาทีแรกหลังเปิดโหมดไม่ยิง (กันคลิกที่ใช้เปิดโหมดกลายเป็นนัดยิง)
     scope.cd = now; sfx.shot(); itemUse('bird_ammo', 'กระสุนไล่นก', 'นัด'); const fl = $('scFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 90);
-    const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, w: 0, s: 0, head: false }; if (r.k && window.__birdKilled) window.__birdKilled(r.k); if ((r.w || 0) + (r.k || 0) > 0 && window.__birdHit) window.__birdHit((r.w || 0) + (r.k || 0));
+    const r = window.__p3Shoot ? window.__p3Shoot(!window.__spectate) : { k: 0, w: 0, s: 0, head: false }; if (r.k && window.__birdKilled) window.__birdKilled(r.k); if (window.__credit) { if (r.k) window.__credit('bird_kill', 0, { n: r.k }); if (r.w) window.__credit('bird_hit', 0, { n: r.w }); } if ((r.w || 0) + (r.k || 0) > 0 && window.__birdHit) window.__birdHit((r.w || 0) + (r.k || 0));
     scMsg('', 'miss'); $('scMsg').className = 'sc-msg';
     if (r.k) { const mi = $('scMission'); void mi.offsetWidth; mi.classList.add('show'); }
     else scShot(r.w ? 'hit' : 'miss');

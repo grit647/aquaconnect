@@ -479,7 +479,7 @@ router.get('/sim-flags', async (req, res) => { try { res.json(await readSimFlags
 router.get('/game-credits', async (req, res) => { try { const r = await query("SELECT value FROM app_settings WHERE key = 'game_credits'"); res.json(require('../gameCredits').merge(r.rows[0] && r.rows[0].value)); } catch (err) { console.error('admin game-credits error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); } });
 router.put('/game-credits', async (req, res) => {
   try { const gc = require('../gameCredits'), v = gc.toStore(req.body);
-    await query("INSERT INTO app_settings (key, value) VALUES ('game_credits', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(v)]); res.json(gc.merge(v)); }
+    await query("INSERT INTO app_settings (key, value) VALUES ('game_credits', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(v)]); gc.forget(); res.json(gc.merge(v)); }
   catch (err) { console.error('admin game-credits save error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 /* ข้อความในแถบกิจกรรมของเกม (แสดงตอนแถบว่าง) : สูงสุด 10 ข้อความ ข้อความละ 100 ตัวอักษร */

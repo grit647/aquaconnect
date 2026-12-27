@@ -6,6 +6,7 @@
 const express = require('express');
 const { query } = require('../db');
 const game = require('./game');
+const gameCredits = require('../gameCredits');
 const secAuth = require('../auth');   // ผู้ใช้ฝั่งเลขา (แอดมิน) เข้าเกมจากคอม = นับเป็น "ผู้เล่นแอดมิน" ได้ (เจ้าของสั่ง 2026-12-10)
 const ADMIN_PID = 'admin', ADMIN_PIC = '/brand/aqua-farm-simulator-logo.jpg', adminCache = new Map();
 async function isAdminReq(req) {
@@ -141,7 +142,7 @@ router.post('/react', async (req, res) => {
   try { const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
     const b = req.body || {}, r = presence.react(me, players.get(String(b.to)), Number(b.n), Number(b.s));
     if (r !== 'ok') return res.status(r === 'fast' ? 429 : 400).json({ error: r === 'fast' ? 'ส่งถี่ไป รอสักครู่' : r === 'gone' ? 'เพื่อนไม่อยู่ในเกมแล้ว' : 'ส่งไม่ได้' });
-    res.json({ ok: true }); }
+    res.json({ ok: true }); if (String(b.to) !== String(pid)) gameCredits.award(String(b.to), 'sticker', pid); }   /* เครดิต: ได้รับสติกเกอร์ (คนส่งละครั้ง/วัน) */
   catch (err) { console.error('POST /api/game/social/react error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
@@ -183,6 +184,7 @@ router.post('/visit/respond', async (req, res) => {
     const hostP = players.get(pid), guestP = players.get(r.from); histMember(room.sid, pid, hostP && hostP.name, pid); histMember(room.sid, r.from, guestP && guestP.name, pid);
   }
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
+  if (r.status === 'accepted') gameCredits.award(r.from, 'visit', pid);   /* เครดิต: เยี่ยมฟาร์มเพื่อน (บ้านละครั้ง/วัน) */
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
 router.post('/visit/end', async (req, res) => {

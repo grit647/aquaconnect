@@ -571,6 +571,7 @@ window.__EN = {
 "⏳ รออัปเดต": "⏳ Coming soon",
 "เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต": "Coming soon — credits are not being given yet",
 "💰 เครดิตในเกมสะสม": "💰 Total game credits",
+"ยอดเครดิตของคุณ": "Your credits",
 "🍖 ให้อาหาร": "🍖 Feed",
 "🦐 ชนิดนี้จะอัปเดต 28 ม.ค. 70 ครับ": "🦐 This species arrives with the 28 Jan 2027 update",
 "ชนิดนี้จะอัปเดต 28 ม.ค. 70 ครับ": "This species arrives with the 28 Jan 2027 update",
