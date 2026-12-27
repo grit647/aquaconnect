@@ -3084,14 +3084,16 @@
   window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), night: isNight() }; };
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
   function thiefTick() {
-    if (!window.__thiefOn || window.__spectate || !state.started || !state.cfg || !state.stocked || !(state.water > 0.1) || !window.__p3Thief) return;
+    if (!window.__thiefOn || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
     if (state.cfg.harvest && state.cfg.harvest.tow) return;
     const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, night = Math.floor(since / 86400), off = since - night * 86400, c = state.cfg.thief || (state.cfg.thief = { n: 0 });
     if (c.night !== night) { c.night = night; c.at = Math.random() < 0.75 ? Math.floor(Math.random() * 36000) : -1; c.done = false; }
     if (c.done || c.at < 0 || off < c.at || off >= 36000) return;
     if (window.__p3Thief((c.n || 0) > 0 && Math.random() < 0.65)) { c.done = true; c.n = (c.n || 0) + 1; toast('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม... มองหาให้เจอ'); log('👂 ได้ยินเสียงคนย่องเข้าฟาร์ม'); if (window.__vehSaved) window.__vehSaved(); }
   }
-  window.__onThiefSteal = () => { log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
+  window.__onThiefSteal = () => {
+    if (!(state.stocked && state.water > 0.1 && (!state.pop || state.pop.alive > 0))) { log('🕵️ โจรหว่านแห แต่ไม่ได้อะไร (บ่อยังไม่มีกุ้ง)'); toast('🕵️ โจรหว่านแหเปล่า บ่อยังไม่มีกุ้ง'); return; }
+    log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
   window.__onThiefDog = () => { log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); toast('🐕 หมาไล่โจรหนีไปแล้ว!'); };
   /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
   let thiefSpeed = 0;
