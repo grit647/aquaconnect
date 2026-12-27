@@ -222,7 +222,7 @@
     o.appendChild(inp);
     const btn = (txt, cls, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.style.cssText = 'width:100%;margin-top:6px'; x.textContent = txt; x.addEventListener('click', fn); o.appendChild(x); };
     btn('✅ บันทึก', 'btn', () => {
-      if (key === 'species') { c.species = inp.value; $('fSpecies').value = inp.value; }
+      if (key === 'species') { if (inp.value !== 'vannamei' && inp.value !== c.species) { toast('🦐 ' + SP_SOON); return; } c.species = inp.value; $('fSpecies').value = inp.value; }
       else if (key === 'stock') { const n = Math.round(Number(inp.value)); if (!(n >= 100000 && n <= max)) { toast('ปล่อยได้ 100,000 – ' + fmt(max) + ' ตัว'); return; } c.stock = n; $('fStock').value = n; }
       else if (key === 'level') { const n = Math.round(Number(inp.value) * 10) / 10; if (!(n >= 0.8 && n <= 3)) { toast('ระดับน้ำ 0.8 – 3.0 ม. ครับ'); return; } c.level = n; $('fLevel').value = n; }
       else { const n = Math.round(Number(inp.value)); if (inp.value === '' || !(n >= 0)) { toast('ใส่ตัวเลข 0 ขึ้นไปครับ'); return; } state.cost.otherBaht = ((c.viewBase && c.viewBase.otherBaht) || 0) + n; log('✏️ แก้ค่าตรวจ/แรงงาน/อื่นๆ เป็น ' + n.toLocaleString('en-US') + ' บาท'); }
@@ -720,6 +720,9 @@
     $('fRule').textContent = mix ? 'กุ้งขาวผสมก้ามกราม: เลี้ยงได้เฉพาะบ่อดิน • ความเค็ม 0 ppt • ขนาดบ่อ 3 / 4 / 5 ไร่ เท่านั้น' : '';
     const i = stockInfo(); if (i.v > i.max) { $('fStock').value = String(i.max); stockInfo(); }
   }
+  /* กุลาดำ / ขาวผสมก้ามกราม ยังไม่เปิดให้เลือก (เจ้าของสั่ง 2026-12-27) : แจ้งวันอัปเดตแล้วกลับเป็นกุ้งขาว */
+  const SP_SOON = 'ชนิดนี้จะอัปเดต 28 ม.ค. 70 ครับ';
+  $('fSpecies').addEventListener('change', () => { if ($('fSpecies').value === 'vannamei') return; $('fSpecies').value = 'vannamei'; toast('🦐 ' + SP_SOON); $('fSpecies').dispatchEvent(new Event('change', { bubbles: true })); });
   $('fSpecies').addEventListener('change', applyRules); $('fSize').addEventListener('change', applyRules);
   $('fStock').addEventListener('input', stockInfo);
   $('fLevel').addEventListener('input', () => { $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); if (typeof stockInfo === 'function') stockInfo(); });
@@ -747,7 +750,7 @@
     if (!(i.v >= 100000 && i.v <= i.max)) { toast('จำนวนที่ปล่อยต้องอยู่ระหว่าง 100,000 – ' + fmt(i.max) + ' ตัว'); $('fStock').focus(); return; }
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
-    state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: $('fSpecies').value, system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
+    state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: 'vannamei', system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv } };
     state.started = true; gameEvent('start', { species: state.cfg.species, rai: state.cfg.rai, stock: state.cfg.stock });
     state.alMsg = null; state.pop = null; state.popSaved = null; state.massSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();

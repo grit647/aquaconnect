@@ -565,6 +565,8 @@ window.__EN = {
 "👋 ไล่": "👋 Shoo",
 "✅ อิ่มแล้ววันนี้": "✅ Fed today",
 "🍖 ให้อาหาร": "🍖 Feed",
+"🦐 ชนิดนี้จะอัปเดต 28 ม.ค. 70 ครับ": "🦐 This species arrives with the 28 Jan 2027 update",
+"ชนิดนี้จะอัปเดต 28 ม.ค. 70 ครับ": "This species arrives with the 28 Jan 2027 update",
 "✓ อยู่ในถังแล้ว": "✓ Already in tank",
 "🔌 ละลายหมดแล้ว — ปั๊มตัดอัตโนมัติ": "🔌 All dissolved — pump stopped automatically",
 "ปั๊มถังผสมตัดอัตโนมัติ: วัสดุในถังละลายหมดแล้ว (วาล์วยังเปิดปล่อยน้ำในถังลงบ่อ)": "Mixing pump stopped automatically: material fully dissolved (valve stays open to the pond)",
