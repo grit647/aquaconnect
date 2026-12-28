@@ -23,17 +23,19 @@
   const stageOf = (i) => (i < 3 ? 0 : i < 7 ? 1 : i < 12 ? 2 : i < 18 ? 3 : 4);
   const ageOn = () => typeof window !== 'undefined' && !(window.__simFlags && window.__simFlags.phyAge === false);
   const dropRate = () => { const v = typeof window !== 'undefined' && window.__simFlags ? Number(window.__simFlags.phyDropPct) : NaN; return Number.isFinite(v) && v >= 0 ? Math.min(500, v) / 100 : 1; };   // ความแรงการดร๊อป (หลังบ้าน) 100% = ค่าปกติ
-  const SPREAD = 0.04;
+  const SPREAD = 0.06;
+  /* ปฏิกิริยาซากจากน้ำล้ม (เจ้าของเลือก 2026-12-28): ซากที่ตายจากความแก่ลงถัง s.necro (มก.C/ล.) ย่อย ~40%/วัน ; ต่อ 1 มก.C ใช้ O₂ 2.67 มก. ปล่อย TAN 0.176 มก.N (ไนตริฟายใช้ O₂ เพิ่มในโมดูลเดิม) */
+  const reactRate = () => { const v = typeof window !== 'undefined' && window.__simFlags ? Number(window.__simFlags.phyReactPct) : NaN; return Number.isFinite(v) && v >= 0 ? Math.min(500, v) / 100 : 1; };
   const ageSeed = () => { const a = new Array(AGE_N).fill(0); let t = 0; for (let i = 0; i < 5; i++) { a[i] = Math.pow(0.85, i); t += a[i]; } return a.map((v) => v / t); };
   const M = { id: 'phyto', STAGE_NAME, STAGE_END, stageOf, PHY, phyFpH, phyFT, step(s, e, U) {
     const h = e.h, z = e.z, T = e.T, pH = e.pH, Iavg = e.Iavg, fNraw = e.fNraw, fP = e.fP, fT2 = e.fT2, Pt = e.Pt, din = e.din, zo = e.zo, lim = e.lim, F = e.F, O2C = U.O2C, ZOO = e.ZOO;
     let photoL = 0, respL = 0, rPhy = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0, nFix = 0; const dPhy = {}, sinkBy = {}; let botIn = 0;
-    const aging = ageOn(), drop = dropRate(); let oldG = 0, oldB = 0;
-    if (!aging && s.age && typeof window !== 'undefined') { delete s.age; delete s.ageT; delete s.foam; }
+    const aging = ageOn(), drop = dropRate(), react = reactRate(); let oldG = 0, oldB = 0, necroIn = 0;
+    if (!aging && s.age && typeof window !== 'undefined') { delete s.age; delete s.ageT; delete s.foam; delete s.necro; }
     if (aging) { if (!s.age) { s.age = {}; s.ageT = 0; } for (const k in PHY) if (!Array.isArray(s.age[k]) || s.age[k].length !== AGE_N) s.age[k] = ageSeed(); }
     for (const k in PHY) {
       const g = PHY[k], P = s.phy[k], fpH = phyFpH(g, pH), fN = g.fix ? Math.max(fNraw, g.fix) : fNraw, fL = Iavg / (g.Ik + Iavg);
-      let gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, old = 0; const f = aging ? s.age[k] : null; if (f) { let gm = 0; for (let i = 0; i < AGE_N; i++) { const st = stageOf(i); gm += f[i] * STAGE_GROW[st]; old += f[i] * STAGE_DIE[st] * drop; } if (drop > 1) { let o = 0; for (let i = 18; i < AGE_N; i++) o += f[i]; old += SPREAD * (drop - 1) * Math.max(0, o - 0.05); }   /* เกิน 100% = การตายลามไปทุกวัย (น้ำล้มทั้งบ่อ) */ gross *= gm; }
+      let gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, old = 0; const f = aging ? s.age[k] : null; if (f) { let gm = 0; for (let i = 0; i < AGE_N; i++) { const st = stageOf(i); gm += f[i] * STAGE_GROW[st]; old += f[i] * STAGE_DIE[st] * drop; } { let o = 0; for (let i = 18; i < AGE_N; i++) o += f[i]; old += SPREAD * drop * Math.max(0, o - 0.05); }   /* วัยแก่มาก = การตายลามไปทุกวัย (น้ำล้มทั้งบ่อ) */ gross *= gm; }
       const resp = 0.004 * fT2, mort = 0.0025 + 0.0012 * Pt + 0.03 * Math.pow(1 - fpH, 2) * (fpH < 0.4 ? 1 : 0.2) + old, sink = g.v / z;   // + ตายเพิ่มตามความหนาแน่น (แย่งแสง/ไวรัส/ถูกกิน) กันบานเกินจริง
       let graz = 0; for (const zk in ZOO) graz += s.zoo[zk] * zo[zk].per * (zk === 'cop' && k === 'cya' ? 0.2 : 1);
       if (f) {   // ปรับสัดส่วนตามวัย: ทุกวัยโต/ตายตามตัวคูณของตัวเอง แล้วรวมกลับเป็น 100%
@@ -44,8 +46,8 @@
       }
       dPhy[k] = P * (gross - resp - mort - sink - graz); lim.w += P; lim.L += P * fL; lim.N += P * fN; lim.P += P * fP; lim.pH += P * fpH; lim.T += P * phyFT(g, T); lim.net += dPhy[k]; lim.graz += P * graz; lim.mort += P * (mort + sink); photoL += gross * P * O2C; respL += resp * P * O2C; rPhy += resp * P * O2C; botIn += sink * P * z; sinkBy[k] = sink * P * z; F('phyDet', mort * P); F('phyResp', resp * P); F('phySink', sink * P);
       const upN = gross * P / 5.7 * (1 - g.fix * (1 - fN)), frT = s.tan / Math.max(1e-9, din), no3Share = s.no3 / Math.max(1e-9, s.no3 + s.no2);
-      F('upTan', upN * frT); F('upNo3', upN * (1 - frT)); F('nFix', gross * P / 5.7 - upN); nFix += (gross * P / 5.7 - upN) * h; dTan += -upN * frT + resp * P / 5.7 + (mort + sink) * P * (1 / 5.7 - 1 / 8); dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
-      dDet += mort * P; dAlk += (upN * (1 - frT) - upN * frT * ((typeof window !== 'undefined' && window.__simFlags && window.__simFlags.alkPhyPct != null) ? window.__simFlags.alkPhyPct / 100 : 1)) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
+      F('upTan', upN * frT); F('upNo3', upN * (1 - frT)); F('nFix', gross * P / 5.7 - upN); nFix += (gross * P / 5.7 - upN) * h; dTan += -upN * frT + resp * P / 5.7 + (mort - old + sink) * P * (1 / 5.7 - 1 / 8); necroIn += old * P * h * react; dNo3 += -upN * (1 - frT) * no3Share; dNo2 += -upN * (1 - frT) * (1 - no3Share); dPo4 += (resp * P - gross * P) / 41;
+      dDet += (mort - old) * P; dAlk += (upN * (1 - frT) - upN * frT * ((typeof window !== 'undefined' && window.__simFlags && window.__simFlags.alkPhyPct != null) ? window.__simFlags.alkPhyPct / 100 : 1)) / 14;   // ดูดไนเตรตเพิ่มด่าง • ดูดแอมโมเนียลดด่าง
     }
     if (aging) {
       s.ageT = (s.ageT || 0) + h;
@@ -54,7 +56,9 @@
       const fm = s.foam || (s.foam = { w: 0, g: 0, b: 0 }), keep = Math.exp(-h / 24);
       fm.g = fm.g * keep + oldG; fm.b = fm.b * keep + oldB; fm.w += (Math.max(0, (s.det || 0) - 2) / 4 - fm.w) * Math.min(1, h / 12);
     }
-    return { dPhy, botIn, sinkBy, photoL, respL, rPhy, dTan, dNo2, dNo3, dPo4, dDet, dAlk, nFix };
+    let necroO2 = 0;
+    if (aging) { s.necro = (s.necro || 0) + necroIn; const dec = s.necro * (1 - Math.exp(-h * 0.4 / 24)); s.necro -= dec; if (h > 0) { necroO2 = dec * 2.67 / h; respL += dec / h; dTan += dec * 0.176 / h; } }
+    return { necroO2, dPhy, botIn, sinkBy, photoL, respL, rPhy, dTan, dNo2, dNo3, dPo4, dDet, dAlk, nFix };
   } };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else (root.BioMod = root.BioMod || {})['phyto'] = M;
 })(typeof window !== 'undefined' ? window : globalThis);
