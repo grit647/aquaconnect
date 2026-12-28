@@ -734,7 +734,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       tr.insertCell().appendChild(on); tr.insertCell().textContent = r.label; tr.insertCell().appendChild(amt); const c4 = tr.insertCell(); c4.append(lim, document.createTextNode(' ' + r.per)); let step = null; if (r.step) { step = el('input'); step.type = 'number'; step.min = 1; step.step = 1; step.style.width = '110px'; step.value = r.step; c4.append(document.createElement('br'), document.createTextNode('ต่อกำไรทุก '), step, document.createTextNode(' บาท')); } return { id: r.id, on, amt, lim, step }; });
   }
   function gpRender(p) {
-    const f = (v) => Number(v).toLocaleString('th-TH'); $('gpSum').textContent = 'คงเหลือ ' + f(p.remaining) + ' เครดิต • สัปดาห์นี้เติม ' + f(p.weekAdded) + ' แจกไป ' + f(p.weekUsed) + ' • รวมทั้งหมด เติม ' + f(p.total) + ' แจก ' + f(p.used);
+    const f = (v) => Number(v).toLocaleString('th-TH'); $('gpSum').textContent = 'คงเหลือ ' + f(p.remaining) + ' เครดิต • สัปดาห์นี้เติม ' + f(p.weekAdded) + ' แจกไป ' + f(p.weekUsed) + ' • รวมทั้งหมด เติม ' + f(p.total) + ' แจก ' + f(p.used) + ' • รับคืนจากโจร/นก ' + f(p.returned || 0);
     const l = $('gpList'); l.textContent = ''; p.list.forEach((x) => l.appendChild(el('div', fmtDT(x.created_at) + ' • ' + (x.amount > 0 ? '+' : '') + f(x.amount) + (x.note ? ' • ' + x.note : ''))));
   }
   $('gpAdd').addEventListener('click', async () => { try { gpRender(await api('POST', '/api/admin/game-credit-pool', { amount: $('gpAmt').value, note: $('gpNote').value })); $('gpAmt').value = ''; $('gpNote').value = ''; toast('เติมแล้ว'); } catch (e) { toast(e.message); } });

@@ -78,12 +78,14 @@ const WEEK = "(date_trunc('week', now() AT TIME ZONE 'Asia/Bangkok') AT TIME ZON
 const TEST_POOL = 3000;   /* กองกลางจำลองช่วงทดลอง (เจ้าของสั่ง 2026-12-27) ของจริงเติมที่หลังบ้าน */
 async function pool(sim) {
   await ensure();
+  /* แจก = รายการบวก ; รับคืน = เครดิตที่หักจากผู้เล่น (โจร • นกกินกุ้ง) กลับเข้ากองกลางเสมอ แม้หักก่อนเติมครั้งแรกหรือหักจากเครดิตเริ่มต้น (เจ้าของสั่ง 2026-12-28) */
   if (sim) {
-    const t = (await query('SELECT COALESCE(sum(amount), 0) AS used, COALESCE(sum(amount) FILTER (WHERE created_at >= ' + WEEK + '), 0) AS wused FROM game_credit_ledger WHERE rule_id LIKE \'test:%\' AND rule_id <> \'test:starter\'')).rows[0];
-    return { total: TEST_POOL, used: Number(t.used), remaining: Math.max(0, TEST_POOL - Number(t.used)), weekAdded: TEST_POOL, weekUsed: Number(t.wused) };
+    const t = (await query('SELECT COALESCE(sum(amount) FILTER (WHERE amount > 0), 0) AS used, COALESCE(-sum(amount) FILTER (WHERE amount < 0), 0) AS back, COALESCE(sum(amount) FILTER (WHERE amount > 0 AND created_at >= ' + WEEK + '), 0) AS wused FROM game_credit_ledger WHERE rule_id LIKE \'test:%\' AND rule_id <> \'test:starter\'')).rows[0];
+    return { total: TEST_POOL, used: Number(t.used), returned: Number(t.back), remaining: Math.max(0, TEST_POOL - Number(t.used) + Number(t.back)), weekAdded: TEST_POOL, weekUsed: Number(t.wused) };
   }
-  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND rule_id <> \'starter\' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS used, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\' AND rule_id <> \'starter\' AND created_at >= ' + WEEK + ' AND created_at >= (SELECT min(created_at) FROM game_credit_pool)) AS wused')).rows[0];
-  return { total: Number(x.total), used: Number(x.used), remaining: Math.max(0, Number(x.total) - Number(x.used)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
+  const real = 'FROM game_credit_ledger WHERE rule_id NOT LIKE \'test:%\'', given = real + ' AND rule_id <> \'starter\' AND amount > 0 AND created_at >= (SELECT min(created_at) FROM game_credit_pool)';
+  const x = (await query('SELECT (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool) AS total, (SELECT COALESCE(sum(amount), 0) ' + given + ') AS used, (SELECT COALESCE(-sum(amount), 0) ' + real + ' AND amount < 0) AS back, (SELECT COALESCE(sum(amount), 0) FROM game_credit_pool WHERE created_at >= ' + WEEK + ') AS wadd, (SELECT COALESCE(sum(amount), 0) ' + given + ' AND created_at >= ' + WEEK + ') AS wused')).rows[0];
+  return { total: Number(x.total), used: Number(x.used), returned: Number(x.back), remaining: Math.max(0, Number(x.total) - Number(x.used) + Number(x.back)), weekAdded: Number(x.wadd), weekUsed: Number(x.wused) };
 }
 async function poolAdmin() { const p = await pool(); p.list = (await query('SELECT amount, note, created_at FROM game_credit_pool ORDER BY id DESC LIMIT 20')).rows; return p; }
 function topUp(amount, note) {
