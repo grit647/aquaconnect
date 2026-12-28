@@ -61,7 +61,8 @@
         else {
           let far = null; try { const rr = await api(URL0 + '/data'); if (rr.ok) far = await rr.json(); } catch (e) { /* ใช้เวลาบันทึกแทน */ }
           const near = sum(d), cloud = far && sum(far);
-          if (cloud && lost(cloud, near)) { tell('ชุดบนบัญชี', cloud, near); await upload(s.pid, s.rev); }   // ชุดที่ไม่มีกุ้งไม่มีสิทธิ์ทับชุดที่มีกุ้ง
+          if (far && far.restored && far.restored !== d.restored) await download(s.pid);   /* ชุดที่ผู้ดูแลกู้คืนให้ ต้องชนะสำเนาในเครื่องเสมอ (2026-12-28 : เกมที่เปิดค้างเซฟทับชุดกู้คืน) */
+          else if (cloud && lost(cloud, near)) { tell('ชุดบนบัญชี', cloud, near); await upload(s.pid, s.rev); }   // ชุดที่ไม่มีกุ้งไม่มีสิทธิ์ทับชุดที่มีกุ้ง
           else if (cloud && lost(near, cloud)) { tell('ชุดในเครื่อง', near, cloud); await download(s.pid); }
           else if (m && !dirty) await download(s.pid);
           else if (cloud && cloud.name === near.name && cloud.on === near.on && cloud.harv === near.harv && Math.abs(cloud.at - near.at) <= 30000 && Math.abs(cloud.t - near.t) <= 6 * 3600) {   // ฟาร์มเดียวกัน ห่างกันไม่กี่วินาที = ไม่ต้องถาม เอาชุดใหม่กว่า
