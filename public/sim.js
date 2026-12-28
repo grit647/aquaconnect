@@ -1883,6 +1883,7 @@
     }
     let nextAt = 0; const flash = (msg) => { const wait = Math.max(0, nextAt - Date.now()); nextAt = Date.now() + wait + 700; setTimeout(() => { const d = document.createElement('div'); d.className = 'credit-float'; d.textContent = msg; d.style.marginLeft = Math.round(Math.random() * 60 - 30) + 'px'; $('stage').appendChild(d); if (window.__clickSound) window.__clickSound.coin(); setTimeout(() => d.remove(), 3800); }, wait); };   /* ได้เครดิต = ป้ายลอยขึ้นแบบสติกเกอร์ + เสียงหยอดกระปุก ; ได้พร้อมกันหลายอย่างขึ้นทีละอัน */
     const gain = (j) => { if (!j || !j.got) return; if (j.got < 0) { flash('💰 −' + (-j.got).toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = j.balance; chip(); } return; } flash('💰 +' + j.got.toLocaleString('th-TH') + ' เครดิต'); if (j.balance != null) { seen = bal = Math.max(bal || 0, j.balance); chip(); } };   /* ได้เครดิต = ยอดขึ้นทันทีจากคำตอบของเซิร์ฟเวอร์ */
+    window.__creditGain = gain;
     window.__credit = (type, key, extra) => { if (window.__spectate) return; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ type, key: String(key || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7))) }, extra || {})) }).then((r) => (r.ok ? r.json() : null)).then(gain).catch(() => {}); };
     setTimeout(refresh, 4000); setInterval(refresh, 20000);   /* รายการฝั่งเซิร์ฟเวอร์ (สติกเกอร์ • เยี่ยม • อันดับ) */ setInterval(chip, 2000);
     let wasFull = null;   // เอาน้ำเข้าจนถึงระดับที่ตั้งไว้ (นับตอนเปลี่ยนจากยังไม่เต็ม → เต็ม)
@@ -3130,6 +3131,34 @@
     if (f.ids.includes(i)) return; f.ids.push(i); log('🐦 นกกาน้ำกินกุ้ง (ไล่ไม่ทัน หักเครดิต)');
     window.__credit('bird_eat', 'd' + day + '.b' + i + '.r' + (state.cfg.harvestLog || []).length); if (window.__vehSaved) window.__vehSaved();
   };
+  /* กล้องส่องกลางคืน (เจ้าของสั่ง 2026-12-28): ปุ่มขึ้นเมื่อมีจอมโจร • ใช้ 1 ครั้ง = หัก 1 เครดิต • ซูม/เลื่อนหาเอง เจอแล้วค่อยโทรแจ้ง */
+  const nv = { on: false, z: 1.5, ax: 0.5, ay: 0.5, p: null, pd: 0, gone: 0, busy: false, ptr: new Map() };
+  const nvApply = () => { if (window.__p3Nv) window.__p3Nv(nv.on, nv.z, nv.ax, nv.ay); $('nvLab').textContent = 'ZOOM: ' + nv.z.toFixed(1) + 'x'; $('nvKnob').style.top = (69.6 - (nv.z - 1) * 4.99 - 0.55) + '%'; };
+  const nvZoom = (z) => { nv.z = Math.max(1, Math.min(8, z)); nvApply(); };
+  const nvAim = (x, y) => { nv.ax = Math.max(-0.2, Math.min(1.2, x)); nv.ay = Math.max(-0.2, Math.min(1.2, y)); nvApply(); };
+  function nvOpen() { nv.on = true; nv.z = 1.5; nv.ax = 0.5; nv.ay = 0.5; nv.gone = 0; nv.ptr.clear(); document.body.classList.add('nvon'); $('nvOv').hidden = false; $('nvBtn').hidden = true; const b = $('thiefBox'); if (b) b.remove(); nvApply(); }
+  function nvClose() { if (!nv.on) return; nv.on = false; document.body.classList.remove('nvon'); $('nvOv').hidden = true; nvApply(); }
+  $('nvBtn').addEventListener('click', () => {
+    if (window.__spectate || nv.busy || nv.on) return; nv.busy = true;
+    fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'night_cam', key: Date.now().toString(36) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((j) => { nv.busy = false; if (j && j.broke) { toast('เครดิตไม่พอ ใช้กล้องกลางคืนไม่ได้'); return; } if (j && window.__creditGain) window.__creditGain(j); log('🔭 ใช้กล้องส่องกลางคืน'); nvOpen(); });
+  });
+  $('nvIn').addEventListener('click', () => nvZoom(nv.z + 0.5)); $('nvOut').addEventListener('click', () => nvZoom(nv.z - 0.5)); $('nvExit').addEventListener('click', nvClose);
+  $('nvCall').addEventListener('click', () => { if (window.__p3NvSee && window.__p3NvSee() && window.__p3ThiefFlee('phone')) { if (window.__nightSound && window.__nightSound.siren) window.__nightSound.siren(); log('📞 โทรแจ้งแล้ว โจรหนีไป'); toast('🚨 โจรได้ยินไซเรนแล้วหนีไป'); } });
+  window.addEventListener('keydown', (e) => { if (nv.on && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); nvClose(); } }, true);
+  { const bk = $('p3Back'); if (bk) bk.addEventListener('click', nvClose); }
+  { const cz = $('nvCatch');   // คอม: ภาพตามเมาส์ + ล้อซูม • มือถือ: ลากนิ้วเลื่อนจุดส่อง + สองนิ้วซูม
+    const at = (e) => { const p = scopeXY(e), st = $('stage'); return { x: p.x / (st.clientWidth || innerWidth), y: p.y / (st.clientHeight || innerHeight) }; }, pd = () => { const v = [...nv.ptr.values()]; return v.length > 1 ? Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) : 0; };
+    cz.addEventListener('pointermove', (e) => { const p = at(e); if (e.pointerType === 'mouse') { nvAim(p.x, p.y); return; } const old = nv.ptr.get(e.pointerId); if (!old) return; nv.ptr.set(e.pointerId, p);
+      if (nv.ptr.size >= 2) { const d = pd(); if (nv.pd > 0 && d > 0) nvZoom(nv.z * d / nv.pd); nv.pd = d; } else nvAim(nv.ax - (p.x - old.x) * 1.4 / Math.sqrt(nv.z), nv.ay - (p.y - old.y) * 1.4 / Math.sqrt(nv.z)); });
+    cz.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; nv.ptr.set(e.pointerId, at(e)); nv.pd = pd(); try { cz.setPointerCapture(e.pointerId); } catch (err) { /* ข้าม */ } });
+    const up = (e) => { nv.ptr.delete(e.pointerId); nv.pd = pd(); }; cz.addEventListener('pointerup', up); cz.addEventListener('pointercancel', up);
+    cz.addEventListener('wheel', (e) => { e.preventDefault(); nvZoom(nv.z + (e.deltaY < 0 ? 0.5 : -0.5)); }, { passive: false }); }
+  setInterval(() => {
+    const here = !!(window.__p3ThiefPos && window.__p3ThiefPos()), show = here && !nv.on && !window.__spectate && !document.body.classList.contains('scoped'); if ($('nvBtn').hidden === show) $('nvBtn').hidden = !show;
+    if (!nv.on) return; const see = here && window.__p3NvSee(); $('nvCall').disabled = !see; $('nvMsg').textContent = !here ? 'เป้าหมายหนีไปแล้ว' : see ? '🎯 พบคนแปลกหน้า — กดโทรแจ้ง' : 'เลื่อนหาคนแปลกหน้าแล้ววางไว้กลางกล้อง';
+    nv.gone = here ? 0 : nv.gone + 1; if (nv.gone > 12) nvClose();
+  }, 250);
   window.__onThiefTap = () => {
     const host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || $('thiefBox')) return;
     const box = dogMk('div', 'dog-pie thief-pie'); box.id = 'thiefBox';

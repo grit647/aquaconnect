@@ -1941,8 +1941,21 @@
     return R.sky[key];
   }
   const RN = { k: 0, tgt: 0, g: null, mat: null, rg: null, rings: [], acc: 0, T: 0 };   /* ฝนตก: k = ความแรงที่ปรับนุ่ม 0..1 (ตั้งเป้าจาก __pond3dCfg.rain) */
+  /* กล้องส่องกลางคืน : เรนเดอร์ทั้งจอด้วยกล้องซูม + แสงเต็ม (ย้อมเขียวแบบอินฟราเรดด้วย CSS) ; (ax, ay) = จุดที่ส่อง เป็นสัดส่วนของจอ */
+  const NV = { on: false, z: 1.5, ax: 0.5, ay: 0.5, cam: null };
+  window.__p3Nv = (on, z, ax, ay) => { const was = NV.on; NV.on = !!on; if (on) { NV.z = z; NV.ax = ax; NV.ay = ay; } if (R && R.renderer) R.renderer.domElement.classList.toggle('nv-ir', NV.on); if (was !== NV.on) { todApply(hourNow()); Object.keys(TH.models).forEach((k) => TH.models[k].traverse((m) => { if (m.isMesh && m.material && m.material.map) { m.material.emissiveMap = NV.on ? null : m.material.map; m.material.emissiveIntensity = NV.on ? 0.85 : 0.22; m.material.needsUpdate = true; } })); } };
+  function nvCamUpd(c) {
+    if (!NV.cam) NV.cam = new THREE.PerspectiveCamera(20, 1, c.near, c.far);
+    const ray = new THREE.Raycaster(), cam = NV.cam; ray.setFromCamera(new THREE.Vector2(NV.ax * 2 - 1, -(NV.ay * 2 - 1)), c);
+    cam.position.copy(c.position); cam.up.copy(c.up); cam.lookAt(c.position.clone().add(ray.ray.direction)); cam.fov = c.fov / NV.z; cam.aspect = c.aspect; cam.near = c.near; cam.far = c.far; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return cam;
+  }
+  window.__p3NvSee = () => {   // โจรอยู่ใกล้กากบาทกลางกล้องหรือยัง
+    const t = TH.on; if (!NV.on || !NV.cam || !t || t.phase === 'flee') return false; const v = new THREE.Vector3(t.x, Math.max(-0.2, terrainY(t.x, t.z)) + 1.0, t.z).project(NV.cam), el = R.renderer.domElement;
+    return v.z < 1 && Math.hypot(v.x * el.clientWidth / 2, v.y * el.clientHeight / 2) < 0.2 * el.clientHeight;
+  };
   function todApply(h) {
     if (!S || !S.env) return;
+    if (NV.on) h = 12;
     let i = 0; while (i < LIGHT.length - 2 && h >= LIGHT[i + 1][0]) i++;
     const a = LIGHT[i], b = LIGHT[i + 1], f = Math.max(0, Math.min(1, (h - a[0]) / (b[0] - a[0])));
     const L2 = (x, y) => x + (y - x) * f, col = (x, y) => _c1.setHex(x).lerp(_c2.setHex(y), f);
@@ -3054,7 +3067,7 @@
       c.position.set(view.x, floorY(view.x, view.z) + 0.55, view.z);
       c.rotation.set(view.pitch, view.yaw, 0);
     }
-    { const _r0 = performance.now(); p3t('pre', _r0 - _pf0); R.renderer.render(S.scene, c); p3t('render', performance.now() - _r0); }
+    { const _r0 = performance.now(); p3t('pre', _r0 - _pf0); R.renderer.render(S.scene, NV.on ? nvCamUpd(c) : c); p3t('render', performance.now() - _r0); }
     if (SCP.on) { try { scopePass(c); } catch (e) { window.__p3Err = e && (e.stack || String(e)); } }   // วงเลนส์กล้องเล็ง
     pmUpdate(c);   // สัญลักษณ์วงแหวนที่แต่ละบ่อ — กดเข้าโหมดจัดการบ่อนั้น (เจ้าของสั่ง 2026-12-15)
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่

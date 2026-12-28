@@ -11,6 +11,7 @@ const RULES = [
   { id: 'dog_feed', label: 'ให้อาหารหมา', amt: 2, limit: 3, per: 'ครั้ง/วัน' },
   { id: 'thief_loss', label: '🕵️ โจรขโมยกุ้ง (หักเครดิต ต่อครั้ง)', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_eat', label: '🐦 นกกาน้ำกินกุ้ง (หักเครดิต ต่อนก 1 ตัว/วันในเกม)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'night_cam', label: '🔭 ใช้กล้องส่องกลางคืน (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'profit', label: 'กำไรจากการเลี้ยง', amt: 1, limit: 0, per: 'ครั้ง/รุ่น', step: 1000 },
   { id: 'rank_up', label: 'เลื่อนอันดับ Ranking ขึ้นจากเดิม', amt: 5, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'rank_1', label: 'Ranking อันดับ 1 (ให้ใหม่ทุกวัน)', amt: 15, limit: 1, per: 'ครั้ง/วัน' },
@@ -49,7 +50,7 @@ function toStore(body) {
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const FROM_GAME = new Set(['thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
+const FROM_GAME = new Set(['night_cam', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const query = (sql, p) => require('./db').query(sql, p);
@@ -169,7 +170,7 @@ async function fromGame(pid, body) {
   const b = body || {}, id = String(b.type || ''); if (!FROM_GAME.has(id)) return 0;
   const key = String(b.key == null ? '' : b.key).replace(/[^\w.:-]/g, '').slice(0, 60); if (!key) return 0;
   if (id === 'profit') { const rule = (await config()).rules.find((x) => x.id === id), units = Math.min(5000, Math.floor((Number(b.profit) || 0) / (rule.step || 1000))); return units > 0 ? award(pid, id, key, units) : 0; }
-  if (id === 'thief_loss' || id === 'bird_eat') return lose(pid, id, key);
+  if (id === 'thief_loss' || id === 'bird_eat' || id === 'night_cam') return lose(pid, id, key);
   let got = 0; const n = Math.max(1, Math.min(20, Math.floor(Number(b.n) || 1)));
   for (let i = 0; i < n; i++) got += await award(pid, id, n > 1 ? key + '.' + i : key, 1);
   return got;
@@ -192,4 +193,9 @@ async function balances() {
   (await query("SELECT l.player_id AS pid, p.name, COALESCE(sum(l.amount) FILTER (WHERE l.rule_id NOT LIKE 'test:%'), 0) AS real, sum(l.amount) AS every FROM game_credit_ledger l LEFT JOIN game_players p ON p.id = l.player_id GROUP BY l.player_id, p.name")).rows.forEach((r) => { const t = list.includes(String(r.pid).toLowerCase()) || list.includes(String(r.name || '').trim().toLowerCase()); out[r.pid] = Number(t ? r.every : r.real); });
   return out;
 }
-module.exports = { breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+// ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
+async function broke(pid, id) {
+  if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
+  return !!(rule && rule.on && rule.amt > 0) && !((await balance(pid)).balance > 0);
+}
+module.exports = { broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

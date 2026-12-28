@@ -647,6 +647,29 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" id="plEditCancel" type="button">ยกเลิก</button><button class="btn" id="plEditOk" type="button">✅ บันทึกการแก้ไข</button></div>
   </div>
 </div>
+<!-- กล้องส่องกลางคืน (เจ้าของสั่ง 2026-12-28): ใช้หาจอมโจร -->
+<button id="nvBtn" type="button" hidden>🔭 กล้องกลางคืน (ใช้เครดิต)</button>
+<div id="nvOv" hidden>
+  <div id="nvCatch"></div>
+  <img class="nv-frame" src="/sim-assets/nightcam.webp?v=1" alt="">
+  <div id="nvLab"></div><div id="nvKnob"></div>
+  <div id="nvMsg"></div>
+  <div class="nv-ui"><button class="btn ghost" id="nvOut" type="button">➖</button><button class="btn ghost" id="nvIn" type="button">➕</button><button class="btn" id="nvCall" type="button" disabled>📞 โทรแจ้ง</button><button class="btn ghost" id="nvExit" type="button">✖ ออก</button></div>
+</div>
+<style>
+  #nvBtn{position:absolute;left:50%;top:13%;transform:translateX(-50%);z-index:72;padding:10px 18px;border-radius:999px;border:2px solid #4ade80;background:rgba(5,30,14,.92);color:#bbf7d0;font:700 15px/1.3 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+  #nvBtn[hidden],#nvOv[hidden]{display:none}
+  #nvOv{position:absolute;inset:0;z-index:90;overflow:hidden}
+  #nvCatch{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+  #nvOv .nv-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
+  #nvLab{position:absolute;right:13.4%;top:55.2%;color:#e1ffe1;font-size:clamp(10px,2.4vh,18px);pointer-events:none;text-shadow:0 0 4px #000}
+  #nvKnob{position:absolute;left:87.05%;width:1.8%;height:1.1%;border-radius:3px;background:#fff;box-shadow:0 0 8px #86efac;pointer-events:none}
+  #nvMsg{position:absolute;left:50%;top:17%;transform:translateX(-50%);color:#fef08a;font-weight:700;text-align:center;white-space:nowrap;text-shadow:0 0 6px #000,0 0 3px #000;pointer-events:none}
+  #nvOv .nv-ui{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);display:flex;gap:8px;white-space:nowrap}
+  #nvOv .nv-ui .btn:disabled{opacity:.4}
+  canvas.nv-ir{filter:grayscale(1) brightness(.72) contrast(1.35) sepia(1) hue-rotate(65deg) saturate(2.4)}
+  body.nvon #stage > *:not(#pond3d):not(#nvOv):not(#toast):not(.credit-float),body.nvon #pond3d > *:not(#pond3dCanvas){visibility:hidden !important}
+</style>
 <div id="scopeOv" hidden>
   <div class="sc-catch" id="scCatch"></div>
   <div class="sc-lens"></div>
@@ -939,7 +962,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/nightbugs.js?v=2"></script>
 <script src="/i18n-en.js?v=24"></script>
 <script src="/i18n.js?v=3"></script>
-<script src="/pond3d.js?v=454"></script>
+<script src="/pond3d.js?v=455"></script>
 <script src="/clicksound.js?v=8"></script>
 <script src="/nightsound.js?v=14"></script>
 <script src="/music.js?v=7"></script>
@@ -949,7 +972,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=518"></script>
+<script src="/sim.js?v=519"></script>
 <script src="/survey.js?v=4"></script>
 <script src="/cloudsave.js?v=4"></script>
 <script src="/coach.js?v=11"></script>
