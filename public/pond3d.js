@@ -2707,7 +2707,7 @@
   /* ===== หมาในฟาร์ม (เจ้าของสั่ง 2026-12-25) : เดิน/ยืน/นอนบนคันบ่อ แตะแล้วเปิดเมนู (sim.js) ; หมาเฝ้าฟาร์มไล่นกที่อยู่ใกล้ตัว ===== */
   const DOG = { sp: null, models: {}, yaw: 0, ang: 2.2, dir: 1, st: 'walk', left: 8, step: 0, pp: null, run: 0, off: 0, since: 0, icon: null };
   /* โมเดล 3 มิติ 3 ท่า (เจ้าของสร้างเอง) : s = ตัวคูณขนาด, off = มุมที่ต้องหมุนเพิ่มให้หัวชี้ทิศเดิน (ท่านอนหันข้าง) ; โหลดครั้งเดียว */
-  const DOG_M = { walk: { s: 1.62, off: 0 }, stand: { s: 1.59, off: 0 }, lie: { s: 1.5, off: Math.PI / 2 }, sit: { s: 1.6, off: Math.PI / 2 } };
+  const DOG_M = { walk: { s: 2.11, off: 0 }, stand: { s: 2.07, off: 0 }, lie: { s: 1.95, off: Math.PI / 2 }, sit: { s: 2.08, off: Math.PI / 2 } };   /* เจ้าของสั่ง 2026-12-28: ใหญ่ขึ้น 30% ให้มองเห็นชัด */
   function dogBuild() {
     const g = new THREE.Group(); Object.keys(DOG_M).forEach((k) => { const holder = new THREE.Group(); holder.visible = false; g.add(holder); DOG.models[k] = holder;
       new THREE.GLTFLoader().load('/sim-assets/dog-' + k + '.glb', (gl) => { const o = gl.scene; o.scale.setScalar(DOG_M[k].s); o.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(o), c = bx.getCenter(new THREE.Vector3()); o.position.set(-c.x, -bx.min.y, -c.z); o.traverse((m) => { if (m.isMesh) { const t = m.material.map; if (t) { t.userData.keep = true; t.encoding = THREE.LinearEncoding; } m.material = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x2e2e2e });   /* ฉากนี้ไม่ได้แปลงสี sRGB : ถ้าใช้วัสดุเดิมของโมเดลจะมืดเกือบดำ */ } }); holder.add(o); }); });
