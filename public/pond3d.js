@@ -2977,7 +2977,7 @@
     return Math.hypot((v.x - nd.x) * cv.clientWidth / 2, (v.y - nd.y) * cv.clientHeight / 2) < (e.pointerType === 'mouse' ? 40 : 60);
   }
   /* หมาที่ฝึกไล่โจร : 20% เห็นเฉพาะตอนโจรอยู่ใกล้ ; ยิ่งฝึกยิ่งได้ยินไกล ; 100% รู้ทิศทันทีแล้ววิ่งไป */
-  const HUNT_R = [0, 8, 13, 19, 27, 1e9];
+  const HUNT_R = [0, 5, 8, 11, 13, 16, 19, 23, 27, 40, 1e9];   /* ระดับ 0–10 = ฝึก 0–100% ขั้นละ 10% */
   function dogHunt(info) {
     const th = window.__p3ThiefPos(); if (!th) DOG.cmd = false;   /* ผู้เล่นสั่งให้ไป = ไปได้แม้ยังไม่ได้ฝึก และรู้ตำแหน่งโจรแล้ว */
     const lv = info.guard && !info.hungry ? (DOG.cmd ? Math.max(1, info.chase || 0) : info.chase || 0) : 0;
@@ -2986,9 +2986,9 @@
     if (!DOG.hp) { const p = dogCrest(DOG.ang); if (!DOG.cmd && Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
     let gx, gz; const back = !th || !lv;
     if (back) { const p = dogCrest(DOG.ang); gx = p[0]; gz = p[1]; }
-    else { const d = Math.atan2(Math.sin(th.a - DOG.ang), Math.cos(th.a - DOG.ang)), p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), sp = 5 + lv;
+    else { const d = Math.atan2(Math.sin(th.a - DOG.ang), Math.cos(th.a - DOG.ang)), p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), sp = 5 + lv / 2;
       if (Math.abs(d) * rad > 2) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; DOG.hp = [gx, gz]; } else { gx = th.x; gz = th.z; } }
-    const dx = gx - DOG.hp[0], dz = gz - DOG.hp[1], dist = Math.hypot(dx, dz), step = Math.min(dist, (5 + lv) * dt);
+    const dx = gx - DOG.hp[0], dz = gz - DOG.hp[1], dist = Math.hypot(dx, dz), step = Math.min(dist, (5 + lv / 2) * dt);
     let blocked = false;
     if (dist > 0.01) { const nx = DOG.hp[0] + dx / dist * step, nz = DOG.hp[1] + dz / dist * step; if (dogDry(nx, nz)) { DOG.hp[0] = nx; DOG.hp[1] = nz; } else if (back) { DOG.hp = null; return false; } else blocked = true; DOG.yaw = Math.atan2(dx, dz); }
     else if (!back) { const q = dogCrest(DOG.ang), qx = q[0] - (DOG.pp ? DOG.pp[0] : q[0]), qz = q[1] - (DOG.pp ? DOG.pp[1] : q[1]); if (Math.hypot(qx, qz) > 0.002) DOG.yaw = Math.atan2(qx, qz); DOG.pp = q; }
@@ -2999,14 +2999,14 @@
     return true;
   }
   /* หมาวิ่งไล่นกกาน้ำที่ขอบบ่อ (เจ้าของสั่ง 2026-12-28) : รัศมีตามระดับฝึกไล่นก ; 100% เห็นทั้งบ่อ ; หมาจร/หมาหิว เฉยๆ */
-  const BIRD_R = [8, 10, 14, 20, 28, 1e9];
+  const BIRD_R = [8, 9, 10, 12, 14, 17, 20, 24, 28, 40, 1e9];
   function dogBird(info, dt) {
     if (DOG.bpWait > 0) DOG.bpWait -= dt;
     const can = info.guard && !info.hungry && !window.__spectate && window.__p3BankBird && !(DOG.bpWait > 0), from = DOG.bp || (can ? dogCrest(DOG.ang) : null);
     const bird = can ? window.__p3BankBird(from[0], from[1], BIRD_R[info.bird || 0] + (DOG.bp ? 10 : 0)) : null;
     if (!bird && !DOG.bp) return false;
     if (!DOG.bp) { DOG.bp = dogCrest(DOG.ang); if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
-    let gx, gz; const sp = 6 + (info.bird || 0);
+    let gx, gz; const sp = 6 + (info.bird || 0) / 2;
     if (!bird) { const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; }
     else { const p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), a = Math.atan2(bird.z, bird.x), d = Math.atan2(Math.sin(a - DOG.ang), Math.cos(a - DOG.ang));
       if (Math.abs(d) * rad > 3) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; if (Math.hypot(gx - DOG.bp[0], gz - DOG.bp[1]) > 0.002) DOG.yaw = Math.atan2(gx - DOG.bp[0], gz - DOG.bp[1]);   /* หันหน้าตามทิศที่วิ่งเลียบคัน */ DOG.bp = [gx, gz]; } else { gx = bird.x; gz = bird.z; } }

@@ -3140,7 +3140,9 @@
   const dogCfg = () => state.cfg.dog || (state.cfg.dog = { n: 0, last: null, guard: false, away: null });
   /* อาหารหมาเฝ้าฟาร์ม: ให้ 1 ครั้งพอ 1 วันเกม (หลอดลดลงเรื่อย ๆ) หมดแล้วจึงให้ได้อีก ; ปล่อยหมดต่ออีก 1 วัน = กลับเป็นหมาจรจัด */
   const dogNow = () => 6 * 3600 + state.simSec, dogFood = (d) => (d.guard && d.fedAt != null ? Math.max(0, Math.min(1, 1 - (dogNow() - d.fedAt) / 86400)) : 0);
-  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), bird: Math.min(5, (d.train && d.train.bird) || 0), night: isNight(), hot: !isNight() && Number(state.cfg.airT) >= 34, airT: Number(state.cfg.airT), day: dogDay() }; };
+  /* ฝีมือหมาเก็บเป็น % : ไล่ขโมย/ไล่นก ฝึกครั้งละ 10 , คาบของ 20 , ลืมให้อาหารลดครั้งละ 20 (เจ้าของสั่ง 2026-12-28) ; เซฟเดิมเก็บเป็นขั้นละ 20% จึงแปลงครั้งเดียว */
+  function dogTrain(d) { const t = d.train || (d.train = {}); if (!t.pct) { ['chase', 'bird', 'fetch'].forEach((k) => { t[k] = Math.min(100, (t[k] || 0) * 20); }); t.pct = 1; } return t; }
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.round(dogTrain(d).chase / 10), bird: Math.round(dogTrain(d).bird / 10), night: isNight(), hot: !isNight() && Number(state.cfg.airT) >= 34, airT: Number(state.cfg.airT), day: dogDay() }; };
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
   function thiefTick() {
     if (!window.__thiefOn || window.__mission /* มิสชั่นไม่มีโจร */ || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
@@ -3156,7 +3158,7 @@
   window.__onThiefDog = () => {
     log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); let msg = '🐕 หมาไล่โจรหนีไปแล้ว!';
     const d = dogSent && state.cfg && state.cfg.dog; dogSent = false;
-    if (d && d.guard && d.huntDay !== dogDay()) { const t = d.train || (d.train = {}); if ((t.chase || 0) < 5) { t.chase = (t.chase || 0) + 1; d.huntDay = dogDay(); msg += ' • ฝีมือไล่ขโมยเพิ่มเป็น ' + t.chase * 20 + '%'; log('🎓 หมาได้ประสบการณ์ ไล่ขโมย ' + t.chase * 20 + '%'); if (window.__vehSaved) window.__vehSaved(); } }
+    if (d && d.guard && d.huntDay !== dogDay()) { const t = dogTrain(d); if (t.chase < 100) { t.chase = Math.min(100, t.chase + 10); d.huntDay = dogDay(); msg += ' • ฝีมือไล่ขโมยเพิ่มเป็น ' + t.chase + '%'; log('🎓 หมาได้ประสบการณ์ ไล่ขโมย ' + t.chase + '%'); if (window.__vehSaved) window.__vehSaved(); } }
     toast(msg);
   };
   /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
@@ -3272,8 +3274,8 @@
     if (d.guard && (d.fedAt == null || d.fedAt > now)) d.fedAt = d.last === today ? now : now - 86400;
     /* ลืมให้อาหาร (เจ้าของสั่ง 2026-12-28): อาหารหมดแล้วปล่อยเต็มวัน = 1 ครั้ง → สกิลลด 1 อย่าง ; ครบ 3 ครั้ง (ลบยอดให้อาหาร 3 ครั้งเดิมหมด) = กลับเป็นหมาจรจัด ฝึกใหม่ทั้งหมด */
     while (d.guard && now - d.fedAt >= ((d.missed || 0) + 2) * 86400) {
-      d.missed = (d.missed || 0) + 1; d.n = Math.max(0, 3 - d.missed); const t = d.train || {}; /* ลดครั้งละ 1 สกิล วนตามลำดับ คาบของ → ไล่นก → ไล่ขโมย (สกิลที่เป็น 0 ข้ามไป) */
-      let cut = ''; for (let k = 0; k < 3 && !cut; k++) { const n = ((d.cut || 0) + k) % 3, id = ['fetch', 'bird', 'chase'][n]; if (t[id] > 0) { t[id] -= 1; d.cut = (n + 1) % 3; cut = DOG_SKILLS.find((x) => x[0] === id)[1]; } }
+      d.missed = (d.missed || 0) + 1; d.n = Math.max(0, 3 - d.missed); const t = dogTrain(d); /* ลดครั้งละ 1 สกิล วนตามลำดับ คาบของ → ไล่นก → ไล่ขโมย (สกิลที่เป็น 0 ข้ามไป) */
+      let cut = ''; for (let k = 0; k < 3 && !cut; k++) { const n = ((d.cut || 0) + k) % 3, id = ['fetch', 'bird', 'chase'][n]; if (t[id] > 0) { t[id] = Math.max(0, t[id] - 20); d.cut = (n + 1) % 3; cut = DOG_SKILLS.find((x) => x[0] === id)[1]; } }
       const lost = cut ? cut + ' ลดลง 20%' : 'ยังไม่มีสกิลให้ลด';
       if (d.missed >= 3) { d.guard = false; d.n = 0; d.missed = 0; d.train = {}; log('🐕 หมาขาดอาหารครบ 3 ครั้ง — กลับเป็นหมาจรจัด ต้องเลี้ยงและฝึกใหม่'); toast('🐕 หมาขาดอาหารครบ 3 ครั้ง กลับเป็นหมาจรจัดแล้ว'); }
       else { log('🐕 ลืมให้อาหารหมา ครั้งที่ ' + d.missed + '/3 — ' + lost); toast('🐕 ลืมให้อาหารหมา (' + d.missed + '/3) ' + lost); }
@@ -3317,9 +3319,9 @@
   const DOG_SKILLS = [['chase', '🚨 ไล่ขโมย'], ['bird', '🐦 ไล่นก'], ['fetch', '🦴 คาบของ']];
   const dogMk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   function dogTrainDone(id) {
-    const d = dogCfg(), t = d.train || (d.train = {}), today = dogDay(); if (!d.guard || d.trainDay === today || (t[id] || 0) >= 5) return;
-    t[id] = (t[id] || 0) + 1; d.trainDay = today; const name = DOG_SKILLS.find((x) => x[0] === id)[1];
-    log('🎓 ฝึกหมา ' + name + ' ได้ ' + t[id] * 20 + '%'); toast('🎓 ฝึก ' + name + ' แล้ว ได้ ' + t[id] * 20 + '%'); if (window.__vehSaved) window.__vehSaved();
+    const d = dogCfg(), t = dogTrain(d), today = dogDay(); if (!d.guard || d.trainDay === today || t[id] >= 100) return;
+    t[id] = Math.min(100, t[id] + (id === 'fetch' ? 20 : 10)); d.trainDay = today; const name = DOG_SKILLS.find((x) => x[0] === id)[1];
+    log('🎓 ฝึกหมา ' + name + ' ได้ ' + t[id] + '%'); toast('🎓 ฝึก ' + name + ' แล้ว ได้ ' + t[id] + '%'); if (window.__vehSaved) window.__vehSaved();
   }
   function startFetch() {
     const host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || !window.__p3Fetch) return;
@@ -3331,14 +3333,14 @@
   }
   function openDogTrain() {
     const host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host) return; if ($('dogTrain')) $('dogTrain').remove();
-    const d = dogCfg(), t = d.train || {}, today = dogDay(), used = d.trainDay === today, hungry = dogFood(d) <= 0, box = dogMk('div', 'dog-train'); box.id = 'dogTrain';
+    const d = dogCfg(), t = dogTrain(d), today = dogDay(), used = d.trainDay === today, hungry = dogFood(d) <= 0, box = dogMk('div', 'dog-train'); box.id = 'dogTrain';
     const head = dogMk('div', 'dt-h'); head.appendChild(dogMk('b', null, '🎓 ฝึกหมาเฝ้าฟาร์ม')); const cl = dogMk('button', 'dt-x', '✕'); cl.type = 'button'; cl.addEventListener('click', () => box.remove()); head.appendChild(cl); box.appendChild(head);
     box.appendChild(dogMk('small', null, hungry ? 'หมากำลังหิว ให้อาหารก่อนจึงฝึกได้' : used ? 'วันนี้ฝึกไปแล้ว พรุ่งนี้ฝึกได้อีก' : 'ฝึกได้วันละ 1 อย่าง'));
     DOG_SKILLS.forEach(([id, name]) => {
-      const n = Math.min(5, t[id] || 0), row = dogMk('div', 'dt-r'), cap = dogMk('span', 'dt-cap'); for (let i = 0; i < 5; i++) cap.appendChild(dogMk('i', i < n ? 'on' : ''));
-      const play = id === 'fetch' && (used || n >= 5), b = dogMk('button', 'dt-b', play ? 'คาบเล่น' : n >= 5 ? 'ครบแล้ว' : 'ฝึก'); b.type = 'button'; b.disabled = hungry || (!play && (used || n >= 5));
+      const pct = Math.min(100, t[id]), segs = id === 'fetch' ? 5 : 10, n = Math.round(pct / 100 * segs), row = dogMk('div', 'dt-r'), cap = dogMk('span', 'dt-cap' + (segs > 5 ? ' ten' : '')); for (let i = 0; i < segs; i++) cap.appendChild(dogMk('i', i < n ? 'on' : ''));
+      const play = id === 'fetch' && (used || pct >= 100), b = dogMk('button', 'dt-b', play ? 'คาบเล่น' : pct >= 100 ? 'ครบแล้ว' : 'ฝึก'); b.type = 'button'; b.disabled = hungry || (!play && (used || pct >= 100));
       b.addEventListener('click', () => { box.remove(); if (id === 'fetch') { startFetch(); return; } if (window.__p3DogDrill) window.__p3DogDrill(); dogTrainDone(id); });
-      row.appendChild(dogMk('span', 'dt-n', name)); row.appendChild(cap); row.appendChild(dogMk('span', 'dt-p', n * 20 + '%')); row.appendChild(b); box.appendChild(row);
+      row.appendChild(dogMk('span', 'dt-n', name)); row.appendChild(cap); row.appendChild(dogMk('span', 'dt-p', pct + '%')); row.appendChild(b); box.appendChild(row);
     });
     host.appendChild(box);
   }
