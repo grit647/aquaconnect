@@ -2066,6 +2066,11 @@
     const step = () => { const u = Math.min(1, (performance.now() - t0) / D), e = u * u * (3 - 2 * u); orb.tx = f.tx + (t.tx - f.tx) * e; orb.tz = f.tz + (t.tz - f.tz) * e; orb.dist = f.dist + (t.dist - f.dist) * e; orb.pol = f.pol + (t.pol - f.pol) * e; orb.az = f.az + dA * e; try { placeOrbit(); } catch (e2) { /* ข้าม */ } if (u < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step); return true;
   };
+  window.__p3FocusXZ = (x, z, dist) => {   /* พากล้องเลื่อน+ซูมไปที่จุดบนฟาร์ม (ปุ่มเครื่องตีน้ำชำรุด) */
+    if (!orb) return false; orb.preset = null; orb.set = true; const f = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol }, t = { tx: x, tz: z, dist: dist || 32, pol: 0.85 }, t0 = performance.now(), D = 900;
+    const step = () => { const u = Math.min(1, (performance.now() - t0) / D), e = u * u * (3 - 2 * u); orb.tx = f.tx + (t.tx - f.tx) * e; orb.tz = f.tz + (t.tz - f.tz) * e; orb.dist = f.dist + (t.dist - f.dist) * e; orb.pol = f.pol + (t.pol - f.pol) * e; try { placeOrbit(); } catch (e2) { /* ข้าม */ } if (u < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); return true;
+  };
   window.__p3Cam = (tx, tz, dist, pol) => { orb.tx = tx; orb.tz = tz; if (dist) orb.dist = dist; if (pol) orb.pol = pol; orb.set = true; };   // (ทดสอบ) ย้ายกล้องไปที่จุดที่ต้องการ
   // ===== โหมดขับรถ (ขับเล่นรอบฟาร์ม — เจ้าของสั่ง 2026-12-17) : ขับรถกระบะที่จอดหน้าโรงคัด ; เปิดจากหลังบ้าน `driveMode` (แอดมิน/ผู้เล่นทดสอบใช้ได้ก่อน) =====
   // หัวรถ = ทิศ -x ของโมเดล (ฝากระโปรงอยู่ซ้าย) → เวกเตอร์เดินหน้า = (-cos ψ, sin ψ) เมื่อ ψ = มุมหมุนรอบแกนตั้งของรถ ; เลี้ยวขวา = ψ ลดลง

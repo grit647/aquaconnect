@@ -3169,7 +3169,10 @@
     });
     [title, keep, fix, x].forEach((n) => box.appendChild(n)); host.appendChild(box); aerMenu = { box, x: e.x, z: e.z, res: e.pond === 'reservoir' };
   }
+  let aerNext = 0; { const ab = $('aerAlert'); if (ab) ab.addEventListener('click', () => { const l = ((state.cfg && state.cfg.equip) || []).filter((e) => e.dmg); if (!l.length) return; const e = l[aerNext++ % l.length]; if (window.__p3FocusXZ) window.__p3FocusXZ(e.x, e.z, 32); }); }
+  const aerAlertUpd = () => { const ab = $('aerAlert'); if (!ab) return; const l = ((!window.__spectate && state.cfg && state.cfg.equip) || []).filter((e) => e.dmg), txt = '🔧 เครื่องชำรุด' + (l.length > 1 ? ' (' + l.length + ')' : ''); ab.hidden = !l.length; if (ab.textContent !== txt) ab.textContent = txt; };
   window.__wrenchFrame = () => {
+    aerAlertUpd();
     const c = state.cfg, host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || !window.__p3WrenchPlace) return;
     const list = (c && !window.__spectate && c.equip) || [], live = {};
     list.forEach((e) => {
