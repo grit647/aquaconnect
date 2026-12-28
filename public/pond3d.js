@@ -2720,6 +2720,7 @@
     return [x, z];
   }
   window.__p3DogRun = () => { DOG.run = 2.5; };
+  window.__p3DogChase = () => { if (!window.__p3ThiefPos()) return false; DOG.cmd = true; return true; };
   window.__p3DogDrill = () => { DOG.drill = 3; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); };
   /* คาบของ (เจ้าของสั่ง 2026-12-27) : เดินตามสันคันไปมุมเดียวกับไม้ แล้วค่อยออกไปหาไม้ (ไม่ตัดผ่านบ่อ) คาบกลับมาที่เดิม */
   function dogFetchEnd() { const f = DOG.fetch; if (f && f.stick.parent) f.stick.parent.remove(f.stick); DOG.fetch = null; }
@@ -2885,10 +2886,11 @@
   /* หมาที่ฝึกไล่โจร : 20% เห็นเฉพาะตอนโจรอยู่ใกล้ ; ยิ่งฝึกยิ่งได้ยินไกล ; 100% รู้ทิศทันทีแล้ววิ่งไป */
   const HUNT_R = [0, 8, 13, 19, 27, 1e9];
   function dogHunt(info) {
-    const th = window.__p3ThiefPos(), lv = info.guard && !info.hungry ? info.chase || 0 : 0;
+    const th = window.__p3ThiefPos(); if (!th) DOG.cmd = false;   /* ผู้เล่นสั่งให้ไป = ไปได้แม้ยังไม่ได้ฝึก และรู้ตำแหน่งโจรแล้ว */
+    const lv = info.guard && !info.hungry ? (DOG.cmd ? Math.max(1, info.chase || 0) : info.chase || 0) : 0;
     if (!th || !lv) { if (!DOG.hp) return false; }
     const now = performance.now(), dt = Math.min(0.5, (now - (DOG.hpT || now)) / 1000); DOG.hpT = now;
-    if (!DOG.hp) { const p = dogCrest(DOG.ang); if (Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
+    if (!DOG.hp) { const p = dogCrest(DOG.ang); if (!DOG.cmd && Math.hypot(th.x - p[0], th.z - p[1]) > HUNT_R[lv]) return false; DOG.hp = [p[0], p[1]]; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
     let gx, gz; const back = !th || !lv;
     if (back) { const p = dogCrest(DOG.ang); gx = p[0]; gz = p[1]; }
     else { const d = Math.atan2(Math.sin(th.a - DOG.ang), Math.cos(th.a - DOG.ang)), p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), sp = 5 + lv;

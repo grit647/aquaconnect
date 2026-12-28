@@ -3115,9 +3115,14 @@
   window.__onThiefSteal = () => {
     if (!(state.stocked && state.water > 0.1 && (!state.pop || state.pop.alive > 0))) { log('🕵️ โจรหว่านแห แต่ไม่ได้อะไร (บ่อยังไม่มีกุ้ง)'); toast('🕵️ โจรหว่านแหเปล่า บ่อยังไม่มีกุ้ง'); return; }
     log('🕵️ โจรหว่านแหขโมยกุ้งไปแล้ว'); toast('🕵️ โจรขโมยกุ้งไปแล้ว!'); if (window.__credit) window.__credit('thief_loss'); };
-  window.__onThiefDog = () => { log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); toast('🐕 หมาไล่โจรหนีไปแล้ว!'); };
+  window.__onThiefDog = () => {
+    log('🐕 หมาเฝ้าฟาร์มไล่โจรหนีไปแล้ว'); let msg = '🐕 หมาไล่โจรหนีไปแล้ว!';
+    const d = dogSent && state.cfg && state.cfg.dog; dogSent = false;
+    if (d && d.guard && d.huntDay !== dogDay()) { const t = d.train || (d.train = {}); if ((t.chase || 0) < 5) { t.chase = (t.chase || 0) + 1; d.huntDay = dogDay(); msg += ' • ฝีมือไล่ขโมยเพิ่มเป็น ' + t.chase * 20 + '%'; log('🎓 หมาได้ประสบการณ์ ไล่ขโมย ' + t.chase * 20 + '%'); if (window.__vehSaved) window.__vehSaved(); } }
+    toast(msg);
+  };
   /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
-  let thiefSpeed = 0;
+  let thiefSpeed = 0, dogSent = false;
   window.__onThiefCome = () => { thiefSpeed = state.speed; if (state.speed > 0) setSpeed(0); };
   /* โจรทำเครื่องตีน้ำชำรุด (เจ้าของสั่ง 2026-12-28): เข้ามาแล้วไม่ถูกไล่ = 1 เครื่องชำรุด 50% (ยังทำงาน) ; เครื่องที่ชำรุดค้างไว้โดนซ้ำ = 100% (พัง เปิดไม่ได้) */
   const aerDamage = () => {
@@ -3163,7 +3168,7 @@
   window.__aerDamage = aerDamage;
   window.__onThiefGone = (t) => {
     if (t && !t.fled && !window.__spectate) aerDamage();
-    if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0;
+    if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0; dogSent = false;
     /* ไม่ได้โทรแจ้ง/หมาไม่ได้ไล่ = กลับมาอีกในคืนเดียวกัน รวม 2–3 ครั้ง (เว้น 30 นาที–2.5 ชม.ในเกม) */
     const c = state.cfg && state.cfg.thief; if (!c || !t || t.fled || window.__spectate || (c.count || 0) >= (c.max || 1)) return;
     const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, off = since - Math.floor(since / 86400) * 86400; if (off >= 36000) return;
@@ -3210,7 +3215,14 @@
     box.appendChild(dogMk('span', 'dp-t', '🕵️ พบคนแปลกหน้าในฟาร์ม!'));
     const call = dogMk('button', 'dp-b dp-l', '📞 โทรแจ้ง'); call.type = 'button'; call.addEventListener('click', () => { box.remove(); if (window.__p3ThiefFlee && window.__p3ThiefFlee('phone')) { if (window.__nightSound && window.__nightSound.siren) window.__nightSound.siren(); log('📞 โทรแจ้งแล้ว โจรหนีไป'); toast('🚨 โจรได้ยินไซเรนแล้วหนีไป'); } });
     const no = dogMk('button', 'dp-b dp-r', '✕ ปิด'); no.type = 'button'; no.addEventListener('click', () => box.remove());
-    box.appendChild(call); box.appendChild(no); host.appendChild(box);
+    box.appendChild(call); box.appendChild(no);
+    const ds = window.__dogState && window.__dogState();
+    if (ds && ds.guard) {   /* หาโจรเจอแล้วสั่งหมาไปไล่ (เจ้าของสั่ง 2026-12-28) ; ไล่สำเร็จ = ฝึกไล่ขโมยเพิ่ม 1 ขั้น */
+      const go = dogMk('button', 'dp-b dp-d', ds.hungry ? '🐕 หมาหิว ไม่ไป' : '🐕 ให้หมาไปไล่'); go.type = 'button'; go.disabled = !!ds.hungry;
+      go.addEventListener('click', () => { box.remove(); if (window.__p3DogChase && window.__p3DogChase()) { dogSent = true; toast('🐕 ไปเลย! หมากำลังวิ่งไปไล่'); } });
+      box.appendChild(go);
+    }
+    host.appendChild(box);
   };
   function dogTick() {
     if (window.__spectate || !state.started || !state.cfg || !state.cfg.dog) return; const d = state.cfg.dog, today = dogDay(), now = dogNow();
