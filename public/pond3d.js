@@ -1686,7 +1686,11 @@
       const N = 110, pos = new Float32Array(N * 3), sx = new Float32Array(N * 2), tl = new Float32Array(N * 2), age = new Float32Array(N), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xf0cf86, size: 0.5, map: dropTex(), transparent: true, opacity: 1, depthTest: false, depthWrite: false, alphaTest: 0.05 })); pts.frustumCulled = false; pts.renderOrder = 24; wg.add(pts);
       for (let i = 0; i < N; i++) { age[i] = -Math.random() * 0.9; pos[i * 3 + 1] = -50; }
-      S.boatObj = { bg, hs, hc, hTex, hDef, picUrl: '', pts, pos, sx, tl, age, N, yw };
+      /* คนหว่านผงออกซิเจน : รูปเดียวกับคนหว่านอาหาร + ผงสีขาวฟ้า */
+      const os = new THREE.Sprite(new THREE.SpriteMaterial({ map: hTex, depthTest: false, transparent: true })); os.scale.set(3.2, 3.2, 1); os.renderOrder = 30; os.visible = false; wg.add(os);
+      const opos = new Float32Array(90 * 3).fill(-50), ogeo = new THREE.BufferGeometry(); ogeo.setAttribute('position', new THREE.BufferAttribute(opos, 3));
+      const opts = new THREE.Points(ogeo, new THREE.PointsMaterial({ color: 0xdff8ff, size: 0.55, map: dropTex(), transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, alphaTest: 0.05 })); opts.frustumCulled = false; opts.renderOrder = 24; wg.add(opts);
+      S.boatObj = { bg, hs, hc, hTex, hDef, picUrl: '', pts, pos, sx, tl, age, N, yw, os, opos, opts, ost: [] };
     }
     S.flowW = null;
     if (has || window.__p3Harvest) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.bed = null; FS.u.fill(0); FS.v.fill(0); }
@@ -2987,7 +2991,15 @@
       if (S.boatObj) {   // เรือ/คนหว่านอาหาร: ตำแหน่งจากสถานะเกม + เม็ดอาหารสาดเป็นโค้งลงน้ำ
         const bo = S.boatObj, bt = (window.__pond3dCfg || {}).boat, on = !!(bt && bt.active && S.hasWater), cast = on && bt.casting;
         bo.bg.visible = on && bt.mode !== 'hand'; bo.hs.visible = on && bt.mode === 'hand';
-        if (bo.hs.visible) {   // คนหว่านด้วยมือ = รูปโปรไฟล์ของเจ้าของฟาร์มคนนั้น (ผู้เล่นเอง / ตอนชมฟาร์ม = เจ้าของฟาร์ม) ; ไม่มีรูป/โหลดไม่ได้ = ไอคอนหัว+ไหล่เดิม (เจ้าของสั่ง 2026-12-11)
+        const ox = S.hasWater ? window.__oxyWalk : null; bo.os.visible = !!ox; if (ox) bo.os.position.set(ox.x, bo.yw + 1.6, ox.z);
+        for (let i = 0; i < 90; i++) {
+          if (!ox) { bo.opos[i * 3 + 1] = -50; bo.ost[i] = null; continue; }
+          let q = bo.ost[i]; if (!q) q = bo.ost[i] = { age: -Math.random() * 0.9 }; q.age += dtR0; if (q.age < 0) continue;
+          if (q.age >= 0.9 || q.x == null) { const a = Math.atan2(-ox.z, -ox.x) + (Math.random() - 0.5) * 2.2, r = 2 + Math.random() * 6; q.x = ox.x; q.z = ox.z; q.tx = ox.x + r * Math.cos(a); q.tz = ox.z + r * Math.sin(a); q.age = 0; }
+          const t = q.age / 0.9; bo.opos[i * 3] = q.x + (q.tx - q.x) * t; bo.opos[i * 3 + 2] = q.z + (q.tz - q.z) * t; bo.opos[i * 3 + 1] = bo.yw + 1.3 * (1 - t) + 4 * 1.6 * t * (1 - t);
+        }
+        bo.opts.geometry.attributes.position.needsUpdate = true;
+        if (bo.hs.visible || bo.os.visible) {   // คนหว่านด้วยมือ = รูปโปรไฟล์ของเจ้าของฟาร์มคนนั้น (ผู้เล่นเอง / ตอนชมฟาร์ม = เจ้าของฟาร์ม) ; ไม่มีรูป/โหลดไม่ได้ = ไอคอนหัว+ไหล่เดิม (เจ้าของสั่ง 2026-12-11)
           let url = ''; try { url = (window.__walkerPicUrl && window.__walkerPicUrl()) || ''; } catch (e) { url = ''; }
           if (url !== bo.picUrl) {
             bo.picUrl = url; const g3 = bo.hc.getContext('2d');

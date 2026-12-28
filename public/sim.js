@@ -1295,6 +1295,22 @@
     };
     return I[key] || { n: 'การแจ้งเตือน', now: '', std: [], bad: [], fix: [] };
   }
+  /* ผงออกซิเจน (เจ้าของสั่ง 2026-12-28) : ตอน DO เตือน แตะช่อง DO → ใส่ → คนเดินหว่านรอบบ่อเอง 1 รอบ (เวลาจริง ~24 วิ ทำงานแม้หยุดเวลา) • DO ค่อยๆ บวกรวม 1.5 • 250 บาท/รอบ */
+  const OXY_BAHT = 250, OXY_DO = 1.5, OXY_SEC = 24;
+  let oxyRoute = null, oxyT = 0;
+  function oxyStart() {
+    const c = state.cfg; if (!c || !c.bio || window.__spectate || c.oxy) return; if (!(state.water > 0.05)) { toast('บ่อไม่มีน้ำ'); return; }
+    c.oxy = { p: 0 }; oxyRoute = null; oxyT = 0; state.cost.otherBaht = (state.cost.otherBaht || 0) + OXY_BAHT; log('💨 ใส่ผงออกซิเจน 1 รอบ = ' + OXY_BAHT + ' บาท'); toast('💨 กำลังหว่านผงออกซิเจนรอบบ่อ'); if (window.__vehSaved) window.__vehSaved();
+  }
+  setInterval(() => {
+    const c = state.cfg, x = c && c.oxy, now = performance.now(), dt = oxyT ? Math.min(0.25, (now - oxyT) / 1000) : 0; oxyT = now;
+    if (!x || !state.started || window.__spectate || document.hidden) { window.__oxyWalk = null; return; }
+    const dp = Math.min(1 - x.p, dt / OXY_SEC); x.p += dp; if (Math.floor(x.p * 24) !== Math.floor((x.p - dp) * 24)) updateParams();   /* ตัวเลข DO ขยับแม้หยุดเวลา */
+    if (c.bio && window.Bio && state.water > 0.05) c.bio.do = Math.min(c.bio.do + OXY_DO * dp, Math.max(c.bio.do, Bio.DOsat(wTc(c), wqBulk().sal) * 1.6));
+    if (!oxyRoute || oxyRoute.c !== c || oxyRoute.pts.length < 2) oxyRoute = { c, pts: window.__p3BoatRoute ? window.__p3BoatRoute(['A', 'B', 'C', 'D'], -1.5) : [] };
+    const r = oxyRoute.pts; if (r.length > 1) { let total = 0; const L = r.map((p, i) => { const q = r[(i + 1) % r.length], d = Math.hypot(q[0] - p[0], q[1] - p[1]); total += d; return d; }); let s = x.p * total, i = 0; while (i < r.length - 1 && s > L[i]) { s -= L[i]; i++; } const p = r[i], q = r[(i + 1) % r.length], f = L[i] ? Math.min(1, s / L[i]) : 0; window.__oxyWalk = { x: p[0] + (q[0] - p[0]) * f, z: p[1] + (q[1] - p[1]) * f }; }
+    if (x.p >= 1 - 1e-6) { c.oxy = null; window.__oxyWalk = null; updateParams(); toast('✅ หว่านผงออกซิเจนครบรอบ — DO +' + OXY_DO); if (window.__vehSaved) window.__vehSaved(); }
+  }, 100);
   function openAlertPopup(key) {
     if (!state.cfg || !state.cfg.bio || !window.Bio) return; const I = alertInfo(key); let o = document.getElementById('alPop'); if (o) o.remove();
     o = document.createElement('div'); o.id = 'alPop'; o.className = 'al-pop'; const box = document.createElement('div'); box.className = 'al-pop-box';
@@ -1302,6 +1318,7 @@
     const sec = (t, arr, cls) => { if (!arr.length) return; const d = document.createElement('div'); d.className = 'al-pop-s ' + (cls || ''); const b = document.createElement('b'); b.textContent = t; d.appendChild(b); arr.forEach((x) => { const p = document.createElement('div'); p.textContent = '• ' + x; d.appendChild(p); }); box.appendChild(d); };
     sec('📏 มาตรฐาน', I.std); if (key === 'alk' && window.__simAdmin) { const L = state.cfg.alkLog || {}, names = [['nit', 'แบคทีเรียเปลี่ยนแอมโมเนีย'], ['phy', 'แพลงก์ตอนพืช'], ['shr', 'กุ้งดึงแร่ธาตุ'], ['rain', 'ฝนเจือจาง']], txt = (m) => (m ? names.map((n) => n[1] + ' ' + ((m[n[0]] || 0) > 0 ? '+' : '') + (m[n[0]] || 0).toFixed(1)).join(' • ') : 'ยังไม่มีข้อมูล'); sec('🧪 (แอดมิน) วันนี้อัลคาไลน์เปลี่ยนจาก (มก./ล.)', [txt(L.cur)]); sec('🧪 (แอดมิน) เมื่อวาน', [txt(L.prev)]); } sec('🔥 ถ้าไม่แก้ไข จะเกิดอะไร', I.bad, 'bad'); sec('🛠️ วิธีแก้ที่ทำได้ในเกม', I.fix, 'fix');
     const nt = document.createElement('div'); nt.className = 'al-pop-n'; nt.textContent = 'ช่องค่านี้จะหยุดกระพริบเองเมื่อค่ากลับมาปกติ'; box.appendChild(nt);
+    if (key === 'do' && !window.__spectate) { const ox = document.createElement('button'); ox.type = 'button'; ox.className = 'btn al-pop-ok'; ox.style.marginBottom = '6px'; ox.disabled = !!state.cfg.oxy; ox.textContent = state.cfg.oxy ? '💨 กำลังหว่านผงออกซิเจน…' : '💨 ใส่ผงออกซิเจน (' + OXY_BAHT + ' บาท/รอบ • DO +' + OXY_DO + ')'; ox.addEventListener('click', () => { o.remove(); $('pcClose').click(); oxyStart(); }); box.appendChild(ox); }
     const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn al-pop-ok'; bt.textContent = '✓ รับทราบ'; bt.addEventListener('click', () => o.remove()); box.appendChild(bt); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
   }
   { const pb = $('params'); if (pb) pb.addEventListener('click', (e) => { const d = e.target.closest('.param'); if (d && (d.classList.contains('warn1') || d.classList.contains('warn2'))) openAlertPopup(d.dataset.key); }); }

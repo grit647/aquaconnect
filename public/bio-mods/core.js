@@ -23,9 +23,10 @@
     s.po4 = Math.max(0, (s.po4 + dPo4 * h) * (1 - 0.003 * h));   // ฟอสเฟตจับกับตะกอนดิน
     // งบออกซิเจนรวม: ทุกตัวแบ่งออกซิเจนที่มีจริง (DO ในน้ำ + ที่เกิดใหม่ในก้าวนี้) ตามลำดับขนาด — ใหญ่ได้ก่อน: ① กุ้ง/ย่อยพื้นบ่อ/สารเคมี ② แพลงก์ตอนสัตว์+สัตว์หน้าดิน ③ แพลงก์ตอนพืช ④ แบคทีเรีย/ไนตริไฟเออร์ (เล็กสุด ได้ทีหลังสุด)
     // ตัวที่ไม่ได้ออกซิเจนครบ: หายใจได้น้อยลง (คาร์บอนที่ไม่ได้หายใจคงเป็นซากอินทรีย์) และตายเพิ่มตามสัดส่วนที่ขาด → ซากกลับเข้าวัฏจักรคาร์บอน/ไนโตรเจน
-    const dem = [shO2 + e.dcO2 + e.extraO2, e.rZoo + e.benResp / z, e.rPhy, e.rBw + e.botResp / z + e.nitO2]; let A = Math.max(0, s.do / h + e.photoL + reaer + aer); const giv = [], dfc = [];
+    const PQ = 1.3, photoO = e.photoL * PQ;   /* ออกซิเจนจากสังเคราะห์แสง : ได้ O₂ ราว 1.3 เท่าของคาร์บอนที่ตรึง (สัดส่วนการสังเคราะห์แสงของแพลงก์ตอนจริง 1.2–1.4) — ขึ้นกับแสง/อุณหภูมิ/ปริมาณแพลงก์ตอนเหมือนเดิม (เจ้าของสั่ง 2026-12-28) */
+    const dem = [shO2 + e.dcO2 + e.extraO2, e.rZoo + e.benResp / z, e.rPhy, e.rBw + e.botResp / z + e.nitO2]; let A = Math.max(0, s.do / h + photoO + reaer + aer); const giv = [], dfc = [];
     for (let g = 0; g < 4; g++) { giv[g] = Math.min(dem[g], A); A -= giv[g]; dfc[g] = dem[g] > 1e-12 ? 1 - giv[g] / dem[g] : 0; }
-    s.do = clamp(s.do + (e.photoL - (giv[0] + giv[1] + giv[2] + giv[3]) + reaer + aer) * h, 0, sat * 1.6);
+    s.do = clamp(s.do + (photoO - (giv[0] + giv[1] + giv[2] + giv[3]) + reaer + aer) * h, 0, sat * 1.6);
     if (dfc[1] + dfc[2] + dfc[3] > 1e-9) {
       const toDet = (c2, n2) => { s.det += c2; s.tan += n2; };   // ซาก (มก.C/ล.) และแอมโมเนียส่วนต่าง C:N → น้ำ
       const kill = (frac, cn) => (v) => { const dd = v * Math.min(0.5, frac * h); toDet(dd, dd * (1 / cn - 1 / 8)); return v - dd; };
