@@ -12,6 +12,8 @@ const RULES = [
   { id: 'thief_loss', label: '🕵️ โจรขโมยกุ้ง (หักเครดิต ต่อครั้ง)', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_eat', label: '🐦 นกกาน้ำกินกุ้ง (หักเครดิต ต่อนก 1 ตัว/วันในเกม)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'night_cam', label: '🔭 ใช้กล้องส่องกลางคืน (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'aer_repair', label: '🛠️ ซ่อมเครื่องตีน้ำชำรุด 50% (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'aer_repair_full', label: '🛠️ ซ่อมเครื่องตีน้ำพัง 100% (หักเครดิต ต่อครั้ง)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'profit', label: 'กำไรจากการเลี้ยง', amt: 1, limit: 0, per: 'ครั้ง/รุ่น', step: 1000 },
   { id: 'rank_up', label: 'เลื่อนอันดับ Ranking ขึ้นจากเดิม', amt: 5, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'rank_1', label: 'Ranking อันดับ 1 (ให้ใหม่ทุกวัน)', amt: 15, limit: 1, per: 'ครั้ง/วัน' },
@@ -50,7 +52,8 @@ function toStore(body) {
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const FROM_GAME = new Set(['night_cam', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
+const PAID = new Set(['night_cam', 'aer_repair', 'aer_repair_full']);
+const FROM_GAME = new Set(['night_cam', 'aer_repair', 'aer_repair_full', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const query = (sql, p) => require('./db').query(sql, p);
@@ -134,7 +137,7 @@ function lose(pid, id, key) {
     if (!await allowed(pid)) return 0; await ensure(); const c = await config(), rule = c.rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
     const rid = tag(c, id), day = bkkDay();
     if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, day + '|%']) >= rule.limit) return 0;
-    const amount = Math.min(rule.amt, (await balance(pid)).balance); if (!(amount > 0)) return 0;
+    const have = (await balance(pid)).balance, amount = PAID.has(id) && have < rule.amt ? 0 : Math.min(rule.amt, have);   /* ของที่ผู้เล่นซื้อใช้ ต้องมีเครดิตครบ */ if (!(amount > 0)) return 0;
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, rid, day + '|' + key, -amount]);
     return r.rows.length ? -amount : 0;
   });
@@ -170,7 +173,7 @@ async function fromGame(pid, body) {
   const b = body || {}, id = String(b.type || ''); if (!FROM_GAME.has(id)) return 0;
   const key = String(b.key == null ? '' : b.key).replace(/[^\w.:-]/g, '').slice(0, 60); if (!key) return 0;
   if (id === 'profit') { const rule = (await config()).rules.find((x) => x.id === id), units = Math.min(5000, Math.floor((Number(b.profit) || 0) / (rule.step || 1000))); return units > 0 ? award(pid, id, key, units) : 0; }
-  if (id === 'thief_loss' || id === 'bird_eat' || id === 'night_cam') return lose(pid, id, key);
+  if (id === 'thief_loss' || id === 'bird_eat' || PAID.has(id)) return lose(pid, id, key);
   let got = 0; const n = Math.max(1, Math.min(20, Math.floor(Number(b.n) || 1)));
   for (let i = 0; i < n; i++) got += await award(pid, id, n > 1 ? key + '.' + i : key, 1);
   return got;
@@ -196,6 +199,6 @@ async function balances() {
 // ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
 async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
-  return !!(rule && rule.on && rule.amt > 0) && !((await balance(pid)).balance > 0);
+  return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
 module.exports = { broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

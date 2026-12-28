@@ -2704,7 +2704,7 @@
   $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; eqMove = null; selPush(); if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
   $('eqRemove').addEventListener('click', () => {
     const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
-    const nm = EQ_KINDS[c.equip[i].type].name; c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; selPush(); log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
+    const nm = EQ_KINDS[c.equip[i].type].name; aerStash(c.equip[i]); c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; selPush(); log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
   });
   function addEquip(type, model) {
     ensureEquip(); const c = state.cfg, k = EQ_KINDS[type];
@@ -2716,6 +2716,7 @@
     if (k.light) { const placed = c.equip.filter((q) => q.type === type).length; c.lampOwned = c.lampOwned || 0; if (placed >= c.lampOwned) { c.lampOwned++; state.cost.matBaht = (state.cost.matBaht || 0) + k.price; state.cost.capexBaht = (state.cost.capexBaht || 0) + k.price; log('🛒 ซื้อ' + k.name + ' ' + k.price.toLocaleString('en') + ' บาท'); toast('ซื้อเสาไฟ ' + k.price.toLocaleString('en') + ' บาท (เก็บเข้าคลัง/ย้ายได้ ไม่ต้องซื้อซ้ำ)'); } }
     if (!toRes && k.water && window.__credit) window.__credit('first_equip', cropKey((c.harvestLog || []).length));   /* เครดิต: ชิ้นแรกของรุ่น (เซิร์ฟเวอร์กันซ้ำด้วยรหัสรุ่น) */
     const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); const rcs = type === 'pump_rc' && window.__p3ResCanalSpot ? window.__p3ResCanalSpot() : null, rs0 = toRes && window.__p3ResSpot ? window.__p3ResSpot() : null, rn = c.equip.filter((q) => q.pond === 'reservoir').length; c.equip.push({ id, type, pond: toRes ? 'reservoir' : undefined, on: false, src: type === 'pump_rc' ? 'reservoir' : undefined, dst: type === 'pump_rc' ? 'canal' : undefined, x: rcs ? rcs.x : rs0 ? rs0.cx + ((rn % 5) - 2) * 6 : k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: rcs ? rcs.z : rs0 ? rs0.cz + (Math.floor(rn / 5) % 3 - 1) * 6 : k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวาง' + (toRes ? 'ในบ่อพัก' : 'ในฟาร์ม'));
+    aerUnstash(c.equip[c.equip.length - 1]);
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); if (c.equip.find((q) => q.id === id && q.pond === 'reservoir') && window.__p3FocusPond) { window.__p3FocusPond('reservoir'); if (window.__p3Cam) { const sp = window.__p3ResSpot && window.__p3ResSpot(); if (sp) window.__p3Cam(sp.cx, sp.cz, Math.max(sp.a, sp.b) * 2.2 + 20); } } startMove(id); }, 400);   /* วางเครื่องในบ่อพักแล้วกล้องต้องอยู่ที่บ่อพัก (เดิมเด้งกลับบ่อเลี้ยง) */
   }
 
@@ -2731,6 +2732,7 @@
       e.link = window.__p3Link ? window.__p3Link(e) : e.link;
       if (!e.link || !e.link.ok) { toast('เปิดไม่ได้: ' + (e.link ? e.link.reason : 'ยังไม่ได้ต่อท่อ')); showEqCard(eqSel); return; }
     }
+    if (!e.on && e.dmg === 100) { toast('เครื่องพังแล้ว — แตะไอคอนประแจเพื่อซ่อมก่อน'); return; }
     e.on = !e.on; log((e.on ? 'เปิด ' : 'ปิด ') + EQ_KINDS[e.type].name + ' (' + e.id + ')'); showEqCard(eqSel); refreshSim();
   });
   // ===== เสาไฟถนน + ไฟโรงคัด (เจ้าของสั่ง 2026-12-18) =====
@@ -3117,7 +3119,50 @@
   /* โจรมา = หยุดเวลาในเกมให้เอง จะได้มีเวลาหา (โจรยังทำกิจกรรมต่อ) ; โจรไปแล้วคืนความเร็วเดิม ถ้าผู้เล่นไม่ได้กดเปลี่ยนเอง (เจ้าของสั่ง 2026-12-27) */
   let thiefSpeed = 0;
   window.__onThiefCome = () => { thiefSpeed = state.speed; if (state.speed > 0) setSpeed(0); };
+  /* โจรทำเครื่องตีน้ำชำรุด (เจ้าของสั่ง 2026-12-28): เข้ามาแล้วไม่ถูกไล่ = 1 เครื่องชำรุด 50% (ยังทำงาน) ; เครื่องที่ชำรุดค้างไว้โดนซ้ำ = 100% (พัง เปิดไม่ได้) */
+  const aerDamage = () => {
+    const list = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'aerator' && e.pond !== 'reservoir'), half = list.filter((e) => e.dmg === 50), ok = list.filter((e) => !e.dmg), pool = half.length ? half : ok; if (!pool.length) return;
+    const e = pool[(Math.random() * pool.length) | 0]; e.dmg = e.dmg === 50 ? 100 : 50; if (e.dmg === 100) e.on = false;
+    log('🔧 เครื่องตีน้ำชำรุด ' + e.dmg + '% หลังคนแปลกหน้าเข้าฟาร์ม'); toast(e.dmg === 100 ? '🔧 เครื่องตีน้ำพังแล้ว (100%) — แตะไอคอนประแจเพื่อซ่อม' : '🔧 เครื่องตีน้ำชำรุด 50% — แตะไอคอนประแจเพื่อซ่อม'); refreshSim();
+  };
+  /* เก็บเครื่องที่ชำรุดเข้าคลัง = จำความเสียหายไว้ วางรุ่นเดิมใหม่ก็ยังชำรุดเท่าเดิม */
+  const aerStash = (e) => { if (e.type === 'aerator' && e.dmg) (state.cfg.aerStore || (state.cfg.aerStore = [])).push({ model: e.model || '', dmg: e.dmg }); };
+  const aerUnstash = (q) => { const s = state.cfg.aerStore || [], i = s.findIndex((u) => u.model === (q.model || '')); if (q.type !== 'aerator' || i < 0) return; q.dmg = s.splice(i, 1)[0].dmg; toast('🔧 เครื่องจากคลังยังชำรุด ' + q.dmg + '%'); };
+  const aerBtns = {}, aerBar = (pct) => { const bar = dogMk('span', 'dp-bar'), fill = dogMk('i'); fill.style.width = pct + '%'; fill.style.background = pct > 50 ? '#22c55e' : pct > 0 ? '#f59e0b' : '#ef4444'; bar.appendChild(fill); return bar; };
+  let aerMenu = null;
+  const aerClose = () => { if (aerMenu) { aerMenu.box.remove(); aerMenu = null; } };
+  function aerOpen(id) {
+    const e = state.cfg.equip.find((q) => q.id === id), host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!e || !e.dmg || !host) return; aerClose();
+    const box = dogMk('div', 'dog-pie aer-pie'), title = dogMk('span', 'dp-t'), pct = 100 - e.dmg, label = dogMk('small', null, 'สภาพ ' + pct + '%');
+    title.appendChild(dogMk('span', null, '🔧 ' + (e.dmg === 100 ? 'เครื่องพัง' : 'ชำรุด 50%'))); title.appendChild(aerBar(pct)); title.appendChild(label);
+    const keep = dogMk('button', 'dp-b dp-l', '📦 เก็บเข้าคลัง'), fix = dogMk('button', 'dp-b dp-r', '🛠️ ซ่อมแซม (−' + (e.dmg === 100 ? 2 : 1) + ' เครดิต)'), x = dogMk('button', 'dp-b dp-d', '✕'); keep.type = fix.type = x.type = 'button';
+    keep.addEventListener('click', () => { const c = state.cfg, i = c.equip.findIndex((q) => q.id === id); aerClose(); if (i < 0) return; aerStash(c.equip[i]); c.equip.splice(i, 1); log('เก็บเครื่องตีน้ำที่ชำรุดเข้าคลัง'); toast('เก็บเข้าคลังแล้ว'); refreshSim(); });
+    x.addEventListener('click', aerClose);
+    fix.addEventListener('click', () => {
+      fix.disabled = keep.disabled = x.disabled = true; const type = e.dmg === 100 ? 'aer_repair_full' : 'aer_repair';
+      fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, key: Date.now().toString(36) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+        if (j && j.broke) { toast('เครดิตไม่พอสำหรับซ่อม'); aerClose(); return; }
+        if (j && window.__creditGain) window.__creditGain(j); const from = 100 - e.dmg; delete e.dmg; log('🛠️ ซ่อมเครื่องตีน้ำเรียบร้อย'); refreshSim();
+        let p = from; const bar = title.querySelector('.dp-bar i'), tm = setInterval(() => { p = Math.min(100, p + 2); bar.style.width = p + '%'; bar.style.background = p > 50 ? '#22c55e' : '#f59e0b'; label.textContent = 'กำลังซ่อม ' + p + '%'; if (p >= 100) { clearInterval(tm); label.textContent = 'ซ่อมเสร็จ 100%'; toast('🛠️ ซ่อมเสร็จแล้ว เปิดเครื่องได้ตามปกติ'); setTimeout(aerClose, 900); } }, 80);
+      });
+    });
+    [title, keep, fix, x].forEach((n) => box.appendChild(n)); host.appendChild(box); aerMenu = { box, x: e.x, z: e.z, res: e.pond === 'reservoir' };
+  }
+  window.__wrenchFrame = () => {
+    const c = state.cfg, host = $('pond3dCanvas') && $('pond3dCanvas').parentElement; if (!host || !window.__p3WrenchPlace) return;
+    const list = (c && !window.__spectate && c.equip) || [], live = {};
+    list.forEach((e) => {
+      if (!e.dmg) return; let b = aerBtns[e.id];
+      if (!b) { b = aerBtns[e.id] = dogMk('button', 'aer-wrench', '🔧'); b.type = 'button'; b.addEventListener('click', () => aerOpen(e.id)); }
+      if (b.parentElement !== host) host.appendChild(b);
+      live[e.id] = 1; b.classList.toggle('broken', e.dmg === 100); b.hidden = !window.__p3WrenchPlace(b, e.x, e.z, e.pond === 'reservoir'); if (e.dmg === 100 && e.on) { e.on = false; refreshSim(); }
+    });
+    Object.keys(aerBtns).forEach((k) => { if (!live[k]) { aerBtns[k].remove(); delete aerBtns[k]; } });
+    if (aerMenu) window.__p3WrenchPlace(aerMenu.box, aerMenu.x, aerMenu.z, aerMenu.res);
+  };
+  window.__aerDamage = aerDamage;
   window.__onThiefGone = (t) => {
+    if (t && !t.fled && !window.__spectate) aerDamage();
     if (thiefSpeed > 0 && state.speed === 0) setSpeed(thiefSpeed); thiefSpeed = 0;
     /* ไม่ได้โทรแจ้ง/หมาไม่ได้ไล่ = กลับมาอีกในคืนเดียวกัน รวม 2–3 ครั้ง (เว้น 30 นาที–2.5 ชม.ในเกม) */
     const c = state.cfg && state.cfg.thief; if (!c || !t || t.fled || window.__spectate || (c.count || 0) >= (c.max || 1)) return;

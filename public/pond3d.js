@@ -2752,6 +2752,10 @@
     const ok = !!hit && (nrm(hit.x, hit.z) - 1) * REF() > RAMP * 0.8 && (nrm(hit.x, hit.z) - 1) * REF() < 45 && farmSample(hit.x, hit.z).h > -0.75;
     if (window.__onFetchSpot) window.__onFetchSpot(ok ? hit : null);
   }
+  window.__p3WrenchPlace = (el, x, z, res) => {   /* วางไอคอนประแจ/เมนูซ่อม ให้ตรงตัวเครื่องตีน้ำบนจอ */
+    if (!R || !R.camera) return false; const v = new THREE.Vector3(x, res ? 0.6 : -3 + getCfg().water + 1.6, z).project(R.camera), w = cv.clientWidth, h = cv.clientHeight;
+    if (v.z > 1) return false; el.style.left = Math.round(cv.offsetLeft + (v.x + 1) / 2 * w) + 'px'; el.style.top = Math.round(cv.offsetTop + (1 - v.y) / 2 * h) + 'px'; return Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+  };
   window.__p3DogPlace = () => {   /* วางเมนูเล็กให้ตรงตัวหมาบนจอ (พิกัดในกรอบ canvas จึงหมุนตามจอมือถือเอง) */
     const el = $('dogBox'); if (!el) return; const at = el.dataset.at === 'house' ? (DH.g && DH.g.parent ? DH.g : null) : (DOG.sp && DOG.sp.visible && !(DOG.run > 0) ? DOG.sp : null); if (!at) { el.remove(); return; }
     const v = at.position.clone(); v.y += at === DH.g ? 1.8 : 1.1; v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
@@ -3069,6 +3073,7 @@
     }
     { const _r0 = performance.now(); p3t('pre', _r0 - _pf0); R.renderer.render(S.scene, NV.on ? nvCamUpd(c) : c); p3t('render', performance.now() - _r0); }
     if (SCP.on) { try { scopePass(c); } catch (e) { window.__p3Err = e && (e.stack || String(e)); } }   // วงเลนส์กล้องเล็ง
+    if (window.__wrenchFrame) window.__wrenchFrame();
     pmUpdate(c);   // สัญลักษณ์วงแหวนที่แต่ละบ่อ — กดเข้าโหมดจัดการบ่อนั้น (เจ้าของสั่ง 2026-12-15)
     if (window.__p3AfterRender) window.__p3AfterRender(R.renderer.domElement);   // ตัวอัดคลิป (rec.js) คัดลอกภาพตอนเฟรมยังอยู่
   }
