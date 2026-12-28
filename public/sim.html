@@ -212,7 +212,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
             <button type="button" data-fm="off">✕ ปิดกระแสน้ำ</button>
           </div>
           <div class="floor-leg" id="floorLeg" hidden><span><i style="background:#8b5a2b"></i>น้ำตาล สารอินทรีย์สด/เศษอาหาร</span><span><i style="background:#101012;border:1px solid #556"></i>ดำ กำลังเป็นเลน/ของเสีย</span><span><i style="background:#969ba2"></i>เทา ย่อยสมบูรณ์ ไม่เป็นพิษ</span><span><i style="background:#eceff1"></i>ขาว ตะกอนปูน (ยังไม่ละลาย/ตกตะกอนเอง)</span><small>สีเข้ม = สะสมมาก</small></div>
-          <div class="bio-row2"><div class="hunger-chip" id="hungerChip" hidden title="ความหิวของกุ้ง (ความต้องการกินที่ยังไม่ได้กิน)"><span class="hc-ic"><img src="/icons/shrimp-hunger.png" alt=""></span><span class="hc-bar"><i id="hungerFill"></i></span><b id="hungerPct">–</b></div><button id="birdAlert" class="btn ghost small" type="button" hidden><img src="/sim-assets/cormorant_wing0.png" alt=""> ไล่นก</button><button class="btn ghost small" id="p3Flow" type="button" title="ดูกระแสน้ำในบ่อ">🌊 กระแสน้ำ</button><button class="btn ghost small" id="catBtn" title="คลังอุปกรณ์" type="button">🧰 คลัง</button><button class="bio-btn" id="bioBtn" type="button">🦠 สิ่งมีชีวิตในน้ำ</button></div>
+          <div class="bio-row2"><div class="hunger-chip" id="hungerChip" hidden title="ความหิวของกุ้ง (ความต้องการกินที่ยังไม่ได้กิน)"><span class="hc-ic"><img src="/icons/shrimp-hunger.png" alt=""></span><span class="hc-bar"><i id="hungerFill"></i></span><b id="hungerPct">–</b></div><button id="nvBtn" class="btn ghost small" type="button" hidden>🔭 กล้องกลางคืน</button><button id="birdAlert" class="btn ghost small" type="button" hidden><img src="/sim-assets/cormorant_wing0.png" alt=""> ไล่นก</button><button class="btn ghost small" id="p3Flow" type="button" title="ดูกระแสน้ำในบ่อ">🌊 กระแสน้ำ</button><button class="btn ghost small" id="catBtn" title="คลังอุปกรณ์" type="button">🧰 คลัง</button><button class="bio-btn" id="bioBtn" type="button">🦠 สิ่งมีชีวิตในน้ำ</button></div>
         </div>
         <div class="scene-note">แตะบ่อเพื่อดูค่าของบ่อนั้น • แตะ "③ บ่อเลี้ยง" ดูสภาพบ่อ 3 มิติ • แตะรูปฟันเฟือง ⚙ เพื่อสูบน้ำ</div>
       </div>
@@ -653,7 +653,6 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   </div>
 </div>
 <!-- กล้องส่องกลางคืน (เจ้าของสั่ง 2026-12-28): ใช้หาจอมโจร -->
-<button id="nvBtn" type="button" hidden>🔭 กล้องกลางคืน (ใช้เครดิต)</button>
 <div id="nvOv" hidden>
   <div id="nvCatch"></div>
   <img class="nv-frame" src="/sim-assets/nightcam.webp?v=1" alt="">
@@ -662,7 +661,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <div class="nv-ui"><button class="btn ghost" id="nvOut" type="button">➖</button><button class="btn ghost" id="nvIn" type="button">➕</button><button class="btn" id="nvCall" type="button" disabled>📞 โทรแจ้ง</button><button class="btn ghost" id="nvExit" type="button">✖ ออก</button></div>
 </div>
 <style>
-  #nvBtn{position:absolute;left:50%;top:13%;transform:translateX(-50%);z-index:72;padding:10px 18px;border-radius:999px;border:2px solid #4ade80;background:rgba(5,30,14,.92);color:#bbf7d0;font:700 15px/1.3 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+  #nvBtn{border-color:#4ade80;color:#bbf7d0;animation:birdBlink .9s ease-in-out infinite;white-space:nowrap}
   #nvBtn[hidden],#nvOv[hidden]{display:none}
   #nvOv{position:absolute;inset:0;z-index:90;overflow:hidden}
   #nvCatch{position:absolute;inset:0;cursor:crosshair;touch-action:none}
@@ -977,7 +976,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=520"></script>
+<script src="/sim.js?v=521"></script>
 <script src="/survey.js?v=4"></script>
 <script src="/cloudsave.js?v=4"></script>
 <script src="/coach.js?v=11"></script>
