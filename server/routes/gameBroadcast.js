@@ -77,14 +77,26 @@ const INSTALL_TEXT = [
   'Android (ใช้ Chrome)', '1. กด ⋮ มุมขวาบน', '2. เลือก "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"', '3. กด "ติดตั้ง"', '',
   'เปิดเกมจากไอคอน Aqua Farm', 'ถ้าระบบให้เข้าสู่ระบบ ให้ใส่ Code ID 6 หลักที่จดไว้',
 ].join('\n');
+/* การ์ดรูปเปิดตัว + ปุ่มเข้าเล่น (เจ้าของสั่ง 2026-12-28) ; เปลี่ยนรูป = ทับ public/brand/launch-card.jpg แล้วเพิ่ม ?v= (สัดส่วน 20:13) */
+const CARD_IMG = 'https://aquaconnect-sg.onrender.com/brand/launch-card.jpg?v=1';
+const CARD_TAG = '[การ์ดรูป + ปุ่มเข้าเล่นเกม]';
+function cardMessage() {
+  const action = { type: 'uri', label: '▶ เข้าเล่นเกม', uri: 'https://liff.line.me/' + game.lineCfg().liffId };
+  return { type: 'flex', altText: 'Aqua Farm Simulator เปิดตัวแล้ว เข้าเล่นเกมได้เลย', contents: { type: 'bubble', size: 'giga',
+    hero: { type: 'image', url: CARD_IMG, size: 'full', aspectRatio: '20:13', aspectMode: 'cover', action },
+    footer: { type: 'box', layout: 'vertical', contents: [{ type: 'button', style: 'primary', color: '#2e7d32', action }] } } };
+}
+/* ข้อความ + การ์ดในครั้งเดียว LINE นับโควตา 1 ต่อคน */
+const messagesOf = (t) => [].concat(t.text ? [{ type: 'text', text: t.text }] : [], t.card ? [cardMessage()] : []);
 function textOf(b) {
   let t = String((b && b.message) || '').trim();
   const install = !!(b && b.install);
-  if (!t && !install) return { error: 'พิมพ์ข้อความก่อน' };
+  const card = !!(b && b.card);
+  if (!t && !install && !card) return { error: 'พิมพ์ข้อความก่อน' };
   if (t.length > MAX_LEN) return { error: 'ข้อความยาวเกิน ' + MAX_LEN + ' ตัวอักษร' };
   if (install) t += (t ? '\n\n' : '') + INSTALL_TEXT;
   if (b.link) t += '\n\n▶ เข้าเล่นเกม: https://liff.line.me/' + game.lineCfg().liffId;
-  return { text: t };
+  return { text: t, card, log: [t, card ? CARD_TAG : ''].filter(Boolean).join('\n') };
 }
 const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + what + ':', err.message); if (!res.headersSent) res.status(500).json({ error: err.message.startsWith('LINE') ? err.message : 'ทำรายการไม่สำเร็จ' }); };
 
@@ -102,9 +114,9 @@ router.post('/test', (req, res) => (async () => {   // ส่งหาคนเ�
   const name = String((req.body || {}).name || '').trim(); if (!name) return res.status(400).json({ error: 'ใส่ชื่อ LINE ของคนรับทดสอบ' });
   await ensure(); const r = await query('SELECT id, name, line_user_id AS uid FROM game_players WHERE name = $1 LIMIT 2', [name]);
   if (r.rows.length !== 1) return res.status(400).json({ error: r.rows.length ? 'มีผู้เล่นชื่อนี้มากกว่า 1 คน' : 'ไม่พบผู้เล่นชื่อนี้' });
-  await push('/push', { to: r.rows[0].uid, messages: [{ type: 'text', text: t.text }] });
+  await push('/push', { to: r.rows[0].uid, messages: messagesOf(t) });
   await markSent([r.rows[0].id]);
-  await logSend(t.text, null, null, 1, 1, [r.rows[0].name || 'ผู้เล่น'], true, [r.rows[0].id]);
+  await logSend(t.log, null, null, 1, 1, [r.rows[0].name || 'ผู้เล่น'], true, [r.rows[0].id]);
   res.json({ ok: true });
 })().catch(fail(res, 'test')));
 
@@ -125,16 +137,16 @@ router.post('/send', (req, res) => (async () => {
     const chosen = (await recipients(min, max)).filter((x) => picked.has(x.id)), list = chosen.map((x) => x.uid);
     if (!list.length) return res.status(400).json({ error: 'ยังไม่ได้ติ๊กเลือกผู้รับ' });
     if (list.length !== Number(b.expect)) return res.status(409).json({ error: 'รายชื่อผู้รับเปลี่ยน เหลือ ' + list.length + ' คน กดเลือกช่วงใหม่แล้วติ๊กอีกครั้ง' });
-    const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes' AND NOT is_test", [t.text]);
+    const dup = await query("SELECT 1 FROM game_broadcasts WHERE message = $1 AND created_at > now() - interval '10 minutes' AND NOT is_test", [t.log]);
     if (dup.rows.length) return res.status(409).json({ error: 'เพิ่งส่งข้อความนี้ไปไม่เกิน 10 นาที (กันกดซ้ำ)' });
     const q = await quota();
     if (q && q.limit != null && list.length > q.limit - q.used) return res.status(400).json({ error: 'โควตาเดือนนี้เหลือ ' + Math.max(0, q.limit - q.used) + ' ข้อความ ไม่พอสำหรับ ' + list.length + ' คน' });
     let sent = 0, error = null;
     for (let i = 0; i < list.length; i += 500) {
       const part = list.slice(i, i + 500);
-      try { await push('/multicast', { to: part, messages: [{ type: 'text', text: t.text }] }); sent += part.length; await markSent(chosen.slice(i, i + 500).map((x) => x.id)); } catch (e) { error = e.message; break; }
+      try { await push('/multicast', { to: part, messages: messagesOf(t) }); sent += part.length; await markSent(chosen.slice(i, i + 500).map((x) => x.id)); } catch (e) { error = e.message; break; }
     }
-    if (sent) await logSend(t.text, min, max, sent, list.length, chosen.slice(0, sent).map((x) => x.name || 'ผู้เล่น'), false, chosen.slice(0, sent).map((x) => x.id));
+    if (sent) await logSend(t.log, min, max, sent, list.length, chosen.slice(0, sent).map((x) => x.name || 'ผู้เล่น'), false, chosen.slice(0, sent).map((x) => x.id));
     if (error) return res.status(502).json({ error: 'ส่งได้ ' + sent + ' จาก ' + list.length + ' คน — ' + error });
     res.json({ ok: true, sent });
   } finally { sending = false; }

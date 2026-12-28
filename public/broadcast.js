@@ -29,6 +29,9 @@
     noneB.addEventListener('click', () => { shown().forEach((p) => picked.delete(p.id)); draw(); info(); });
     u.msg = el('textarea', null, 'width:100%;box-sizing:border-box;min-height:130px;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit'); u.msg.maxLength = 900; u.msg.placeholder = 'พิมพ์ข้อความ เช่น ข่าวความเคลื่อนไหว หรือชวนกลับมาเล่น'; root.appendChild(u.msg);
     const lk = el('label', null, 'display:flex;gap:8px;align-items:center;margin:8px 0'); u.link = el('input'); u.link.type = 'checkbox'; u.link.checked = true; lk.append(u.link, el('span', 'แนบลิงก์เข้าเล่นเกม (เปิดใน LINE)')); root.appendChild(lk);
+    const ck = el('label', null, 'display:flex;gap:8px;align-items:center;margin:8px 0'); u.card = el('input'); u.card.type = 'checkbox'; ck.append(u.card, el('span', 'แนบการ์ดรูป + ปุ่ม "▶ เข้าเล่นเกม"')); root.appendChild(ck);
+    const cimg = el('img', null, 'display:none;width:100%;max-width:360px;border-radius:10px;margin:0 0 8px'); cimg.src = '/brand/launch-card.jpg?v=1'; cimg.alt = 'ตัวอย่างการ์ด'; root.appendChild(cimg);
+    u.card.addEventListener('change', () => { cimg.style.display = u.card.checked ? 'block' : 'none'; u.link.checked = !u.card.checked && !u.install.checked; });   /* การ์ดมีปุ่มเข้าเกมแล้ว ไม่แนบลิงก์ซ้อน */
     const ik = el('label', null, 'display:flex;gap:8px;align-items:center;margin:8px 0'); u.install = el('input'); u.install.type = 'checkbox'; ik.append(u.install, el('span', 'แนบลิงก์ + วิธีติดตั้งลงหน้าจอมือถือ (สำหรับคนที่หลุด/เด้งบ่อย)')); root.appendChild(ik);
     const pv = el('details', null, 'margin:0 0 10px'); pv.appendChild(el('summary', 'ดูข้อความติดตั้งที่จะแนบ', 'cursor:pointer;color:var(--neon)')); u.pv = el('div', '', 'white-space:pre-wrap;margin-top:6px', 'box'); pv.appendChild(u.pv); root.appendChild(pv);
     u.install.addEventListener('change', () => { u.link.checked = !u.install.checked; });   /* เลือกติดตั้ง = ไม่แนบลิงก์ใน LINE ซ้อน (ติ๊กกลับเองได้) */
@@ -40,15 +43,15 @@
     u.hist = el('div', null, 'margin-top:18px'); root.appendChild(u.hist);
     tb.addEventListener('click', async () => {
       tb.disabled = true; u.out.textContent = 'กำลังส่งทดสอบ…';
-      try { try { localStorage.setItem('bcTestName', u.name.value.trim()); } catch (e) { /* ข้าม */ } await call('/test', { message: u.msg.value, link: u.link.checked, install: u.install.checked, name: u.name.value }); u.out.textContent = '✅ ส่งทดสอบแล้ว ดูใน LINE ของคนรับ'; count(); } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      try { try { localStorage.setItem('bcTestName', u.name.value.trim()); } catch (e) { /* ข้าม */ } await call('/test', { message: u.msg.value, link: u.link.checked, install: u.install.checked, name: u.name.value, card: u.card.checked }); u.out.textContent = '✅ ส่งทดสอบแล้ว ดูใน LINE ของคนรับ'; count(); } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
       tb.disabled = false;
     });
     u.send.addEventListener('click', async () => {
-      if (!u.msg.value.trim() && !u.install.checked) { u.out.textContent = '⚠️ พิมพ์ข้อความก่อน'; return; }
+      if (!u.msg.value.trim() && !u.install.checked && !u.card.checked) { u.out.textContent = '⚠️ พิมพ์ข้อความก่อน'; return; }
       counted = picked.size; if (!counted) { u.out.textContent = '⚠️ ติ๊กเลือกผู้รับก่อน'; return; }
-      if (!window.confirm('ส่งข้อความนี้ถึง ' + counted + ' คน?\nส่งแล้วเรียกคืนไม่ได้ และนับโควตาข้อความ LINE ' + counted + ' ข้อความ\n\n' + (u.msg.value.trim().slice(0, 300) || '') + (u.install.checked ? '\n\n+ ลิงก์และวิธีติดตั้งลงหน้าจอ' : ''))) return;
+      if (!window.confirm('ส่งข้อความนี้ถึง ' + counted + ' คน?\nส่งแล้วเรียกคืนไม่ได้ และนับโควตาข้อความ LINE ' + counted + ' ข้อความ\n\n' + (u.msg.value.trim().slice(0, 300) || '') + (u.install.checked ? '\n\n+ ลิงก์และวิธีติดตั้งลงหน้าจอ' : '') + (u.card.checked ? '\n\n+ การ์ดรูป + ปุ่มเข้าเล่นเกม' : ''))) return;
       u.send.disabled = true; u.out.textContent = 'กำลังส่ง…';
-      try { const d = await call('/send', { message: u.msg.value, link: u.link.checked, install: u.install.checked, min: u.min.value, max: u.max.value, ids: Array.from(picked), expect: counted }); u.out.textContent = '✅ ส่งแล้ว ' + d.sent + ' คน'; u.msg.value = ''; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
+      try { const d = await call('/send', { message: u.msg.value, link: u.link.checked, install: u.install.checked, card: u.card.checked, min: u.min.value, max: u.max.value, ids: Array.from(picked), expect: counted }); u.out.textContent = '✅ ส่งแล้ว ' + d.sent + ' คน'; u.msg.value = ''; } catch (e) { u.out.textContent = '⚠️ ' + e.message; }
       u.send.disabled = false; count();
     });
     ui = u; chips.firstChild.classList.add('on');
