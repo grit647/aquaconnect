@@ -1469,8 +1469,14 @@
     const fl = pop.fedLog || []; let q = null; for (let i = fl.length - 1; i >= 0; i--) if (fl[i][0] <= mid) { q = fl[i]; break; }
     const base = q ? q[1] : pop.stats.fed; c.fedDay = { d: dIdx, base, bo: pop.stats.fedOld || 0, bn: pop.stats.natEaten || 0, nb: Object.assign({ phy: 0, zoo: 0, ben: 0, det: 0 }, pop.stats.natBy) }; return base;
   }
+  /* ตารางช่องบ่อของกุ้งต้องเป็นชุดเดียวกับที่ใช้คำนวณออกซิเจน/อาหารเสมอ (เจ้าของแจ้ง 2026-12-28 : กุ้งตายหมู่ทั้งที่ค่าน้ำปกติ — กุ้งค้างอยู่ตารางขนาดบ่อเก่า 59×40 แต่ DO คำนวณบน 53×36 ช่องเหลื่อมกันได้ DO 0) */
+  function popRegrid() {
+    const pop = state.pop, g = window.__p3ShrimpGrid && window.__p3ShrimpGrid(); if (!pop || !g || !pop.grid || g.mask === pop.grid.mask) return pop;
+    if (g.nx === pop.grid.nx && g.nz === pop.grid.nz) { pop.grid = g; if (pop.eng) pop.eng.grid = g; return pop; }
+    const np = Shrimp.load(Shrimp.save(pop), g, 11); np.slices = Math.max(1, Math.min(256, Math.ceil(np.n / 1200))); np.lastT.fill(state.simSec); np.grid = g; np.mass = pop.mass; np.t0 = pop.t0 || 0; np.fedLog = pop.fedLog; state.pop = np; window.__shrimpPop = np; return np;
+  }
   function shrimpTick(dt) {
-    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) { hungerChipUpd(null); return; } const pop = state.pop; if (!pop) { hungerChipUpd(null); return; } window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
+    const c = state.cfg; if (!window.Shrimp || !c) return; if (!state.pop && !ensurePop()) { hungerChipUpd(null); return; } const pop = popRegrid(); if (!pop) { hungerChipUpd(null); return; } window.__shrimpPop = pop;   // ให้ภาพ 3 มิติวาดกุ้งจริงแม้เวลาหยุดอยู่ (ไม่งั้นเห็นกุ้งตัวแทนขนาดผิด)
     if (state.water < 0.05 || !c.bio) return;
     if (!(dt > 0) && !(state.speed > 0)) return; if (dt > 0) (c.equip || []).forEach((e) => { if (e.type === 'tray' && e.pel > 0) e.pel *= Math.exp(-dt / 21600); });   // เม็ดในยอเปื่อยยุ่ยตามเวลา (τ 6 ชม. เหมือนอาหารบนพื้น)
     const nS = pop.slices, now = state.simSec; let ran = 0; const _bt0 = performance.now();
