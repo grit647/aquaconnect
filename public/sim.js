@@ -3229,11 +3229,13 @@
     if (d.last != null && d.last > today) d.last = today - 1;   // เวลาเกมถูกรีเซ็ต
     if (d.away != null && d.away > today) d.away = null;
     if (d.guard && (d.fedAt == null || d.fedAt > now)) d.fedAt = d.last === today ? now : now - 86400;
-    /* ลืมให้อาหาร (เจ้าของสั่ง 2026-12-28): อาหารหมดแล้วปล่อยเต็มวัน = 1 ครั้ง → สกิลทุกอย่างลด 1 ขั้น ; ครบ 3 ครั้ง (ลบยอดให้อาหาร 3 ครั้งเดิมหมด) = กลับเป็นหมาจรจัด ฝึกใหม่ทั้งหมด */
+    /* ลืมให้อาหาร (เจ้าของสั่ง 2026-12-28): อาหารหมดแล้วปล่อยเต็มวัน = 1 ครั้ง → สกิลลด 1 อย่าง ; ครบ 3 ครั้ง (ลบยอดให้อาหาร 3 ครั้งเดิมหมด) = กลับเป็นหมาจรจัด ฝึกใหม่ทั้งหมด */
     while (d.guard && now - d.fedAt >= ((d.missed || 0) + 2) * 86400) {
-      d.missed = (d.missed || 0) + 1; d.n = Math.max(0, 3 - d.missed); const t = d.train || {}; DOG_SKILLS.forEach((x) => { if (t[x[0]] > 0) t[x[0]] -= 1; });
+      d.missed = (d.missed || 0) + 1; d.n = Math.max(0, 3 - d.missed); const t = d.train || {}; /* ลดครั้งละ 1 สกิล วนตามลำดับ คาบของ → ไล่นก → ไล่ขโมย (สกิลที่เป็น 0 ข้ามไป) */
+      let cut = ''; for (let k = 0; k < 3 && !cut; k++) { const n = ((d.cut || 0) + k) % 3, id = ['fetch', 'bird', 'chase'][n]; if (t[id] > 0) { t[id] -= 1; d.cut = (n + 1) % 3; cut = DOG_SKILLS.find((x) => x[0] === id)[1]; } }
+      const lost = cut ? cut + ' ลดลง 20%' : 'ยังไม่มีสกิลให้ลด';
       if (d.missed >= 3) { d.guard = false; d.n = 0; d.missed = 0; d.train = {}; log('🐕 หมาขาดอาหารครบ 3 ครั้ง — กลับเป็นหมาจรจัด ต้องเลี้ยงและฝึกใหม่'); toast('🐕 หมาขาดอาหารครบ 3 ครั้ง กลับเป็นหมาจรจัดแล้ว'); }
-      else { log('🐕 ลืมให้อาหารหมา ครั้งที่ ' + d.missed + '/3 — สกิลลดลง 1 ขั้น'); toast('🐕 ลืมให้อาหารหมา (' + d.missed + '/3) สกิลลดลง 20%'); }
+      else { log('🐕 ลืมให้อาหารหมา ครั้งที่ ' + d.missed + '/3 — ' + lost); toast('🐕 ลืมให้อาหารหมา (' + d.missed + '/3) ' + lost); }
       if (window.__vehSaved) window.__vehSaved();
     }
   }
