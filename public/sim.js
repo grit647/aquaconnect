@@ -1894,6 +1894,8 @@
     const note = (t) => { const d = document.createElement('div'); d.className = 'muted'; d.style.cssText = 'padding:10px 0'; d.textContent = t; body.appendChild(d); };
     function draw() {
       body.textContent = ''; qsa('#creditBox [data-ct]').forEach((b) => b.classList.toggle('ghost', b.dataset.ct !== tab));
+      const admBtn = box.querySelector('[data-ct="adm"]'); if (admBtn) admBtn.hidden = !(data && data.admin);
+      if (tab === 'adm') { drawAdm(); return; }
       if (tab !== 'earn' && tab !== 'week') { note('⏳ รออัปเดต'); return; }
       if (!data) { note('กำลังโหลด…'); return; }
       if (data.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
@@ -1905,9 +1907,23 @@
       if (data.on && data.pool) line('เครดิตกลางคงเหลือ', data.pool.remaining.toLocaleString('th-TH') + ' เครดิต');
       data.rules.forEach((r) => line(r.label, data.on ? num(r.mine || 0) : ''));   /* ท้ายหัวข้อ = ยอดที่ผู้เล่นคนนี้ได้จริงจากหัวข้อนั้น (ไม่บอกอัตราแจก) (เจ้าของสั่ง 2026-12-28) */
     }
+    /* แท็บแอดมิน: เครดิตของผู้เล่นทุกคน + รายการล่าสุด อัปเดตเองทุก 10 วิ ; แตะชื่อ = ดูแยกหัวข้อ */
+    let adm = null, admOpen = '';
+    async function loadAdm() { try { const r = await fetch('/api/game/credit-admin', { credentials: 'same-origin', cache: 'no-store' }); adm = r.ok ? await r.json() : { error: 1 }; } catch (e) { adm = { error: 1 }; } if (tab === 'adm' && !box.hidden) draw(); }
+    function drawAdm() {
+      if (!adm) { note('กำลังโหลด…'); return; }
+      if (adm.error) { note('โหลดข้อมูลไม่สำเร็จ ลองเปิดใหม่อีกครั้ง'); return; }
+      const n = (v) => (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toLocaleString('th-TH');
+      line('เครดิตกลางคงเหลือ', adm.pool.remaining.toLocaleString('th-TH') + ' เครดิต'); line('อยู่ในมือผู้เล่นรวม', adm.players.reduce((a, p) => a + p.balance, 0).toLocaleString('th-TH') + ' เครดิต');
+      note('👥 ผู้เล่น ' + adm.players.length + ' คน (แตะชื่อเพื่อดูแยกหัวข้อ)');
+      adm.players.forEach((p) => { line(p.name, p.balance.toLocaleString('th-TH') + ' เครดิต  (ได้ ' + p.earned.toLocaleString('th-TH') + ' / หัก ' + p.lost.toLocaleString('th-TH') + ')'); const row = body.lastChild; row.style.cursor = 'pointer'; row.addEventListener('click', () => { admOpen = admOpen === p.name ? '' : p.name; draw(); }); if (admOpen === p.name) Object.keys(p.by).forEach((k) => { line('　• ' + k, n(p.by[k])); body.lastChild.style.fontSize = '.85em'; }); });
+      note('🕒 รายการล่าสุด');
+      adm.recent.forEach((r) => { line(new Date(r.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' ' + r.name + ' — ' + r.label + (r.test ? ' (ทดลอง)' : ''), n(r.amount)); body.lastChild.style.fontSize = '.85em'; });
+    }
+    setInterval(() => { if (tab === 'adm' && !box.hidden && !document.hidden) loadAdm(); }, 10000);
     async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); await refresh(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
     $('creditChip').addEventListener('click', open); $('creditClose').addEventListener('click', () => { box.hidden = true; });
-    box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; const b = e.target.closest('[data-ct]'); if (b) { tab = b.dataset.ct; draw(); } });
+    box.addEventListener('click', (e) => { if (e.target === box) box.hidden = true; const b = e.target.closest('[data-ct]'); if (b) { tab = b.dataset.ct; draw(); if (tab === 'adm') loadAdm(); } });
   })();
   // ===== แป้นตัวเลขในเกม: มือถือแนวตั้ง (เวทีหมุน) ใช้แป้นของเกมแทนแป้นเครื่อง — ช่องที่มี data-numpad =====
   (function numpad() {

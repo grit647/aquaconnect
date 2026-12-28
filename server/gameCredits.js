@@ -211,9 +211,20 @@ async function balances() {
   (await query("SELECT l.player_id AS pid, p.name, COALESCE(sum(l.amount) FILTER (WHERE l.rule_id NOT LIKE 'test:%'), 0) AS real, sum(l.amount) AS every FROM game_credit_ledger l LEFT JOIN game_players p ON p.id = l.player_id GROUP BY l.player_id, p.name")).rows.forEach((r) => { const t = list.includes(String(r.pid).toLowerCase()) || list.includes(String(r.name || '').trim().toLowerCase()); out[r.pid] = Number(t ? r.every : r.real); });
   return out;
 }
+// ภาพรวมให้แอดมินเช็คระหว่างเล่น: ผู้เล่นทุกคนที่มีรายการเครดิต (คงเหลือ/ได้/ถูกหัก/แยกหัวข้อ) + รายการล่าสุด ; ผู้ทดลองเห็นยอดรวมจำลองเหมือนที่ตัวเองเห็น
+async function overview() {
+  await ensure(); const c = await config(), list = c.testOnly && c.on ? c.testers.map((x) => x.toLowerCase()) : [], label = {}, players = new Map(); c.rules.forEach((r) => { label[r.id] = r.label; });
+  const isTester = (id, name) => list.includes(String(id).toLowerCase()) || list.includes(String(name || '').trim().toLowerCase()), nameOf = (id) => String(label[String(id).replace(/^test:/, '')] || id);
+  (await query('SELECT l.player_id AS pid, p.name, l.rule_id, sum(l.amount) AS c FROM game_credit_ledger l JOIN game_players p ON p.id = l.player_id GROUP BY l.player_id, p.name, l.rule_id')).rows.forEach((r) => {
+    if (String(r.rule_id).startsWith('test:') && !isTester(r.pid, r.name)) return; const n = Number(r.c); let p = players.get(r.pid); if (!p) { p = { name: r.name || 'ผู้เล่น', balance: 0, earned: 0, lost: 0, by: {} }; players.set(r.pid, p); }
+    p.balance += n; if (n > 0) p.earned += n; else p.lost -= n; const k = nameOf(r.rule_id); p.by[k] = (p.by[k] || 0) + n;
+  });
+  const recent = (await query('SELECT p.name, l.rule_id, l.amount, l.created_at FROM game_credit_ledger l JOIN game_players p ON p.id = l.player_id ORDER BY l.id DESC LIMIT 40')).rows.map((r) => ({ name: r.name || 'ผู้เล่น', label: nameOf(r.rule_id), amount: Number(r.amount), at: r.created_at, test: String(r.rule_id).startsWith('test:') }));
+  return { pool: await pool(c.testOnly), players: [...players.values()].sort((a, b) => b.balance - a.balance), recent };
+}
 // ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
 async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
   return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
-module.exports = { visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
