@@ -14,7 +14,7 @@ function ensure() {
   if (!ensured) ensured = game.ensureStats()
     .then(() => query('CREATE TABLE IF NOT EXISTS game_broadcasts (id bigserial PRIMARY KEY, message text NOT NULL, min_visits int, max_visits int, sent int NOT NULL, total int NOT NULL, created_at timestamptz NOT NULL DEFAULT now())'))
     .then(() => query('ALTER TABLE game_broadcasts ENABLE ROW LEVEL SECURITY'))
-    .then(() => query('ALTER TABLE game_broadcasts ADD COLUMN IF NOT EXISTS recipients jsonb, ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false'))
+    .then(() => query('ALTER TABLE game_broadcasts ADD COLUMN IF NOT EXISTS recipients jsonb, ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS recipient_ids jsonb'))
     .then(() => query('CREATE TABLE IF NOT EXISTS game_broadcast_sends (player_id uuid PRIMARY KEY REFERENCES game_players(id) ON DELETE CASCADE, sent_at timestamptz NOT NULL DEFAULT now(), returned_at timestamptz)'))
     .then(() => query('ALTER TABLE game_broadcast_sends ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { ensured = null; throw e; });
@@ -23,14 +23,29 @@ function ensure() {
 // สถานะต่อคน = ครั้งส่งล่าสุด ; "กลับมาเล่นแล้ว" = เข้าเกมหลังส่ง (LINE ไม่บอกว่าอ่านแล้ว)
 const markSent = (ids) => query('INSERT INTO game_broadcast_sends (player_id) SELECT unnest($1::uuid[]) ON CONFLICT (player_id) DO UPDATE SET sent_at = now(), returned_at = NULL', [ids]).catch((e) => console.error('admin game-broadcast mark:', e.message));
 /* เคลียร์สถานะ "ส่งแล้ว" อัตโนมัติเมื่อครบ 3 วันแล้วยังไม่กลับเข้าเกม (เจ้าของสั่ง 2026-12-28) ; ประวัติการส่งยังอยู่ • คนที่กลับมาเล่นคงสถานะไว้ */
-const STALE_SQL = "DELETE FROM game_broadcast_sends s USING game_players p WHERE p.id = s.player_id AND s.sent_at < now() - interval '3 days' AND s.returned_at IS NULL AND (p.last_login_at IS NULL OR p.last_login_at <= s.sent_at)";
+/* เห็นล่าสุด = ล็อกอิน LINE หรือวันที่เข้าเกมล่าสุด (คนที่เล่นต่อด้วย session เดิมไม่ได้ล็อกอินใหม่) */
+const SEEN = "GREATEST(p.last_login_at, (SELECT max(v.day)::timestamp AT TIME ZONE 'Asia/Bangkok' FROM game_visit_counts v WHERE v.player_id = p.id))";
+const STALE_SQL = "DELETE FROM game_broadcast_sends s USING game_players p WHERE p.id = s.player_id AND s.sent_at < now() - interval '3 days' AND s.returned_at IS NULL AND (" + SEEN + " IS NULL OR " + SEEN + " <= s.sent_at)";
 async function statuses() {
   await query(STALE_SQL).catch((e) => console.error('admin game-broadcast stale:', e.message));
-  const r = await query('SELECT s.player_id, s.sent_at, (s.returned_at IS NOT NULL OR p.last_login_at > s.sent_at) AS returned FROM game_broadcast_sends s JOIN game_players p ON p.id = s.player_id');
+  const r = await query('SELECT s.player_id, s.sent_at, (s.returned_at IS NOT NULL OR ' + SEEN + ' > s.sent_at) AS returned FROM game_broadcast_sends s JOIN game_players p ON p.id = s.player_id');
   return new Map(r.rows.map((x) => [x.player_id, { sentAt: x.sent_at, returned: !!x.returned }]));
 }
+/* ส่งไปกี่รอบแล้ว และกี่รอบที่ยังไม่มีการเข้าเกมหลังส่ง (เจ้าของสั่ง 2026-12-28) นับจากประวัติการส่ง ไม่หายตอนเคลียร์สถานะ ; ประวัติเก่าเก็บแค่ชื่อ จับคู่เฉพาะชื่อที่ไม่ซ้ำ ; ไม่นับส่งทดสอบ */
+function countSends(sends, players) {
+  const byName = new Map(), seen = new Map(), out = new Map();
+  players.forEach((p) => { const n = p.name || 'ผู้เล่น'; byName.set(n, byName.has(n) ? null : p.id); seen.set(p.id, p.seen ? new Date(p.seen).getTime() : 0); });
+  sends.forEach((b) => { const at = new Date(b.created_at).getTime(), ids = b.recipient_ids || (b.recipients || []).map((n) => byName.get(n));
+    ids.forEach((id) => { if (!id || !seen.has(id)) return; const x = out.get(id) || { sent: 0, silent: 0, lastAt: null }; x.sent++; if (seen.get(id) <= at) x.silent++; if (!x.lastAt || at > new Date(x.lastAt).getTime()) x.lastAt = b.created_at; out.set(id, x); }); });
+  return out;
+}
+async function sendCounts() {
+  const s = (await query('SELECT created_at, recipients, recipient_ids FROM game_broadcasts WHERE NOT is_test')).rows;
+  const p = (await query('SELECT p.id, p.name, ' + SEEN + ' AS seen FROM game_players p')).rows;
+  return countSends(s, p);
+}
 // ประวัติการส่ง เก็บชื่อผู้รับ ณ ตอนส่ง (กดเคลียร์สถานะแล้วประวัติยังอยู่) ; บันทึกพลาดไม่ทำให้การส่งล้ม
-const logSend = (text, min, max, sent, total, names, test) => query('INSERT INTO game_broadcasts (message, min_visits, max_visits, sent, total, recipients, is_test) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)', [text, min, max, sent, total, JSON.stringify(names), test]).catch((e) => console.error('admin game-broadcast log:', e.message));
+const logSend = (text, min, max, sent, total, names, test, ids) => query('INSERT INTO game_broadcasts (message, min_visits, max_visits, sent, total, recipients, is_test, recipient_ids) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb)', [text, min, max, sent, total, JSON.stringify(names), test, JSON.stringify(ids)]).catch((e) => console.error('admin game-broadcast log:', e.message));
 const num = (v) => { const n = Math.floor(Number(v)); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? null : n; };
 async function recipients(min, max) {
   await ensure();
@@ -75,10 +90,10 @@ const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + w
 
 router.get('/', (req, res) => (async () => {
   const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
-  const st = await statuses();
+  const st = await statuses(), cnt = await sendCounts();
   const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
   const safe = require('../line').safePictureUrl;
-  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null })), quota: token() ? await quota() : null, history });
+  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null, sends: cnt.get(x.id) || null })), quota: token() ? await quota() : null, history });
 })().catch(fail(res, 'count')));
 
 router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง
@@ -89,7 +104,7 @@ router.post('/test', (req, res) => (async () => {   // ส่งหาคนเ�
   if (r.rows.length !== 1) return res.status(400).json({ error: r.rows.length ? 'มีผู้เล่นชื่อนี้มากกว่า 1 คน' : 'ไม่พบผู้เล่นชื่อนี้' });
   await push('/push', { to: r.rows[0].uid, messages: [{ type: 'text', text: t.text }] });
   await markSent([r.rows[0].id]);
-  await logSend(t.text, null, null, 1, 1, [r.rows[0].name || 'ผู้เล่น'], true);
+  await logSend(t.text, null, null, 1, 1, [r.rows[0].name || 'ผู้เล่น'], true, [r.rows[0].id]);
   res.json({ ok: true });
 })().catch(fail(res, 'test')));
 
@@ -119,7 +134,7 @@ router.post('/send', (req, res) => (async () => {
       const part = list.slice(i, i + 500);
       try { await push('/multicast', { to: part, messages: [{ type: 'text', text: t.text }] }); sent += part.length; await markSent(chosen.slice(i, i + 500).map((x) => x.id)); } catch (e) { error = e.message; break; }
     }
-    if (sent) await logSend(t.text, min, max, sent, list.length, chosen.slice(0, sent).map((x) => x.name || 'ผู้เล่น'), false);
+    if (sent) await logSend(t.text, min, max, sent, list.length, chosen.slice(0, sent).map((x) => x.name || 'ผู้เล่น'), false, chosen.slice(0, sent).map((x) => x.id));
     if (error) return res.status(502).json({ error: 'ส่งได้ ' + sent + ' จาก ' + list.length + ' คน — ' + error });
     res.json({ ok: true, sent });
   } finally { sending = false; }
