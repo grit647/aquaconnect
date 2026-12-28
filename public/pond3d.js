@@ -948,6 +948,32 @@
       const ph = (time * 1.6 + p.fo) % 10, fr = Math.min(5, Math.floor(ph < 5 ? ph * 1.2 : (10 - ph) * 1.2));   // ไล่เฟรมไป-กลับ 0→5→0
       p.t.offset.x = fr / 6; p.sp.position.set(p.x, ys + 0.03 + p.w * 0.07, p.z); p.sp.material.opacity = p.a; p.sp.visible = true; }
   }
+  // ===== ฟองน้ำล้ม 3 สี (เจ้าของสั่ง 2026-12-28): ขาว = โปรตีน/สารอินทรีย์ • เขียว = สาหร่ายเขียวตาย • น้ำตาล = ไดอะตอม/ไดโนฯ ตาย ; ลอยตามลม/กระแสน้ำไปกองตามขอบบ่อ =====
+  function foamTex(rgb) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    for (let i = 0; i < 260; i++) { const a = Math.random() * 6.283, d = Math.pow(Math.random(), 0.7) * 52, r = 2 + Math.random() * Math.random() * 11, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, k = 0.85 + Math.random() * 0.3;
+      g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fillStyle = 'rgba(' + rgb.map((v) => Math.min(255, Math.round(v * k))).join(',') + ',0.82)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.stroke(); }
+    const t = new THREE.CanvasTexture(cv); t.userData = { keep: true }; return t;
+  }
+  const FOAM = [['w', [236, 234, 222], 0.15, 0.6], ['g', [150, 176, 92], 0.02, 0.07], ['b', [168, 128, 82], 0.02, 0.07]];   /* [ช่อง, สี, ค่าเริ่มเห็น, ช่วงจนเต็ม] */
+  function updateFoam(time, dt) {
+    const c = window.__pond3dCfg || {}, F = FS, fm = c.foam, wet = F && S.scene && (c.water || 0) > 0.05; let G = S.foam;
+    const want = FOAM.map(([k, , from, span]) => (wet && fm ? Math.round(Math.max(0, Math.min(1, ((fm[k] || 0) - from) / span)) * 22) : 0));
+    if (!G) { if (!want.some((n) => n > 0)) return; G = S.foam = { sets: FOAM.map((f) => ({ tex: foamTex(f[1]), list: [] })) }; }
+    if (!S.scene) return; dt = Math.min(0.5, Math.max(0, dt || 0)); const fade = Math.min(0.5, Math.max(0, time - (G.t || time))); G.t = time;   /* จางเข้า/ออกตามเวลาจริง แม้หยุดเกม */
+    const ys = -MAXD + (c.water || 1), okAt = (x, z) => { const a = Math.round((x - F.x0) / F.cs), b = Math.round((z - F.z0) / F.cs); return a >= 0 && a < F.nx && b >= 0 && b < F.nz && F.mask[b * F.nx + a] === 1; };
+    G.sets.forEach((set, s) => {
+      while (set.list.length < want[s]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: set.tex, transparent: true, depthWrite: false, opacity: 0 })), w = 2.5 + 3 * Math.random(); sp.scale.set(w, w * 0.6, 1); sp.renderOrder = 27; sp.visible = false; S.scene.add(sp); set.list.push({ sp, x: 0, z: 0, a: 0, on: false }); }
+      for (let i = 0; i < set.list.length; i++) { const p = set.list[i], on = i < want[s];
+        if (on && !p.on) { p.on = true; let n = 0; const edge = Math.random() < 0.8; for (let tr = 0; tr < 200; tr++) { const q = (Math.random() * F.N) | 0; if (!F.mask[q]) continue; n = q; const x = F.x0 + (q % F.nx) * F.cs, z = F.z0 + ((q / F.nx) | 0) * F.cs; if (!edge || !(okAt(x + 3, z) && okAt(x - 3, z) && okAt(x, z + 3) && okAt(x, z - 3))) break; }   /* ส่วนใหญ่เกิดชิดขอบ/มุมบ่อ */
+          p.x = F.x0 + (n % F.nx) * F.cs; p.z = F.z0 + ((n / F.nx) | 0) * F.cs; }
+        if (!p.on) continue; p.a += ((on ? 0.92 : 0) - p.a) * Math.min(1, fade * 0.8); if (!on && p.a < 0.02) { p.on = false; p.sp.visible = false; continue; }
+        const ix = Math.round((p.x - F.x0) / F.cs), jz = Math.round((p.z - F.z0) / F.cs), n0 = Math.max(0, Math.min(F.nz - 1, jz)) * F.nx + Math.max(0, Math.min(F.nx - 1, ix));
+        const vx = (c.windU || 0) * 0.03 + (F.u ? F.u[n0] || 0 : 0) + 0.015 * Math.sin(time * 0.3 + i + s), vz = (c.windV || 0) * 0.03 + (F.v ? F.v[n0] || 0 : 0) + 0.015 * Math.cos(time * 0.27 + i * 1.7 + s), nx = p.x + vx * dt, nz = p.z + vz * dt;
+        if (okAt(nx, nz)) { p.x = nx; p.z = nz; } else if (okAt(nx, p.z)) p.x = nx; else if (okAt(p.x, nz)) p.z = nz;
+        p.sp.position.set(p.x, ys + 0.3, p.z); p.sp.material.opacity = p.a; p.sp.visible = true; }
+    });
+  }
   // ระดับรายละเอียด (LOD) เครื่องตีน้ำ: มุมมองเฉียงวาดโมเดล 3 มิติของทุกเครื่อง (ล้อใบ+ฐาน+ใบพัด ~19 ชิ้นต่อเครื่อง) — เครื่องเจ้าของมี 88 เครื่อง = ~2,000 คำสั่งวาด/เฟรม (รายงาน perf: render ~70 ms) →
   // เครื่องที่ไกลกว่า LOD_R จากกล้องใช้ภาพแบนแทน (1 ชิ้น) ใกล้กว่าใช้โมเดลเหมือนเดิม ; โหมดอื่น (มองตรงบน/สำรวจ) ไม่เปลี่ยน
   const LOD_R = 38;
@@ -3059,7 +3085,7 @@
     if (mode === 'top' && orb.dist < zoomMin()) orb.dist = zoomMin();
     if (mode === 'top') { placeOrbit(); if ((orb.pol < FLAT_POL) !== S.flat) applyVisuals(); }
     { const pop = window.__shrimpPop; if (pop && S.sp.length) shrimpSlots(pop, time, dtRun, c); else S.sp.forEach((s) => { s.hide = true; s.a = -1; }); updateFloatPellets(time); }
-    updateScum(time, dtRun); updateAerLod(); try { rainTick(dtR0, time); } catch (e) { /* ข้ามฝน */ }
+    updateScum(time, dtRun); updateFoam(time, dtRun); updateAerLod(); try { rainTick(dtR0, time); } catch (e) { /* ข้ามฝน */ }
     try { netFloatTick(time); } catch (e) { window.__p3Err = e && (e.stack || String(e)); }
     if (S.flat && S.decalSets.length) {   // กุ้งภาพวางแบน (มองเกือบตรงลง)
       S.decalSets.forEach((set) => {

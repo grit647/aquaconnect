@@ -12,6 +12,7 @@
       out.secchiRaw = 1.7 / out.kd * 100;   // ซม. (พื้นฐานน้ำบ่อดิน 0.8/ม. = ตะกอนดินแขวนลอย/สีน้ำ + แพลงก์ตอน + ซากอินทรีย์)
       const dep = c && c.depth > 0 ? c.depth * 100 : 1e9; out.secchi = Math.min(out.secchiRaw, dep); out.secchiBottom = out.secchiRaw >= dep;   // เห็นแผ่นวัดได้ไม่เกินความลึกน้ำ: ถ้าใสกว่านั้น = มองเห็นถึงก้นบ่อ
       const T = c && c.T != null ? c.T : 28, pH = c && c.pH != null ? c.pH : 8; out.nh3 = s.tan * nh3Frac(pH, T); out.sat = DOsat(T, c && c.sal || 0); out.Pt = Pt;
+      if (s.age && Pt > 0) { const e = [3, 7, 12, 18, 21], st = [0, 0, 0, 0, 0]; for (const k in s.age) { const a = s.age[k], w = (s.phy[k] || 0) / Pt; let j = 0; for (let i = 0; i < a.length; i++) { if (i >= e[j]) j++; st[j] += a[i] * w * 100; } } out.ageStages = st; out.foam = Object.assign({ w: 0, g: 0, b: 0 }, s.foam); }
       return out;
     }
 
