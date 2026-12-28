@@ -3009,7 +3009,7 @@
     let gx, gz; const sp = 6 + (info.bird || 0);
     if (!bird) { const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; }
     else { const p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), a = Math.atan2(bird.z, bird.x), d = Math.atan2(Math.sin(a - DOG.ang), Math.cos(a - DOG.ang));
-      if (Math.abs(d) * rad > 3) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; DOG.bp = [gx, gz]; } else { gx = bird.x; gz = bird.z; } }
+      if (Math.abs(d) * rad > 3) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; if (Math.hypot(gx - DOG.bp[0], gz - DOG.bp[1]) > 0.002) DOG.yaw = Math.atan2(gx - DOG.bp[0], gz - DOG.bp[1]);   /* หันหน้าตามทิศที่วิ่งเลียบคัน */ DOG.bp = [gx, gz]; } else { gx = bird.x; gz = bird.z; } }
     const dx = gx - DOG.bp[0], dz = gz - DOG.bp[1], dist = Math.hypot(dx, dz), step = Math.min(dist, sp * dt); let blocked = false;
     if (dist > 0.01) { const nx = DOG.bp[0] + dx / dist * step, nz = DOG.bp[1] + dz / dist * step; if (dogDry(nx, nz)) { DOG.bp[0] = nx; DOG.bp[1] = nz; DOG.yaw = Math.atan2(dx, dz); } else blocked = true; }
     if (bird && dt > 0 && Math.hypot(bird.x - DOG.bp[0], bird.z - DOG.bp[1]) < (blocked ? 9 : 4)) { window.__birdScare(DOG.bp[0], DOG.bp[1], 10); if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
