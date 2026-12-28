@@ -1114,7 +1114,7 @@
     spiron: { name: 'เครื่องตีน้ำแบบสไปล่อน', kw: 2.2, img: 'eq-aerator-spiron.png', est: true, note: 'แท่นเครื่อง + ชุดสไปล่อน 2 ชุด (ท่อ PVC/PE) • กำลังไฟ 2.2 kW เป็นค่าประมาณ รอข้อมูลจริง' },
   };
   const aerModel = (e) => AER_MODELS[(e && e.model) || 'paddle'] || AER_MODELS.paddle;
-  const AER_RPMS = [60, 80, 100, 120], AER_REF_RPM = 100, AER_DEF_RPM = 60;   // ค่าเริ่มต้นทุกเครื่อง 60 รอบ (เจ้าของสั่ง 2026-12-07) • AER_REF_RPM = รอบอ้างอิงของ 2.2 kW
+  const AER_RPMS = [40, 60, 80, 100, 120], AER_REF_RPM = 100, AER_DEF_RPM = 60;   // ค่าเริ่มต้นทุกเครื่อง 60 รอบ (เจ้าของสั่ง 2026-12-07) • AER_REF_RPM = รอบอ้างอิงของ 2.2 kW
   const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_DEF_RPM, aerKwOf = (e) => aerModel(e).kw * aerRpm(e) / AER_REF_RPM;
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
