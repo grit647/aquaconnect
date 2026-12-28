@@ -143,7 +143,8 @@ router.post('/react', async (req, res) => {
   try { const pid = await auth(req, res); if (!pid) return; const me = await profileOf(pid); if (!me) return res.status(401).json({ error: 'บัญชีใช้งานไม่ได้' });
     const b = req.body || {}, r = presence.react(me, players.get(String(b.to)), Number(b.n), Number(b.s));
     if (r !== 'ok') return res.status(r === 'fast' ? 429 : 400).json({ error: r === 'fast' ? 'ส่งถี่ไป รอสักครู่' : r === 'gone' ? 'เพื่อนไม่อยู่ในเกมแล้ว' : 'ส่งไม่ได้' });
-    res.json({ ok: true }); if (String(b.to) !== String(pid)) gameCredits.award(String(b.to), 'sticker', pid); }   /* เครดิต: ได้รับสติกเกอร์ (คนส่งละครั้ง/วัน) */
+    let c = null; if (String(b.to) !== String(pid)) c = await gameCredits.gift(String(pid), String(b.to)).catch((e) => { console.error('sticker credit error:', e.message); return null; });
+    res.json({ ok: true, broke: !!(c && c.broke), credit: c && c.paid ? { got: c.paid, balance: (await gameCredits.balance(pid)).balance } : undefined }); }   /* เครดิต: ได้รับสติกเกอร์ (คนส่งละครั้ง/วัน) */
   catch (err) { console.error('POST /api/game/social/react error:', err.message); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 

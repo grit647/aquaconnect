@@ -11,6 +11,7 @@ const RULES = [
   { id: 'dog_feed', label: 'ให้อาหารหมา', amt: 2, limit: 3, per: 'ครั้ง/วัน' },
   { id: 'thief_loss', label: '🕵️ โจรขโมยกุ้ง (หักเครดิต ต่อครั้ง)', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_eat', label: '🐦 นกกาน้ำกินกุ้ง (หักเครดิต ต่อนก 1 ตัว/วันในเกม)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'sticker_send', label: '💌 ส่งสติกเกอร์ให้เพื่อน (หักคนส่ง เฉพาะครั้งที่เพื่อนได้เครดิต ตั้งให้เท่ากับที่ผู้รับได้)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'night_cam', label: '🔭 ใช้กล้องส่องกลางคืน (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'aer_repair', label: '🛠️ ซ่อมเครื่องตีน้ำชำรุด 50% (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'aer_repair_full', label: '🛠️ ซ่อมเครื่องตีน้ำพัง 100% (หักเครดิต ต่อครั้ง)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
@@ -52,7 +53,7 @@ function toStore(body) {
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const PAID = new Set(['night_cam', 'aer_repair', 'aer_repair_full']);
+const PAID = new Set(['sticker_send', 'night_cam', 'aer_repair', 'aer_repair_full']);
 const FROM_GAME = new Set(['night_cam', 'aer_repair', 'aer_repair_full', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,13 +134,24 @@ function award(pid, id, key, units) {
 // หักเครดิต (โจรขโมยกุ้ง • นกกินกุ้ง) : บันทึกเป็นยอดติดลบ ไม่ให้ยอดคงเหลือต่ำกว่า 0 ; คืนค่าติดลบ = จำนวนที่หักจริง
 function lose(pid, id, key) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
-  return serial(async () => {
+  return serial(() => take(pid, id, key));
+}
+async function take(pid, id, key) {   /* ต้องเรียกภายใน serial เท่านั้น */
     if (!await allowed(pid)) return 0; await ensure(); const c = await config(), rule = c.rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
     const rid = tag(c, id), day = bkkDay();
     if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, day + '|%']) >= rule.limit) return 0;
     const have = (await balance(pid)).balance, amount = PAID.has(id) && have < rule.amt ? 0 : Math.min(rule.amt, have);   /* ของที่ผู้เล่นซื้อใช้ ต้องมีเครดิตครบ */ if (!(amount > 0)) return 0;
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, rid, day + '|' + key, -amount]);
     return r.rows.length ? -amount : 0;
+}
+// สติกเกอร์: คนรับได้ คนส่งถูกหัก (กองกลางสมดุล) ; คนส่งเครดิตไม่พอ = ส่งสติกเกอร์ได้แต่ไม่มีเครดิตให้กัน ; คืน paid = จำนวนที่หักคนส่ง (ติดลบ)
+function gift(from, to) {
+  if (!UUID.test(String(to))) return Promise.resolve({ got: 0 });   /* คนส่งเป็นแอดมิน = ให้ผู้รับโดยไม่หักใคร */
+  return serial(async () => {
+    if (!await allowed(to)) return { got: 0 }; await ensure(); const rule = (await config()).rules.find((x) => x.id === 'sticker_send'), pay = !!(rule && rule.on && rule.amt > 0) && UUID.test(String(from)) && await allowed(from);
+    if (pay && (await balance(from)).balance < rule.amt) return { got: 0, broke: true };
+    const got = await give(to, 'sticker', String(from).slice(0, 80), 1);
+    return { got, paid: got > 0 && pay ? await take(from, 'sticker_send', String(to)) : 0 };
   });
 }
 // เข้าเกม: ครั้งแรกของวัน • คนที่ 1-3 ของวัน • ติดกัน 7 วัน
@@ -201,4 +213,4 @@ async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
   return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
-module.exports = { broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

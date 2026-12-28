@@ -4055,7 +4055,7 @@
     function openPick(f) {
       closePick(); picker = document.createElement('div'); picker.className = 'st-pick';
       window.__stickers.forEach((st, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = st.label; b.setAttribute('aria-label', st.label); b.innerHTML = st.svg;
-        b.addEventListener('click', async () => { closePick(); try { const { ok, j } = await post('/react', { to: f.pid, n: f.n, s: i }); toast(ok ? 'ส่งสติกเกอร์ให้ ' + f.name + ' แล้ว' : j.error || 'ส่งไม่สำเร็จ'); } catch (e) { toast('ส่งไม่สำเร็จ'); } });
+        b.addEventListener('click', async () => { closePick(); try { const { ok, j } = await post('/react', { to: f.pid, n: f.n, s: i }); toast(ok ? 'ส่งสติกเกอร์ให้ ' + f.name + ' แล้ว' + (j.broke ? ' (เครดิตไม่พอ เพื่อนไม่ได้เครดิต)' : '') : j.error || 'ส่งไม่สำเร็จ'); if (ok && j.credit && window.__creditGain) window.__creditGain(j.credit); } catch (e) { toast('ส่งไม่สำเร็จ'); } });
         picker.appendChild(b); });
       $('stage').appendChild(picker); clearTimeout(actTimer); pickT = setTimeout(closePick, 8000);
     }
