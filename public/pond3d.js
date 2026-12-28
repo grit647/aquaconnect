@@ -2764,7 +2764,7 @@
   /* อากาศร้อน : หมาลงไปนั่งแช่น้ำตื้น หรือว่ายน้ำใกล้คันบ่อ แล้วขึ้นมาพัก (เจ้าของสั่ง 2026-12-28) */
   /* ละอองน้ำตอนหมาสลัดขน (เจ้าของสั่ง 2026-12-28) : เม็ดเล็กๆ กระเด็นออกรอบตัวแล้วตกลง */
   function dogDrops(dt, at) {
-    let D = DOG.drops; if (!D) { if (!at) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdbf4ff, size: 0.22, transparent: true, opacity: 0.95, depthWrite: false })); pts.frustumCulled = false; pts.renderOrder = 48; D = DOG.drops = { pts, list: [] }; }
+    let D = DOG.drops; if (!D) { if (!at) return; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdbf4ff, size: 0.1, transparent: true, opacity: 0.95, depthWrite: false })); pts.frustumCulled = false; pts.renderOrder = 48; D = DOG.drops = { pts, list: [] }; }
     if (at) for (let i = 0; i < 7 && D.list.length < 120; i++) { const a = Math.random() * 6.283, v = 1.6 + Math.random() * 2.4; D.list.push({ x: at.x + Math.cos(a) * 0.35, y: at.y + 0.8 + Math.random() * 0.6, z: at.z + Math.sin(a) * 0.35, vx: Math.cos(a) * v, vy: 0.8 + Math.random() * 2.6, vz: Math.sin(a) * v, t: 0.45 + Math.random() * 0.35 }); }
     const pos = D.pts.geometry.attributes.position; let n = 0;
     D.list = D.list.filter((p) => { p.t -= dt; if (p.t <= 0) return false; p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; pos.setXYZ(n++, p.x, p.y, p.z); return true; });
