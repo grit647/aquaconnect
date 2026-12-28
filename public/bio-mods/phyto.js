@@ -22,21 +22,23 @@
   const newShare = (Pt) => 0.01 + 0.5 * Math.max(0, 1 - Pt / 0.7);   // น้ำบางลง (หลังล้ม) = มีที่ว่าง รุ่นใหม่เกิดมาก   // ส่วนของการเพิ่มจำนวนที่นับเป็นรุ่นเกิดใหม่ (ที่เหลือเป็นการแบ่งตัวของรุ่นเดิม อายุเท่าเดิม)
   const stageOf = (i) => (i < 3 ? 0 : i < 7 ? 1 : i < 12 ? 2 : i < 18 ? 3 : 4);
   const ageOn = () => typeof window !== 'undefined' && !(window.__simFlags && window.__simFlags.phyAge === false);
+  const dropRate = () => { const v = typeof window !== 'undefined' && window.__simFlags ? Number(window.__simFlags.phyDropPct) : NaN; return Number.isFinite(v) && v >= 0 ? Math.min(500, v) / 100 : 1; };   // ความแรงการดร๊อป (หลังบ้าน) 100% = ค่าปกติ
+  const SPREAD = 0.04;
   const ageSeed = () => { const a = new Array(AGE_N).fill(0); let t = 0; for (let i = 0; i < 5; i++) { a[i] = Math.pow(0.85, i); t += a[i]; } return a.map((v) => v / t); };
   const M = { id: 'phyto', STAGE_NAME, STAGE_END, stageOf, PHY, phyFpH, phyFT, step(s, e, U) {
     const h = e.h, z = e.z, T = e.T, pH = e.pH, Iavg = e.Iavg, fNraw = e.fNraw, fP = e.fP, fT2 = e.fT2, Pt = e.Pt, din = e.din, zo = e.zo, lim = e.lim, F = e.F, O2C = U.O2C, ZOO = e.ZOO;
     let photoL = 0, respL = 0, rPhy = 0, dTan = 0, dNo2 = 0, dNo3 = 0, dPo4 = 0, dDet = 0, dAlk = 0, nFix = 0; const dPhy = {}, sinkBy = {}; let botIn = 0;
-    const aging = ageOn(); let oldG = 0, oldB = 0;
+    const aging = ageOn(), drop = dropRate(); let oldG = 0, oldB = 0;
     if (!aging && s.age && typeof window !== 'undefined') { delete s.age; delete s.ageT; delete s.foam; }
     if (aging) { if (!s.age) { s.age = {}; s.ageT = 0; } for (const k in PHY) if (!Array.isArray(s.age[k]) || s.age[k].length !== AGE_N) s.age[k] = ageSeed(); }
     for (const k in PHY) {
       const g = PHY[k], P = s.phy[k], fpH = phyFpH(g, pH), fN = g.fix ? Math.max(fNraw, g.fix) : fNraw, fL = Iavg / (g.Ik + Iavg);
-      let gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, old = 0; const f = aging ? s.age[k] : null; if (f) { let gm = 0; for (let i = 0; i < AGE_N; i++) { const st = stageOf(i); gm += f[i] * STAGE_GROW[st]; old += f[i] * STAGE_DIE[st]; } gross *= gm; }
+      let gross = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, old = 0; const f = aging ? s.age[k] : null; if (f) { let gm = 0; for (let i = 0; i < AGE_N; i++) { const st = stageOf(i); gm += f[i] * STAGE_GROW[st]; old += f[i] * STAGE_DIE[st] * drop; } if (drop > 1) { let o = 0; for (let i = 18; i < AGE_N; i++) o += f[i]; old += SPREAD * (drop - 1) * Math.max(0, o - 0.05); }   /* เกิน 100% = การตายลามไปทุกวัย (น้ำล้มทั้งบ่อ) */ gross *= gm; }
       const resp = 0.004 * fT2, mort = 0.0025 + 0.0012 * Pt + 0.03 * Math.pow(1 - fpH, 2) * (fpH < 0.4 ? 1 : 0.2) + old, sink = g.v / z;   // + ตายเพิ่มตามความหนาแน่น (แย่งแสง/ไวรัส/ถูกกิน) กันบานเกินจริง
       let graz = 0; for (const zk in ZOO) graz += s.zoo[zk] * zo[zk].per * (zk === 'cop' && k === 'cya' ? 0.2 : 1);
       if (f) {   // ปรับสัดส่วนตามวัย: ทุกวัยโต/ตายตามตัวคูณของตัวเอง แล้วรวมกลับเป็น 100%
         const base = g.mu * phyFT(g, T) * fL * Math.min(fN, fP) * fpH, loss = resp + (mort - old) + sink + graz, nu = newShare(Pt); let born = 0, tot = 0;
-        for (let i = 0; i < AGE_N; i++) { const st = stageOf(i), grow = base * STAGE_GROW[st] * f[i]; born += grow * nu; f[i] = Math.max(0, f[i] + h * (grow * (1 - nu) - (loss + STAGE_DIE[st]) * f[i])); }
+        for (let i = 0; i < AGE_N; i++) { const st = stageOf(i), grow = base * STAGE_GROW[st] * f[i]; born += grow * nu; f[i] = Math.max(0, f[i] + h * (grow * (1 - nu) - (loss + STAGE_DIE[st] * drop) * f[i])); }
         f[0] += h * born; for (let i = 0; i < AGE_N; i++) tot += f[i]; if (tot > 0) for (let i = 0; i < AGE_N; i++) f[i] /= tot; else s.age[k] = ageSeed();
         if (k === 'grn' || k === 'cya') oldG += old * P * h; else oldB += old * P * h;
       }
