@@ -1882,9 +1882,10 @@
       if (!data.on) { note('เร็ว ๆ นี้ — ยังไม่เริ่มแจกเครดิต'); if (data.why) note('🔧 แอดมิน: ' + data.why); }
       if (data.sim) note('🧪 โหมดทดลอง — เครดิตจำลอง ไม่หักกองกลาง');
       if (tab === 'week') { const p = data.pool; if (!p) return; const f = (v) => v.toLocaleString('th-TH') + ' เครดิต'; line('เครดิตกลางคงเหลือ', f(p.remaining)); line('เติมสัปดาห์นี้', f(p.weekAdded)); line('แจกไปแล้วสัปดาห์นี้', f(p.weekUsed)); note('เครดิตที่ผู้เล่นได้รับจะหักจากกองกลาง • กองหมดจะหยุดแจกจนกว่าจะมีการเติม'); return; }
-      if (data.on) line('ยอดเครดิตของคุณ', (bal || 0).toLocaleString('th-TH') + ' เครดิต');
+      const num = (v) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('th-TH');
+      if (data.on) { line('รวมได้รับ', num(data.earned || 0) + ' เครดิต'); line('ถูกหัก', num(-(data.lost || 0)) + ' เครดิต'); line('ยอดเครดิตคงเหลือ', num((data.earned || 0) - (data.lost || 0)) + ' เครดิต'); }
       if (data.on && data.pool) line('เครดิตกลางคงเหลือ', data.pool.remaining.toLocaleString('th-TH') + ' เครดิต');
-      data.rules.forEach((r) => line(r.label, ''));   /* แสดงแค่หัวข้อ ไม่บอกจำนวนเครดิต (เจ้าของสั่ง 2026-12-27) */
+      data.rules.forEach((r) => line(r.label, data.on ? num(r.mine || 0) : ''));   /* ท้ายหัวข้อ = ยอดที่ผู้เล่นคนนี้ได้จริงจากหัวข้อนั้น (ไม่บอกอัตราแจก) (เจ้าของสั่ง 2026-12-28) */
     }
     async function open() { hvCloseOthers(); box.hidden = false; tab = 'earn'; draw(); await refresh(); try { const r = await fetch('/api/game/credit-rules', { credentials: 'same-origin' }); data = r.ok ? await r.json() : { error: 1 }; } catch (e) { data = { error: 1 }; } draw(); }
     $('creditChip').addEventListener('click', open); $('creditClose').addEventListener('click', () => { box.hidden = true; });

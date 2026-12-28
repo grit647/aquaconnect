@@ -2,7 +2,7 @@
 // สมุดรายการ game_credit_ledger : UNIQUE (player_id, rule_id, ref) กันแจกซ้ำ ; ยอดคงเหลือ = ผลรวม
 // amt = เครดิตต่อครั้ง ; limit = จำนวนครั้งสูงสุดตามช่วงใน per (0 = ไม่จำกัด)
 const RULES = [
-  { id: 'starter', label: '🎁 เครดิตเริ่มต้น (คนละครั้งเดียว • ไม่หักกองกลาง • 0 = ไม่แจก)', amt: 0, limit: 1, per: 'ครั้งเดียว' },
+  { id: 'starter', label: '🎁 เครดิตเริ่มต้น (คนละครั้งเดียว)', amt: 0, limit: 1, per: 'ครั้งเดียว' },
   { id: 'play_hour', label: 'เล่นครบ 1 ชั่วโมง (เวลาจริง)', amt: 5, limit: 3, per: 'ครั้ง/วัน' },
   { id: 'game_day', label: 'ผ่าน 1 วันในเกม', amt: 1, limit: 30, per: 'ครั้ง/วัน' },
   { id: 'sticker', label: 'ได้รับสติกเกอร์ (นับคนส่งละ 1 ครั้ง/วัน)', amt: 2, limit: 10, per: 'ครั้ง/วัน' },
@@ -179,4 +179,17 @@ async function balance(pid) {
   const on = await allowed(pid), sim = on && (await config()).testOnly; await ensure();   // คนที่กำลังทดลองเห็นยอดรวมจำลองด้วย คนอื่นเห็นเฉพาะของจริง
   return { on, sim, balance: await count('SELECT COALESCE(sum(amount), 0) AS c FROM game_credit_ledger WHERE player_id = $1' + (sim ? '' : " AND rule_id NOT LIKE 'test:%'"), [pid]) };
 }
-module.exports = { ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+// ยอดของผู้เล่น 1 คน แยกตามกติกา (บวก = ได้รับ, ลบ = ถูกหัก) นับชุดเดียวกับยอดคงเหลือ
+async function breakdown(pid) {
+  if (!UUID.test(String(pid))) return {};
+  const sim = (await config()).testOnly && await allowed(pid); await ensure(); const out = {};
+  (await query('SELECT rule_id, sum(amount) AS c FROM game_credit_ledger WHERE player_id = $1' + (sim ? '' : " AND rule_id NOT LIKE 'test:%'") + ' GROUP BY rule_id', [pid])).rows.forEach((r) => { const id = String(r.rule_id).replace(/^test:/, ''); out[id] = (out[id] || 0) + Number(r.c); });
+  return out;
+}
+// เครดิตปัจจุบันของทุกคน (ตารางผู้เล่นหลังบ้าน) : คืน { player_id: ยอด } ตรงกับที่ผู้เล่นเห็น
+async function balances() {
+  await ensure(); const c = await config(), list = c.testOnly && c.on ? c.testers.map((x) => x.toLowerCase()) : [], out = {};
+  (await query("SELECT l.player_id AS pid, p.name, COALESCE(sum(l.amount) FILTER (WHERE l.rule_id NOT LIKE 'test:%'), 0) AS real, sum(l.amount) AS every FROM game_credit_ledger l LEFT JOIN game_players p ON p.id = l.player_id GROUP BY l.player_id, p.name")).rows.forEach((r) => { const t = list.includes(String(r.pid).toLowerCase()) || list.includes(String(r.name || '').trim().toLowerCase()); out[r.pid] = Number(t ? r.every : r.real); });
+  return out;
+}
+module.exports = { breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
