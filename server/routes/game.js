@@ -358,6 +358,7 @@ function ensureStats() {
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS bird_hit int'))
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS bird_kill int'))   /* Ranking ยิงนก: นับโดน/ตาย สะสมสูงสุด (GREATEST) */
     .then(() => query('ALTER TABLE game_players ADD COLUMN IF NOT EXISTS best_age int'))   /* สถิติอายุกุ้งสูงสุดตลอดกาลของผู้เล่น (Ranking) ; น้ำหนักกุ้งในบ่ออ่านจาก last_status.biomassKg (น้ำหนักปัจจุบัน) */
+    .then(() => query('CREATE TABLE IF NOT EXISTS game_funnel (player_id uuid NOT NULL REFERENCES game_players(id) ON DELETE CASCADE, step text NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (player_id, step))')).then(() => query('ALTER TABLE game_funnel ENABLE ROW LEVEL SECURITY'))
     .then(() => query('ALTER TABLE game_play_log ENABLE ROW LEVEL SECURITY')).then(() => query('ALTER TABLE game_online_peak ENABLE ROW LEVEL SECURITY'))
     .catch((e) => { statsEnsured = null; throw e; });
   return statsEnsured;
@@ -469,6 +470,22 @@ router.get('/credits', async (req, res) => {
 router.post('/credit-event', rl('credit', 900), async (req, res) => {
   try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const got = await gameCredits.fromGame(pid, req.body); res.json({ got, balance: got ? (await gameCredits.balance(pid)).balance : undefined }); }
   catch (e) { console.error('POST /api/game/credit-event error:', e.message); res.json({ got: 0 }); }
+});
+/* ขั้นตอนของผู้เล่นใหม่ (เจ้าของสั่ง 2026-12-28) : บันทึกครั้งแรกที่ถึงแต่ละขั้น */
+const FUNNEL = [['load', 'เปิดหน้าเกมได้'], ['enter', 'ผ่านหน้าโหลด'], ['save', 'กดบันทึกชื่อฟาร์ม'], ['start', 'กดเริ่มเกม'], ['water', 'เอาน้ำเข้าบ่อ'], ['stock', 'ปล่อยลูกกุ้ง']];
+const FUNNEL_SQL = `WITH t AS (SELECT min(at) AS since FROM game_funnel), n AS (SELECT p.id FROM game_players p, t WHERE p.created_at >= t.since),
+  m AS (SELECT n.id, max(array_position($1::text[], f.step)) AS top FROM n LEFT JOIN game_funnel f ON f.player_id = n.id GROUP BY n.id)
+  SELECT (SELECT since FROM t) AS since, count(*)::int AS total, coalesce(array_agg(top) FILTER (WHERE top IS NOT NULL), '{}') AS tops FROM m`;
+async function funnelSummary() {
+  await ensureStats(); const r = (await query(FUNNEL_SQL, [FUNNEL.map((x) => x[0])])).rows[0];
+  return { since: r.since, total: r.total, steps: FUNNEL.map((x, i) => ({ label: x[1], n: r.tops.filter((v) => v > i).length })) };
+}
+router.funnelSummary = funnelSummary;
+router.post('/funnel', rl('funnel', 200), async (req, res) => {
+  try {
+    const t = requirePlayer(req, res); if (!t) return; const step = String((req.body || {}).step || ''); if (!FUNNEL.some((x) => x[0] === step)) return res.status(400).json({ ok: false });
+    await ensureStats(); await query('INSERT INTO game_funnel (player_id, step) VALUES ($1, $2) ON CONFLICT DO NOTHING', [t.pid, step]); res.json({ ok: true });
+  } catch (e) { console.error('POST /api/game/funnel error:', e.message); res.status(500).json({ ok: false }); }
 });
 router.post('/event', rl('event', 80), async (req, res) => {
   try {

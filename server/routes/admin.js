@@ -559,7 +559,8 @@ router.get('/game-stats', async (req, res) => {
     const peak = (await query(`SELECT to_char(d::date, 'YYYY-MM-DD') AS day, coalesce(p.peak, 0)::int AS peak FROM generate_series(${TD} - 29, ${TD}, interval '1 day') AS d LEFT JOIN game_online_peak p ON p.day = d::date ORDER BY d`)).rows;
     const best = (await query("SELECT to_char(day, 'YYYY-MM-DD') AS day, peak FROM game_online_peak ORDER BY peak DESC, day DESC LIMIT 1")).rows[0] || null;
     const SP = gameRouter.SPECIES, order = Object.keys(SP);
-    res.json({ since: first, species: order.map((k) => { const r = sp.find((x) => x.species === k) || {}; return { key: k, label: SP[k], plays: r.plays || 0, players: r.players || 0, p7: r.p7 || 0, p30: r.p30 || 0, stocked: (stSp.find((x) => x.species === k) || {}).n || 0 }; }),
+    const funnel = await gameRouter.funnelSummary().catch((e) => { console.error('admin funnel:', e.message); return null; });
+    res.json({ funnel, since: first, species: order.map((k) => { const r = sp.find((x) => x.species === k) || {}; return { key: k, label: SP[k], plays: r.plays || 0, players: r.players || 0, p7: r.p7 || 0, p30: r.p30 || 0, stocked: (stSp.find((x) => x.species === k) || {}).n || 0 }; }),
       strains: st.map((r) => ({ key: r.strain, label: (Shrimp.STRAINS[r.strain] && Shrimp.STRAINS[r.strain].name) || r.strain, count: r.n, players: r.players, n30: r.n30 })), peak, best });
   } catch (err) { console.error('admin game-stats error:', err); res.status(500).json({ error: 'อ่านสถิติไม่สำเร็จ' }); }
 });

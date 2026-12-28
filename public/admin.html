@@ -199,6 +199,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="box tablewrap"><table id="pfVisit"></table></div>
   </main>
   <main id="statsMain" hidden>
+    <h2>คนใหม่หลุดขั้นไหน (ล็อกอินครั้งแรกหลังเริ่มเก็บ)</h2>
+    <div class="muted" id="stFunNote" style="margin-bottom:6px"></div>
+    <div class="box" id="stFun" style="margin-bottom:12px"></div>
     <h2>ชนิดกุ้งที่ผู้เล่นเลือกเลี้ยง (นับตอน "เริ่มเกม")</h2>
     <div class="muted" id="stNote" style="margin-bottom:6px"></div>
     <div class="box tablewrap"><table id="stSpecies"></table></div>
@@ -652,6 +655,9 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   async function loadStats() {
     const s = await api('GET', '/api/admin/game-stats');
     $('stNote').textContent = 'นับเฉพาะผู้เล่นที่ล็อกอินด้วย LINE (ไม่นับแอดมินทดสอบ) ' + (s.since ? '• เริ่มเก็บข้อมูลเมื่อ ' + fmtDT(s.since) : '• ยังไม่มีข้อมูล — เริ่มเก็บตั้งแต่วันที่อัปเดตระบบนี้');
+    const fu = s.funnel, fb = $('stFun'); fb.textContent = '';
+    $('stFunNote').textContent = !fu ? 'อ่านข้อมูลไม่ได้' : fu.total ? 'คนใหม่ ' + fu.total + ' คน • เริ่มเก็บ ' + fmtDT(fu.since) : 'ยังไม่มีคนใหม่ตั้งแต่เริ่มเก็บ';
+    if (fu && fu.total) [{ label: 'ล็อกอิน LINE', n: fu.total }].concat(fu.steps).forEach((d, i, a) => { const r = el('div'); r.style.cssText = 'display:grid;grid-template-columns:minmax(120px,30%) 1fr 150px;gap:8px;align-items:center;margin:4px 0;font-size:13px'; r.appendChild(el('span', d.label)); const t = el('div'); t.style.cssText = 'height:12px;background:var(--line);border-radius:6px;overflow:hidden'; const f = el('div'); f.style.cssText = 'height:100%;background:var(--neon);width:' + Math.round(d.n * 100 / fu.total) + '%'; t.appendChild(f); r.appendChild(t); r.appendChild(el('span', d.n + ' คน (' + Math.round(d.n * 100 / fu.total) + '%)' + (i && a[i - 1].n > d.n ? ' • หาย ' + (a[i - 1].n - d.n) : ''))); fb.appendChild(r); });
     const tb = $('stSpecies'); tb.textContent = ''; const h = el('tr'); ['ชนิดกุ้ง', 'เริ่มเล่นทั้งหมด (ครั้ง)', 'จำนวนผู้เล่น (คน)', '7 วัน', '30 วัน', 'ปล่อยลูกกุ้งแล้ว (ครั้ง)'].forEach((x) => h.appendChild(el('th', x))); tb.appendChild(h);
     s.species.forEach((r) => { const tr = el('tr'); [r.label, r.plays, r.players, r.p7, r.p30, r.stocked].forEach((v) => tr.appendChild(el('td', String(v)))); tb.appendChild(tr); });
     const box = $('stStrains'); box.textContent = ''; box.appendChild(el('div', 'จำนวนครั้งที่เลือกปล่อยแต่ละสายพันธุ์ (ทั้งหมด • 30 วัน • ผู้เล่นกี่คน)', 'muted')); const max = Math.max(1, ...s.strains.map((d) => d.count));

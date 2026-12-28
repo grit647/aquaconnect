@@ -4055,6 +4055,7 @@
   /* ข้อมูลให้ปุ่มแนะนำ 🧭 (coach.js) : แอดมิน + werty647 เสมอ ; คนอื่นเมื่อเปิดสวิตช์ coach ในหลังบ้าน */
   window.__coachSave = () => { try { saveGame(true); } catch (e) { /* ข้าม */ } };
   let coachAge = { t: 0, v: null };
+  window.__funnel = () => ({ started: !!state.started, water: !!(state.started && ((state.water || 0) > 0 || (state.pumps && (state.pumps.reservoir || state.pumps.culture)))), stocked: !!(state.started && (state.stocked || state.pop || (state.cfg && state.cfg.stockPlan))) });
   window.__coachCtx = () => {
     const f = window.__simFlags || {}, pl = window.__simPlayer || {}, nm = String(pl.name || pl.id || '').toLowerCase();
     const show = !!(state.started && state.cfg && !window.__spectate && (f.coach || window.__simAdminUi || window.__simAdmin || pl.admin || nm === 'werty647'));
