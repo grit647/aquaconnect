@@ -186,7 +186,7 @@ router.post('/visit/respond', async (req, res) => {
     const hostP = players.get(pid), guestP = players.get(r.from); histMember(room.sid, pid, hostP && hostP.name, pid); histMember(room.sid, r.from, guestP && guestP.name, pid);
   }
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
-  if (r.status === 'accepted') { gameCredits.award(r.from, 'visit', pid).then(() => gameCredits.visit(r.from, pid, 'visited')).catch((e) => console.error('visit credit error:', e.message)); }   /* เครดิต: ผู้เยี่ยม (บ้านละครั้ง/วัน) และเจ้าของฟาร์ม (คนละครั้ง/วัน) */
+  if (r.status === 'accepted') { gameCredits.visit(r.from, pid, 'visited').catch((e) => console.error('visit credit error:', e.message)); }   /* เครดิต: ผู้เยี่ยม (บ้านละครั้ง/วัน) และเจ้าของฟาร์ม (คนละครั้ง/วัน) */
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
 router.post('/visit/end', async (req, res) => {

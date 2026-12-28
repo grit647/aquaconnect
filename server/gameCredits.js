@@ -32,7 +32,7 @@ const RULES = [
   { id: 'stock', label: 'ปล่อยกุ้ง', amt: 10, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'harvest', label: 'จับกุ้งจบรอบ', amt: 50, limit: 1, per: 'ครั้ง/รุ่น' },
   { id: 'survival70', label: 'อัตรารอดถึง 70% ตอนจับ', amt: 30, limit: 1, per: 'ครั้ง/รุ่น' },
-  { id: 'visit', label: 'เยี่ยมฟาร์มเพื่อน', amt: 2, limit: 5, per: 'ครั้ง/วัน' },
+  { id: 'visit', label: 'เยี่ยมฟาร์มเพื่อน', amt: 2, limit: 5, per: 'ครั้ง/วัน', retired: true },   /* ยกเลิกโบนัสผู้เยี่ยม 2026-12-28 (กองกลางสมดุล) ; แถวยังอยู่เพื่อแสดงยอดที่เคยได้ */
   { id: 'visited', label: 'เพื่อนเข้าเยี่ยมฟาร์มของเรา (นับคนละ 1 ครั้ง/วัน)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'visited_long', label: 'เพื่อนอยู่เยี่ยมครบ 5 นาที (ได้เพิ่มอีก)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'visit_pay', label: '🏡 เยี่ยมฟาร์มเพื่อน (หักผู้เยี่ยมเท่าที่เจ้าของฟาร์มได้ อัตโนมัติ ช่องเครดิตไม่มีผล)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
@@ -44,7 +44,7 @@ const num = (v, d, max) => { const n = Number(v); return v !== '' && v != null &
 function merge(saved) {
   const s = saved && typeof saved === 'object' ? saved : {}, rules = s.rules || {};
   /* testOnly (ค่าเริ่มต้น = ใช่) : แจกเฉพาะชื่อ/รหัสผู้เล่นใน testers */
-  return { on: s.on === true, testOnly: s.testOnly !== false, testers: (Array.isArray(s.testers) ? s.testers : []).map((x) => String(x).trim().slice(0, 100)).filter(Boolean).slice(0, 30), rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: o.on !== false }; }) };
+  return { on: s.on === true, testOnly: s.testOnly !== false, testers: (Array.isArray(s.testers) ? s.testers : []).map((x) => String(x).trim().slice(0, 100)).filter(Boolean).slice(0, 30), rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: !r.retired && o.on !== false }; }) };
 }
 function toStore(body) {
   const b = body || {}, rules = {};
