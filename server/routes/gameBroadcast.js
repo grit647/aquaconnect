@@ -22,7 +22,10 @@ function ensure() {
 }
 // สถานะต่อคน = ครั้งส่งล่าสุด ; "กลับมาเล่นแล้ว" = เข้าเกมหลังส่ง (LINE ไม่บอกว่าอ่านแล้ว)
 const markSent = (ids) => query('INSERT INTO game_broadcast_sends (player_id) SELECT unnest($1::uuid[]) ON CONFLICT (player_id) DO UPDATE SET sent_at = now(), returned_at = NULL', [ids]).catch((e) => console.error('admin game-broadcast mark:', e.message));
+/* เคลียร์สถานะ "ส่งแล้ว" อัตโนมัติเมื่อครบ 3 วันแล้วยังไม่กลับเข้าเกม (เจ้าของสั่ง 2026-12-28) ; ประวัติการส่งยังอยู่ • คนที่กลับมาเล่นคงสถานะไว้ */
+const STALE_SQL = "DELETE FROM game_broadcast_sends s USING game_players p WHERE p.id = s.player_id AND s.sent_at < now() - interval '3 days' AND s.returned_at IS NULL AND (p.last_login_at IS NULL OR p.last_login_at <= s.sent_at)";
 async function statuses() {
+  await query(STALE_SQL).catch((e) => console.error('admin game-broadcast stale:', e.message));
   const r = await query('SELECT s.player_id, s.sent_at, (s.returned_at IS NOT NULL OR p.last_login_at > s.sent_at) AS returned FROM game_broadcast_sends s JOIN game_players p ON p.id = s.player_id');
   return new Map(r.rows.map((x) => [x.player_id, { sentAt: x.sent_at, returned: !!x.returned }]));
 }
