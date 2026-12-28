@@ -531,7 +531,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     let cfg = d.cfg, openId = ''; const o = d.options;
     const save = async (msg) => { try { cfg = (await api('PUT', '/api/admin/game-missions', cfg)).cfg; draw(); toast(msg || 'บันทึกแล้ว'); } catch (e) { toast(e.message); } };
     const pair = (list) => list.map((v) => [v, String(v)]), dict = (x) => Object.entries(x);
-    const FIELDS = [['name', 'ชื่อมิสชั่น'], ['sponsor', 'สปอนเซอร์'], ['prizes', 'รางวัล (อันดับละ 1 บรรทัด)', 'area'], ['startDate', 'วันเริ่ม', 'date'], ['days', 'ระยะเวลา (วันจริง)', 'number'], ['maxPlayers', 'รับผู้สมัครสูงสุด (0 = ไม่จำกัด)', 'number'], ['maxAge', 'อายุกุ้งสูงสุด (วันในเกม)', 'number'],
+    const FIELDS = [['name', 'ชื่อมิสชั่น'], ['sponsor', 'สปอนเซอร์'], ['prizes', 'รางวัล (อันดับละ 1 บรรทัด)', 'area'], ['startAt', 'เริ่มเล่นได้ (วันที่ เวลา)', 'datetime-local'], ['endAt', 'หมดอายุการเล่น (วันที่ เวลา)', 'datetime-local'], ['maxPlayers', 'รับผู้สมัครสูงสุด (0 = ไม่จำกัด)', 'number'], ['maxAge', 'อายุกุ้งสูงสุด (วันในเกม)', 'number'],
       ['minCredit', 'ต้องมีเครดิตขั้นต่ำ', 'number'], ['entryCost', 'ค่าสมัคร (หักเครดิต)', 'number'], ['species', 'ชนิดกุ้ง', dict(o.species)], ['strain', 'สายพันธุ์', dict(o.strains)], ['protein', 'อาหาร (% โปรตีน)', pair(o.proteins)], ['rai', 'ขนาดบ่อ (ไร่)', pair(o.rais)],
       ['stock', 'จำนวนปล่อย (ตัว)', 'number'], ['salinity', 'ความเค็มเริ่มต้น (ppt)', pair(o.salinities)], ['level', 'ระดับน้ำเริ่มต้น (ม.)', 'number'], ['alk', 'อัลคาไลน์เริ่มต้น (มก./ล.)', 'number']];
     function draw() {
@@ -541,7 +541,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       if (!cfg.list.length) box.appendChild(el('div', 'ยังไม่มีมิสชั่น', 'muted'));
       cfg.list.forEach((m) => {
         const card = el('details', undefined, 'box'); card.style.marginTop = '8px'; card.open = m.id === openId; card.addEventListener('toggle', () => { if (card.open) openId = m.id; });
-        card.appendChild(el('summary', (m.open ? '🟢 ' : '⚪ ') + m.name + ' • ' + m.days + ' วัน • ค่าสมัคร ' + m.entryCost + ' เครดิต'));
+        card.appendChild(el('summary', (m.open ? '🟢 ' : '⚪ ') + m.name + ' • ' + (m.endAt ? 'หมดอายุ ' + new Date(m.endAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : 'ยังไม่ตั้งวันหมดอายุ') + ' • ค่าสมัคร ' + m.entryCost + ' เครดิต'));
         const inputs = {}, grid = el('div'); grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px';
         FIELDS.forEach(([k, label, type]) => {
           const w = el('label'); w.appendChild(el('div', label, 'muted')); let i;

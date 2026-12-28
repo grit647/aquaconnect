@@ -7,13 +7,14 @@ const strains = () => Object.fromEntries(Object.entries(Shrimp.STRAINS).map(([k,
 const num = (v, def, lo, hi) => { const n = v === '' || v == null ? NaN : Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
 const int = (v, def, lo, hi) => Math.round(num(v, def, lo, hi));
 const text = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+const when = (v) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v)) ? String(v) : '');
 const oneOf = (v, list, def) => (list.includes(v) ? v : def);
 function mission(m, i) {
   m = m || {};
   return {
     id: typeof m.id === 'string' && m.id !== 'undefined' && /^[a-z0-9]{4,20}$/.test(m.id) ? m.id : 'm' + Date.now().toString(36) + i,
     open: m.open === true, name: text(m.name, 80) || 'มิสชั่นใหม่', sponsor: text(m.sponsor, 80), prizes: text(m.prizes, 600),
-    startDate: /^\d{4}-\d{2}-\d{2}$/.test(String(m.startDate)) ? String(m.startDate) : '', days: int(m.days, 7, 1, 90), maxPlayers: int(m.maxPlayers, 0, 0, 100000), maxAge: int(m.maxAge, 90, 30, 180),   /* อายุกุ้งสูงสุด (วันในเกม) ครบแล้วจับอัตโนมัติ */
+    startAt: when(m.startAt), endAt: when(m.endAt),   /* เวลาไทย YYYY-MM-DDTHH:mm ; endAt = หมดอายุการเล่น */ maxPlayers: int(m.maxPlayers, 0, 0, 100000), maxAge: int(m.maxAge, 90, 30, 180),   /* อายุกุ้งสูงสุด (วันในเกม) ครบแล้วจับอัตโนมัติ */
     minCredit: int(m.minCredit, 0, 0, 1000000), entryCost: int(m.entryCost, 0, 0, 1000000),
     species: oneOf(m.species, Object.keys(SPECIES), 'vannamei'), strain: oneOf(m.strain, Object.keys(Shrimp.STRAINS), 'cpf'), protein: oneOf(Number(m.protein), PROTEINS, 38),
     rai: oneOf(Number(m.rai), RAIS, 2), stock: int(m.stock, 200000, 100000, 2000000),
