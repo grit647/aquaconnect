@@ -1878,7 +1878,7 @@
     const chip = () => { if (bal != null && !window.__spectate) $('chipCash').textContent = bal.toLocaleString('th-TH'); };
     async function refresh() {   // ยอดเพิ่มขึ้น (จากฝั่งไหนก็ตาม) = บอกผู้เล่น
       if (busy || document.hidden) return; busy = true;
-      try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); seen = bal = Number(j.balance) || 0; chip(); } } catch (e) { /* ข้าม */ }
+      try { const r = await fetch('/api/game/credits', { credentials: 'same-origin', cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (seen != null && j.balance > seen) toast('💰 +' + (j.balance - seen).toLocaleString('th-TH') + ' เครดิต'); else if (seen != null && j.balance < seen) toast('💰 −' + (seen - j.balance).toLocaleString('th-TH') + ' เครดิต'); seen = bal = Number(j.balance) || 0; chip(); } } catch (e) { /* ข้าม */ }
       busy = false;
     }
     let nextAt = 0; const flash = (msg) => { const wait = Math.max(0, nextAt - Date.now()); nextAt = Date.now() + wait + 700; setTimeout(() => { const d = document.createElement('div'); d.className = 'credit-float'; d.textContent = msg; d.style.marginLeft = Math.round(Math.random() * 60 - 30) + 'px'; $('stage').appendChild(d); if (window.__clickSound) window.__clickSound.coin(); setTimeout(() => d.remove(), 3800); }, wait); };   /* ได้เครดิต = ป้ายลอยขึ้นแบบสติกเกอร์ + เสียงหยอดกระปุก ; ได้พร้อมกันหลายอย่างขึ้นทีละอัน */

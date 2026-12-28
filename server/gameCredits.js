@@ -35,6 +35,7 @@ const RULES = [
   { id: 'visit', label: 'เยี่ยมฟาร์มเพื่อน', amt: 2, limit: 5, per: 'ครั้ง/วัน' },
   { id: 'visited', label: 'เพื่อนเข้าเยี่ยมฟาร์มของเรา (นับคนละ 1 ครั้ง/วัน)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'visited_long', label: 'เพื่อนอยู่เยี่ยมครบ 5 นาที (ได้เพิ่มอีก)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'visit_pay', label: '🏡 เยี่ยมฟาร์มเพื่อน (หักผู้เยี่ยมเท่าที่เจ้าของฟาร์มได้ อัตโนมัติ ช่องเครดิตไม่มีผล)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'survey', label: 'ตอบแบบสอบถาม', amt: 20, limit: 1, per: 'ครั้งเดียว' },
   { id: 'feedback', label: 'แจ้งปัญหา / เสนอแนะ', amt: 10, limit: 1, per: 'ครั้ง/วัน' },
 ];
@@ -53,7 +54,7 @@ function toStore(body) {
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const PAID = new Set(['sticker_send', 'night_cam', 'aer_repair', 'aer_repair_full']);
+const PAID = new Set(['visit_pay', 'sticker_send', 'night_cam', 'aer_repair', 'aer_repair_full']);
 const FROM_GAME = new Set(['night_cam', 'aer_repair', 'aer_repair_full', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -136,24 +137,26 @@ function lose(pid, id, key) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(() => take(pid, id, key));
 }
-async function take(pid, id, key) {   /* ต้องเรียกภายใน serial เท่านั้น */
+async function take(pid, id, key, exact) {   /* ต้องเรียกภายใน serial เท่านั้น */
     if (!await allowed(pid)) return 0; await ensure(); const c = await config(), rule = c.rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
     const rid = tag(c, id), day = bkkDay();
     if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, day + '|%']) >= rule.limit) return 0;
-    const have = (await balance(pid)).balance, amount = PAID.has(id) && have < rule.amt ? 0 : Math.min(rule.amt, have);   /* ของที่ผู้เล่นซื้อใช้ ต้องมีเครดิตครบ */ if (!(amount > 0)) return 0;
+    const want = exact || rule.amt, have = (await balance(pid)).balance, amount = PAID.has(id) && have < want ? 0 : Math.min(want, have);   /* ของที่ผู้เล่นซื้อใช้ ต้องมีเครดิตครบ */ if (!(amount > 0)) return 0;
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, rid, day + '|' + key, -amount]);
     return r.rows.length ? -amount : 0;
 }
-// สติกเกอร์: คนรับได้ คนส่งถูกหัก (กองกลางสมดุล) ; คนส่งเครดิตไม่พอ = ส่งสติกเกอร์ได้แต่ไม่มีเครดิตให้กัน ; คืน paid = จำนวนที่หักคนส่ง (ติดลบ)
-function gift(from, to) {
-  if (!UUID.test(String(to))) return Promise.resolve({ got: 0 });   /* คนส่งเป็นแอดมิน = ให้ผู้รับโดยไม่หักใคร */
+// โอนเครดิตระหว่างผู้เล่น (กองกลางสมดุล): ผู้รับได้ตามกติกา earnId • ผู้จ่ายถูกหักตามกติกา payId เฉพาะครั้งที่ผู้รับได้จริง ; mirror = หักเท่าที่ผู้รับได้ ; ผู้จ่ายเครดิตไม่พอ = ไม่มีใครได้/เสีย
+function transfer(from, to, earnId, payId, ref, mirror) {
+  if (!UUID.test(String(to))) return Promise.resolve({ got: 0 });   /* ผู้จ่ายเป็นแอดมิน = ให้ผู้รับโดยไม่หักใคร */
   return serial(async () => {
-    if (!await allowed(to)) return { got: 0 }; await ensure(); const rule = (await config()).rules.find((x) => x.id === 'sticker_send'), pay = !!(rule && rule.on && rule.amt > 0) && UUID.test(String(from)) && await allowed(from);
-    if (pay && (await balance(from)).balance < rule.amt) return { got: 0, broke: true };
-    const got = await give(to, 'sticker', String(from).slice(0, 80), 1);
-    return { got, paid: got > 0 && pay ? await take(from, 'sticker_send', String(to)) : 0 };
+    if (!await allowed(to)) return { got: 0 }; await ensure(); const rules = (await config()).rules, earn = rules.find((x) => x.id === earnId), rule = rules.find((x) => x.id === payId), pay = !!(rule && rule.on && (mirror || rule.amt > 0)) && UUID.test(String(from)) && await allowed(from);
+    if (pay && (await balance(from)).balance < (mirror ? (earn && earn.amt) || 0 : rule.amt)) return { got: 0, broke: true };
+    const got = await give(to, earnId, String(from).slice(0, 80), 1);
+    return { got, paid: got > 0 && pay ? await take(from, payId, ref, mirror ? got : 0) : 0 };
   });
 }
+const gift = (from, to) => transfer(from, to, 'sticker', 'sticker_send', String(to));
+const visit = (guest, host, earnId) => transfer(guest, host, earnId, 'visit_pay', earnId + ':' + host, true);
 // เข้าเกม: ครั้งแรกของวัน • คนที่ 1-3 ของวัน • ติดกัน 7 วัน
 function onLogin(pid) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
@@ -213,4 +216,4 @@ async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
   return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
-module.exports = { gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

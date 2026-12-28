@@ -121,7 +121,7 @@ router.post('/ping', async (req, res) => {
     if (pid !== ADMIN_PID && req.body && req.body.dev) { const d = deviceLabel(req.get('user-agent'), req.body.dev); if (d !== me.device) { me.device = d; query('UPDATE game_players SET device = $1 WHERE id = $2', [d, pid]).catch((e) => console.error('game device:', e.message)); } }
     const incoming = [], watchers = []; let outgoing = null;
     for (const r of requests.values()) {
-      if (r.from === pid && r.status === 'accepted' && !r.stayed && Date.now() - r.tAcc >= 5 * 60 * 1000) { r.stayed = true; gameCredits.award(r.to, 'visited_long', pid); }   /* ผู้เยี่ยมยังส่งสัญญาณอยู่ครบ 5 นาที */
+      if (r.from === pid && r.status === 'accepted' && !r.stayed && Date.now() - r.tAcc >= 5 * 60 * 1000) { r.stayed = true; gameCredits.visit(pid, r.to, 'visited_long').catch((e) => console.error('visit credit error:', e.message)); }   /* ผู้เยี่ยมยังส่งสัญญาณอยู่ครบ 5 นาที */
       if (r.to === pid && r.status === 'pending') { const f = players.get(r.from); incoming.push({ id: r.id, from: f ? { id: f.pid, name: f.name, pic: f.pic } : { id: r.from, name: 'ผู้เล่น', pic: '' }, left: Math.max(0, Math.round((REQ_TTL_MS - (Date.now() - r.t0)) / 1000)) }); }
       if (r.to === pid && r.status === 'accepted') { const f = players.get(r.from); watchers.push({ id: r.id, name: f ? f.name : 'ผู้เล่น', pic: f ? f.pic : '' }); }
       if (r.from === pid && (!outgoing || r.t0 > outgoing.t0)) outgoing = r;
@@ -186,7 +186,7 @@ router.post('/visit/respond', async (req, res) => {
     const hostP = players.get(pid), guestP = players.get(r.from); histMember(room.sid, pid, hostP && hostP.name, pid); histMember(room.sid, r.from, guestP && guestP.name, pid);
   }
   r.status = (req.body && req.body.accept) ? 'accepted' : 'declined'; r.t0 = Date.now(); r.tAcc = Date.now(); res.json({ ok: true, status: r.status });
-  if (r.status === 'accepted') { gameCredits.award(r.from, 'visit', pid); gameCredits.award(pid, 'visited', r.from); }   /* เครดิต: ผู้เยี่ยม (บ้านละครั้ง/วัน) และเจ้าของฟาร์ม (คนละครั้ง/วัน) */
+  if (r.status === 'accepted') { gameCredits.award(r.from, 'visit', pid).then(() => gameCredits.visit(r.from, pid, 'visited')).catch((e) => console.error('visit credit error:', e.message)); }   /* เครดิต: ผู้เยี่ยม (บ้านละครั้ง/วัน) และเจ้าของฟาร์ม (คนละครั้ง/วัน) */
 });
 // ผู้ขอยกเลิก/ออกจากโหมดชม หรือเจ้าของฟาร์มเชิญออก
 router.post('/visit/end', async (req, res) => {
