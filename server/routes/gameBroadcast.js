@@ -78,7 +78,7 @@ const INSTALL_TEXT = [
   'เปิดเกมจากไอคอน Aqua Farm', 'ถ้าระบบให้เข้าสู่ระบบ ให้ใส่ Code ID 6 หลักที่จดไว้',
 ].join('\n');
 /* การ์ดรูปเปิดตัว + ปุ่มเข้าเล่น (เจ้าของสั่ง 2026-12-28) ; เปลี่ยนรูป = ทับ public/brand/launch-card.jpg แล้วเพิ่ม ?v= (สัดส่วน 20:13) */
-const CARD_IMG = 'https://aquaconnect-sg.onrender.com/brand/launch-card.jpg?v=2';
+const CARD_IMG = 'https://aquaconnect-sg.onrender.com/brand/launch-card.jpg?v=3';
 const CARD_TAG = '[การ์ดรูป + ปุ่มเข้าเล่นเกม]';
 function cardMessage() {
   const action = { type: 'uri', label: '▶ เข้าเล่นเกม', uri: 'https://liff.line.me/' + game.lineCfg().liffId };
