@@ -10,6 +10,7 @@ const RULES = [
   { id: 'bird_kill', label: 'ยิงนกตาย', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'dog_feed', label: 'ให้อาหารหมา (เลิกใช้)', amt: 2, limit: 3, per: 'ครั้ง/วัน', retired: true },   /* เปลี่ยนเป็นหักเครดิต dog_food 2026-12-28 */
   { id: 'dog_food', label: '🍖 ให้อาหารหมา (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'idle_loss', label: '💤 ไม่เข้าเกมหลายวัน (หักเครดิต ต่อวัน)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'thief_loss', label: '🕵️ โจรขโมยกุ้ง (หักเครดิต ต่อครั้ง)', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_eat', label: '🐦 นกกาน้ำกินกุ้ง (หักเครดิต ต่อนก 1 ตัว/วันในเกม)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'sticker_send', label: '💌 ส่งสติกเกอร์ให้เพื่อน (หักคนส่ง เฉพาะครั้งที่เพื่อนได้เครดิต ตั้งให้เท่ากับที่ผู้รับได้)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
@@ -41,17 +42,25 @@ const RULES = [
   { id: 'feedback', label: 'แจ้งปัญหา / เสนอแนะ', amt: 10, limit: 1, per: 'ครั้ง/วัน' },
 ];
 const num = (v, d, max) => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n >= 0 ? Math.min(max, Math.floor(n)) : d; };
+/* หักเครดิตเมื่อไม่เข้าเกม (เจ้าของสั่ง 2026-12-28) : เว้น free วัน แล้วหักตาม steps (ตัวสุดท้ายใช้ต่อทุกวัน) จนเหลือ floor ; from = วันที่เปิดสวิตช์ (ไม่นับย้อนหลัง) */
+function idleCfg(v) {
+  const o = v && typeof v === 'object' ? v : {}, raw = Array.isArray(o.steps) ? o.steps : String(o.steps == null ? '' : o.steps).split(','), steps = raw.map((x) => num(String(x).trim(), -1, 10000)).filter((n) => n >= 0).slice(0, 30);
+  return { on: o.on === true, free: num(o.free, 3, 365), steps: steps.length ? steps : [5, 4, 3, 2], floor: num(o.floor, 20, 10000000), from: /^\d{4}-\d\d-\d\d$/.test(o.from) ? o.from : '' };
+}
 // ค่าที่บันทึกไว้ทับค่าเริ่มต้น ; สวิตช์รวมปิดจนกว่าแอดมินจะเปิด
 function merge(saved) {
   const s = saved && typeof saved === 'object' ? saved : {}, rules = s.rules || {};
   /* testOnly (ค่าเริ่มต้น = ใช่) : แจกเฉพาะชื่อ/รหัสผู้เล่นใน testers */
-  return { on: s.on === true, testOnly: s.testOnly !== false, testers: (Array.isArray(s.testers) ? s.testers : []).map((x) => String(x).trim().slice(0, 100)).filter(Boolean).slice(0, 30), rules: RULES.map((r) => { const o = rules[r.id] || {}; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: !r.retired && o.on !== false }; }) };
+  const idle = idleCfg(s.idle);
+  return { idle, on: s.on === true, testOnly: s.testOnly !== false, testers: (Array.isArray(s.testers) ? s.testers : []).map((x) => String(x).trim().slice(0, 100)).filter(Boolean).slice(0, 30), rules: RULES.map((r) => { const o = rules[r.id] || {}; if (r.id === 'idle_loss') return { id: r.id, label: r.label, per: r.per, step: 0, amt: idle.steps[idle.steps.length - 1], limit: 0, on: idle.on }; return { id: r.id, label: r.label, per: r.per, step: r.step ? Math.max(1, num(o.step, r.step, 10000000)) : 0, amt: num(o.amt, r.amt, 10000), limit: num(o.limit, r.limit, 10000), on: !r.retired && o.on !== false }; }) };
 }
-function toStore(body) {
+function toStore(body, prev) {
   const b = body || {}, rules = {};
   merge({ rules: Object.fromEntries((Array.isArray(b.rules) ? b.rules : []).map((r) => [r && r.id, r])) }).rules.forEach((r) => { rules[r.id] = { amt: r.amt, limit: r.limit, on: r.on, ...(r.step ? { step: r.step } : {}) }; });
   const m = merge({ testOnly: b.testOnly, testers: b.testers });
-  return { on: b.on === true, testOnly: m.testOnly, testers: m.testers, rules };
+  const was = idleCfg(prev && prev.idle), idle = b.idle ? idleCfg(b.idle) : was;
+  idle.from = idle.on ? (was.on && was.from) || bkkDay() : '';   /* เปิดใหม่ = เริ่มนับจากวันนี้ */
+  return { idle, on: b.on === true, testOnly: m.testOnly, testers: m.testers, rules };
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
@@ -71,6 +80,8 @@ function ensure() {
     .then(() => query('ALTER TABLE game_credit_state ENABLE ROW LEVEL SECURITY'))
     .then(() => query("CREATE TABLE IF NOT EXISTS game_credit_pool (id bigserial PRIMARY KEY, amount int NOT NULL, note text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())"))
     .then(() => query('ALTER TABLE game_credit_pool ENABLE ROW LEVEL SECURITY'))
+    .then(() => query("ALTER TABLE game_credit_state ADD COLUMN IF NOT EXISTS idle_done text NOT NULL DEFAULT ''"))
+    .then(() => query('ALTER TABLE game_credit_state ADD COLUMN IF NOT EXISTS idle_note int NOT NULL DEFAULT 0'))
     .catch((e) => { ready = null; throw e; });
   return ready;
 }
@@ -167,11 +178,48 @@ function transfer(from, to, earnId, payId, ref, mirror) {
 }
 const gift = (from, to) => transfer(from, to, 'sticker', 'sticker_send', String(to));
 const visit = (guest, host, earnId) => transfer(guest, host, earnId, 'visit_pay', earnId + ':' + host, true);
+/* หักวันที่ผ่านไปครบแล้วโดยไม่ได้เข้าเกม (ไม่รวมวันนี้) ; idle_done กันคิดวันเดิมซ้ำ/ย้อนหักเมื่อได้เครดิตทีหลัง ; ต้องเรียกภายใน serial เท่านั้น */
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+async function idleTake(pid, today) {
+  const c = await config(), I = c.idle; if (!c.on || !I.on || !I.from || !await allowed(pid)) return 0; await ensure();
+  today = today || bkkDay();
+  const last = (await query("SELECT to_char(max(day), 'YYYY-MM-DD') AS d FROM game_visit_counts WHERE player_id = $1 AND day < $2::date", [pid, today])).rows[0].d; if (!last) return 0;
+  const st = (await query('SELECT idle_done FROM game_credit_state WHERE player_id = $1', [pid])).rows[0], done = (st && st.idle_done) || '';
+  const anchor = last > I.from ? last : I.from, end = addDays(today, -1); let day = addDays(done > anchor ? done : anchor, 1), total = 0;
+  if (day > end) return 0;
+  let have = (await balance(pid)).balance;
+  if (dayDiff(day, end) > 400) day = addDays(end, -400);
+  for (; day <= end && have > I.floor; day = addDays(day, 1)) {
+    const k = dayDiff(anchor, day) - I.free; if (k < 1) continue;
+    const amount = Math.min(I.steps[Math.min(k, I.steps.length) - 1], have - I.floor); if (!(amount > 0)) continue;
+    const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, tag(c, 'idle_loss'), day + '|idle', -amount]);
+    if (r.rows.length) { total += amount; have -= amount; }
+  }
+  await query('INSERT INTO game_credit_state (player_id, idle_done, idle_note) VALUES ($1, $2, $3) ON CONFLICT (player_id) DO UPDATE SET idle_done = EXCLUDED.idle_done, idle_note = game_credit_state.idle_note + EXCLUDED.idle_note', [pid, end, total]);
+  return total;
+}
+/* กวาดทุกคนที่มีเครดิต (คนที่ไม่กลับมาก็ถูกหักตามวัน) */
+async function idleSweep(today) {
+  const c = await config(); if (!c.on || !c.idle.on) return 0; await ensure(); let n = 0;
+  const ids = (await query('SELECT DISTINCT l.player_id AS pid FROM game_credit_ledger l JOIN game_players p ON p.id = l.player_id')).rows;
+  for (const r of ids) n += await serial(() => idleTake(r.pid, today));
+  return n;
+}
+/* ยอดที่ถูกหักเพราะไม่เข้าเกม ที่ยังไม่ได้บอกผู้เล่น (อ่านแล้วล้าง) */
+function idleNotice(pid) {
+  if (!UUID.test(String(pid))) return Promise.resolve(0);
+  return serial(async () => {
+    if (!(await config()).idle.on) return 0; await ensure();
+    const r = (await query('SELECT idle_note FROM game_credit_state WHERE player_id = $1', [pid])).rows[0]; if (!r || !(r.idle_note > 0)) return 0;
+    await query('UPDATE game_credit_state SET idle_note = 0 WHERE player_id = $1', [pid]); return r.idle_note;
+  });
+}
 // เข้าเกม: ครั้งแรกของวัน • คนที่ 1-3 ของวัน • ติดกัน 7 วัน
 function onLogin(pid) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => {
-    if (!await allowed(pid)) return 0; await ensure(); const c = await config(), day = bkkDay(); let got = await give(pid, 'starter', 1, 1); got += await give(pid, 'daily_login', 1, 1);
+    if (!await allowed(pid)) return 0; await ensure(); await idleTake(pid); const c = await config(), day = bkkDay(); let got = await give(pid, 'starter', 1, 1); got += await give(pid, 'daily_login', 1, 1);
     if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = ANY($2) AND ref LIKE $3', [pid, FIRST.map((x) => tag(c, x)), day + '|%'])) {
       for (const id of FIRST) if (!await count('SELECT count(*) AS c FROM game_credit_ledger WHERE rule_id = $1 AND ref LIKE $2', [tag(c, id), day + '|%'])) { got += await give(pid, id, 1, 1); break; }
     }
@@ -237,4 +285,4 @@ async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
   return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
-module.exports = { payEntry, overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

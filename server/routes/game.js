@@ -458,8 +458,11 @@ async function creditPlay(pid) {
     await gameCredits.onPlay(pid, Number(r.rows[0] && r.rows[0].sec) || 0, ranks);
   } catch (e) { console.error('game credit play:', e.message); }
 }
+/* หักเครดิตคนที่ไม่เข้าเกม : ตรวจทุกชั่วโมง (คิดตามวัน จึงไม่หักซ้ำ และตามเก็บวันที่เซิร์ฟเวอร์หลับ) */
+const idleRun = () => gameCredits.idleSweep().catch((e) => console.error('game credit idle:', e.message));
+setTimeout(idleRun, 120000).unref(); setInterval(idleRun, 3600000).unref();
 router.get('/credits', async (req, res) => {
-  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json(await gameCredits.balance(pid)); }
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const out = await gameCredits.balance(pid), idleLost = out.on ? await gameCredits.idleNotice(pid) : 0; res.json(idleLost ? { ...out, idleLost } : out); }
   catch (e) { console.error('GET /api/game/credits error:', e.message); res.status(500).json({ error: 'โหลดเครดิตไม่สำเร็จ' }); }
 });
 router.post('/credit-event', rl('credit', 900), async (req, res) => {
