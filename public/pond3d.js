@@ -1844,6 +1844,7 @@
     const dt = CH.last ? Math.min(0.1, time - CH.last) : 0.016; CH.last = time; if (!CH.items.length) return; chEnsure();
     for (let i = CH.items.length - 1; i >= 0; i--) { const it = CH.items[i]; if (it.upd(dt, time)) { CH.grp.remove(it.g); it.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && (o.material.map.isCanvasTexture || o.material.map.userData.own)) o.material.map.dispose(); o.material.dispose(); } }); CH.items.splice(i, 1); } }
   }
+  window.__p3BankBird = (x, z, r) => { let best = null, bd = r; CM.birds.forEach((b) => { if (b.dead || (b.st !== 'perch' && b.st !== 'tobank')) return; const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }); return best ? { x: best.x, z: best.z } : null; };   /* นกกาน้ำที่ขึ้นขอบบ่อ ใกล้จุด (x,z) ที่สุด */
   window.__birdScare = (x, z, r) => {   // นกที่อยู่ในรัศมี r (ม.) รอบจุด (x,z) บินหนีออกนอกฉากทันที แล้วไม่กลับมาสักพัก (90–210 วิ)
     let n = 0; const half = Math.max(10, Math.min(70, Math.sqrt(((window.__pond3dCfg || {}).rai || 4) * 1600) / 2 + 6));
     CM.birds.forEach((b) => { if (b.st === 'away' || b.st === 'out' || !b.g.visible) return; const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz); if (d > r) return; n++; b.st = 'out'; b.cg = 0; b.dv = 0; const k = d > 0.5 ? 1 / d : 0, a = Math.random() * 6.283; b.tx = b.x + (k ? dx * k : Math.cos(a)) * (half + 60); b.tz = b.z + (k ? dz * k : Math.sin(a)) * (half + 60); b.fw = 90 + Math.random() * 120; });
@@ -2877,6 +2878,8 @@
     let atPost = false; let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
     if (DOG.fetch && !(DOG.run > 0)) { DOG.wet = null; if (DOG.ring) DOG.ring.visible = false; dogFetchStep(dtReal); return; }
     if (!(DOG.run > 0) && !held && dogHunt(info)) { DOG.wet = null; if (DOG.ring) DOG.ring.visible = false; return; }
+    if (DOG.run > 0) DOG.bp = null;
+    else if (!held && !(DOG.drill > 0) && !DOG.wet && dogBird(info, dt > 0 ? Math.min(0.1, dtReal) : 0)) { if (DOG.ring) DOG.ring.visible = false; return; }
     if (!(DOG.run > 0) && !(DOG.drill > 0) && dogWet(info, dtReal, tm, held)) return;
     if (DOG.drill > 0) { DOG.drill -= dtReal; DOG.ang += DOG.dir * dtReal * 6 / 40; DOG.step += dtReal * 2; DOG.st = 'walk'; DOG.left = 4; }
     if (DOG.run > 0) { DOG.run -= dtReal; DOG.off += 9 * dtReal; { const q = dogCrest(DOG.ang); if (!dogDry(q[0], q[1])) { DOG.off -= 9 * dtReal; DOG.ang += DOG.dir * 9 * dtReal / 40; } }   /* ข้างหน้าเป็นน้ำ: วิ่งเลียบคันแทน */ DOG.step += dtReal * 2.2; pose = (Math.floor(DOG.step * 5) % 2) ? 'walk' : 'stand'; if (DOG.run <= 0) { DOG.off = 0; DOG.ang += Math.PI; DOG.sp.visible = false; DOG.icon.visible = false; return; } }
@@ -2993,6 +2996,27 @@
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(DOG.hp[0], y, DOG.hp[1]); DOG.sp.visible = true; DOG.icon.visible = false; window.__p3DogPlace();
     if (!back && Math.hypot(th.x - DOG.hp[0], th.z - DOG.hp[1]) < (blocked ? 8 : 2.2)) { if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); if (window.__p3ThiefFlee('dog') && window.__onThiefDog) window.__onThiefDog(); }
     if (back && dist < 0.3) DOG.hp = null;
+    return true;
+  }
+  /* หมาวิ่งไล่นกกาน้ำที่ขอบบ่อ (เจ้าของสั่ง 2026-12-28) : รัศมีตามระดับฝึกไล่นก ; 100% เห็นทั้งบ่อ ; หมาจร/หมาหิว เฉยๆ */
+  const BIRD_R = [8, 10, 14, 20, 28, 1e9];
+  function dogBird(info, dt) {
+    if (DOG.bpWait > 0) DOG.bpWait -= dt;
+    const can = info.guard && !info.hungry && !window.__spectate && window.__p3BankBird && !(DOG.bpWait > 0), from = DOG.bp || (can ? dogCrest(DOG.ang) : null);
+    const bird = can ? window.__p3BankBird(from[0], from[1], BIRD_R[info.bird || 0] + (DOG.bp ? 10 : 0)) : null;
+    if (!bird && !DOG.bp) return false;
+    if (!DOG.bp) { DOG.bp = dogCrest(DOG.ang); if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
+    let gx, gz; const sp = 6 + (info.bird || 0);
+    if (!bird) { const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; }
+    else { const p = dogCrest(DOG.ang), rad = Math.max(8, Math.hypot(p[0], p[1])), a = Math.atan2(bird.z, bird.x), d = Math.atan2(Math.sin(a - DOG.ang), Math.cos(a - DOG.ang));
+      if (Math.abs(d) * rad > 3) { DOG.ang += Math.sign(d) * Math.min(Math.abs(d), sp * dt / rad); const q = dogCrest(DOG.ang); gx = q[0]; gz = q[1]; DOG.bp = [gx, gz]; } else { gx = bird.x; gz = bird.z; } }
+    const dx = gx - DOG.bp[0], dz = gz - DOG.bp[1], dist = Math.hypot(dx, dz), step = Math.min(dist, sp * dt); let blocked = false;
+    if (dist > 0.01) { const nx = DOG.bp[0] + dx / dist * step, nz = DOG.bp[1] + dz / dist * step; if (dogDry(nx, nz)) { DOG.bp[0] = nx; DOG.bp[1] = nz; DOG.yaw = Math.atan2(dx, dz); } else blocked = true; }
+    if (bird && dt > 0 && Math.hypot(bird.x - DOG.bp[0], bird.z - DOG.bp[1]) < (blocked ? 9 : 4)) { window.__birdScare(DOG.bp[0], DOG.bp[1], 10); if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); }
+    else if (bird && blocked) { DOG.bpWait = 12; }   /* นกอยู่ฝั่งน้ำ ไปไม่ถึง : เลิกก่อน */
+    if (!bird && (dist < 0.3 || blocked)) { DOG.bp = null; return false; }
+    DOG.step += dt * 2; const pose = (Math.floor(DOG.step / 0.18) % 2) ? 'walk' : 'stand', y = Math.max(-0.2, terrainY(DOG.bp[0], DOG.bp[1])) + 0.05;
+    Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(DOG.bp[0], y, DOG.bp[1]); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.woof) DOG.woof.visible = false; window.__p3DogPlace();
     return true;
   }
   function dogHit(e) {   /* แตะใกล้ตัวหมา (รัศมีกว้างขึ้นบนจอสัมผัส) */
