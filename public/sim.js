@@ -1110,12 +1110,14 @@
   const AER_MODELS = {
     paddle: { name: 'เครื่องตีน้ำใบพัด', kw: 2.2 },
     paddle4: { name: 'เครื่องตีน้ำ 4 ใบพัด (ไฟ 3 เฟส 380V)', kw: 1.5, img: 'eq-aerator4.png', note: 'มอเตอร์ 2 แรงม้า (≈1.5 kW) ใบพัด 4 ชุด พ่นน้ำ 2 จุดสองข้างเครื่อง' },
-    arm: { name: 'เครื่องตีน้ำแบบต่อแขน', kw: 2.2, img: 'eq-aerator-arm.png', seg: 6, maxSeg: 4, note: 'แท่นเครื่อง + แขนยาว 6 ม. ต่อเพิ่มได้ช่วงละ 6 ม. • กิน 3 แรงม้า (≈2.2 kW) เท่าเดิมไม่ว่าแขนยาวเท่าไร' },
+    arm: { name: 'เครื่องตีน้ำแบบต่อแขน', kw: 2.2, img: 'eq-aerator-arm.png', seg: 6, maxSeg: 4, note: 'แท่นเครื่อง + แขนยาว 6 ม. ต่อเพิ่มได้ช่วงละ 6 ม. • กิน 3 แรงม้า (≈2.2 kW) ที่แขน 6 ม. • ต่อเพิ่มทุก 6 ม. กินไฟเพิ่ม 5%' },
     spiron: { name: 'เครื่องตีน้ำแบบสไปล่อน', kw: 2.2, img: 'eq-aerator-spiron.png', est: true, note: 'แท่นเครื่อง + ชุดสไปล่อน 2 ชุด (ท่อ PVC/PE) • กำลังไฟ 2.2 kW เป็นค่าประมาณ รอข้อมูลจริง' },
   };
   const aerModel = (e) => AER_MODELS[(e && e.model) || 'paddle'] || AER_MODELS.paddle;
   const AER_RPMS = [40, 60, 80, 100, 120], AER_REF_RPM = 100, AER_DEF_RPM = 60;   // ค่าเริ่มต้นทุกเครื่อง 60 รอบ (เจ้าของสั่ง 2026-12-07) • AER_REF_RPM = รอบอ้างอิงของ 2.2 kW
   const aerRpm = (e) => AER_RPMS.indexOf(Number(e && e.rpm)) >= 0 ? Number(e.rpm) : AER_DEF_RPM, aerKwOf = (e) => aerModel(e).kw * aerRpm(e) / AER_REF_RPM;
+  /* ค่าไฟเครื่องต่อแขน: โหลดเพิ่ม 5% ต่อแขนที่ต่อเพิ่มทุก 6 ม. (เจ้าของสั่ง 2026-12-28) ; คิดเฉพาะการกินไฟ ออกซิเจนใช้ aerKwOf เท่าเดิม */
+  const aerPowerKw = (e) => aerKwOf(e) * (e && e.model === 'arm' ? 1 + 0.05 * (Math.max(1, Math.min(4, Math.floor(Number(e.segs) || 1))) - 1) : 1);
   const aerCo2Mult = (aerKw, areaM2) => aerKw > 0 ? Math.min(3, 1 + 0.5 * (aerKw / Math.max(0.01, areaM2 / 10000)) / 13.75) : 1;
   async function wxEnsure(force) {   // ดึงสภาพอากาศจริงรายชั่วโมง 5 วัน (ย้อน 2 + พยากรณ์ 3) ของจังหวัดที่เลือก เก็บไปกับเซฟ; ไม่ได้ก็ใช้ค่าจำลอง
     const c = state.cfg; if (!c || !window.Bio || wxEnsure._busy) return; const prov = c.province || 'สมุทรสาคร';
@@ -2664,12 +2666,12 @@
     $('eqCard').hidden = false;
   }
   function aerRpmUI(e) {
-    const box = $('eqAer'); if (!box) return; box.hidden = !e || e.type !== 'aerator'; if (box.hidden) return; const r = aerRpm(e), kw = aerKwOf(e);
+    const box = $('eqAer'); if (!box) return; box.hidden = !e || e.type !== 'aerator'; if (box.hidden) return; const r = aerRpm(e), kw = aerPowerKw(e);
     qsa('[data-rpm]', box).forEach((b) => b.classList.toggle('on', Number(b.dataset.rpm) === r));
     const am = aerModel(e), segs = Math.max(1, Math.min(4, Math.floor(Number(e.segs) || 1))); $('eqBlade').hidden = e.model === 'spiron'; qsa('[data-blade]', $('eqBlade')).forEach((b) => b.classList.toggle('on', (e.blade || 'orange') === b.dataset.blade)); $('eqArm').hidden = e.model !== 'arm'; if (e.model === 'arm') { $('eqArmLen').textContent = (segs * 6) + ' ม. (' + segs + ' ช่วง)'; $('eqArmLess').disabled = segs <= 1; $('eqArmMore').disabled = segs >= 4; }
     $('eqAerSum').textContent = (am.note ? am.note + ' — ' : '') + r + ' รอบ/นาที • ไฟ ' + kw.toFixed(2) + ' kW ≈ ' + baht(kw * PRICE.kwh) + '/ชม. • ออกซิเจนที่เติม ' + Math.round(r / AER_REF_RPM * am.kw / 2.2 * 100) + '% • แรงดันน้ำ ' + Math.round(r / AER_REF_RPM * am.kw / 2.2 * 100) + '% (เทียบเครื่องใบพัดเดิมที่ 100 รอบ)';
   }
-  const armSegs = (d) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator' || e.model !== 'arm') return; const n = Math.max(1, Math.min(4, (Math.floor(Number(e.segs) || 1)) + d)); if (n === (e.segs || 1)) return; e.segs = n; log((d > 0 ? 'ต่อแขน ' : 'ลดแขน ') + aerModel(e).name + ' (' + e.id + ') เป็น ' + (n * 6) + ' ม.'); aerRpmUI(e); if (window.__p3Refresh) window.__p3Refresh(); };
+  const armSegs = (d) => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator' || e.model !== 'arm') return; const n = Math.max(1, Math.min(4, (Math.floor(Number(e.segs) || 1)) + d)); if (n === (e.segs || 1)) return; if (d > 0 && window.__p3ArmFits && !window.__p3ArmFits(e, n)) { toast('⚠️ แขนจะชนฝั่ง — ย้ายหรือหมุนเครื่องออกจากฝั่งก่อน จึงต่อแขนได้'); return; } e.segs = n; log((d > 0 ? 'ต่อแขน ' : 'ลดแขน ') + aerModel(e).name + ' (' + e.id + ') เป็น ' + (n * 6) + ' ม.'); aerRpmUI(e); if (window.__p3Refresh) window.__p3Refresh(); };
   qsa('[data-blade]', $('eqBlade')).forEach((b) => b.addEventListener('click', () => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator' || e.model === 'spiron') return; e.blade = b.dataset.blade; log('เปลี่ยนแบบใบตีน้ำ ' + aerModel(e).name + ' (' + e.id + ') เป็น ' + (e.blade === 'black' ? 'ใบโค้งดำ' : 'ใบส้มเจาะรู')); aerRpmUI(e); if (window.__p3Refresh) window.__p3Refresh(); }));
   $('eqArmMore').addEventListener('click', () => armSegs(1)); $('eqArmLess').addEventListener('click', () => armSegs(-1));
   qsa('#eqAer [data-rpm]').forEach((b) => b.addEventListener('click', () => { const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e || e.type !== 'aerator') return; e.rpm = Number(b.dataset.rpm); aerRpmUI(e); log('ตั้ง ' + EQ_KINDS.aerator.name + ' (' + e.id + ') เป็น ' + e.rpm + ' รอบ/นาที'); }));   // ไม่เรียก __p3Refresh (สร้างฉากน้ำใหม่ทั้งฉาก ทำให้ภาพสะดุด) — ใบพัดอ่านรอบทุกเฟรม, กระแสน้ำคำนวณใหม่เองจาก fsSig
@@ -2823,7 +2825,7 @@
           e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); elemAddFeed(g / 1000 * (e.land == null ? 1 : e.land)); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
           if (out || e.tank <= 0.001) { e.emptyAt = hmS(((6 * 3600 + state.simSec) / 3600) % 24); stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); } return;
         }
-        { const rvE = e.pond === 'reservoir'; if ((rvE ? c.reservoir.level > 0.05 : state.water > 0.05) && k.kw) { const kwh = (e.type === 'aerator' ? aerKwOf(e) : k.kw) * dt / 3600; state.cost.kwh += kwh; if (rvE) { const R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }); R.kwh += kwh; } } } return;
+        { const rvE = e.pond === 'reservoir'; if ((rvE ? c.reservoir.level > 0.05 : state.water > 0.05) && k.kw) { const kwh = (e.type === 'aerator' ? aerPowerKw(e) : k.kw) * dt / 3600; state.cost.kwh += kwh; if (rvE) { const R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }); R.kwh += kwh; } } } return;
       }
       if (!e.link || !e.link.ok) { stop('ท่อไม่ครบ/ตำแหน่งไม่ถูก'); return; }
       const s0 = LV[e.src || k.fixedSrc || 'canal'], d0 = e.dst === 'waste' ? { get: () => c.wasteLevel, set: (v) => { c.wasteLevel = Math.min(2.5, v); }, area: 3900, min: 0, max: Infinity } : LV[e.dst];   /* บ่อน้ำทิ้งรับน้ำได้ไม่จำกัด ไม่มีเต็ม (เจ้าของสั่ง 2026-12-15) — ระดับน้ำที่แสดงหยุดที่ 2.5 ม. */ if (!s0 || !d0) { stop('ยังไม่ได้เลือกแหล่งน้ำ'); return; }

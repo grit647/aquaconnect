@@ -186,6 +186,12 @@
   const AERM = { paddle: { kw: 2.2 }, paddle4: { kw: 1.5 }, arm: { kw: 2.2 }, spiron: { kw: 2.2 } };   // kW ที่ 100 รอบ/นาที — ต้องตรงกับ AER_MODELS ใน sim.js
   const ARM_EM = [2.29, 4.12, 5.96];   // ตำแหน่งจุดพ่นของช่วงแขนแรก (ม. จากแท่นเครื่องตามแนวเพลา) — ช่วงถัดไป +6 ม. ; หัวแท่นยาวถึง 1.24 ม. ช่วงแขนเริ่มที่ 1.12 ม.
   const aerSegs = (e) => Math.max(1, Math.min(4, Math.floor(Number(e && e.segs) || 1)));
+  /* ต่อแขนได้ต่อเมื่อปลายแขนยังอยู่ในน้ำ ไม่ชนฝั่ง (เจ้าของสั่ง 2026-12-28) */
+  window.__p3ArmFits = (e, segs) => {
+    if (!S || !S.cfg) return true; const rot = Number(e.rot || 0), qx = Math.sin(rot), qz = Math.cos(rot), res = e.pond === 'reservoir', lv = res ? S.cfg.resLevel : S.cfg.water, yw = -MAXD + (lv > 0.3 ? lv : 1.5);
+    for (let s = 1; s <= 6 * segs + 1.24; s += 0.4) { const x = e.x + qx * s, z = e.z + qz * s; if (res ? F.res.n(x, z) >= waterNb(F.res, yw) : nrm(x, z) >= waterN(yw)) return false; }
+    return true;
+  };
   function aerEmitters(e) {   // จุดพ่นน้ำของเครื่อง 1 เครื่อง [{ x, z, hx, hz, w }] — ผลรวม w = กำลังไฟเทียบเครื่องเดิม 2.2 kW (แรงน้ำ/ออกซิเจนเฉพาะที่ ∝ กำลังไฟ)
     const rot = Number(e.rot || 0), hx = Math.cos(rot), hz = -Math.sin(rot), qx = Math.sin(rot), qz = Math.cos(rot), m = e.model || 'paddle', kf = (AERM[m] || AERM.paddle).kw / 2.2, out = [];
     const at = (sz, w) => out.push({ x: e.x + qx * sz, z: e.z + qz * sz, hx, hz, w });
