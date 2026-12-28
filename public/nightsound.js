@@ -54,10 +54,13 @@
   /* เสียงเตือนเหตุผิดปกติตอนโจรมา : "สะดุ้ง" แบบที่ 2 ที่เจ้าของเลือก (2026-12-27) แต่งเอง */
   const ALERT = { url: '/sim-assets/thief-alert.wav?v=1' };
   let alertSrc = null;
-  function sneakStop() { if (alertSrc) { try { alertSrc.stop(); } catch (e) { /* จบไปแล้ว */ } alertSrc = null; } }
+  let missed = null;   /* โจรมาตอนหน้าต่างถูกซ่อน : เก็บไว้ดังตอนกลับมา ถ้าโจรยังอยู่ (2026-12-28) */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && missed) { const k = missed; missed = null; sneak(k); } });
+  function sneakStop() { missed = null; if (alertSrc) { try { alertSrc.stop(); } catch (e) { /* จบไปแล้ว */ } alertSrc = null; } }
   const HEART = { url: '/sim-assets/thief-heart.wav?v=1' };   /* หัวใจเต้นเร่ง (แบบที่ 1) : ดังตอนโจรหว่านแห */
   function sneak(kind, tries) {
     const A = kind === 'heart' ? HEART : ALERT;
+    if (document.hidden) { missed = kind || 'alert'; return; }
     if (!thiefCtx()) return; load(A); if (!A.buf) { if ((tries || 0) < 8) setTimeout(() => sneak(kind, (tries || 0) + 1), 500); return; }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = A.buf; g.gain.value = 0.9 * vol('volThief'); s.connect(g); g.connect(ctx.destination); sneakStop(); alertSrc = s; s.start();
   }
