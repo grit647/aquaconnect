@@ -3138,7 +3138,7 @@
   const dogCfg = () => state.cfg.dog || (state.cfg.dog = { n: 0, last: null, guard: false, away: null });
   /* อาหารหมาเฝ้าฟาร์ม: ให้ 1 ครั้งพอ 1 วันเกม (หลอดลดลงเรื่อย ๆ) หมดแล้วจึงให้ได้อีก ; ปล่อยหมดต่ออีก 1 วัน = กลับเป็นหมาจรจัด */
   const dogNow = () => 6 * 3600 + state.simSec, dogFood = (d) => (d.guard && d.fedAt != null ? Math.max(0, Math.min(1, 1 - (dogNow() - d.fedAt) / 86400)) : 0);
-  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), night: isNight() }; };
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), night: isNight(), hot: !isNight() && Number(state.cfg.airT) >= 34 }; };
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
   function thiefTick() {
     if (!window.__thiefOn || window.__mission /* มิสชั่นไม่มีโจร */ || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
@@ -3297,7 +3297,9 @@
     if (d.guard && !house) { const tb = mk('button', 'dp-b dp-d', '🎓 ฝึก'); tb.type = 'button'; tb.addEventListener('click', () => { close(); openDogTrain(); }); box.appendChild(tb); }
     if (!house || d.guard) {
       const fb = mk('button', 'dp-b dp-r', canFeed ? '🍖 ให้อาหาร' : d.guard ? '🍖 ยังไม่หมด' : '✅ อิ่มแล้ววันนี้'); fb.type = 'button'; fb.disabled = !canFeed;
-      fb.addEventListener('click', () => { d.last = today; d.fedAt = dogNow(); d.missed = 0; if (d.guard) d.n = 3; if (window.__credit) window.__credit('dog_feed'); if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); });
+      const feed = () => { d.last = today; d.fedAt = dogNow(); d.missed = 0; if (d.guard) d.n = 3; if (d.guard) { log('🍖 ให้อาหารหมาเฝ้าฟาร์ม'); toast('🍖 ให้อาหารหมาแล้ว'); } else { d.n = (d.n || 0) + 1; if (d.n >= 3) { d.guard = true; log('🐕 หมากลายเป็นหมาเฝ้าฟาร์มแล้ว'); toast('🐕 ได้หมาเฝ้าฟาร์มแล้ว!'); } else { log('🍖 ให้อาหารหมาจรจัด (' + d.n + '/3)'); toast('🍖 ให้อาหารแล้ว (' + d.n + '/3)'); } } close(); };   /* ให้อาหารหมา 1 ครั้ง หัก 1 เครดิต (เจ้าของสั่ง 2026-12-28) ; ระบบเครดิตปิด/ต่อเน็ตไม่ได้ = ให้ได้ตามปกติ */
+      fb.addEventListener('click', () => { if (window.__spectate) return; fb.disabled = true; fetch('/api/game/credit-event', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'dog_food', key: Date.now().toString(36) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        .then((j) => { if (j && j.broke) { fb.disabled = false; toast('เครดิตไม่พอ ให้อาหารหมาไม่ได้'); return; } if (j && window.__creditGain) window.__creditGain(j); feed(); }); });
       box.appendChild(fb);
     }
     cvs.parentElement.appendChild(box); if (window.__p3DogPlace) window.__p3DogPlace(); document.addEventListener('pointerdown', off, true);

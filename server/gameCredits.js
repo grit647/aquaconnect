@@ -8,7 +8,8 @@ const RULES = [
   { id: 'sticker', label: 'ได้รับสติกเกอร์ (นับคนส่งละ 1 ครั้ง/วัน)', amt: 2, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_hit', label: 'ยิงนกบาดเจ็บ', amt: 1, limit: 30, per: 'ครั้ง/วัน' },
   { id: 'bird_kill', label: 'ยิงนกตาย', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
-  { id: 'dog_feed', label: 'ให้อาหารหมา', amt: 2, limit: 3, per: 'ครั้ง/วัน' },
+  { id: 'dog_feed', label: 'ให้อาหารหมา (เลิกใช้)', amt: 2, limit: 3, per: 'ครั้ง/วัน', retired: true },   /* เปลี่ยนเป็นหักเครดิต dog_food 2026-12-28 */
+  { id: 'dog_food', label: '🍖 ให้อาหารหมา (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'thief_loss', label: '🕵️ โจรขโมยกุ้ง (หักเครดิต ต่อครั้ง)', amt: 3, limit: 10, per: 'ครั้ง/วัน' },
   { id: 'bird_eat', label: '🐦 นกกาน้ำกินกุ้ง (หักเครดิต ต่อนก 1 ตัว/วันในเกม)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'sticker_send', label: '💌 ส่งสติกเกอร์ให้เพื่อน (หักคนส่ง เฉพาะครั้งที่เพื่อนได้เครดิต ตั้งให้เท่ากับที่ผู้รับได้)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
@@ -54,8 +55,8 @@ function toStore(body) {
 }
 
 const CROP = new Set(['fill_pond', 'first_equip', 'stock', 'harvest', 'profit', 'survival70']), CROP_PER_DAY = 3;   // ของรายรุ่น: กันยิงคำขอปลอมรัว ๆ
-const PAID = new Set(['visit_pay', 'sticker_send', 'night_cam', 'aer_repair', 'aer_repair_full']);
-const FROM_GAME = new Set(['night_cam', 'aer_repair', 'aer_repair_full', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
+const PAID = new Set(['dog_food', 'visit_pay', 'sticker_send', 'night_cam', 'aer_repair', 'aer_repair_full']);
+const FROM_GAME = new Set(['dog_food', 'night_cam', 'aer_repair', 'aer_repair_full', 'thief_loss', 'bird_eat', 'fill_pond', 'first_equip', 'game_day', 'bird_hit', 'bird_kill', 'dog_feed', 'weigh', 'tray', 'stock', 'harvest', 'profit', 'survival70']);
 const FIRST = ['first_1', 'first_2', 'first_3'], RANKS = ['rank_1', 'rank_2', 'rank_3'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const query = (sql, p) => require('./db').query(sql, p);
