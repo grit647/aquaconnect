@@ -713,7 +713,7 @@
   qsa('select', $('setup')).forEach((sel) => {
     if (!sel || !sel.options) return;   /* บางเครื่อง (iOS+แปลภาษาอัตโนมัติ) แทนที่ select จนไม่มี .options → ข้ามแทนที่จะพังทั้งหน้า */
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'selbtn';
-    const sync = () => { const o = sel.options && sel.options[sel.selectedIndex]; btn.textContent = o ? o.text : '— เลือก —'; };
+    const sync = () => { const o = sel.options && sel.options[sel.selectedIndex]; btn.textContent = o ? o.text : '— เลือก —'; btn.disabled = sel.disabled; };
     sync(); sel.addEventListener('change', sync); sel.parentNode.appendChild(btn);
     btn.addEventListener('click', () => {
       const label = sel.parentNode.firstChild.textContent.trim();
@@ -753,6 +753,13 @@
   $('fStock').addEventListener('input', stockInfo);
   $('fLevel').addEventListener('input', () => { $('fLevelVal').textContent = Number($('fLevel').value).toFixed(1); if (typeof stockInfo === 'function') stockInfo(); });
   applyRules();
+  /* โหมดมิสชั่น: ค่าตั้งต้นล็อกเท่ากันทุกคน */
+  if (window.__mission) {
+    const M = window.__mission;
+    [['fSpecies', 'vannamei'], ['fSystem', 'earth'], ['fSalinity', M.salinity], ['fSize', M.rai], ['fStock', M.stock], ['fLevel', M.level], ['fTemp', 'fixed'], ['fProvince', null]].forEach(([id, v]) => { const x = $(id); if (!x) return; if (v != null) x.value = String(v); x.disabled = true; x.dispatchEvent(new Event('change')); });
+    if ($('fPinBtn')) $('fPinBtn').disabled = true;
+    $('fLevelVal').textContent = Number(M.level).toFixed(1); stockInfo();
+  }
 
   // วาดหน้าจอเกมจากข้อมูลใน state.cfg (ใช้ทั้งตอนเริ่มเกมใหม่และตอนโหลดเกมที่บันทึกไว้)
   function paintGame() {
@@ -769,6 +776,7 @@
   }
 
   $('startBtn').addEventListener('click', () => {
+    if (window.__mission) { let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { d = null; } if (state.started || (d && d.game && d.game.cfg)) { toast('มิสชั่นเล่นได้คนละ 1 รอบ — กดเล่นต่อจากที่บันทึก'); return; } }
     window.__autoFs && window.__autoFs();
     if (window.__p3Import) window.__p3Import(null);
     const sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
@@ -777,6 +785,7 @@
     const name = ($('fName').value || '').trim() || 'ฟาร์มของฉัน';
     const level = Number($('fLevel').value), resv = Math.round((1 + Math.random() * 2) * 10) / 10, pe = $('fSystem').value === 'pe';
     state.cfg = { pit: 'tr', pin: $('fPin') ? PinMap.parse($('fPin').value) : null, name, species: 'vannamei', system: $('fSystem').value, salinity: Number($('fSalinity').value), rai: i.rai, tempMode: $('fTemp') ? $('fTemp').value : 'real', stock: i.v, level, province: $('fProvince').value, reservoir: { rai: 7, level: resv }, past: carriedCrops() };
+    if (window.__mission) { const M = window.__mission; Object.assign(state.cfg, { system: 'earth', salinity: M.salinity, rai: M.rai, stock: M.stock, level: M.level, tempMode: 'fixed', reservoir: { rai: 7, level: 2 }, past: [], feed: { protein: M.protein, size: '01' }, mission: { id: M.id, strain: M.strain, protein: M.protein, stock: M.stock, alk: M.alk, maxAge: M.maxAge } }); }
     state.started = true; gameEvent('start', { species: state.cfg.species, rai: state.cfg.rai, stock: state.cfg.stock });
     state.alMsg = null; state.pop = null; state.popSaved = null; state.massSaved = null; state.water = 0; state.stocked = false; state.simSec = 0; state.cost = { fuelL: 0, kwh: 0 }; state.pumps = { reservoir: null, culture: null };
     paintGame();
@@ -1033,7 +1042,8 @@
   function wqInit(c) {
     if (c.wq) return; const sal = Number(c.salinity) || 0, std = wqStd(sal), A = std.alk / 50000, k = wqK(sal), H = 1e-8, d = H * H + k.K1 * H + k.K1 * k.K2, a1 = k.K1 * H / d, a2 = k.K1 * k.K2 / d;
     // ค่าเริ่มต้นตามตารางมาตรฐานความเค็มของเจ้าของ (WQ_STD) pH เริ่ม 8.0
-    c.wq = { ca: std.ca / 40078, mg: std.mg / 24305, alk: A, ct: A / (a1 + 2 * a2), sal, temp: 29, k: std.k };
+    const A0 = c.mission ? c.mission.alk / 50000 : A;
+    c.wq = { ca: std.ca / 40078, mg: std.mg / 24305, alk: A0, ct: A0 / (a1 + 2 * a2), sal, temp: 29, k: std.k };
   }
   function relInit(c) { if (!c.rel) c.rel = { chem: { x: -18, z: 4 }, mic: { x: -18, z: 11 } }; }
   // ===== ระบบชีวภาพ + สภาพอากาศจริง (แกนจำลองอยู่ใน /bio.js — ทดสอบด้วย node server/bioTest.js) =====
@@ -1414,6 +1424,7 @@
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; }
     const g = popGrid(); if (!g) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
+    if (c.mission) { if ((c.harvestLog || []).length || (c.crops || []).length) { toast('มิสชั่นเลี้ยงได้รอบเดียว'); return; } if (strain !== c.mission.strain || Math.round(n) !== c.mission.stock) toast('มิสชั่นกำหนดสายพันธุ์และจำนวนปล่อยไว้แล้ว — ใช้ค่าของมิสชั่น'); strain = c.mission.strain; n = c.mission.stock; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); c.stock = n; c.shrimpStrain = strain;
     w0 = w0 > 0 ? w0 : 0.01; c.stockW0 = w0; c.partials = []; c.feedPondAtStock = c.feedPond || 0; c.wlog = []; if (window.__credit) window.__credit('stock', cropKey((c.harvestLog || []).length)); const p = Shrimp.create({ n, strain, w0, seed: (c.bseed || 1) + 77, grid: g, spots: spots || null, popEngine: popEngineOn() }); p.slices = Math.max(1, Math.min(256, Math.ceil(n / 1200))); p.lastT.fill(state.simSec); p.grid = g; p.t0 = state.simSec; state.pop = p; state.stocked = true; c.feedAtStock = state.cost.feedKg || 0; c.stockKg0 = n * w0 / 1000;   // อาหารที่ให้นับตั้งแต่วันปล่อยกุ้ง (ไว้คิด FCR/อาหารเหลือ)
     if (p.isPop) log('🌟 ใช้โหมด Full Management (เครื่องยนต์กุ้งแบบใหม่ ทดสอบใช้งานฟรี) ในรอบนี้'); log('🦐 ปล่อยกุ้งขาว PL สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ' ' + fmt(n) + ' ตัว (' + (n / (c.rai * 1600 * Math.max(0.3, state.water))).toFixed(1) + ' ตัว/ลบ.ม.) น้ำ ' + state.water.toFixed(2) + ' ม.'); toast('🦐 ปล่อยกุ้ง ' + fmt(n) + ' ตัวแล้ว — ดูแลน้ำและให้อาหารเอง'); if (window.__p3Refresh) window.__p3Refresh(); if (bioKey === 'shrimp') openBio('shrimp');
@@ -1584,6 +1595,7 @@
   function orderTrucks(strain, n, pl, w0) {
     const c = state.cfg; if (!window.Shrimp || !c || !state.started) return; if (state.pop || state.stocked) { toast('บ่อนี้ปล่อยกุ้งแล้ว'); return; } if (c.stockPlan && c.trucks && c.trucks.length) { toast('มีรถขนส่งกำลังดำเนินการอยู่แล้ว'); return; }
     if (state.water < 0.3) { toast('บ่อยังไม่มีน้ำพอ (อย่างน้อย 0.3 ม.) — สูบน้ำเข้าก่อน'); return; } if (!popGrid()) { toast('ฉากบ่อยังไม่พร้อม — เปิดหน้า 3 มิติสักครู่แล้วลองใหม่'); return; }
+    if (c.mission) { if ((c.harvestLog || []).length || (c.crops || []).length) { toast('มิสชั่นเลี้ยงได้รอบเดียว'); return; } if (strain !== c.mission.strain || Math.round(n) !== c.mission.stock) toast('มิสชั่นกำหนดสายพันธุ์และจำนวนปล่อยไว้แล้ว — ใช้ค่าของมิสชั่น'); strain = c.mission.strain; n = c.mission.stock; }
     const max = c.rai * 300000; n = Math.max(1000, Math.min(max, Math.round(n))); const nTrucks = Math.ceil(n / TRUCK_MAX), baseQ = Math.floor(n / nTrucks), remQ = n - baseQ * nTrucks, trs = []; for (let k = 0; k < nTrucks; k++) { const q = baseQ + (k < remQ ? 1 : 0);   /* แบ่งยอดเท่าๆ กันทุกคัน ไม่ใช่เต็ม 250,000 แล้วคันสุดท้ายเศษ (เจ้าของสั่ง 2026-12-10) */ trs.push({ id: 'tk' + Date.now().toString(36) + k, n: q, q: k, st: 'drive_in', delay: k * 0.8, x: null, z: null, hd: null, spot: null, th: null, rel: false }); }
     c.stockPlan = { strain, total: n, pl: pl || 'pl12', w0 }; c.stockPl = pl || 'pl12'; gameEvent('stock', { species: c.species, strain, rai: c.rai, stock: n }); c.trucks = trs; if (state.speed > 1) setSpeed(1); trSync(); log('🚚 เรียกรถขนส่งลูกกุ้ง ' + trs.length + ' คัน (รวม ' + fmt(n) + ' ตัว สายพันธุ์ ' + Shrimp.STRAINS[strain].name + ')'); toast('🚚 รถขนส่งลูกกุ้ง ' + trs.length + ' คันกำลังเข้าฟาร์ม'); $('bioBox').hidden = true; bioKey = null; if (window.__openPond3d) window.__openPond3d();
   }
@@ -2439,7 +2451,7 @@
     const c = state.cfg; if (!c.feed) c.feed = { protein: 38, size: '01' }; renderBoat(); feedSetBtnUpd();
     const pr = $('feedProt'), sz = $('feedSize'), ft = $('feedType'); pr.textContent = ''; sz.textContent = ''; ft.textContent = '';
     [['sink', 'เม็ดจม (จมถึงพื้นในไม่กี่วินาที กุ้งกินที่พื้น/กลางน้ำ)'], ['float', 'เม็ดลอย (ลอยที่ผิวน้ำ กุ้งต้องขึ้นมากิน เห็นกินชัด แต่เหลือลอยเน่า/ลมพัดออก)']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + ((c.feed.type || 'sink') === k ? ' on' : ''); b.textContent = lb; b.addEventListener('click', () => { c.feed.type = k; renderFeedBox(); log('เลือกอาหาร' + (k === 'float' ? 'เม็ดลอย' : 'เม็ดจม')); }); ft.appendChild(b); });
-    FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '% • ' + FEED_PRICE[p] + ' ฿/กก.'; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
+    FEED_P.forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.protein === p ? ' on' : ''); b.textContent = p + '% • ' + FEED_PRICE[p] + ' ฿/กก.'; if (c.mission) b.disabled = p !== c.mission.protein; b.addEventListener('click', () => { c.feed.protein = p; renderFeedBox(); log('เลือกอาหารโปรตีน ' + p + '%'); }); pr.appendChild(b); });
     FEED_T.forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (c.feed.size === t[0] ? ' on' : ''); b.textContent = 'เบอร์ ' + t[0]; b.addEventListener('click', () => { c.feed.size = t[0]; renderFeedBox(); log('เลือกอาหารเบอร์ ' + t[0]); }); sz.appendChild(b); });
     const s = feedSz(); $('feedInfo').textContent = 'ตอนนี้: โปรตีน ' + c.feed.protein + '% • เบอร์ ' + s.k + ' (เม็ด ≈ ' + s.d + ' มม. แบบ' + (s.pellet ? 'เม็ดอัด' : 'บด crumble') + ') • ประมาณ ' + Math.round(s.ppg).toLocaleString('th-TH') + ' เม็ด/กรัม — ค่านี้คำนวณจากขนาดเม็ดสมมติ ไม่ใช่ตารางของผู้ผลิต (แต่ละยี่ห้อต่างกัน) • เครื่องหว่านใช้เบอร์นี้คิดการไหลและจำนวนเม็ด';
     { const o = FEED_SINK[c.feed.size], pv = window.__p3PelletVt ? window.__p3PelletVt(s.d, s.pellet, 15) : null, vt = o && o.vt > 0 ? o.vt / 100 : pv; $('feedInfo').textContent += ' • ' + (feedIsFloat() ? 'ลอยน้ำ (กุ้งต้องขึ้นผิวน้ำกิน ลมพัดไปกองริมขอบ)' : vt ? 'จม ≈ ' + (vt * 100).toFixed(1) + ' ซม./วินาที' + (o && o.vt > 0 ? ' (ตั้งโดยแอดมิน)' : '') : ''); }
@@ -3121,7 +3133,7 @@
   window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d); return { show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.min(5, (d.train && d.train.chase) || 0), night: isNight() }; };
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
   function thiefTick() {
-    if (!window.__thiefOn || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
+    if (!window.__thiefOn || window.__mission /* มิสชั่นไม่มีโจร */ || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
     if (state.cfg.harvest && state.cfg.harvest.tow) return;
     const since = 6 * 3600 + (state.simSec || 0) - 18 * 3600, night = Math.floor(since / 86400), off = since - night * 86400, c = state.cfg.thief || (state.cfg.thief = { n: 0 });
     if (c.night !== night) { c.night = night; c.count = 0; c.max = Math.random() < 0.5 ? 2 : 3; c.at = Math.random() < 0.75 ? Math.floor(Math.random() * 36000) : -1; c.done = false; }
@@ -3331,7 +3343,7 @@
   setInterval(() => { const t0 = performance.now(), sp = state.speed; simLoop(); if (state.started && sp > 0) tkRec(sp, performance.now() - t0); }, 250);
 
   // ===== บันทึก / โหลด / ลบ เกม (เก็บในเครื่องนี้ด้วย localStorage) =====
-  const SAVE_KEY = 'simSave1', FORM_IDS = ['fName', 'fSpecies', 'fSystem', 'fSalinity', 'fSize', 'fStock', 'fLevel', 'fProvince', 'fPin', 'fMode'];
+  const SAVE_KEY = window.__mission ? 'simMission:' + window.__mission.id : 'simSave1', FORM_IDS = ['fName', 'fSpecies', 'fSystem', 'fSalinity', 'fSize', 'fStock', 'fLevel', 'fProvince', 'fPin', 'fMode'];
   const readForm = () => { const o = {}; FORM_IDS.forEach((id) => { o[id] = $(id).value; }); return o; };
   function applyForm(o) {
     FORM_IDS.forEach((id) => { if (o[id] != null) { $(id).value = o[id]; $(id).dispatchEvent(new Event('change')); } });
@@ -3341,6 +3353,7 @@
   const logLines = () => Array.from($('logBody').children).filter((x) => !x.classList.contains('muted')).slice(0, 80).map((x) => ((window.__thText ? window.__thText(x) : x.textContent) || '').slice(0, 300));
   function restoreLog(list) { if (!Array.isArray(list) || !list.length) return; const lb = $('logBody'); lb.textContent = ''; list.forEach((m) => { const d = document.createElement('div'); d.textContent = m; lb.appendChild(d); }); }
   function buildSaveData(light) { return { v: 1, savedAt: Date.now(), past: state.cfg ? undefined : carriedCrops(), /* ยังไม่เริ่มเกม: ปุ่มบันทึกหน้าตั้งค่าต้องไม่ล้างสถิติเก่า */ form: readForm(), log: state.started ? logLines() : [], game: state.started ? { mass: (state.pop ? state.pop.mass : state.massSaved) || null, speed: state.speed, cfg: state.cfg, stocked: state.stocked, water: state.water, simSec: state.simSec, cost: state.cost, pumps: state.pumps, floor: light ? null : (window.__p3Export ? window.__p3Export() : null), pop: light ? null : (state.pop && window.Shrimp ? Shrimp.save(state.pop) : (state.popSaved || null)) } : null }; }
+  window.__simSave = () => saveGame(true);
   function saveGame(silent) {
     if (window.__spectate || window.__noSave) return;   // โหมดเข้าชม: ไม่เขียนทับเกมของผู้เข้าชม ; __noSave = กำลังโหลดฟาร์มจากบัญชี/ลบ
     const data = buildSaveData();
@@ -3348,6 +3361,7 @@
     catch (e) { toast('บันทึกไม่ได้ — เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล'); }
   }
   function askDelete() {
+    if (window.__mission) { toast('มิสชั่นเล่นได้คนละ 1 รอบ ลบ/เริ่มใหม่ไม่ได้'); return; }
     $('cfTitle').textContent = '🗑 ลบเกมที่บันทึกไว้?';
     $('cfMsg').textContent = 'จะลบข้อมูลฟาร์มที่บันทึกไว้ (ทั้งในเครื่องและบนบัญชี) แล้วเริ่มใหม่ทั้งหมด (ระดับน้ำ ค่าน้ำมัน/ค่าไฟที่สะสมไว้จะหาย กู้คืนไม่ได้)';
     $('confirmBox').hidden = false;

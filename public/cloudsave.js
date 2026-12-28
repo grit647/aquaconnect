@@ -2,6 +2,7 @@
 // meta {pid, rev, at} = บัญชี / เลขรุ่นบนเซิร์ฟเวอร์ / เวลาบันทึกของสำเนาในเครื่องที่ตรงกับรุ่นนั้น (at ไม่ตรง = เครื่องนี้มีของยังไม่ได้ส่ง)
 (() => {
   'use strict';
+  if (window.__mission) return;   /* โหมดมิสชั่น: เซฟแยก (mission.js) ห้ามแตะฟาร์มปกติ */
   const SAVE = 'simSave1', META = 'simCloud', URL0 = '/api/game/save';
   const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };

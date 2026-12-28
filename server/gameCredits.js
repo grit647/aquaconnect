@@ -145,6 +145,15 @@ async function take(pid, id, key, exact) {   /* ต้องเรียกภ�
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, rid, day + '|' + key, -amount]);
     return r.rows.length ? -amount : 0;
 }
+/* ค่าสมัครมิสชั่น: หักครั้งเดียว ต้องมีเครดิตครบ ; เครดิตกลับเข้ากองกลาง (ยอดติดลบ) */
+function payEntry(pid, cost, key) {
+  return serial(async () => {
+    if (!(cost > 0)) return true; if (!await allowed(pid)) return false; await ensure(); const rid = tag(await config(), 'mission_entry');
+    if (await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref = $3', [pid, rid, key])) return true;
+    if ((await balance(pid)).balance < cost) return false;
+    await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4)', [pid, rid, key, -cost]); return true;
+  }).then((r) => r === true);
+}
 // โอนเครดิตระหว่างผู้เล่น (กองกลางสมดุล): ผู้รับได้ตามกติกา earnId • ผู้จ่ายถูกหักตามกติกา payId เฉพาะครั้งที่ผู้รับได้จริง ; mirror = หักเท่าที่ผู้รับได้ ; ผู้จ่ายเครดิตไม่พอ = ไม่มีใครได้/เสีย
 function transfer(from, to, earnId, payId, ref, mirror) {
   if (!UUID.test(String(to))) return Promise.resolve({ got: 0 });   /* ผู้จ่ายเป็นแอดมิน = ให้ผู้รับโดยไม่หักใคร */
@@ -227,4 +236,4 @@ async function broke(pid, id) {
   if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
   return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
 }
-module.exports = { overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { payEntry, overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
