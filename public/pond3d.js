@@ -1577,7 +1577,7 @@
         }
         const pk = new THREE.Mesh(new THREE.SphereGeometry(q.big ? 4.4 : 2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(q.x, gy + (q.big ? 2.2 : 1.6), bz); pk.userData.eqId = q.id; wg.add(pk); S.picks.push(pk);
         const cvs = document.createElement('canvas'); cvs.width = 320; cvs.height = q.big ? 178 : 118; const tx = new THREE.CanvasTexture(cvs), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true })); sp.scale.set(7.4, q.big ? 4.12 : 2.73, 1); sp.position.set(q.x, gy + (q.big ? 8.4 : 6.0), bz); sp.renderOrder = 40; wg.add(sp);
-        const gr = new THREE.Sprite(gearMat()); gr.scale.set(q.big ? 1.1 : 1.0, q.big ? 1.1 : 1.0, 1); gr.position.set(q.x, gy + (q.big ? 11.0 : 8.4), bz); gr.renderOrder = 41; gr.visible = false; wg.add(gr);
+        const gr = new THREE.Sprite(gearMat()); gr.scale.set(q.big ? 1.1 : 1.0, q.big ? 1.1 : 1.0, 1); gr.position.set(q.x, gy + (q.big ? 3.7 : 2.6), bz);   /* ฟันเฟืองชิดฝาถัง (เจ้าของสั่ง 2026-12-28) */ gr.renderOrder = 41; gr.visible = false; wg.add(gr);
         if (q.big) { S.tankLblR = { c: cvs, tx, last: '' }; S.tankGearR = gr; } else { S.ptankLblR = { c: cvs, tx, last: '' }; S.ptankGearR = gr; }
         // จุดปล่อยลงบ่อพัก (วงฟ้า = ปูน/สารเคมี • วงส้ม = จุลินทรีย์) + ท่อจากถังไปจุดปล่อย (ท่อมีแถบน้ำวิ่งตอนเปิดวาล์ว) — ตำแหน่งคงที่หน้าถัง
         if ((cfg.resLevel || 0) > 0.05) { const ywR = -MAXD + cfg.resLevel, r = (cfg.relR && (q.big ? cfg.relR.chem : cfg.relR.mic)) || { x: q.x, z: F.res.cz + F.res.b * 0.6 }, col = q.big ? 0x3ab8ff : 0xff8a1f, solid = !q.big;
@@ -1592,9 +1592,9 @@
     { const tx0 = -dxAt(RAMP + 1.2), pk0 = new THREE.Mesh(new THREE.SphereGeometry(4.4, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk0.position.set(tx0, 2.2, 0); pk0.userData.eqId = '__tank'; wg.add(pk0); S.picks.push(pk0);
       const pk1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); pk1.position.set(tx0, 1.6, 7); pk1.userData.eqId = '__ptank'; wg.add(pk1); S.picks.push(pk1); S.guideA.tank.push({ x: tx0, y: 3.2, z: 0, s: 3.4 }); S.guideA.tankP.push({ x: tx0, y: 2.4, z: 7, s: 1.9 });   /* วงเล็กพอดีขอบถังแต่ละใบ (เจ้าของสั่ง 2026-12-11) */
       const c5 = document.createElement('canvas'); c5.width = 320; c5.height = 118; const t5 = new THREE.CanvasTexture(c5), sp5 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t5, depthTest: false, transparent: true })); sp5.scale.set(7.4, 2.73, 1); sp5.position.set(tx0, 6.0, 7); sp5.renderOrder = 40; wg.add(sp5); S.ptankLbl = { c: c5, tx: t5, last: '' };
-      const gp = new THREE.Sprite(gearMat()); gp.scale.set(1.0, 1.0, 1); gp.position.set(tx0, 8.4, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
+      const gp = new THREE.Sprite(gearMat()); gp.scale.set(1.0, 1.0, 1); gp.position.set(tx0, 2.6, 7); gp.renderOrder = 41; gp.visible = false; wg.add(gp); S.ptankGear = gp;
       const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 178; const t3 = new THREE.CanvasTexture(c3), sp3 = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, depthTest: false, transparent: true })); sp3.scale.set(7.4, 4.12, 1); sp3.position.set(tx0, 8.4, 0); sp3.renderOrder = 40; wg.add(sp3); S.tankLbl = { c: c3, tx: t3, last: '' };
-      const gt = new THREE.Sprite(gearMat()); gt.scale.set(1.1, 1.1, 1); gt.position.set(tx0, 11.0, 0); gt.renderOrder = 41; gt.visible = false; wg.add(gt); S.tankGear = gt; }
+      const gt = new THREE.Sprite(gearMat()); gt.scale.set(1.1, 1.1, 1); gt.position.set(tx0, 3.7, 0); gt.renderOrder = 41; gt.visible = false; wg.add(gt); S.tankGear = gt; }
     S.relLbls = [];
     if (cfg.rel && has) {   // จุดปล่อยจากถัง: วงแถบสีฟ้า = ถังผสมปูน/สารเคมี • จุดสีส้ม = ถังจุลินทรีย์ (ย้ายได้) + ท่อจากถังไปจุดปล่อย
       const tx1 = -dxAt(RAMP + 1.2);
