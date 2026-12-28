@@ -14,7 +14,7 @@ function mission(m, i) {
   return {
     id: typeof m.id === 'string' && m.id !== 'undefined' && /^[a-z0-9]{4,20}$/.test(m.id) ? m.id : 'm' + Date.now().toString(36) + i,
     open: m.open === true, name: text(m.name, 80) || 'มิสชั่นใหม่', sponsor: text(m.sponsor, 80), prizes: text(m.prizes, 600),
-    startAt: when(m.startAt), endAt: when(m.endAt),   /* เวลาไทย YYYY-MM-DDTHH:mm ; endAt = หมดอายุการเล่น */ maxPlayers: int(m.maxPlayers, 0, 0, 100000), maxAge: int(m.maxAge, 90, 30, 180),   /* อายุกุ้งสูงสุด (วันในเกม) ครบแล้วจับอัตโนมัติ */
+    startAt: when(m.startAt), closeAt: when(m.closeAt), endAt: when(m.endAt),   /* เวลาไทย YYYY-MM-DDTHH:mm ; endAt = หมดอายุการเล่น */ maxPlayers: int(m.maxPlayers, 0, 0, 100000), maxAge: int(m.maxAge, 90, 30, 180),   /* อายุกุ้งสูงสุด (วันในเกม) ครบแล้วจับอัตโนมัติ */
     minCredit: int(m.minCredit, 0, 0, 1000000), entryCost: int(m.entryCost, 0, 0, 1000000),
     species: oneOf(m.species, Object.keys(SPECIES), 'vannamei'), strain: oneOf(m.strain, Object.keys(Shrimp.STRAINS), 'cpf'), protein: oneOf(Number(m.protein), PROTEINS, 38),
     rai: oneOf(Number(m.rai), RAIS, 2), stock: int(m.stock, 200000, 100000, 2000000),
