@@ -45,7 +45,7 @@ const num = (v, d, max) => { const n = Number(v); return v !== '' && v != null &
 /* หักเครดิตเมื่อไม่เข้าเกม (เจ้าของสั่ง 2026-12-28) : เว้น free วัน แล้วหักตาม steps (ตัวสุดท้ายใช้ต่อทุกวัน) จนเหลือ floor ; from = วันที่เปิดสวิตช์ (ไม่นับย้อนหลัง) */
 function idleCfg(v) {
   const o = v && typeof v === 'object' ? v : {}, raw = Array.isArray(o.steps) ? o.steps : String(o.steps == null ? '' : o.steps).split(','), steps = raw.map((x) => num(String(x).trim(), -1, 10000)).filter((n) => n >= 0).slice(0, 30);
-  return { on: o.on === true, free: num(o.free, 3, 365), steps: steps.length ? steps : [5, 4, 3, 2], floor: num(o.floor, 20, 10000000), from: /^\d{4}-\d\d-\d\d$/.test(o.from) ? o.from : '' };
+  return { on: o.on === true, free: num(o.free, 3, 365), steps: steps.length ? steps : [5, 4, 3, 2], floor: num(o.floor, 25, 10000000), from: /^\d{4}-\d\d-\d\d$/.test(o.from) ? o.from : '' };
 }
 // ค่าที่บันทึกไว้ทับค่าเริ่มต้น ; สวิตช์รวมปิดจนกว่าแอดมินจะเปิด
 function merge(saved) {
@@ -149,11 +149,18 @@ function lose(pid, id, key) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(() => take(pid, id, key));
 }
+/* พื้นเครดิต (เจ้าของสั่ง 2026-12-28) : หักลงได้ต่ำสุด FLOOR ; แตะพื้นแล้วทุกกิจกรรมทำงานปกติแต่ไม่หัก จนยอดกลับถึง RESUME จึงเริ่มหักใหม่ ; คืนจำนวนที่หักได้ตอนนี้ (คิดจากสมุดรายการ ไม่ต้องเก็บสถานะ) */
+const FLOOR = 25, RESUME = 40;
+async function room(pid, have) {
+  if (have <= FLOOR) return 0; const sim = (await config()).testOnly;
+  const r = await query('SELECT COALESCE(max(id) FILTER (WHERE amount < 0 AND bal <= $2), 0) > COALESCE(max(id) FILTER (WHERE bal >= $3), 0) AS locked FROM (SELECT id, amount, sum(amount) OVER (ORDER BY id) AS bal FROM game_credit_ledger WHERE player_id = $1' + (sim ? '' : " AND rule_id NOT LIKE 'test:%'") + ') t', [pid, FLOOR, RESUME]);
+  return r.rows[0].locked ? 0 : have - FLOOR;
+}
 async function take(pid, id, key, exact) {   /* ต้องเรียกภายใน serial เท่านั้น */
     if (!await allowed(pid)) return 0; await ensure(); const c = await config(), rule = c.rules.find((x) => x.id === id); if (!rule || !rule.on || !(rule.amt > 0)) return 0;
     const rid = tag(c, id), day = bkkDay();
     if (rule.limit && await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, day + '|%']) >= rule.limit) return 0;
-    const want = exact || rule.amt, have = (await balance(pid)).balance, amount = PAID.has(id) && have < want ? 0 : Math.min(want, have);   /* ของที่ผู้เล่นซื้อใช้ ต้องมีเครดิตครบ */ if (!(amount > 0)) return 0;
+    const want = exact || rule.amt, have = (await balance(pid)).balance, amount = Math.min(want, await room(pid, have)); if (!(amount > 0)) return 0;
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, rid, day + '|' + key, -amount]);
     return r.rows.length ? -amount : 0;
 }
@@ -162,16 +169,15 @@ function payEntry(pid, cost, key) {
   return serial(async () => {
     if (!(cost > 0)) return true; if (!await allowed(pid)) return false; await ensure(); const rid = tag(await config(), 'mission_entry');
     if (await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref = $3', [pid, rid, key])) return true;
-    if ((await balance(pid)).balance < cost) return false;
+    if ((await balance(pid)).balance - cost < FLOOR) return false;   /* ค่าสมัครต้องไม่ทำให้เหลือต่ำกว่าพื้นเครดิต */
     await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4)', [pid, rid, key, -cost]); return true;
   }).then((r) => r === true);
 }
-// โอนเครดิตระหว่างผู้เล่น (กองกลางสมดุล): ผู้รับได้ตามกติกา earnId • ผู้จ่ายถูกหักตามกติกา payId เฉพาะครั้งที่ผู้รับได้จริง ; mirror = หักเท่าที่ผู้รับได้ ; ผู้จ่ายเครดิตไม่พอ = ไม่มีใครได้/เสีย
+// โอนเครดิตระหว่างผู้เล่น: ผู้รับได้ตามกติกา earnId • ผู้จ่ายถูกหักตามกติกา payId เฉพาะครั้งที่ผู้รับได้จริง ; mirror = หักเท่าที่ผู้รับได้ ; ผู้จ่ายอยู่ที่พื้นเครดิต = ผู้รับยังได้ แต่ผู้จ่ายไม่ถูกหัก
 function transfer(from, to, earnId, payId, ref, mirror) {
   if (!UUID.test(String(to))) return Promise.resolve({ got: 0 });   /* ผู้จ่ายเป็นแอดมิน = ให้ผู้รับโดยไม่หักใคร */
   return serial(async () => {
     if (!await allowed(to)) return { got: 0 }; await ensure(); const rules = (await config()).rules, earn = rules.find((x) => x.id === earnId), rule = rules.find((x) => x.id === payId), pay = !!(rule && rule.on && (mirror || rule.amt > 0)) && UUID.test(String(from)) && await allowed(from);
-    if (pay && (await balance(from)).balance < (mirror ? (earn && earn.amt) || 0 : rule.amt)) return { got: 0, broke: true };
     const got = await give(to, earnId, String(from).slice(0, 80), 1);
     return { got, paid: got > 0 && pay ? await take(from, payId, ref, mirror ? got : 0) : 0 };
   });
@@ -188,13 +194,13 @@ async function idleTake(pid, today) {
   const st = (await query('SELECT idle_done FROM game_credit_state WHERE player_id = $1', [pid])).rows[0], done = (st && st.idle_done) || '';
   const anchor = last > I.from ? last : I.from, end = addDays(today, -1); let day = addDays(done > anchor ? done : anchor, 1), total = 0;
   if (day > end) return 0;
-  let have = (await balance(pid)).balance;
+  const have = (await balance(pid)).balance; let left = Math.min(await room(pid, have), have - I.floor);
   if (dayDiff(day, end) > 400) day = addDays(end, -400);
-  for (; day <= end && have > I.floor; day = addDays(day, 1)) {
+  for (; day <= end && left > 0; day = addDays(day, 1)) {
     const k = dayDiff(anchor, day) - I.free; if (k < 1) continue;
-    const amount = Math.min(I.steps[Math.min(k, I.steps.length) - 1], have - I.floor); if (!(amount > 0)) continue;
+    const amount = Math.min(I.steps[Math.min(k, I.steps.length) - 1], left); if (!(amount > 0)) continue;
     const r = await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4) ON CONFLICT (player_id, rule_id, ref) DO NOTHING RETURNING amount', [pid, tag(c, 'idle_loss'), day + '|idle', -amount]);
-    if (r.rows.length) { total += amount; have -= amount; }
+    if (r.rows.length) { total += amount; left -= amount; }
   }
   await query('INSERT INTO game_credit_state (player_id, idle_done, idle_note) VALUES ($1, $2, $3) ON CONFLICT (player_id) DO UPDATE SET idle_done = EXCLUDED.idle_done, idle_note = game_credit_state.idle_note + EXCLUDED.idle_note', [pid, end, total]);
   return total;
@@ -281,8 +287,4 @@ async function overview() {
   return { pool: await pool(c.testOnly), players: [...players.values()].sort((a, b) => b.balance - a.balance), recent };
 }
 // ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
-async function broke(pid, id) {
-  if (!UUID.test(String(pid)) || !await allowed(pid)) return false; const rule = (await config()).rules.find((x) => x.id === id);
-  return !!(rule && rule.on && rule.amt > 0) && (await balance(pid)).balance < rule.amt;
-}
-module.exports = { idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, broke, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

@@ -149,7 +149,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="box tablewrap" style="margin-top:8px"><table id="gcTbl"></table></div>
     <div class="box" style="margin-top:8px;line-height:2.2"><label style="cursor:pointer"><input type="checkbox" id="gcIdleOn" style="width:22px;height:22px;margin-right:8px;vertical-align:middle"> <b style="color:#f87171">💤 หักเครดิตเมื่อไม่เข้าเกม</b></label> <span class="muted">(เริ่มนับจากวันที่เปิด ไม่ย้อนหลัง)</span><br>
       ไม่หักช่วง <input type="number" id="gcIdleFree" min="0" step="1" style="width:70px"> วันแรก • แล้วหักรายวัน <input type="text" id="gcIdleSteps" style="width:160px"> <span class="muted">(คั่นด้วย , ตัวสุดท้ายใช้ต่อทุกวัน)</span><br>
-      หยุดหักเมื่อเหลือ <input type="number" id="gcIdleFloor" min="0" step="1" style="width:90px"> เครดิต <span class="muted" id="gcIdleFrom"></span></div>
+      หยุดหักเมื่อเหลือ <input type="number" id="gcIdleFloor" min="0" step="1" style="width:90px"> เครดิต <span class="muted" id="gcIdleFrom"></span><br><span class="muted">พื้นเครดิตทั้งระบบ: ทุกการหัก (โจร • นก • อื่นๆ) หยุดที่ 25 เครดิต และเริ่มหักใหม่เมื่อกลับถึง 40</span></div>
     <button class="act" id="gcSave" type="button" style="margin-top:10px">บันทึก</button>
   </main>
   <main id="itemsMain" hidden>
