@@ -2342,10 +2342,11 @@
   const CHEM_FORM = { cl: 's', mn: 's', io: 'l', bk: 'l', hp: 'l' };
   const chemLiquid = (id) => CHEM_FORM[id] === 'l', chemUnit = (id) => (chemLiquid(id) ? 'ลิตร' : 'กก.'), chemAmt = (g) => (Math.round(g) / 1000).toLocaleString('th-TH', { maximumFractionDigits: 2 });
   function chemPondM3() { const c = state.cfg; return Math.max(1, c ? c.rai * 1600 * Math.max(state.water, 0.5) : 1); }
+  const CHEM_MAX_G = 150000;   /* ใส่ได้ครั้งละไม่เกิน 150 กก./ลิตร (เจ้าของสั่ง 2026-12-29) ; ค่าสไลเดอร์เป็นกรัม/มล. */
   function fillChemUI() {
-    const id = $('pkChem').value, X = Bio.CHEMX[id], u = CHEM_USE[id], V = chemPondM3(), maxG = Math.max(10, Math.round(u.max * V / X.act / 10) * 10), t = state.cfg.ptank, cur = Number($('pkChemAmt').value);
-    if (Number($('pkChemAmt').max) !== maxG || $('pkChemAmt').dataset.id !== id) { $('pkChemAmt').max = maxG; $('pkChemAmt').step = Math.max(1, Math.round(maxG / 200)); if (cur > maxG || $('pkChemAmt').dataset.id !== id) $('pkChemAmt').value = Math.round(maxG * 0.25); }
-    $('pkChemAmt').dataset.id = id; const g = Number($('pkChemAmt').value); $('pkChemV').textContent = chemAmt(g); $('pkChemU').textContent = chemUnit(id); $('pkChemForm').textContent = chemLiquid(id) ? '(ของเหลว)' : '(ของแข็ง)';
+    const id = $('pkChem').value, X = Bio.CHEMX[id], u = CHEM_USE[id], V = chemPondM3(), maxG = CHEM_MAX_G, t = state.cfg.ptank, cur = Number($('pkChemAmt').value);
+    if (Number($('pkChemAmt').max) !== maxG || $('pkChemAmt').dataset.id !== id) { $('pkChemAmt').max = maxG; $('pkChemAmt').min = 1000; $('pkChemAmt').step = 1000; if (cur > maxG || $('pkChemAmt').dataset.id !== id) $('pkChemAmt').value = 5000; }
+    $('pkChemAmt').dataset.id = id; const g = Number($('pkChemAmt').value); $('pkChemV').textContent = chemAmt(g); $('pkChemU').textContent = chemUnit(id); $('pkChemStpU').textContent = chemUnit(id); $('pkChemForm').textContent = chemLiquid(id) ? '(ของเหลว)' : '(ของแข็ง)';
     const dose = g * X.act / V, inTank = (t.chem[id] || 0) / 1000 / V;
     $('pkChemInfo').textContent = 'สารออกฤทธิ์ ' + Math.round(X.act * 100) + '% • ใส่ ' + chemAmt(g) + ' ' + chemUnit(id) + ' ถ้าปล่อยลงบ่อทั้งหมด (น้ำ ~' + Math.round(V).toLocaleString('th-TH') + ' ลบ.ม.) ≈ ' + dose.toFixed(dose < 1 ? 2 : 1) + ' มก./ล. • ช่วงที่ใช้ทั่วไป ' + u.dose + (inTank > 0 ? ' • ในถังตอนนี้ ≈ ' + inTank.toFixed(inTank < 1 ? 2 : 1) + ' มก./ล. (เมื่อปล่อยหมด)' : '');
   }
