@@ -1297,7 +1297,7 @@
   }
   window.__riskIn = () => {
     const c = state.cfg, pop = state.pop; if (!c || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
-    const bk = wqBulk(); return { am: c.phAm == null ? null : c.phAm, pm: c.phPm == null ? null : c.phPm, alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, temp: wTc(c), age: Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) };
+    const bk = wqBulk(); const now = Math.round(pondPH() * 100) / 100; return { am: c.phAm == null ? now : c.phAm, pm: c.phPm == null ? now : c.phPm,   /* ยังไม่ถึงเวลาจด ใช้ pH ตอนนี้ไปก่อน */ alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, temp: wTc(c), age: Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) };
   };
   function riskTick(force) {
     phSample();
