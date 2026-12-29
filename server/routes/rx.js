@@ -13,7 +13,12 @@ router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }
 
 let ready = null;
 const ensure = () => ready || (ready = query('CREATE TABLE IF NOT EXISTS rx_records (id bigserial PRIMARY KEY, user_id uuid NOT NULL, pond text NOT NULL, rec_date date NOT NULL, input jsonb NOT NULL, result jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, pond, rec_date))')
-  .then(() => query('ALTER TABLE rx_records ENABLE ROW LEVEL SECURITY')).catch((e) => { ready = null; throw e; }));
+  .then(() => query('ALTER TABLE rx_records ENABLE ROW LEVEL SECURITY'))
+  /* บันทึกการใช้งานทุกครั้ง (สถิติหลังบ้าน) แยกจากประวัติของผู้ใช้ ลบประวัติแล้วสถิติยังอยู่ ; ครั้งแรกดึงประวัติเดิมมาตั้งต้น */
+  .then(() => query('CREATE TABLE IF NOT EXISTS rx_usage (id bigserial PRIMARY KEY, user_id uuid NOT NULL, input jsonb NOT NULL, result jsonb NOT NULL, charged int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now())'))
+  .then(() => query('ALTER TABLE rx_usage ENABLE ROW LEVEL SECURITY'))
+  .then(() => query('INSERT INTO rx_usage (user_id, input, result, created_at) SELECT user_id, input, result, updated_at FROM rx_records WHERE NOT EXISTS (SELECT 1 FROM rx_usage)'))
+  .catch((e) => { ready = null; throw e; }));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch((e) => { console.error('rx error:', e.message); res.status(500).json({ error: 'ทำรายการไม่สำเร็จ' }); });
 
 async function isPublic() { const r = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = r.rows[0] && r.rows[0].value; return !!(v && v.rxPublic === true); }
@@ -27,6 +32,20 @@ async function playerId(req) {
   const r = await query('SELECT status FROM game_players WHERE id = $1', [t.pid]);
   return r.rows[0] && r.rows[0].status === 'active' ? t.pid : null;
 }
+/* สถิติหลังบ้าน (เฉพาะแอดมิน) : ต้องอยู่ก่อนตัวแยกผู้เล่น/แอดมินด้านล่าง */
+const DAY = "(created_at AT TIME ZONE 'Asia/Bangkok')::date", TODAY = "(now() AT TIME ZONE 'Asia/Bangkok')::date";
+router.use('/admin', wrap(async (req, res, next) => { if (!await adminId(req)) return res.status(403).json({ error: 'เฉพาะแอดมิน — เข้าสู่ระบบแอดมินก่อน' }); await ensure(); next(); }));
+router.get('/admin/stats', wrap(async (req, res) => {
+  const total = (await query('SELECT count(*)::int AS uses, count(DISTINCT user_id)::int AS users, COALESCE(sum(charged), 0)::int AS credits, (count(*) FILTER (WHERE ' + DAY + ' = ' + TODAY + '))::int AS today, (count(*) FILTER (WHERE ' + DAY + ' > ' + TODAY + ' - 7))::int AS week FROM rx_usage')).rows[0];
+  const users = (await query('SELECT u.user_id AS id, p.name, count(*)::int AS uses, COALESCE(sum(u.charged), 0)::int AS credits, max(u.created_at) AS last FROM rx_usage u LEFT JOIN game_players p ON p.id = u.user_id GROUP BY u.user_id, p.name ORDER BY max(u.created_at) DESC LIMIT 500')).rows;
+  res.json({ total, users: users.map((x) => ({ id: x.id, name: x.name || 'แอดมิน', uses: x.uses, credits: x.credits, last: x.last })) });
+}));
+router.get('/admin/users/:id', wrap(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: 'รหัสไม่ถูกต้อง' });
+  const r = await query('SELECT input, result, charged, created_at FROM rx_usage WHERE user_id = $1 ORDER BY id DESC LIMIT 200', [req.params.id]);
+  res.json({ list: r.rows });
+}));
+
 /* ใครกำลังใช้: เปิดให้ผู้เล่นแล้ว = ใช้ตัวตนผู้เล่นก่อน (เหมือนตัวเกม) ; ปิดอยู่ = เฉพาะแอดมิน */
 router.use(wrap(async (req, res, next) => {
   const pub = await isPublic();
@@ -64,6 +83,7 @@ router.post('/records', wrap(async (req, res) => {
   }
   await query('INSERT INTO rx_records (user_id, pond, rec_date, input, result) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb) ON CONFLICT (user_id, pond, rec_date) DO UPDATE SET input = EXCLUDED.input, result = EXCLUDED.result, updated_at = now()',
     [req.who.id, p.input.pond, p.input.date, JSON.stringify(p.input), JSON.stringify(result)]);
+  await query('INSERT INTO rx_usage (user_id, input, result, charged) VALUES ($1, $2::jsonb, $3::jsonb, $4)', [req.who.id, JSON.stringify(p.input), JSON.stringify(result), charged]);
   res.json({ input: p.input, result, charged, wallet: await wallet(req.who) });
 }));
 

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>สถิติการวิเคราะห์บ่อ — AquaConnect</title>
+<style>
+  * { box-sizing:border-box; margin:0; }
+  body { background:#0b0f1e; color:#e8ecff; font-family:system-ui,sans-serif; padding-bottom:30px; }
+  header { display:flex; align-items:center; gap:10px; padding:12px 14px; background:#131a30; border-bottom:1px solid #27345c; position:sticky; top:0; }
+  header b { flex:1; }
+  a { color:#22d3ee; text-decoration:none; }
+  main { max-width:640px; margin:0 auto; padding:12px; }
+  .sum { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; margin-bottom:12px; }
+  .sum div, .box { background:#131a30; border:1px solid #27345c; border-radius:12px; padding:10px; }
+  .sum b { display:block; font-size:22px; color:#22d3ee; }
+  small, .sum span { color:#8d98c4; font-size:12px; }
+  .box { margin-bottom:8px; }
+  button { width:100%; text-align:left; background:none; border:0; color:inherit; font:inherit; cursor:pointer; }
+  .entry { border-top:1px solid #27345c; margin-top:10px; padding-top:8px; font-size:14px; line-height:1.6; white-space:pre-line; }
+</style>
+</head>
+<body>
+<header><b>📊 สถิติการวิเคราะห์บ่อ</b><a href="/admin">← หลังบ้าน</a></header>
+<main><p id="msg">กำลังโหลด…</p><div id="sum" class="sum"></div><div id="users"></div></main>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const get = async (url) => { const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ'); return j; };
+  const when = (t) => new Date(t).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
+  const n = (x) => Number(x).toLocaleString('th-TH');
+  /* ค่าที่ผู้ใช้กรอก + ผลที่ได้ (ใส่เป็นข้อความล้วนเท่านั้น) */
+  const describe = (x) => {
+    const i = x.input, r = x.result, bad = (r.risk || []).filter((k) => k.bad).map((k) => k.name);
+    return [
+      when(x.created_at) + (x.charged ? ' • หัก ' + x.charged + ' เครดิต' : ''),
+      (i.farm ? i.farm + ' • ' : '') + 'บ่อ ' + i.pond + ' • วันที่ ' + i.date + ' • ' + i.area + ' ไร่ • ' + (i.age ? 'อายุ ' + i.age + ' วัน' : 'เตรียมน้ำ'),
+      'pH ' + i.phAm + ' / ' + i.phPm + ' • อัลคาไลน์ ' + i.alk + ' • เค็ม ' + i.sal + ' • Ca ' + i.ca + ' • Mg ' + i.mg + ' • ' + i.temp + '°C',
+      'ลงบ่อ: ' + ((r.use || []).map((u) => u.name + ' ' + u.total + ' ' + u.unit).join(', ') || '-'),
+      (r.adjust || []).length ? 'สูตรปรับอัลคาร์ไลค์: ' + r.adjust.join(', ') : null,
+      r.prep ? null : 'ความเสี่ยง: ' + (bad.join(', ') || 'ปกติ'),
+    ].filter(Boolean).join('\n');
+  };
+  try {
+    const s = await get('/api/rx/admin/stats'); $('msg').textContent = s.users.length ? '' : 'ยังไม่มีการใช้งาน';
+    [['ใช้ทั้งหมด (ครั้ง)', s.total.uses], ['วันนี้', s.total.today], ['7 วันล่าสุด', s.total.week], ['ผู้ใช้ (คน)', s.total.users], ['เครดิตที่หัก', s.total.credits]].forEach(([label, v]) => { const d = el('div'); d.append(el('b', n(v)), el('span', label)); $('sum').append(d); });
+    s.users.forEach((u) => {
+      const box = el('div', null, 'box'), head = el('button'), list = el('div'); head.type = 'button'; list.hidden = true;
+      head.append(el('div', u.name + ' — ' + n(u.uses) + ' ครั้ง'), el('small', 'ล่าสุด ' + when(u.last) + (u.credits ? ' • หักรวม ' + n(u.credits) + ' เครดิต' : '') + ' • แตะเพื่อดูข้อมูล'));
+      head.addEventListener('click', async () => {
+        list.hidden = !list.hidden; if (list.hidden || list.childElementCount) return;
+        try { (await get('/api/rx/admin/users/' + u.id)).list.forEach((x) => list.append(el('div', describe(x), 'entry'))); } catch (e) { list.append(el('div', e.message, 'entry')); }
+      });
+      box.append(head, list); $('users').append(box);
+    });
+  } catch (e) { $('msg').textContent = e.message; }
+})();
+</script>
+</body>
+</html>
