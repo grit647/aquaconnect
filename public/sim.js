@@ -1290,7 +1290,17 @@
     if (window.__spectate || window.__hvNoAlert || !riskRes) return;
     riskRes.R.forEach((q) => { const k = alertKeyOf(q[1]); if (!/^(do|tan|no2|ph|alk|secchi|temp|tox)$/.test(k)) return; const s = alertSent[k], now = Date.now(); if (s && now - s.at < 600000 && q[0] <= s.lv) return; alertSent[k] = { at: now, lv: q[0] }; noteAct((q[0] >= 2 ? '🔴 ' : '🟡 ') + q[1].split(' — ')[0]); });
   }
+  /* pH เช้า (05–08 น.) และบ่าย (14–17 น.) ของบ่อเลี้ยง จำค่าล่าสุดไว้ให้กล่องความเสี่ยงของค่าน้ำ (waterrisk.js) */
+  function phSample() {
+    const c = state.cfg; if (!c || !c.wq || window.__spectate || !(state.water > 0.05)) return;
+    const h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600, k = h >= 5 && h < 8 ? 'phAm' : h >= 14 && h < 17 ? 'phPm' : null; if (k) c[k] = Math.round(pondPH() * 100) / 100;
+  }
+  window.__riskIn = () => {
+    const c = state.cfg, pop = state.pop; if (!c || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
+    const bk = wqBulk(); return { am: c.phAm == null ? null : c.phAm, pm: c.phPm == null ? null : c.phPm, alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, temp: wTc(c), age: Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)) };
+  };
   function riskTick(force) {
+    phSample();
     const now = Date.now(); if (!force && now - riskLast < 1000) return; riskLast = now; riskRes = riskEval(); alertAct();
     const k = riskRes ? riskRes.lv + '|' + riskRes.R.map((q) => q[1]).join(';') : ''; if (k === riskKey && !force) return; riskKey = k; riskRender();
   }

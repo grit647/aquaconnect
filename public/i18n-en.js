@@ -1,5 +1,13 @@
 /* คำแปลไทย→อังกฤษ ({} = ค่าที่เปลี่ยนได้) ; คำกลางตรวจโดยอาจารย์วินิจ 2026-12-24 ; หาข้อความใหม่ด้วย tools/i18n-extract.js */
 window.__EN = {
+"ความเสี่ยงของค่าน้ำ": "Water-quality risk",
+"ตัวแดง": "Red body",
+"หัวเหลือง": "Yellowhead",
+"ตะคริว/ตัวขุ่น": "Cramp / cloudy body",
+"ลอกคราบนิ่ม": "Soft shell after moult",
+"รอวัด pH": "Waiting for pH",
+"มีความเสี่ยง": "At risk",
+"ประเมินจากค่าน้ำ ไม่ใช่การตรวจโรค": "Estimated from water values, not a disease test",
 "เครื่องที่ใช้": "Device",
 "ยังไม่มีข้อมูล": "No data yet",
 "อัลคาไลน์": "Alkalinity",
