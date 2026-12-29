@@ -304,5 +304,23 @@ router.post('/chat-read', async (req, res) => {   // ทำเครื่อง
   } catch (err) { console.error('POST /api/game/social/chat-read error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
+router.post('/chat/reply', async (req, res) => {   // ตอบข้อความย้อนหลังแม้การเยี่ยมจบแล้ว (เจ้าของสั่ง 2026-12-29) — เฉพาะสมาชิกห้องเดิม ; อีกฝ่ายเห็นเป็นข้อความยังไม่อ่านตอนเข้าเกม
+  try {
+    const pid = await auth(req, res); if (!pid) return; await ensureHist(); const b = req.body || {}, sid = String(b.sid || '').slice(0, 120), text = String(b.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LEN);
+    if (!text) return res.status(400).json({ error: 'พิมพ์ข้อความก่อนครับ' });
+    const mem = await query('SELECT host_id FROM game_chat_members WHERE sid = $1 AND pid = $2', [sid, pid]);
+    if (!mem.rows.length) return res.status(403).json({ error: 'ตอบได้เฉพาะห้องที่เคยคุยกัน' });
+    const now = Date.now(), arr = (chatRate.get(pid) || []).filter((x) => now - x < 60000);
+    if (arr.length && now - arr[arr.length - 1] < CHAT_GAP_MS) return res.status(429).json({ error: 'ส่งเร็วเกินไป รอสักครู่ครับ' });
+    if (arr.length >= CHAT_PER_MIN) return res.status(429).json({ error: 'ส่งข้อความถี่เกินไป รอสักครู่ครับ' });
+    arr.push(now); chatRate.set(pid, arr);
+    const me = await profileOf(pid), name = String((me && me.name) || 'ผู้เล่น').slice(0, 40);
+    await query('INSERT INTO game_chat_msgs (sid, from_id, name, body) VALUES ($1,$2,$3,$4)', [sid, pid, name, text]);
+    await query('UPDATE game_chat_members SET created_at = now() WHERE sid = $1', [sid]);   // ห้องที่ยังคุยกันอยู่ ไม่ให้ถูกลบตามอายุ 30 วัน
+    const room = chats.get(mem.rows[0].host_id); if (room && room.sid === sid) { room.msgs.push({ n: ++room.seq, from: pid, name, t: now, text }); if (room.msgs.length > CHAT_KEEP) room.msgs.splice(0, room.msgs.length - CHAT_KEEP); }
+    res.json({ ok: true });
+  } catch (err) { console.error('POST /api/game/social/chat/reply error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
+});
+
 router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;

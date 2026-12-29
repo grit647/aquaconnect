@@ -860,7 +860,7 @@ body.spectating #edgeL, body.spectating aside.left { display: none !important; }
 #specLogBtn { display: none; } body.spectating #specLogBtn { display: inline-flex !important; }
 
 /* โหมดชมฟาร์ม: ช่องกรอก/สไลเดอร์/ตัวเลือกกดไม่ได้เลย (ชั้นที่ 2 นอกเหนือตัวดักใน JS) */
-body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
+body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *):not(#chatHist *), body.spectating select, body.spectating textarea { pointer-events: none; opacity: .75; }
 
 /* คลังอุปกรณ์: การ์ดสั้น (รูป + ชื่อ 1 บรรทัด + ป้าย + ปุ่ม) รายละเอียดเปิดเป็นป๊อปอัพ (เจ้าของสั่ง 2026-12-10) */
 .cat-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

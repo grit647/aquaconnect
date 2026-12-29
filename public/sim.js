@@ -4286,9 +4286,10 @@
     const chatCtx = () => (window.__spectate ? window.__spectate.hostId : (watchersN > 0 ? window.__socMe : null)) || null;
     const chatDots = () => { const on = chatUnread > 0; $('chatDot').hidden = $('specChatDot').hidden = !on; $('socChat').classList.toggle('chat-blink', on); $('specChat').classList.toggle('chat-blink', on); };   // มีข้อความใหม่ที่ยังไม่อ่าน: จุดแดง + ปุ่ม 💬 กระพริบ ทั้งฝั่งเจ้าของฟาร์มและผู้ชม (เจ้าของสั่ง 2026-12-11) ; เปิดแชทอ่านแล้วหยุด
     function chatReset() { chatFirst = true; chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
+    let myChatName = '';
     function chatPaint(msgs) {
       const box = $('chatList'), me = window.__socMe;
-      msgs.forEach((m) => { const d = document.createElement('div'); d.className = 'chat-m' + (m.from === me ? ' me' : ''); const b = document.createElement('b'); b.textContent = m.name; const s = document.createElement('span'); s.textContent = m.text; d.append(b, s); box.appendChild(d); });
+      msgs.forEach((m) => { if (m.from === me && m.name) myChatName = m.name; const d = document.createElement('div'); d.className = 'chat-m' + (m.from === me ? ' me' : ''); const b = document.createElement('b'); b.textContent = m.name; const s = document.createElement('span'); s.textContent = m.text; d.append(b, s); box.appendChild(d); });
       while (box.children.length > 80) box.removeChild(box.firstChild);
       box.scrollTop = box.scrollHeight;
     }
@@ -4310,6 +4311,15 @@
     setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 3 === 0) chatPoll(); }, 1500);   // เปิดแชทอยู่ = ทุก 1.5 วิ (เดิม 2.5) ; ปิดอยู่ = ทุก 4.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
     // ประวัติแชทย้อนหลัง 30 วัน: รายการห้องที่เคยคุย → กดดูข้อความ (เซิร์ฟเวอร์ให้ดูได้เฉพาะสมาชิกห้อง)
     const histTh = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    function replyRow(sid, msgs) {   // ช่องตอบข้อความย้อนหลัง (ส่งได้แม้อีกฝ่ายออฟไลน์)
+      const row = document.createElement('div'), inp = document.createElement('input'), go = document.createElement('button'); row.style.cssText = 'display:flex;gap:6px;margin-top:8px;cursor:auto';
+      inp.type = 'text'; inp.maxLength = 200; inp.placeholder = 'พิมพ์ตอบกลับ…'; inp.autocomplete = 'off'; inp.style.cssText = 'flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f162c;color:var(--text);font:inherit'; go.type = 'button'; go.className = 'btn small'; go.textContent = 'ส่ง';
+      const send = async () => {
+        const text = inp.value.trim(); if (!text || go.disabled) return; go.disabled = true;
+        try { const { ok, j } = await post('/chat/reply', { sid, text }); if (!ok) { toast(j.error || 'ส่งข้อความไม่สำเร็จ'); return; } inp.value = ''; const l = document.createElement('div'); l.style.cssText = 'margin-top:4px;text-align:right'; l.textContent = text; msgs.insertBefore(l, row); toast('ส่งแล้ว อีกฝ่ายจะเห็นเมื่อเข้าเกม'); unreadMark(sid); } catch (e) { toast('ส่งข้อความไม่สำเร็จ'); } finally { go.disabled = false; }
+      };
+      go.addEventListener('click', send); inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } }); row.addEventListener('click', (e) => e.stopPropagation()); row.append(inp, go); msgs.appendChild(row);
+    }
     async function openChatHist() {
       const body = $('chatHistBody'); body.textContent = 'กำลังโหลด…'; $('chatHist').hidden = false;
       try {
@@ -4323,6 +4333,7 @@
             if (!msgs.hidden) { msgs.hidden = true; return; } msgs.hidden = false; if (msgs.dataset.ok) return; msgs.textContent = '…';
             try { const mr = await fetch('/api/game/social/chat-history/' + encodeURIComponent(rm.sid), { credentials: 'same-origin', cache: 'no-store' }); const mj = await mr.json(); msgs.textContent = ''; msgs.dataset.ok = '1';
               (mj.msgs || []).forEach((m) => { const l = document.createElement('div'); l.style.cssText = 'margin-top:3px;text-align:' + (m.me ? 'right' : 'left'); l.textContent = (m.me ? '' : m.name + ': ') + m.text + '  ' + histTh(m.t); msgs.appendChild(l); });
+              replyRow(rm.sid, msgs);
             } catch (e) { msgs.textContent = 'โหลดไม่สำเร็จ'; }
           });
           body.appendChild(row);
@@ -4350,7 +4361,7 @@
           if (msgs.dataset.ok) { msgs.hidden = !msgs.hidden; return; } msgs.hidden = false; msgs.textContent = '…';
           try { const mr = await fetch('/api/game/social/chat-unread/' + encodeURIComponent(rm.sid), { credentials: 'same-origin', cache: 'no-store' }); const mj = await mr.json(); msgs.textContent = ''; msgs.dataset.ok = '1';
             (mj.msgs || []).forEach((m) => { const l = document.createElement('div'); l.style.cssText = 'margin-top:4px'; const nb = document.createElement('b'); nb.textContent = m.name + ': '; l.append(nb, document.createTextNode(m.text + '  ' + histTh(m.t))); msgs.appendChild(l); });
-            s2.textContent = histTh(rm.last) + ' · อ่านแล้ว (อ่านอย่างเดียว — ตอบได้ตอนเข้าเยี่ยมฟาร์มกัน)'; await unreadMark(rm.sid);
+            s2.textContent = histTh(rm.last) + ' · อ่านแล้ว'; replyRow(rm.sid, msgs); await unreadMark(rm.sid);
           } catch (e) { msgs.textContent = 'โหลดไม่สำเร็จ'; }
         });
         body.appendChild(row);
@@ -4362,7 +4373,8 @@
     $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
     async function chatSend() {
       const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h || chatSending) return; chatSending = true; inp.value = '';   /* ล้างช่องทันที กันกดซ้ำ ถ้าส่งไม่สำเร็จคืนข้อความให้ */
-      try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { toast(j.error || 'ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; return; } chatPoll(); } catch (e) { toast('ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; } finally { chatSending = false; }
+      chatPaint([{ from: window.__socMe, name: myChatName, text }]); const mine = $('chatList').lastElementChild; mine.style.opacity = '.55';   /* ขึ้นทันที จางไว้จนเซิร์ฟเวอร์รับ */
+      try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { mine.remove(); toast(j.error || 'ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; return; } if (j.n === chatSeq + 1) { chatSeq = j.n; chatFirst = false; mine.style.opacity = ''; } else { mine.remove(); chatPoll(); } } catch (e) { mine.remove(); toast('ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; } finally { chatSending = false; }
     }
     $('chatSend').addEventListener('click', chatSend); $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); chatSend(); } });
     // ---- แป้นพิมพ์ในเกม: ใช้เฉพาะตอนถือมือถือแนวตั้ง (ฉากถูกหมุน) ; คอม/มือถือแนวนอนใช้แป้นพิมพ์ปกติ ----
