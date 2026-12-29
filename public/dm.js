@@ -93,6 +93,11 @@
     try { const j = await get('/unread'), n = j.total || 0; if (j.last && n > total && window.__readMsg) window.__readMsg('dm' + j.last.n, j.last.name, j.last.text); total = n; } catch (e) { /* ข้าม */ }
     return total;
   }
+  /* มีข้อความเข้า = พูดเลย ไม่ต้องเปิดอ่าน (เจ้าของสั่ง 2026-12-29) : เช็คทุก 5 วินาที */
+  setInterval(async () => {
+    if (document.hidden || !(window.__simFlags && window.__simFlags.playerDM === true)) return;
+    try { const j = await get('/unread'); if (j.last && window.__readMsg) window.__readMsg('dm' + j.last.n, j.last.name, j.last.text); } catch (e) { /* ข้าม */ }
+  }, 5000);
   window.__dm = { on, open, reset, send, threads, unread, active: () => !!peer };
   const img = $('chatImg'), file = $('chatFile');
   if (img && file) { img.addEventListener('click', () => file.click()); file.addEventListener('change', sendFile); }
