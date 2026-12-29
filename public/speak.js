@@ -6,7 +6,15 @@
   let on = true; try { on = localStorage.getItem('aq_game_tts') !== '0'; } catch (e) { /* ข้าม */ }
   const done = new Set();
   const vol = () => { const v = Number((window.__simFlags || {}).volTts); return Number.isFinite(v) ? Math.max(0, Math.min(1, v / 100)) : 1; };   /* ความดังปรับที่หลังบ้าน > ซาวด์เอฟเฟกต์ */
-  const say = (text) => { const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.volume = vol(); window.speechSynthesis.speak(u); };
+  let talking = 0, safe = 0;
+  const hush = (on) => { if (window.__duck) window.__duck(on); };
+  const say = (text) => {
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.volume = vol(); let ended = false;
+    const end = () => { if (ended) return; ended = true; talking = Math.max(0, talking - 1); if (!talking) { clearTimeout(safe); hush(false); } };
+    u.onend = end; u.onerror = end; talking++; hush(true);   /* หรี่เสียงเกมระหว่างพูด */
+    clearTimeout(safe); safe = setTimeout(() => { talking = 0; hush(false); }, 15000);   /* บางเครื่องไม่แจ้งตอนพูดจบ */
+    window.speechSynthesis.speak(u);
+  };
   /* key กันอ่านข้อความเดิมซ้ำ (แจ้งได้ทั้งจากกล่องแชทและตัวนับข้อความที่ยังไม่อ่าน) */
   window.__readMsg = (key, name, text) => {
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
