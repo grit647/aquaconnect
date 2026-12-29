@@ -978,6 +978,10 @@ body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ�
 
 /* หน้าต่างรายชื่อเยี่ยมฟาร์ม: เลื่อนดูได้ถึงปุ่มปิดเสมอ (ใช้ความสูงจริงของเวที ไม่ใช่ vh เพราะหน้าจอแนวตั้งถูกหมุน) */
 #visitBox .pick-card { max-height: calc(var(--sh, 100vh) - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+/* แถวผู้เล่น : ชื่อ+ข้อมูลฟาร์มเต็มบรรทัด ปุ่มอยู่บรรทัดล่าง (เจ้าของแจ้ง 2026-12-29 ข้อความโดนบีบ) */
+#visitList .vrow { flex-wrap: wrap; }
+#visitList .vrow .vt { flex: 1 1 calc(100% - 50px); }
+#visitList .vrow .btn { flex: 1 1 0; white-space: nowrap; }
 #visitBox #visitList { max-height: calc(var(--sh, 100vh) - 150px) !important; }
 
 /* แถวต้นทุนที่แตะแก้ไขได้ (ลูกกุ้ง) */

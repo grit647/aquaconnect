@@ -56,7 +56,7 @@
     try { if (localStorage.getItem('aq_greet_seen') === key) return; localStorage.setItem('aq_greet_seen', key); } catch (e) { /* ข้าม */ }
     const old = document.getElementById('greetCard'); if (old) old.remove();
     const el = (tag, t, css) => { const n = document.createElement(tag); if (t) n.textContent = t; n.style.cssText = css; return n; };
-    const card = el('div', '', 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;width:min(320px,90vw);background:#132033;color:#fff;border:2px solid #38d6e8;border-radius:16px;padding:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)'); card.id = 'greetCard';
+    const stage = document.getElementById('stage'), card = el('div', '', 'position:' + (stage ? 'absolute' : 'fixed') + ';left:50%;top:18%;transform:translateX(-50%);z-index:95;box-sizing:border-box;width:320px;max-width:90%;background:#132033;color:#fff;border:2px solid #38d6e8;border-radius:16px;padding:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)'); card.id = 'greetCard';
     const css = 'border:0;border-radius:10px;padding:10px 14px;margin:8px 4px 0;font:inherit;font-weight:800;cursor:pointer;';
     const hear = el('button', on ? '🔊 ฟังเสียง' : '🔊 เปิดเสียงฟัง', css + 'background:#38d6e8;color:#06202a'), back = el('button', '👋 ทักกลับ', css + 'background:#ffd166;color:#2a1c00'), x = el('button', 'ปิด', css + 'background:transparent;color:#9fb0c8');
     hear.type = back.type = x.type = 'button';
@@ -65,7 +65,7 @@
     x.addEventListener('click', () => card.remove());
     card.append(el('div', '👋 ' + name + ' ทักทายคุณ', 'font-weight:800;font-size:17px'), el('div', 'ฟีเจอร์ใหม่: คุยกันด้วยเสียงได้แล้ว', 'margin-top:4px;font-size:14px;color:#cfe0f5'), hear);
     if (peerId) card.append(back);
-    card.append(x); document.body.appendChild(card);
+    card.append(x); (stage || document.body).appendChild(card);   /* ต้องอยู่ใน #stage เพื่อหมุนตามจอเกมตอนถือมือถือแนวตั้ง */
   };
   /* ปุ่มเลือกว่าเสียงของเราเป็นชายหรือหญิง (เพื่อนจะได้ยินตามนี้) */
   const api = (method, path, body) => fetch('/api/game/social' + path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then((r) => { if (!r.ok) throw new Error('voice'); return r.json(); });
