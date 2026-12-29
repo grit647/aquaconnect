@@ -58,6 +58,14 @@
     });
     ui = u; chips.firstChild.classList.add('on');
   }
+  /* กดรูปโปรไฟล์ = ดูรูปขยายกลางจอ (เจ้าของสั่ง 2026-12-29) ; กดที่ไหนก็ปิด */
+  function zoom(p) {
+    const bg = el('div', null, 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;cursor:pointer');
+    const card = el('div', null, 'background:#141c33;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center');
+    const im = el('img', null, 'display:block;width:260px;height:260px;max-width:70vw;max-height:70vw;object-fit:cover;border-radius:10px'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = p.picture;
+    card.append(im, el('div', (p.student ? '🎓 ' : '') + p.name, 'margin-top:8px;font-weight:700;color:#fff')); bg.appendChild(card);
+    bg.addEventListener('click', () => bg.remove()); document.body.appendChild(bg);
+  }
   const shown = () => { const q = ui.q.value.trim().toLowerCase(); const l = players.filter((p) => (!ui.stu || p.student) && (!q || p.name.toLowerCase().indexOf(q) >= 0) && (!ui.quiet || (p.sends && p.sends.silent > 0))); return ui.quiet ? l.sort((a, b) => b.sends.silent - a.sends.silent) : l; };
   function info() { const s = players.filter((p) => p.status); ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + (ui.stu ? ' • 🎓 นักเรียน/นักศึกษา ' + players.filter((p) => p.student).length + ' คน' : '') + base + (s.length ? ' • ส่งแล้ว ' + s.length + ' กลับมาเล่น ' + s.filter((p) => p.status.returned).length : '') + ' • ส่งแล้วเงียบ ' + players.filter((p) => p.sends && p.sends.silent > 0).length + ' คน'; }
   function draw() {
@@ -65,7 +73,7 @@
     shown().forEach((p) => {
       const r = el('label', null, 'display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer');
       const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(p.id); c.addEventListener('change', () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); info(); }); r.appendChild(c);
-      if (p.picture) { const im = el('img', null, 'width:24px;height:24px;border-radius:50%'); im.src = p.picture; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; r.appendChild(im); }
+      if (p.picture) { const im = el('img', null, 'width:24px;height:24px;border-radius:50%'); im.src = p.picture; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.style.cursor = 'zoom-in'; im.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); zoom(p); }); r.appendChild(im); }   /* กดรูปไม่ติ๊กเลือก */
       r.appendChild(el('span', (p.student ? '🎓 ' : '') + p.name, 'flex:1'));
       if (p.status) {
         r.appendChild(el('span', (p.status.returned ? '✅ กลับมาเล่นแล้ว' : '📨 ส่งแล้ว') + ' ' + new Date(p.status.sentAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), 'font-size:.85em;color:' + (p.status.returned ? '#4ade80' : '#fbbf24')));
