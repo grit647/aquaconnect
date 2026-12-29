@@ -15,12 +15,13 @@
       if (!v) return null; var t = T[Math.max(0, Math.min(45, Math.round(v.sal)))]; if (!gate(v)) return 0;
       var c = list(v, t[0], t[1], t[2]); return Math.round(100 * c.filter(Boolean).length / c.length);
     };
-    var any = function () { return true; };
+    var any = function () { return true; }, worst = function (p, q) { return p == null ? q : q == null ? p : Math.max(p, q); };
     return [
       rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.7, v.alk < a, v.ca < ca, v.mg > mg]; }),
       rule(x.am, function (v) { return v.sal > 3; }, function (v, a, ca, mg) { return [v.ph > 7.8, v.ca < ca, v.mg > mg]; }),
       rule(x.am, function (v) { return v.sal < 10 && v.age < 50 && v.temp > 27; }, function (v, a, ca, mg) { return [v.ph > 7.9, v.ca - ca > 180, v.mg < mg]; }),
-      rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.8, v.ca < ca, v.mg < mg]; }),
+      worst(rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.8, v.ca < ca, v.mg < mg]; }),
+        rule(x.am, function (v) { return v.temp > 32; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; })),   /* ตะคริว/ขุ่น แบบที่ 2 (เจ้าของเพิ่ม 2026-12-29) : เข้าแบบไหนก็ได้ */
       rule(x.am, function (v) { return v.age > 50; }, function (v, a, ca, mg) { return [v.ph < 7.6, v.ca < ca, v.mg < mg, v.alk < a]; }),
       rule(x.am, function (v) { return v.age < 45; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; }),
     ];
