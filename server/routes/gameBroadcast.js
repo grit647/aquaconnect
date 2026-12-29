@@ -39,6 +39,16 @@ function countSends(sends, players) {
     ids.forEach((id) => { if (!id || !seen.has(id)) return; const x = out.get(id) || { sent: 0, silent: 0, lastAt: null }; x.sent++; if (seen.get(id) <= at) x.silent++; if (!x.lastAt || at > new Date(x.lastAt).getTime()) x.lastAt = b.created_at; out.set(id, x); }); });
   return out;
 }
+/* ประวัติแต่ละชุด : ใครกลับเข้าเกมหลังได้รับ / ใครยังเงียบ (เจ้าของสั่ง 2026-12-29) */
+function replies(history, players) {
+  const byId = new Map(), byName = new Map();
+  players.forEach((p) => { const n = p.name || 'ผู้เล่น'; byId.set(p.id, { name: n, seen: p.seen ? new Date(p.seen).getTime() : 0 }); byName.set(n, byName.has(n) ? null : p.id); });
+  return history.map((h) => {
+    const at = new Date(h.created_at).getTime(), back = [], quiet = [], names = h.recipients || [];
+    (h.recipient_ids || names.map((n) => byName.get(n))).forEach((id, i) => { const p = byId.get(id), name = names[i] || (p && p.name); if (!name) return; if (p && p.seen > at) back.push(name); else if (p) quiet.push(name); });
+    const { recipient_ids: _ids, ...rest } = h; return { ...rest, back, quiet };
+  });
+}
 async function sendCounts() {
   const s = (await query('SELECT created_at, recipients, recipient_ids FROM game_broadcasts WHERE NOT is_test')).rows;
   const p = (await query('SELECT p.id, p.name, ' + SEEN + ' AS seen FROM game_players p')).rows;
@@ -103,9 +113,10 @@ const fail = (res, what) => (err) => { console.error('admin game-broadcast ' + w
 router.get('/', (req, res) => (async () => {
   const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
   const st = await statuses(), cnt = await sendCounts();
-  const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
+  const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, recipient_ids, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
+  const who = (await query('SELECT p.id, p.name, ' + SEEN + ' AS seen FROM game_players p')).rows;
   const safe = require('../line').safePictureUrl, students = await require('../students').ids();
-  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ student: students.has(String(x.id)), id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null, sends: cnt.get(x.id) || null })), quota: token() ? await quota() : null, history });
+  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ student: students.has(String(x.id)), id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null, sends: cnt.get(x.id) || null })), quota: token() ? await quota() : null, history: replies(history, who) });
 })().catch(fail(res, 'count')));
 
 router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง

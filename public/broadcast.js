@@ -89,6 +89,8 @@
       d.history.forEach((h) => { const r = el('div', null, 'margin-bottom:8px', 'box'); r.appendChild(el('div', new Date(h.created_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + ' • ' + h.sent + '/' + h.total + ' คน' + (h.is_test ? ' • 🧪 ส่งทดสอบ' : ''), null, 'muted')); r.appendChild(el('div', h.message, 'white-space:pre-wrap;word-break:break-word'));
         if (h.recipients && h.recipients.length) { const det = el('details', null, 'margin-top:6px'); det.appendChild(el('summary', '👥 ส่งถึงใครบ้าง (' + h.recipients.length + ' คน)', 'cursor:pointer;color:var(--neon)')); det.appendChild(el('div', h.recipients.join(', '), 'margin-top:4px;line-height:1.7;word-break:break-word')); r.appendChild(det); }
         else r.appendChild(el('div', 'ไม่ได้บันทึกรายชื่อ (ส่งก่อนมีระบบนี้)', null, 'muted'));
+        [['✅ กลับมาเล่นหลังได้รับ', h.back, '#4ade80', true], ['🔇 ยังไม่กลับมา', h.quiet, '#f87171', false]].forEach(([label, list, color, open]) => {
+          if (!list || !h.recipients) return; const det = el('details', null, 'margin-top:6px'); det.open = open && list.length > 0; det.appendChild(el('summary', label + ' (' + list.length + ' คน)', 'cursor:pointer;font-weight:700;color:' + color)); det.appendChild(el('div', list.join(', ') || '-', 'margin-top:4px;line-height:1.7;word-break:break-word')); r.appendChild(det); });
         u.hist.appendChild(r); });
     } catch (e) { u.info.textContent = '⚠️ ' + e.message; }
   }
