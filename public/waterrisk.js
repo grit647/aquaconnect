@@ -11,6 +11,7 @@
      คืน % ต่อโรค = สัดส่วนเงื่อนไขค่าน้ำ (pH, อัลคาไลน์, Ca, Mg) ที่เข้า ; 100 = เข้าครบตามสูตร Excel
      ความเค็ม/อายุ/อุณหภูมิ เป็น "เงื่อนไขประตู" : ไม่เข้า = 0 ; null = ยังไม่มีข้อมูล */
   function evaluate(x) {
+    var tmax = x.tmax != null ? x.tmax : Math.max(x.am ? x.am.temp : -99, x.pm ? x.pm.temp : -99);   /* เงื่อนไขอุณหภูมิใช้ค่าสูงสุดของวัน */
     var rule = function (v, gate, list) {
       if (!v) return null; var t = T[Math.max(0, Math.min(45, Math.round(v.sal)))]; if (!gate(v)) return 0;
       var c = list(v, t[0], t[1], t[2]); return Math.round(100 * c.filter(Boolean).length / c.length);
@@ -19,9 +20,9 @@
     return [
       rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.7, v.alk < a, v.ca < ca, v.mg > mg]; }),
       rule(x.am, function (v) { return v.sal > 3; }, function (v, a, ca, mg) { return [v.ph > 7.8, v.ca < ca, v.mg > mg]; }),
-      rule(x.am, function (v) { return v.sal < 10 && v.age < 50 && v.temp > 27; }, function (v, a, ca, mg) { return [v.ph > 7.9, v.ca - ca > 180, v.mg < mg]; }),
+      rule(x.am, function (v) { return v.sal < 10 && v.age < 50 && tmax > 27; }, function (v, a, ca, mg) { return [v.ph > 7.9, v.ca - ca > 180, v.mg < mg]; }),
       worst(rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.8, v.ca < ca, v.mg < mg]; }),
-        rule(x.am, function (v) { return v.temp > 32; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; })),   /* ตะคริว/ขุ่น แบบที่ 2 (เจ้าของเพิ่ม 2026-12-29) : เข้าแบบไหนก็ได้ */
+        rule(x.am, function (v) { return tmax > 32; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; })),   /* ตะคริว/ขุ่น แบบที่ 2 (เจ้าของเพิ่ม 2026-12-29) : เข้าแบบไหนก็ได้ */
       rule(x.am, function (v) { return v.age > 50; }, function (v, a, ca, mg) { return [v.ph < 7.6, v.ca < ca, v.mg < mg, v.alk < a]; }),
       rule(x.am, function (v) { return v.age < 45; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; }),
     ];

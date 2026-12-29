@@ -1298,6 +1298,7 @@
     let n = c.riskNow;
     if (n && (n.d !== d || n.t0 !== t0)) { if (n.t0 === t0 && n.am && n.pm) c.riskDone = n; n = null; }
     if (!n) n = c.riskNow = { d, t0 };
+    const tw = wTc(c); if (n.tmax == null || tw > n.tmax) n.tmax = tw;   /* อุณหภูมิน้ำสูงสุดของวัน จดตลอดวัน (เจ้าของสั่ง 2026-12-29) */
     const k = h >= 7 && h < 8 ? 'am' : h >= 17 && h < 18 ? 'pm' : null; if (!k || n[k]) return;   /* จดครั้งเดียวตอน 07:00 และ 17:00 */
     const bk = wqBulk(); n[k] = { ph: Math.round(pondPH() * 100) / 100, temp: wTc(c), alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, age: Math.max(0, Math.floor((state.simSec - t0) / 86400)) };
   }
