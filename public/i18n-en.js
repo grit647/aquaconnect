@@ -1,5 +1,8 @@
 /* คำแปลไทย→อังกฤษ ({} = ค่าที่เปลี่ยนได้) ; คำกลางตรวจโดยอาจารย์วินิจ 2026-12-24 ; หาข้อความใหม่ด้วย tools/i18n-extract.js */
 window.__EN = {
+"รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)": "Waiting for one full day of data (morning and afternoon pH)",
+"ข้อมูลของวันเลี้ยงที่ {}": "Data from culture day {}",
+"รอข้อมูล": "Waiting",
 "การประเมินความเสี่ยงด้านสุขภาพกุ้ง": "Shrimp health risk",
 "เสี่ยง {}%": "At risk {}%",
 "เฝ้าระวัง {}%": "Watch {}%",

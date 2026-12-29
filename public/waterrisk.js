@@ -24,7 +24,7 @@
   }
   if (typeof module !== 'undefined') { module.exports = { evaluate: evaluate, TARGETS: T, NAMES: NAMES }; return; }
 
-  var box, cells, last = '', NS = 'http://www.w3.org/2000/svg';
+  var box, cells, info, last = '', NS = 'http://www.w3.org/2000/svg';
   function el(tag, text, css) { var n = document.createElement(tag); if (text) n.textContent = text; if (css) n.style.cssText = css; return n; }
   function svg(tag, at) { var n = document.createElementNS(NS, tag); for (var k in at) n.setAttribute(k, at[k]); return n; }
   function gauge() {
@@ -44,16 +44,17 @@
       c.appendChild(el('div', SUB[i], 'font-size:10px;color:#64748b;line-height:1.3')); var g = gauge(); c.appendChild(g.svg);
       var v = el('div', '–', 'display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:#94a3b8'); c.appendChild(v); grid.appendChild(c); return { needle: g.needle, val: v };
     });
-    box.appendChild(grid); box.appendChild(el('div', '% = สัดส่วนเงื่อนไขค่าน้ำที่เข้า • ไม่ใช่การตรวจโรค', 'font-size:11px;opacity:.6;margin-top:4px'));
+    info = el('div', '', 'font-size:12px;margin-bottom:6px;opacity:.85'); box.appendChild(info); box.appendChild(grid); box.appendChild(el('div', '% = สัดส่วนเงื่อนไขค่าน้ำที่เข้า • ไม่ใช่การตรวจโรค', 'font-size:11px;opacity:.6;margin-top:4px'));
     params.parentNode.insertBefore(box, params.nextSibling); return true;
   }
   function tick() {
     if (!box && !build()) return;
     var x = window.__riskIn ? window.__riskIn() : null; box.hidden = !x; if (!x) return;
-    var r = evaluate(x), key = r.join(); if (key === last) return; last = key;
+    var r = x.wait ? [null, null, null, null, null, null] : evaluate(x), key = (x.wait ? 'w' : x.age) + ':' + r.join(); if (key === last) return; last = key;
+    info.textContent = x.wait ? 'รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)' : 'ข้อมูลของวันเลี้ยงที่ ' + x.age;
     r.forEach(function (v, i) {
       var c = cells[i]; c.needle.style.transform = 'rotate(' + Math.round(8 + 1.64 * (v || 0)) + 'deg)';
-      c.val.textContent = v == null ? 'รอวัด pH' : v >= 100 ? 'เสี่ยง ' + v + '%' : v >= 50 ? 'เฝ้าระวัง ' + v + '%' : 'ปรกติ ' + v + '%';
+      c.val.textContent = v == null ? 'รอข้อมูล' : v >= 100 ? 'เสี่ยง ' + v + '%' : v >= 50 ? 'เฝ้าระวัง ' + v + '%' : 'ปรกติ ' + v + '%';
       c.val.style.background = v == null ? '#94a3b8' : v >= 100 ? '#dc2626' : v >= 50 ? '#d97706' : '#16a34a';
     });
   }
