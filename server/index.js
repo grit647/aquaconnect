@@ -50,6 +50,7 @@ app.use('/api/groups', require('./routes/groups'));
 app.use('/api/album', require('./routes/album'));
 app.use('/api/imagegen', require('./routes/imagegen'));
 app.use('/api/admin', adminRouter);
+app.use('/api/rx', require('./routes/rx'));   // ใบสั่งจัดการน้ำ (เฉพาะแอดมิน)
 app.use('/api/meetings', require('./routes/meetings'));
 
 // เช็คสุขภาพระบบ (ใช้กับ UptimeRobot ได้) — แตะฐานข้อมูลเบาๆ ด้วย ช่วยกันโปรเจกต์ Supabase แผนฟรีโดนพักจากไม่มีการใช้งาน
@@ -79,6 +80,7 @@ app.use(express.static(PUBLIC_DIR, { index: 'ai.html', setHeaders: (res, fp) => 
   else if (f.includes('/sim-assets/')) res.setHeader('Cache-Control', 'public, max-age=86400');
 } }));
 app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
+app.get('/rx', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'rx.html')));
 // หน้าโมเดลจำลองการเลี้ยงกุ้ง (แนวนอน แยกจากหน้าเลขา) — ต้นแบบหน้าจอ
 // ค่า % เทียบ feed ของสายพันธุ์กุ้ง (ตั้งจากหลังบ้านแอดมิน) — อ่านได้ทุกคน ไม่มีข้อมูลส่วนตัว
 // ค่าที่ตั้งจากหลังบ้านต้องตรงกันทุกเครื่อง (มือถือ/คอม) — ห้ามให้เบราว์เซอร์/พร็อกซีจำค่าเก่า (เจ้าของสั่ง 2026-12-06)

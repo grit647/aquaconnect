@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0f1e">
+<meta name="robots" content="noindex">
+<title>ใบสั่งจัดการน้ำ — AquaConnect</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+[hidden] { display:none !important; }
+body { font-family:'Segoe UI','Noto Sans Thai',system-ui,sans-serif; background:#0b0f1e; color:#e8ecff; line-height:1.5; }
+header { display:flex; align-items:center; gap:10px; padding:12px 14px; background:#131a30; border-bottom:1px solid #27345c; }
+header b { color:#22d3ee; flex:1; }
+a { color:#22d3ee; text-decoration:none; font-size:14px; }
+main { max-width:560px; margin:0 auto; padding:12px 12px 60px; }
+.box { background:#131a30; border:1px solid #27345c; border-radius:14px; padding:12px; margin-bottom:12px; }
+h2 { font-size:15px; color:#22d3ee; margin-bottom:8px; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+label { font-size:12px; color:#8d98c4; display:block; min-width:0; }
+input, textarea { width:100%; margin-top:3px; background:#1b2442; color:#e8ecff; border:1px solid #27345c; border-radius:9px; padding:10px; font:inherit; font-size:17px; }
+input[type=date] { min-height:48px; color-scheme:dark; }
+.wide { grid-column:1 / -1; }
+button { font:inherit; font-weight:700; border:0; border-radius:11px; padding:13px; cursor:pointer; background:#22d3ee; color:#06121c; width:100%; }
+button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
+.btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+#msg { color:#fb7185; font-size:14px; margin:0 0 10px; }
+#card { width:100%; height:auto; border-radius:12px; display:block; background:#fff; }
+.hint { font-size:12px; color:#8d98c4; margin-top:6px; }
+.rec { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #27345c; }
+.rec div { flex:1; min-width:0; font-size:14px; }
+.rec small { color:#8d98c4; display:block; }
+.rec button { width:auto; padding:7px 12px; font-size:13px; }
+</style>
+</head>
+<body>
+<header><b>📋 ใบสั่งจัดการน้ำ (ทดลอง)</b><a href="/admin">← หลังบ้าน</a></header>
+<main>
+  <div id="denied" class="box" hidden><p id="deniedText"></p><p style="margin-top:8px"><a href="/">ไปหน้าเข้าสู่ระบบ</a></p></div>
+  <div id="app" hidden>
+    <form id="form" class="box" autocomplete="off">
+      <h2>ข้อมูลบ่อ</h2>
+      <div class="grid">
+        <label class="wide">ชื่อฟาร์ม<input name="farm" maxlength="60"></label>
+        <label>ชื่อบ่อ<input name="pond" maxlength="40" list="ponds"></label>
+        <label>วันที่<input name="date" type="date"></label>
+        <label>ขนาดบ่อ (ไร่)<input name="area" type="number" step="0.01" inputmode="decimal"></label>
+        <label>อายุกุ้ง (วัน)<input name="age" type="number" step="1" inputmode="numeric"></label>
+      </div>
+      <h2 style="margin-top:14px">ค่าน้ำ</h2>
+      <div class="grid">
+        <label>pH เช้า<input name="phAm" type="number" step="0.01" inputmode="decimal"></label>
+        <label>pH บ่าย<input name="phPm" type="number" step="0.01" inputmode="decimal"></label>
+        <label>อัลคาไลน์<input name="alk" type="number" step="1" inputmode="decimal"></label>
+        <label>ความเค็ม (ppt)<input name="sal" type="number" step="0.1" inputmode="decimal"></label>
+        <label>แคลเซียม<input name="ca" type="number" step="1" inputmode="decimal"></label>
+        <label>แมกนีเซียม<input name="mg" type="number" step="1" inputmode="decimal"></label>
+        <label>อุณหภูมิน้ำสูงสุด (°C)<input name="temp" type="number" step="0.1" inputmode="decimal"></label>
+        <label class="wide">หมายเหตุ / สั่งเพิ่มเอง<textarea name="note" rows="2" maxlength="300"></textarea></label>
+      </div>
+      <datalist id="ponds"></datalist>
+      <button type="submit" style="margin-top:12px">คำนวณและบันทึก</button>
+    </form>
+    <p id="msg"></p>
+    <div id="out" hidden>
+      <div class="btns"><button id="dl" type="button">⬇️ โหลดรูปใบสั่ง</button><button id="share" type="button" class="ghost">📤 แชร์</button></div>
+      <img id="card" alt="ใบสั่งจัดการน้ำ">
+      <p class="hint">กดค้างที่รูปเพื่อบันทึกก็ได้</p>
+    </div>
+    <div class="box" style="margin-top:14px">
+      <h2>ประวัติที่บันทึก</h2>
+      <div id="hist"></div>
+    </div>
+  </div>
+</main>
+<script src="/rx.js?v=1"></script>
+</body>
+</html>
