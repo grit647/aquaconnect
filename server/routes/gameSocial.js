@@ -59,7 +59,7 @@ async function profileOf(pid) {
   if (pid === ADMIN_PID) { p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: 'แอดมิน', pic: ADMIN_PIC, profAt: Date.now() }); players.set(pid, p); return p; }
   try { await game.ensureTable(); const r = await query('SELECT name, picture_url, display_name, status FROM game_players WHERE id = $1', [pid]), row = r.rows[0];
     if (!row || row.status !== 'active') return null;
-    p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: String(row.display_name || row.name || 'ผู้เล่น').slice(0, 40), pic: row.picture_url || '', profAt: Date.now() }); players.set(pid, p); return p;
+    p = Object.assign(p || { pid, farm: null, seen: 0 }, { name: String(row.display_name || row.name || 'ผู้เล่น').slice(0, 40) + await require('../students').badge(pid), pic: row.picture_url || '', profAt: Date.now() }); players.set(pid, p); return p;
   } catch (e) { return p || null; }
 }
 const watcherCount = (hostPid) => { expireVisits(); let n = 0; for (const r of requests.values()) if (r.to === hostPid && r.status === 'accepted') n++; return n; };
