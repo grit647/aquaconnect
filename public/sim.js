@@ -72,6 +72,8 @@
     /* อาหาร : บอกแค่จำนวน กก. ที่หว่านจริงตอนเสร็จ ไม่เอาด้าน/รัศมี (เจ้าของสั่ง 2026-12-24) */
     const fd = /^หว่านอาหารเสร็จ: .*\(หว่านแล้ว ([\d.]+) กก\.\)/.exec(t);
     if (fd) { if (!(Number(fd[1]) > 0)) return; t = 'หว่านอาหาร ' + fd[1] + ' กก.'; } else if (/^หว่านด้วย(มือ|เรือ) /.test(t)) return;
+    /* ถังผสม/ถังหมัก : บอกแค่ของที่ใส่ ไม่บอกการเปิดปิดปั๊ม/วาล์ว (เจ้าของสั่ง 2026-12-29) */
+    if (/^(เปิด|ปิด)(ปั๊ม|วาล์ว).*ถัง|^(เปิด|ปิด)วาล์วปล่อย|^ปั๊มถังผสม|^เคลียร์ถัง/.test(t)) return;
     if (/บาท|💰|ราคา|เงิน|ค่าจ้าง|โหลดเกม|ดึงสภาพ|โหมดอุณหภูมิ|บันทึก|แก้ค่า|แก้ไขข้อมูล|🌧|🌦|☁|น้ำล้น|น้ำเกินระดับ|⏰|นกกาน้ำหากิน|นกกาน้ำกินกุ้ง/.test(t)) return;
     /* เข้าคิว ส่งทีละรายการต่อรอบ ping ไม่ให้การกดเปิดวาล์ว/ปั๊มทับรายการลงปูน */
     const q = window.__myActs || (window.__myActs = []), last = q.length ? q[q.length - 1] : window.__myAct;
@@ -4127,7 +4129,8 @@
     /* แถบกิจกรรมเพื่อน: "ชื่อ : ทำอะไร" วนทีละคน */
     let feed = [], evq = [], notes = [], noteI = 0, evSeen = null, actTimer = null, kind = '';   /* kind = สิ่งที่โชว์อยู่: ev ข่าว • act กิจกรรม • note ข้อความหลังบ้าน • '' ว่าง */
     const ACT_MS = 15000, shown = new Set();   /* กิจกรรมแต่ละรายการแสดงครั้งเดียว ไม่วนซ้ำ (เจ้าของสั่ง 2026-12-24) */
-    const fresh = () => feed.find((f) => !shown.has(f.pid + ':' + f.n));
+    const turn = new Map(); let turnN = 0;   /* คิวหมุนตามคน: คนที่ไม่ได้ขึ้นนานสุดได้ก่อน คนที่ทำหลายอย่างจะไม่กินคิวคนอื่น ; ไม่แสดงของตัวเอง (เจ้าของสั่ง 2026-12-29) */
+    const fresh = () => feed.filter((f) => f.pid !== window.__socMe && !shown.has(f.pid + ':' + f.n)).sort((a, b) => (turn.get(a.pid) || 0) - (turn.get(b.pid) || 0))[0];
     function actShow() {
       clearTimeout(actTimer); actTimer = setTimeout(actShow, ACT_MS);
       const box = $('actFeed'); if (!box || document.hidden || picker) return;
@@ -4137,7 +4140,7 @@
       if (!off) {
         const ev = evq.shift(), f = ev ? null : fresh();
         if (ev) { kind = 'ev'; who = ev.name; text = ev.text; }
-        else if (f) { kind = 'act'; who = f.name; text = f.act; if (stickersOn() && f.pid !== window.__socMe) target = f; shown.add(f.pid + ':' + f.n); if (shown.size > 300) shown.delete(shown.values().next().value); }
+        else if (f) { kind = 'act'; who = f.name; text = f.act; turn.set(f.pid, ++turnN); if (stickersOn()) target = f; shown.add(f.pid + ':' + f.n); if (shown.size > 300) shown.delete(shown.values().next().value); }
         else if (notes.length) { kind = 'note'; text = notes[noteI++ % notes.length]; }
       }
       box.style.visibility = kind ? 'visible' : 'hidden'; if (!kind) return;
