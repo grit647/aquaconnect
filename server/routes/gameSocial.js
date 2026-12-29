@@ -322,6 +322,8 @@ router.post('/chat/reply', async (req, res) => {   // ตอบข้อคว�
   } catch (err) { console.error('POST /api/game/social/chat/reply error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
+/* เสียงที่พูดเป็นผู้หญิง : อ่าน "ครับ" เป็น "ค่ะ/คะ" (เจ้าของสั่ง 2026-12-29) ; ข้อความในแชทไม่เปลี่ยน */
+const asWoman = (s) => String(s).replace(/(นะ|สิ|ไหม|มั้ย|ไหน|อะไร|ใคร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|เมื่อไหร่|เมื่อไร|หรือยัง|หรือเปล่า|หรือปล่าว|เหรอ|หรอ|ล่ะ)\s*(ครับ|คับ|ครัฟ)(ผม)?/g, '$1คะ').replace(/(ครับ|คับ|ครัฟ)(ผม(?![ก-๙]))?/g, 'ค่ะ');
 /* เสียง Gemini ของข้อความแชทที่ส่งถึงเรา : อ้างด้วยรหัสข้อความ ('dm12' หรือ 'farm<เจ้าของฟาร์ม>:<ลำดับ>') ไม่รับข้อความจากหน้าเว็บ */
 router.post('/tts', async (req, res) => {
   try {
@@ -331,7 +333,7 @@ router.post('/tts', async (req, res) => {
     else if (f && isParticipant(pid, f[1])) { const room = chats.get(f[1]), m = room && room.msgs.find((x) => x.n === Number(f[2]) && x.from !== pid); if (m) text = m.text; }
     if (text === null) return res.status(404).json({ error: 'ไม่พบข้อความ' });
     text = String(text).replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'ส่งรูปภาพมา';
-    const wav = await require('../gameTts').speak(pid, text); if (!wav) return res.status(402).json({ error: 'เสียงพูดเดือนนี้เต็มงบแล้ว หรือถี่เกินไป' });
+    const wav = await require('../gameTts').speak(pid, asWoman(text)); if (!wav) return res.status(402).json({ error: 'เสียงพูดเดือนนี้เต็มงบแล้ว หรือถี่เกินไป' });
     res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(wav);
   } catch (e) { console.error('game tts:', e.message); if (!res.headersSent) res.status(502).json({ error: 'สร้างเสียงไม่สำเร็จ' }); }
 });
