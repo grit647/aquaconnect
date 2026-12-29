@@ -8,8 +8,6 @@
   const vol = () => { const v = Number((window.__simFlags || {}).volTts); return Number.isFinite(v) ? Math.max(0, Math.min(1, v / 100)) : 1; };   /* ความดังปรับที่หลังบ้าน > ซาวด์เอฟเฟกต์ */
   let talking = 0, safe = 0;
   const hush = (on) => { if (window.__duck) window.__duck(on); };
-  /* เสียงที่พูดเป็นผู้หญิง : อ่าน "ครับ" เป็น "ค่ะ/คะ" (เจ้าของสั่ง 2026-12-29) ; ข้อความในแชทไม่เปลี่ยน */
-  const asWoman = (s) => String(s).replace(/(นะ|สิ|ไหม|มั้ย|ไหน|อะไร|ใคร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|เมื่อไหร่|เมื่อไร|หรือยัง|หรือเปล่า|หรือปล่าว|เหรอ|หรอ|ล่ะ)\s*(ครับ|คับ|ครัฟ)(ผม)?/g, '$1คะ').replace(/(ครับ|คับ|ครัฟ)(ผม(?![ก-๙]))?/g, 'ค่ะ');
   /* เสียงผู้หญิง (เจ้าของสั่ง 2026-12-29) : เลือกเสียงไทยผู้หญิงในเครื่อง ; เครื่องที่มีแต่เสียงชาย (เช่น Pattara ของ Windows) ใช้เสียง Gemini แทน */
   const thVoices = () => { try { return window.speechSynthesis.getVoices().filter((v) => /^th/i.test(v.lang)); } catch (e) { return []; } };
   const female = () => thVoices().find((v) => /premwadee|achara|kanya|narisa|google|female|หญิง/i.test(v.name)) || null;
@@ -45,7 +43,7 @@
     if (!on) return;
     if (cloud || maleOnly()) { setTimeout(() => sayCloud(key), 500); return; }
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
-    setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(asWoman(t || 'ส่งรูปภาพมา')); } catch (e) { /* ข้าม */ } }, 800);
+    setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา'); } catch (e) { /* ข้าม */ } }, 800);
   };
   const btn = document.getElementById('chatTts');
   const paint = () => { if (btn) btn.textContent = on ? '🔊' : '🔇'; };
