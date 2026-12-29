@@ -4414,7 +4414,11 @@
           if (msgs.dataset.ok) { msgs.hidden = !msgs.hidden; return; } msgs.hidden = false; msgs.textContent = '…';
           try { const mr = await fetch('/api/game/social/chat-unread/' + encodeURIComponent(rm.sid), { credentials: 'same-origin', cache: 'no-store' }); const mj = await mr.json(); msgs.textContent = ''; msgs.dataset.ok = '1';
             (mj.msgs || []).forEach((m) => { const l = document.createElement('div'); l.style.cssText = 'margin-top:4px'; const nb = document.createElement('b'); nb.textContent = m.name + ': '; l.append(nb, document.createTextNode(m.text + '  ' + histTh(m.t))); msgs.appendChild(l); });
-            s2.textContent = histTh(rm.last) + ' · อ่านแล้ว'; replyRow(rm.sid, msgs); await unreadMark(rm.sid);
+            s2.textContent = histTh(rm.last) + ' · อ่านแล้ว'; if (window.__dm && window.__dm.on() && (mj.peers || []).length) {   /* ตอบในห้องแชทส่วนตัว : แป้นในเกม ส่งรูปได้ (เจ้าของสั่ง 2026-12-29) */
+              mj.peers.forEach((p) => { const go = document.createElement('button'); go.type = 'button'; go.className = 'btn small'; go.style.cssText = 'margin:8px 8px 0 0'; go.textContent = '💬 ตอบ ' + p.name;
+                go.addEventListener('click', (ev) => { ev.stopPropagation(); o.remove(); window.__dm.open(p, (mj.msgs || []).filter((m) => m.from === p.id)); unreadPoll(); }); msgs.appendChild(go); });
+            } else replyRow(rm.sid, msgs);
+            await unreadMark(rm.sid);
           } catch (e) { msgs.textContent = 'โหลดไม่สำเร็จ'; }
         });
         body.appendChild(row);

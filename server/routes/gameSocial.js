@@ -290,8 +290,9 @@ router.get('/chat-unread/:sid', async (req, res) => {   // ข้อความ
     const pid = await auth(req, res); if (!pid) return; await ensureHist(); const sid = String(req.params.sid || '').slice(0, 120);
     const mem = await query('SELECT 1 FROM game_chat_members WHERE sid = $1 AND pid = $2', [sid, pid]);
     if (!mem.rows.length) return res.status(403).json({ error: 'ไม่มีสิทธิ์ดูห้องแชทนี้' });
-    const r = await query('SELECT g.id, g.name, g.body, g.created_at FROM game_chat_msgs g LEFT JOIN game_chat_reads rd ON rd.sid = g.sid AND rd.pid = $2 WHERE g.sid = $1 AND g.from_id <> $2 AND g.id > COALESCE(rd.last_id, 0) AND g.created_at > $3 ORDER BY g.id LIMIT 200', [sid, pid, UNREAD_SINCE]);
-    res.json({ msgs: r.rows.map((x) => ({ id: Number(x.id), name: x.name, text: x.body, t: x.created_at })) });
+    const r = await query('SELECT g.id, g.from_id, g.name, g.body, g.created_at FROM game_chat_msgs g LEFT JOIN game_chat_reads rd ON rd.sid = g.sid AND rd.pid = $2 WHERE g.sid = $1 AND g.from_id <> $2 AND g.id > COALESCE(rd.last_id, 0) AND g.created_at > $3 ORDER BY g.id LIMIT 200', [sid, pid, UNREAD_SINCE]);
+    const peers = []; for (const id of new Set(r.rows.map((x) => x.from_id))) { const p = await profileOf(id); peers.push({ id, name: (p && p.name) || (r.rows.find((x) => x.from_id === id).name), pic: (p && p.pic) || '' }); }   /* ใช้เปิดแชทส่วนตัวตอบกลับ */
+    res.json({ peers, msgs: r.rows.map((x) => ({ id: Number(x.id), from: x.from_id, name: x.name, text: x.body, t: x.created_at })) });
   } catch (err) { console.error('GET /api/game/social/chat-unread/:sid error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 router.post('/chat-read', async (req, res) => {   // ทำเครื่องหมายว่าอ่านห้องนี้แล้ว (ถึงข้อความล่าสุดตอนนี้)

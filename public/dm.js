@@ -55,11 +55,16 @@
       first = false;
     } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ } finally { busy = false; }
   }
-  function open(p) {
+  function open(p, before) {
     const h = window.__dmHost; if (!h || !on()) return;
     h.reset(); peer = p; seq = 0; first = true; busy = false;
     const box = $('chatBox'); box.classList.add('dm'); box.querySelector('.chat-h b').textContent = '💬 ' + p.name; box.querySelector('.chat-note').textContent = 'แชทส่วนตัว — เก็บ 100 ข้อความล่าสุด';
-    $('chatImg').hidden = false; h.show(); poll();
+    $('chatImg').hidden = false; h.show();
+    if (before && before.length) {   /* ข้อความที่อีกฝ่ายส่งไว้ตอนเยี่ยมฟาร์ม แสดงไว้ด้านบนให้ต่อเนื่อง */
+      const list = $('chatList'); list.appendChild(el('div', 'จากแชทเยี่ยมฟาร์ม', 'align-self:center;font-size:.75em;opacity:.6'));
+      before.slice(-10).forEach((m) => { const d = el('div', null, null, 'chat-m'); d.append(el('span', m.text), el('small', when(m.t), null, 'dm-t')); list.appendChild(d); });
+    }
+    poll();
   }
   /* sim.js เรียกตอนรีเซ็ตกล่องแชท (ปิด/สลับไปแชทเยี่ยมฟาร์ม) */
   function reset() {
