@@ -21,20 +21,27 @@ async function usage() {
   return { budget, spent: Math.round(Number(u.thb) * 100) / 100, count: u.n };
 }
 /* คืน Buffer (WAV) หรือ null ถ้าเต็มงบ/ถี่เกินไป */
+/* เสียงผู้หญิงให้เลือกที่หลังบ้าน (sim_flags.ttsVoice) ; กำกับสไตล์ว่าเป็นผู้หญิงด้วย */
+const FEMALE = ['Leda', 'Aoede', 'Zephyr', 'Kore'], STYLE = 'a young Thai woman, female voice, bright, warm and polite';
+async function voiceNow() {
+  const f = await query("SELECT value FROM app_settings WHERE key = 'sim_flags'"), v = f.rows[0] && f.rows[0].value && f.rows[0].value.ttsVoice;
+  return FEMALE.includes(v) ? v : FEMALE[0];
+}
 async function speak(pid, text) {
-  if (cache.has(text)) return cache.get(text);
+  const voice = await voiceNow(), key = voice + '|' + text;
+  if (cache.has(key)) return cache.get(key);
   const now = Date.now(), arr = (rate.get(pid) || []).filter((x) => now - x < 600000);
   if (arr.length >= PER_10MIN) return null;
   const u = await usage(); if (!(u.budget > 0 && u.spent < u.budget)) return null;
-  if (cache.has(text)) return cache.get(text);
+  if (cache.has(key)) return cache.get(key);
   arr.push(now); rate.set(pid, arr);
   const job = (async () => {
-    const { wav, seconds } = await tts.synth(text, tts.VOICES[0], '');
+    const { wav, seconds } = await tts.synth(text, voice, STYLE);
     const c = await query("SELECT value FROM app_settings WHERE key = 'tts_cost_thb_per_minute'"), per = Number(c.rows[0] && c.rows[0].value) || 0.7;
     await query('INSERT INTO game_tts_usage (month, chars, seconds, cost_thb) VALUES ($1, $2, $3, $4)', [tts.monthNow(), text.length, Math.round(seconds * 100) / 100, Math.round((seconds / 60) * per * 10000) / 10000]);
     return wav;
   })();
-  cache.set(text, job); job.catch(() => cache.delete(text));
+  cache.set(key, job); job.catch(() => cache.delete(key));
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return job;
 }
