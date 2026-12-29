@@ -104,8 +104,8 @@ router.get('/', (req, res) => (async () => {
   const min = num(req.query.min), max = num(req.query.max), list = await recipients(min, max);
   const st = await statuses(), cnt = await sendCounts();
   const history = (await query('SELECT message, min_visits, max_visits, sent, total, created_at, recipients, is_test FROM game_broadcasts ORDER BY id DESC LIMIT 50')).rows;
-  const safe = require('../line').safePictureUrl;
-  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null, sends: cnt.get(x.id) || null })), quota: token() ? await quota() : null, history });
+  const safe = require('../line').safePictureUrl, students = await require('../students').ids();
+  res.json({ installText: INSTALL_TEXT, ready: !!token(), count: list.length, players: list.map((x) => ({ student: students.has(String(x.id)), id: x.id, name: x.name || 'ผู้เล่น', picture: safe(x.picture_url), visits: x.visits, status: st.get(x.id) || null, sends: cnt.get(x.id) || null })), quota: token() ? await quota() : null, history });
 })().catch(fail(res, 'count')));
 
 router.post('/test', (req, res) => (async () => {   // ส่งหาคนเดียว (ค้นจากชื่อ) ไว้ดูหน้าตาข้อความก่อนส่งจริง

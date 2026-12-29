@@ -15,9 +15,11 @@
     const root = box(); root.textContent = ''; const u = {};
     const input = (type, ph, css) => { const i = el('input', null, 'padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;' + (css || '')); i.type = type; i.placeholder = ph || ''; return i; };
     root.appendChild(el('div', 'ส่งถึง — กรองตามจำนวนครั้งที่เข้าเล่นรวม', 'font-weight:700;margin-bottom:6px'));
-    const chips = el('div', null, null, 'chips'); PRESETS.forEach(([lb, a, b]) => { const c = el('button', lb, null, 'chip'); c.type = 'button'; c.addEventListener('click', () => { u.min.value = a; u.max.value = b; Array.from(chips.children).forEach((x) => x.classList.toggle('on', x === c)); count(); }); chips.appendChild(c); }); root.appendChild(chips);
+    const chips = el('div', null, null, 'chips'); PRESETS.forEach(([lb, a, b]) => { const c = el('button', lb, null, 'chip'); c.type = 'button'; c.addEventListener('click', () => { u.stu = false; u.min.value = a; u.max.value = b; Array.from(chips.children).forEach((x) => x.classList.toggle('on', x === c)); count(); }); chips.appendChild(c); });
+    { const c = el('button', '🎓 นักเรียน/นักศึกษา', null, 'chip'); c.type = 'button'; c.addEventListener('click', () => { u.stu = true; u.min.value = ''; u.max.value = ''; Array.from(chips.children).forEach((x) => x.classList.toggle('on', x === c)); count(); }); chips.appendChild(c); }
+    root.appendChild(chips);
     const rg = el('div', null, 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0'); u.min = input('number', 'ไม่จำกัด', 'width:110px'); u.max = input('number', 'ไม่จำกัด', 'width:110px');
-    [u.min, u.max].forEach((i) => i.addEventListener('change', () => { Array.from(chips.children).forEach((x) => x.classList.remove('on')); count(); }));
+    [u.min, u.max].forEach((i) => i.addEventListener('change', () => { u.stu = false; Array.from(chips.children).forEach((x) => x.classList.remove('on')); count(); }));
     rg.append(el('span', 'ตั้งแต่'), u.min, el('span', 'ถึง'), u.max, el('span', 'ครั้ง')); root.appendChild(rg);
     const hb = el('button', '🕒 ดูประวัติการส่ง', 'margin:4px 0', 'act'); hb.type = 'button'; hb.addEventListener('click', () => u.hist.scrollIntoView({ behavior: 'smooth' })); root.appendChild(hb);
     u.info = el('div', '', 'margin:6px 0 14px;font-weight:700;color:var(--neon)'); root.appendChild(u.info);
@@ -56,15 +58,15 @@
     });
     ui = u; chips.firstChild.classList.add('on');
   }
-  const shown = () => { const q = ui.q.value.trim().toLowerCase(); const l = players.filter((p) => (!q || p.name.toLowerCase().indexOf(q) >= 0) && (!ui.quiet || (p.sends && p.sends.silent > 0))); return ui.quiet ? l.sort((a, b) => b.sends.silent - a.sends.silent) : l; };
-  function info() { const s = players.filter((p) => p.status); ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + base + (s.length ? ' • ส่งแล้ว ' + s.length + ' กลับมาเล่น ' + s.filter((p) => p.status.returned).length : '') + ' • ส่งแล้วเงียบ ' + players.filter((p) => p.sends && p.sends.silent > 0).length + ' คน'; }
+  const shown = () => { const q = ui.q.value.trim().toLowerCase(); const l = players.filter((p) => (!ui.stu || p.student) && (!q || p.name.toLowerCase().indexOf(q) >= 0) && (!ui.quiet || (p.sends && p.sends.silent > 0))); return ui.quiet ? l.sort((a, b) => b.sends.silent - a.sends.silent) : l; };
+  function info() { const s = players.filter((p) => p.status); ui.info.textContent = '✅ เลือกแล้ว ' + picked.size + ' จาก ' + players.length + ' คน' + (ui.stu ? ' • 🎓 นักเรียน/นักศึกษา ' + players.filter((p) => p.student).length + ' คน' : '') + base + (s.length ? ' • ส่งแล้ว ' + s.length + ' กลับมาเล่น ' + s.filter((p) => p.status.returned).length : '') + ' • ส่งแล้วเงียบ ' + players.filter((p) => p.sends && p.sends.silent > 0).length + ' คน'; }
   function draw() {
     const u = ui; u.list.textContent = '';
     shown().forEach((p) => {
       const r = el('label', null, 'display:flex;gap:10px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);cursor:pointer');
       const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(p.id); c.addEventListener('change', () => { if (c.checked) picked.add(p.id); else picked.delete(p.id); info(); }); r.appendChild(c);
       if (p.picture) { const im = el('img', null, 'width:24px;height:24px;border-radius:50%'); im.src = p.picture; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; r.appendChild(im); }
-      r.appendChild(el('span', p.name, 'flex:1'));
+      r.appendChild(el('span', (p.student ? '🎓 ' : '') + p.name, 'flex:1'));
       if (p.status) {
         r.appendChild(el('span', (p.status.returned ? '✅ กลับมาเล่นแล้ว' : '📨 ส่งแล้ว') + ' ' + new Date(p.status.sentAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), 'font-size:.85em;color:' + (p.status.returned ? '#4ade80' : '#fbbf24')));
         const x = el('button', 'เคลียร์', 'padding:2px 10px', 'act'); x.type = 'button';
