@@ -2720,7 +2720,7 @@
   { const rb = $('eqRot'); if (rb) rb.addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (!e) return; e.rot = (((typeof e.rot === 'number' ? e.rot : 0) + Math.PI / 2) % (Math.PI * 2)); log('หมุนเสาไฟ ' + e.id + ' → ' + Math.round(e.rot * 180 / Math.PI) + '°'); showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); }); }   // หมุนเสาไฟทีละ 90° (4 ทิศ)
   let lastPlaceWarn = '';
   window.__onEquipMove = (id, x, z) => { if (typeof id === 'string' && id.indexOf('__slp:') === 0) { const q = state.cfg && state.cfg.equip && state.cfg.equip.find((u) => u.id === id.slice(6)); if (q) { q.sx = x; q.sz = z; } return; } if (id === '__relC' || id === '__relM') { const r = id === '__relC' ? state.cfg.rel.chem : state.cfg.rel.mic; r.x = x; r.z = z; return; } if (id === '__relRC' || id === '__relRM') { const rr = resRel(), r = id === '__relRC' ? rr.chem : rr.mic; r.x = x; r.z = z; return; } const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === id); if (e) { e.x = x; e.z = z; if (e.type !== 'aerator' && window.__p3Link) { e.link = window.__p3Link(e); if (!e.link.ok && !/3 มิติ/.test(e.link.reason || '')) { if (lastPlaceWarn !== e.link.reason) { lastPlaceWarn = e.link.reason; toast('⚠️ ' + e.link.reason); } } else lastPlaceWarn = ''; } if (e.type === 'feeder' && window.__p3FeedLand) e.land = window.__p3FeedLand(e.x, e.z, e.rad || 5); } };
-  $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.tank = feederTankMax(e); e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
+  $('eqFill').addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { noteFeedAdd(e, feederTankMax(e) - (Number(e.tank) || 0)); e.tank = feederTankMax(e); e.tankSet = e.tank; log('เติมอาหารเต็มถัง (' + e.id + ')'); showEqCard(eqSel); } });
   $('eqSrc').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.src = $('eqSrc').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   $('eqDst').addEventListener('change', () => { const e = state.cfg.equip.find((q) => q.id === eqSel); if (e) { e.dst = $('eqDst').value; showEqCard(eqSel); if (window.__p3Refresh) window.__p3Refresh(); } });
   // ตั้งค่า/ย้ายอุปกรณ์: ซ่อนปุ่มลอย (กระแสน้ำ/คลัง/สิ่งมีชีวิต) และปิดเมนูข้างที่ล้นจอมือถือ ให้เห็นบ่อเต็มๆ (เจ้าของสั่ง 2026-12-03)
@@ -2947,6 +2947,10 @@
     });
   }
   /* อาหารเหลือในถังของแต่ละเครื่อง (ในหน้าต่างของไอคอน 🕒) */
+  /* ยอดที่กดเติมในวันเกมนี้ (เจ้าของสั่ง 2026-12-30) : ถังลดตลอดเวลาหว่าน จึงดูจากในถังไม่ได้ว่าเติมไปเท่าไร */
+  const feedDay = () => Math.floor((6 * 3600 + (state.simSec || 0)) / 86400);
+  const feedAdded = (e) => (e.addDay === feedDay() ? Number(e.addKg) || 0 : 0);
+  function noteFeedAdd(e, kg) { if (kg > 0.001) { e.addKg = feedAdded(e) + kg; e.addDay = feedDay(); } }
   function renderFeedLeft() {
     const box = $('autoFeedLeft'); if (!box) return;
     const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'feeder'), ids = fe.map((e) => e.id).join() + (window.__spectate ? 's' : '');
@@ -2957,18 +2961,20 @@
         const row = mk('div', 'margin:8px 0'), t = mk('div', 'display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700'), a = mk('span', '', '🍤 อาหารเหลือในถัง (' + id + ')'), b = mk('span'); t.append(a, b);
         const bar = mk('div', 'height:10px;border-radius:6px;background:#27345c;overflow:hidden;margin-top:4px'), fill = mk('div', 'height:100%'); bar.appendChild(fill);
         const w = mk('div', 'margin-top:4px;font-size:14px;font-weight:800;color:#ffd24a'); row.append(t, bar, w);
-        let add = null, chips = [];
+        let add = null, sum = null, chips = [];
         if (!window.__spectate) {   /* ปุ่มเติมอาหาร + ปรับครั้งละ 1/5/10 แบบปูน เริ่มต้น 5 (เจ้าของสั่ง 2026-12-29) */
           const ch = mk('div', 'margin-top:6px', '', 'stp-chips'); ch.appendChild(mk('span', '', 'ครั้งละ', 'muted tiny'));
           chips = [1, 5, 10].map((v) => { const c = mk('button', '', String(v), 'chip-s'); c.dataset.v = v; c.addEventListener('click', () => { (window.__stpUser || (window.__stpUser = {})).efTank = v; qsa('.stp-chips[data-for="efTank"] .chip-s').forEach((x) => x.classList.toggle('on', Number(x.dataset.v) === v)); renderFeedLeft(); }); ch.appendChild(c); return c; });
-          add = mk('button', 'margin-left:auto', '', 'btn small');
-          add.addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; const step = Number((window.__stpUser || {}).efTank) || 5; e.tank = Math.min(feederTankMax(e), Math.max(0, Number(e.tank) || 0) + step); e.tankSet = e.tank; log('เติมอาหาร ' + step + ' กก. (' + id + ') ในถังมี ' + e.tank.toFixed(1) + ' กก.'); autoFeedTick(); renderFeedLeft(); });
+          sum = mk('b', 'margin-left:auto;color:#5ee88a;font-size:14px;white-space:nowrap'); sum.title = 'เติมไปแล้ววันนี้'; ch.appendChild(sum);
+          add = mk('button', '', '', 'btn small');
+          add.addEventListener('click', () => { const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; const step = Number((window.__stpUser || {}).efTank) || 5; const was = Math.max(0, Number(e.tank) || 0); e.tank = Math.min(feederTankMax(e), was + step); noteFeedAdd(e, e.tank - was); e.tankSet = e.tank; log('เติมอาหาร ' + step + ' กก. (' + id + ') ในถังมี ' + e.tank.toFixed(1) + ' กก.'); autoFeedTick(); renderFeedLeft(); });
           ch.appendChild(add); row.appendChild(ch);
         }
         row._upd = () => {
           const e = state.cfg.equip.find((q) => q.id === id); if (!e) return; const max = feederTankMax(e), kg = Math.max(0, Number(e.tank) || 0), fr = Math.min(1, kg / max), step = Number((window.__stpUser || {}).efTank) || 5;
           b.textContent = kg.toFixed(1) + ' / ' + max + ' กก.'; fill.style.width = Math.round(fr * 100) + '%'; fill.style.background = fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444';
           w.hidden = kg > 0.001; w.textContent = e.emptyAt ? '⏱ อาหารหมดถังเวลา ' + e.emptyAt + ' น.' : '⏱ อาหารหมดถังแล้ว';
+          if (sum) { const s = feedAdded(e); sum.textContent = s > 0 ? '+' + (Math.round(s * 10) / 10) + ' กก.' : ''; }
           if (add) { add.textContent = '➕ เติมอาหาร ' + step + ' กก.'; add.disabled = kg >= max - 0.001; chips.forEach((c) => c.classList.toggle('on', Number(c.dataset.v) === step)); }
         };
         box.appendChild(row);
