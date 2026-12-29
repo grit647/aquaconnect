@@ -4235,13 +4235,14 @@
       return bits.length ? '<br>' + bits.join(' • ') : '';
     }
     let online = []; const closeVisit = () => { listOpen = false; $('visitBox').hidden = true; };
+    { const c = $('visitBox').querySelector('.pick-card'), mark = () => { $('visitList')._scAt = Date.now(); }; c.addEventListener('scroll', mark, { passive: true }); c.addEventListener('touchmove', mark, { passive: true }); }
     async function renderList() {
       const box = $('visitList');
       try { const j = await (await fetch('/api/game/social/online', { credentials: 'same-origin', cache: 'no-store' })).json(); const ps = j.players || [];
         const pend = curOut && curOut.status === 'pending' ? '<div class="vrow"><span class="vt"><b>📨 รอ ' + esc(curOut.to && curOut.to.name) + ' ตอบรับ…</b><small class="muted">คุณส่งคำขอเข้าชมไว้แล้ว (ส่งคำขอใหม่ไม่ได้จนกว่าจะตอบ/ยกเลิก)</small></span><button class="btn small ghost" data-cancel="' + esc(curOut.id) + '" type="button">ยกเลิกคำขอ</button></div>' : '';
-        box.innerHTML = pend + (ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button>' + (window.__dm && window.__dm.on() ? '<button class="btn small ghost" data-dm="' + esc(p.id) + '" type="button">💬 แชท</button><button class="btn small ghost" data-greet="' + esc(p.id) + '" type="button"' + (window.__dm.greeted(p.id) ? ' disabled>✓ ทักแล้ว' : '>👋 ทักทาย') + '</button>' : '') + '</div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>');
+        const html = pend + (ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button>' + (window.__dm && window.__dm.on() ? '<button class="btn small ghost" data-dm="' + esc(p.id) + '" type="button">💬 แชท</button><button class="btn small ghost" data-greet="' + esc(p.id) + '" type="button"' + (window.__dm.greeted(p.id) ? ' disabled>✓ ทักแล้ว' : '>👋 ทักทาย') + '</button>' : '') + '</div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>'); if (box._h !== html && Date.now() - (box._scAt || 0) > 1500) { box._h = html; box.innerHTML = html; }   /* วาดใหม่เฉพาะตอนข้อมูลเปลี่ยนและไม่ได้กำลังเลื่อนอยู่ (เลื่อนแล้วอืด) */
         online = ps; if (window.__dm) { if (window.__dm.on()) window.__dm.threads($('dmThreads'), false, closeVisit); else $('dmThreads').textContent = ''; }
-      } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
+      } catch (e) { box._h = ''; box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
     $('socWatch').addEventListener('click', () => { toast('👀 กำลังชมฟาร์มของคุณ: ' + (window.__watchNames || []).join(', ')); });
@@ -4294,7 +4295,7 @@
     }
     $('socTotal').addEventListener('click', () => { $('gfxBox').hidden = true; if (window.__simSecretaryUser || window.__simAdmin) openAdmStats(); else toast('👥 ผู้เล่นทั้งหมดที่ลงทะเบียน ' + $('socTN').textContent + ' คน'); });
     $('admStatsClose').addEventListener('click', () => { $('admStats').hidden = true; }); $('admStats').addEventListener('click', (e) => { if (e.target === $('admStats')) $('admStats').hidden = true; });
-    $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
+    $('socVisit').addEventListener('click', () => { visitSeen = true; $('socVisit').classList.remove('soc-blink'); listOpen = true; $('visitBox').hidden = false; $('visitList')._h = ''; $('visitList').innerHTML = '<div class="muted">กำลังโหลด…</div>'; renderList(); });
     $('visitClose').addEventListener('click', () => { listOpen = false; $('visitBox').hidden = true; });
     $('visitBox').addEventListener('click', (e) => { if (e.target === $('visitBox')) { listOpen = false; $('visitBox').hidden = true; } });   // แตะพื้นที่นอกกล่อง = ปิด (เหมือนปุ่มปิด) เจ้าของสั่ง 2026-12-13
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('visitBox').hidden) { listOpen = false; $('visitBox').hidden = true; } });

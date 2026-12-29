@@ -96,7 +96,9 @@
     if (!box || !on()) return 0;
     try {
       const list = ((await get('/threads')).threads || []).filter((t) => t.unread || (!onlyUnread && t.online));   /* คนออฟไลน์ซ่อนไว้จนกว่าจะออนไลน์ (เจ้าของสั่ง 2026-12-29) ; ที่ยังไม่ได้อ่านแสดงเสมอ */
-      box.textContent = ''; if (!list.length) return 0;
+      const sig = JSON.stringify(list.map((t) => [t.id, t.name, t.text, t.t, t.unread, t.me]));
+      if (box._sig === sig && box.childElementCount) return list.length;   /* ข้อมูลเดิม ไม่วาดใหม่ */
+      box._sig = sig; box.textContent = ''; if (!list.length) return 0;
       box.appendChild(el('div', onlyUnread ? '💬 แชทส่วนตัวที่ยังไม่ได้อ่าน' : '💬 แชทล่าสุด', 'font-weight:800;margin:6px 0'));
       list.forEach((t) => {
         const r = el('div', null, 'cursor:pointer', 'vrow'), av = el('span', t.pic ? null : '👤', null, 'vav'), mid = el('span', null, null, 'vt');

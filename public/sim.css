@@ -982,7 +982,9 @@ body.hide-cyc #p3Cyc { display: none !important; }   /* ปุ่ม ♻️ ซ�
 #visitList .vrow { flex-wrap: wrap; }
 #visitList .vrow .vt { flex: 1 1 calc(100% - 50px); }
 #visitList .vrow .btn { flex: 1 1 0; white-space: nowrap; }
-#visitBox #visitList { max-height: calc(var(--sh, 100vh) - 150px) !important; }
+/* เลื่อนชั้นเดียวทั้งการ์ด (เดิมซ้อน 3 ชั้น เลื่อนแล้วอืด — เจ้าของแจ้ง 2026-12-29) ; พื้นทึบ ไม่มีเงาตัวอักษร ให้เครื่องวาดเบาลง */
+#visitBox #visitList, #visitBox #dmThreads { max-height: none !important; overflow: visible !important; flex: none; }
+#visitBox .pick-card { overscroll-behavior: contain; touch-action: pan-x pan-y; background: #131a30; text-shadow: none; }
 
 /* แถวต้นทุนที่แตะแก้ไขได้ (ลูกกุ้ง) */
 .kv.kv-edit { cursor: pointer; background: rgba(34, 211, 238, .13); border: 1px solid rgba(34, 211, 238, .45); border-radius: 8px; padding: 6px 8px; margin: 2px 0; } .kv.kv-edit:active { background: rgba(34, 211, 238, .28); } .kv.kv-edit small { color: #7dd3fc; font-size: .78em; margin-left: 4px; }
