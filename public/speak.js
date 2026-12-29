@@ -8,8 +8,14 @@
   const vol = () => { const v = Number((window.__simFlags || {}).volTts); return Number.isFinite(v) ? Math.max(0, Math.min(1, v / 100)) : 1; };   /* ความดังปรับที่หลังบ้าน > ซาวด์เอฟเฟกต์ */
   let talking = 0, safe = 0;
   const hush = (on) => { if (window.__duck) window.__duck(on); };
+  /* เสียงผู้หญิง (เจ้าของสั่ง 2026-12-29) : เลือกเสียงไทยผู้หญิงในเครื่อง ; เครื่องที่มีแต่เสียงชาย (เช่น Pattara ของ Windows) ใช้เสียง Gemini แทน */
+  const thVoices = () => { try { return window.speechSynthesis.getVoices().filter((v) => /^th/i.test(v.lang)); } catch (e) { return []; } };
+  const female = () => thVoices().find((v) => /premwadee|achara|kanya|narisa|google|female|หญิง/i.test(v.name)) || null;
+  const maleOnly = () => thVoices().length > 0 && !female();
+  if (ok) thVoices();   /* บางเบราว์เซอร์โหลดรายชื่อเสียงหลังถูกเรียกครั้งแรก */
   const say = (text) => {
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.volume = vol(); let ended = false;
+    const fv = female();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; if (fv) u.voice = fv; u.volume = vol(); let ended = false;
     const end = () => { if (ended) return; ended = true; talking = Math.max(0, talking - 1); if (!talking) { clearTimeout(safe); hush(false); } };
     u.onend = end; u.onerror = end; talking++; hush(true);   /* หรี่เสียงเกมระหว่างพูด */
     clearTimeout(safe); safe = setTimeout(() => { talking = 0; hush(false); }, 15000);   /* บางเครื่องไม่แจ้งตอนพูดจบ */
@@ -35,7 +41,7 @@
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
     try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
     if (!on) return;
-    if (cloud) { setTimeout(() => sayCloud(key), 500); return; }
+    if (cloud || maleOnly()) { setTimeout(() => sayCloud(key), 500); return; }
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
     setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา'); } catch (e) { /* ข้าม */ } }, 800);
   };
@@ -43,10 +49,10 @@
   const paint = () => { if (btn) btn.textContent = on ? '🔊' : '🔇'; };
   if (btn) btn.addEventListener('click', () => {
     on = !on; try { localStorage.setItem('aq_game_tts', on ? '1' : '0'); } catch (e) { /* ข้าม */ } paint();
-    try { if (cloud) audio(); else { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } } catch (e) { /* ข้าม */ }
+    try { if (cloud || maleOnly()) audio(); else { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } } catch (e) { /* ข้าม */ }
   });
   paint();
-  if (cloud) document.addEventListener('pointerdown', () => { try { audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
+  document.addEventListener('pointerdown', () => { try { if (cloud || maleOnly()) audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
   /* มือถือบางเครื่องต้องแตะจอก่อนครั้งหนึ่งถึงจะออกเสียงได้ */
   if (ok) document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ข้าม */ } }, { once: true, capture: true });
 })();
