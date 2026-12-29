@@ -39,14 +39,33 @@
     }).catch(() => { hush(false); if (fallback) try { fallback(); } catch (e) { /* ข้าม */ } });
   };
   /* key กันอ่านข้อความเดิมซ้ำ (แจ้งได้ทั้งจากกล่องแชทและตัวนับข้อความที่ยังไม่อ่าน) */
-  window.__readMsg = (key, name, text) => {
+  window.__readMsg = (key, name, text, peerId) => {
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
     try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
-    if (!on) return;
+    if (String(text || '').startsWith('👋')) greetCard(key, name, text, peerId);
+    if (on) speak(key, text);
+  };
+  const speak = (key, text) => {
     if (cloud) { setTimeout(() => sayCloud(key), 500); return; }
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
     const who = api('POST', '/voice', { key }).then((j) => j.g === 'm').catch(() => false);   /* เสียงชาย/หญิงตามที่ระบบจำของคนส่ง */
     setTimeout(() => { who.then((man) => { try { const local = () => { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา', man); }; if (man ? !niceMale() : maleOnly()) { sayCloud(key, local); return; } local(); } catch (e) { /* ข้าม */ } }); }, 800);
+  };
+  /* การ์ดคำทักทาย : คนที่ปิดเสียงอยู่กด "เปิดเสียงฟัง" ได้ (การแตะปุ่มช่วยให้มือถือ/ไลน์ยอมเล่นเสียงด้วย) */
+  const greetCard = (key, name, text, peerId) => {
+    try { if (localStorage.getItem('aq_greet_seen') === key) return; localStorage.setItem('aq_greet_seen', key); } catch (e) { /* ข้าม */ }
+    const old = document.getElementById('greetCard'); if (old) old.remove();
+    const el = (tag, t, css) => { const n = document.createElement(tag); if (t) n.textContent = t; n.style.cssText = css; return n; };
+    const card = el('div', '', 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;width:min(320px,90vw);background:#132033;color:#fff;border:2px solid #38d6e8;border-radius:16px;padding:14px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)'); card.id = 'greetCard';
+    const css = 'border:0;border-radius:10px;padding:10px 14px;margin:8px 4px 0;font:inherit;font-weight:800;cursor:pointer;';
+    const hear = el('button', on ? '🔊 ฟังเสียง' : '🔊 เปิดเสียงฟัง', css + 'background:#38d6e8;color:#06202a'), back = el('button', '👋 ทักกลับ', css + 'background:#ffd166;color:#2a1c00'), x = el('button', 'ปิด', css + 'background:transparent;color:#9fb0c8');
+    hear.type = back.type = x.type = 'button';
+    hear.addEventListener('click', () => { on = true; try { localStorage.setItem('aq_game_tts', '1'); } catch (e) { /* ข้าม */ } paint(); try { audio(); } catch (e) { /* ข้าม */ } speak(key, text); });
+    back.addEventListener('click', () => { if (window.__dm && peerId) window.__dm.greet(peerId).then(() => card.remove()); else card.remove(); });
+    x.addEventListener('click', () => card.remove());
+    card.append(el('div', '👋 ' + name + ' ทักทายคุณ', 'font-weight:800;font-size:17px'), el('div', 'ฟีเจอร์ใหม่: คุยกันด้วยเสียงได้แล้ว', 'margin-top:4px;font-size:14px;color:#cfe0f5'), hear);
+    if (peerId) card.append(back);
+    card.append(x); document.body.appendChild(card);
   };
   /* ปุ่มเลือกว่าเสียงของเราเป็นชายหรือหญิง (เพื่อนจะได้ยินตามนี้) */
   const api = (method, path, body) => fetch('/api/game/social' + path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then((r) => { if (!r.ok) throw new Error('voice'); return r.json(); });

@@ -44,7 +44,7 @@ router.get('/unread', wrap(async (req, res, pid) => {
   const total = r.rows.reduce((s, x) => s + x.n, 0); let last = null;   /* ข้อความล่าสุดที่ยังไม่อ่าน ไว้ให้เกมอ่านออกเสียง */
   if (total) {
     const m = (await query('SELECT m.id, m.from_id, m.body FROM game_dm m LEFT JOIN game_dm_read r ON r.pid = $1 AND r.peer = m.from_id WHERE (m.a = $1 OR m.b = $1) AND m.from_id <> $1 AND m.id > COALESCE(r.last_id, 0) ORDER BY m.id DESC LIMIT 1', [pid])).rows[0];
-    if (m) { const p = await social.profileOf(m.from_id); last = { n: Number(m.id), name: (p && p.name) || 'ผู้เล่น', text: m.body }; }
+    if (m) { const p = await social.profileOf(m.from_id); last = { n: Number(m.id), peer: m.from_id, name: (p && p.name) || 'ผู้เล่น', text: m.body }; }
   }
   res.json({ total, last });
 }));
@@ -55,7 +55,7 @@ router.get('/threads', wrap(async (req, res, pid) => {
   const out = [];
   for (const m of last.sort((x, y) => Number(y.id) - Number(x.id)).slice(0, 30)) {
     const peer = m.a === pid ? m.b : m.a, p = await social.profileOf(peer);
-    out.push({ id: peer, name: (p && p.name) || 'ผู้เล่น', pic: (p && p.pic) || '', text: m.body || (m.pic ? '📷 รูปภาพ' : ''), me: m.from_id === pid, t: m.created_at, unread: un.get(peer) || 0 });
+    out.push({ id: peer, name: (p && p.name) || 'ผู้เล่น', pic: (p && p.pic) || '', text: m.body || (m.pic ? '📷 รูปภาพ' : ''), me: m.from_id === pid, t: m.created_at, unread: un.get(peer) || 0, online: social.isOnlineId(peer) });
   }
   res.json({ threads: out });
 }));

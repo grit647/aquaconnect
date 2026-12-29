@@ -366,6 +366,6 @@ router.post('/tts', async (req, res) => {
   } catch (e) { console.error('game tts:', e.message); if (!res.headersSent) res.status(502).json({ error: 'สร้างเสียงไม่สำเร็จ' }); }
 });
 
-router.auth = auth; router.profileOf = profileOf;   // ใช้ร่วมกับแชทส่วนตัว (gameDm.js)
+router.isOnlineId = (pid) => !!isOnline(players.get(pid)); router.auth = auth; router.profileOf = profileOf;   // ใช้ร่วมกับแชทส่วนตัว (gameDm.js)
 router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;
