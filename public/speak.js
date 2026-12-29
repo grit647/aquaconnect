@@ -18,7 +18,6 @@
   /* key กันอ่านข้อความเดิมซ้ำ (แจ้งได้ทั้งจากกล่องแชทและตัวนับข้อความที่ยังไม่อ่าน) */
   window.__readMsg = (key, name, text) => {
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
-    if (document.hidden) return;
     try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
     if (!ok || !on) return;
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);

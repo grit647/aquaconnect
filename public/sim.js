@@ -4345,7 +4345,7 @@
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
-    setInterval(() => { if (document.hidden || !chatCtx()) { if (!chatCtx() && chatHost) chatReset(); return; } chatTick++; if (!$('chatBox').hidden || chatTick % 3 === 0) chatPoll(); }, 1500);   // เปิดแชทอยู่ = ทุก 1.5 วิ (เดิม 2.5) ; ปิดอยู่ = ทุก 4.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
+    setInterval(() => { if (!chatCtx()) { if (chatHost) chatReset(); return; } chatTick++; if ((!document.hidden && !$('chatBox').hidden) || chatTick % 3 === 0) chatPoll(); }, 1500);   /* ย่อหน้าจออยู่ก็ยังรับข้อความ+แจ้งเสียง (เจ้าของสั่ง 2026-12-29) */   // เปิดแชทอยู่ = ทุก 1.5 วิ (เดิม 2.5) ; ปิดอยู่ = ทุก 4.5 วิ ; ปิดอยู่ = ทุก 5 วิ (เพื่อขึ้นจุดแดง)
     // ประวัติแชทย้อนหลัง 30 วัน: รายการห้องที่เคยคุย → กดดูข้อความ (เซิร์ฟเวอร์ให้ดูได้เฉพาะสมาชิกห้อง)
     const histTh = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
     function replyRow(sid, msgs) {   // ช่องตอบข้อความย้อนหลัง (ส่งได้แม้อีกฝ่ายออฟไลน์)
