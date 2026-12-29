@@ -5,7 +5,7 @@
 /* ค่ามาตรฐาน [ความเค็มเริ่ม, Alk, Ca, Mg] */
 const STD = [[36, 180, 450, 900], [26, 180, 400, 800], [21, 170, 400, 700], [16, 160, 350, 600], [13, 150, 250, 450], [9, 130, 200, 300], [3, 120, 120, 150], [0, 100, 80, 30]];
 
-const FIELDS = { area: [0.1, 1000], age: [1, 999], phAm: [5, 11], phPm: [5, 11], alk: [1, 600], mg: [1, 5000], ca: [1, 3000], temp: [10, 45], sal: [0, 45] };
+const FIELDS = { area: [0.1, 1000], age: [0, 999], phAm: [5, 11], phPm: [5, 11], alk: [1, 600], mg: [1, 5000], ca: [1, 3000], temp: [10, 45], sal: [0, 45] };
 const LABELS = { area: 'ขนาดบ่อ (ไร่)', age: 'อายุกุ้ง (วัน)', phAm: 'pH เช้า', phPm: 'pH บ่าย', alk: 'อัลคาไลน์', mg: 'แมกนีเซียม', ca: 'แคลเซียม', temp: 'อุณหภูมิน้ำ', sal: 'ความเค็ม' };
 
 const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').trim().slice(0, n);
@@ -17,7 +17,7 @@ function parseInput(b) {
   if (!input.pond) return { error: 'กรอกชื่อบ่อก่อน' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || isNaN(Date.parse(input.date)) || new Date(input.date).toISOString().slice(0, 10) !== input.date) return { error: 'วันที่ไม่ถูกต้อง' };
   for (const k of Object.keys(FIELDS)) {
-    const raw = b[k], v = Number(raw), [min, max] = FIELDS[k];
+    const raw = k === 'age' && (b[k] === '' || b[k] == null) ? 0 : b[k], v = Number(raw), [min, max] = FIELDS[k];   /* อายุว่าง/0 = เตรียมน้ำ (ยังไม่ปล่อยกุ้ง) */
     if (raw === '' || raw == null || !Number.isFinite(v)) return { error: 'ยังไม่ได้กรอก ' + LABELS[k] };
     if (v < min || v > max) return { error: LABELS[k] + ' ต้องอยู่ระหว่าง ' + min + '–' + max };
     input[k] = v;
@@ -32,6 +32,7 @@ function stdFor(sal) {
 
 function calc(d) {
   const T = stdFor(d.sal), { phAm: am, phPm: pm, alk, ca, mg, temp, sal, age } = d;
+  const prep = !age;
   const bio = sal <= 3; /* ความเค็มต่ำใช้จุลินทรีย์แทน BKC */
 
   const risk = [
@@ -41,7 +42,7 @@ function calc(d) {
     ['ตะคริว/ตัวขุ่น', (pm < 7.8 && ca < T.ca && mg < T.mg) || (am > 8 && ca > T.ca && mg < T.mg && temp > 32)],
     ['ลอกคราบนิ่ม', am < 7.6 && ca < T.ca && mg < T.mg && alk < T.alk && age > 50],
     ['EHP/ATM', am > 8 && ca > T.ca && mg < T.mg && age < 45]
-  ].map(([name, bad]) => ({ name, bad }));
+  ].map(([name, bad]) => ({ name, bad: !prep && bad }));   /* เตรียมน้ำ = ยังไม่มีกุ้ง ไม่ประเมินโรค */
   const yellow = risk[2].bad;
 
   /* ปริมาณต่อไร่ (0 = ไม่ใช้) */
@@ -80,6 +81,7 @@ function calc(d) {
   if (am > 7.8 && alk < T.alk && mg > T.mg) adjust.push('โซเดียม 25 กก./ไร่ ปูนยิปซัม 10 กก./ไร่ แร่ธาตุรวม 5 กก./ไร่');
 
   return {
+    prep,
     std: T,
     use: items.filter((i) => i.perRai > 0).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99'))),
     skip: items.filter((i) => !i.perRai).map((i) => i.name),

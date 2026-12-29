@@ -48,7 +48,7 @@ button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
         <label>ชื่อบ่อ<input name="pond" maxlength="40" list="ponds"></label>
         <label>วันที่<input name="date" type="date"></label>
         <label>ขนาดบ่อ (ไร่)<input name="area" type="number" step="0.01" inputmode="decimal"></label>
-        <label>อายุกุ้ง (วัน)<input name="age" type="number" step="1" inputmode="numeric"></label>
+        <label>อายุกุ้ง (วัน)<input name="age" type="number" step="1" min="0" inputmode="numeric" placeholder="ว่าง = เตรียมน้ำ"></label>
       </div>
       <h2 style="margin-top:14px">ค่าน้ำ</h2>
       <div class="grid">
@@ -76,6 +76,6 @@ button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
     </div>
   </div>
 </main>
-<script src="/rx.js?v=4"></script>
+<script src="/rx.js?v=5"></script>
 </body>
 </html>

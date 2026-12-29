@@ -40,7 +40,7 @@
     t('วิเคราะห์ผลและแนวทางจัดการ', tx, 90, 42, '#ffffff', true); t('AquaConnect', tx, 142, 30, '#67e8f9', true);
     y = 190;
     y += 62; t((inp.farm ? inp.farm + ' · ' : '') + 'บ่อ ' + inp.pond, M, y, 40, '#0f172a', true);
-    y += 48; t('วันที่ ' + thDate(inp.date) + '   อายุ ' + inp.age + ' วัน   ขนาด ' + inp.area + ' ไร่', M, y, 30, '#334155');
+    y += 48; t('วันที่ ' + thDate(inp.date) + (inp.age ? '   อายุ ' + inp.age + ' วัน' : '   เตรียมน้ำ') + '   ขนาด ' + inp.area + ' ไร่', M, y, 30, '#334155');
 
     head('ค่าน้ำที่วัด');
     const cells = [['pH เช้า', inp.phAm], ['pH บ่าย', inp.phPm], ['อัลคาไลน์', inp.alk, res.std.alk], ['ความเค็ม', inp.sal], ['แคลเซียม', inp.ca, res.std.ca], ['แมกนีเซียม', inp.mg, res.std.mg], ['อุณหภูมิ', inp.temp + '°C']];
@@ -69,7 +69,7 @@
 
     head('ความเสี่ยงจากค่าน้ำ');
     const bad = res.risk.filter((r) => r.bad).map((r) => r.name);
-    if (bad.length) para('⚠ บ่อมีความเสี่ยง: ' + bad.join(', '), 32, '#b91c1c', true); else para('✓ ปกติ', 32, '#15803d', true);
+    if (!inp.age) para('เตรียมน้ำ (ยังไม่ปล่อยกุ้ง) ไม่ประเมินความเสี่ยงโรค', 30, '#475569'); else if (bad.length) para('⚠ บ่อมีความเสี่ยง: ' + bad.join(', '), 32, '#b91c1c', true); else para('✓ ปกติ', 32, '#15803d', true);
 
     y += 120; t('ผู้สั่ง ..............................', M, y, 28, '#334155'); t('ผู้ปฏิบัติ ..............................', W - M, y, 28, '#334155', false, 'right');
     y += 64; t('คำนวณจากค่าน้ำที่กรอก • ควรตรวจสอบก่อนใช้จริง', W / 2, y, 22, '#94a3b8', false, 'center');
@@ -114,7 +114,7 @@
     records.forEach((r) => {
       const row = document.createElement('div'); row.className = 'rec';
       const d = document.createElement('div'), s = document.createElement('small'), bad = r.result.risk.filter((x) => x.bad).map((x) => x.name);
-      d.textContent = 'บ่อ ' + r.input.pond + ' · ' + thDate(r.input.date); s.textContent = 'ลง ' + r.result.use.length + ' รายการ' + (bad.length ? ' · เสี่ยง ' + bad.join(', ') : ' · ปกติ'); d.appendChild(s);
+      d.textContent = 'บ่อ ' + r.input.pond + ' · ' + thDate(r.input.date); s.textContent = 'ลง ' + r.result.use.length + ' รายการ' + (!r.input.age ? ' · เตรียมน้ำ' : bad.length ? ' · เสี่ยง ' + bad.join(', ') : ' · ปกติ'); d.appendChild(s);
       const open = document.createElement('button'); open.type = 'button'; open.textContent = 'เปิด'; open.className = 'ghost';
       open.addEventListener('click', () => { fill(r.input); show(r.input, r.result); });
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'ลบ'; del.className = 'ghost';
@@ -130,7 +130,7 @@
   form.elements.pond.addEventListener('change', () => {
     const r = records.find((x) => x.input.pond === form.elements.pond.value.trim()); if (!r) return;
     const days = Math.round((Date.parse(form.elements.date.value) - Date.parse(r.input.date)) / 86400000) || 0;
-    fill({ farm: r.input.farm, area: r.input.area, age: Math.max(1, r.input.age + days), sal: r.input.sal });
+    fill({ farm: r.input.farm, area: r.input.area, age: r.input.age ? Math.max(1, r.input.age + days) : '', sal: r.input.sal });
   });
   form.addEventListener('input', () => { newReq(); showAdjust(null); });
   form.addEventListener('submit', async (ev) => {
