@@ -130,6 +130,7 @@
   $('dl').addEventListener('click', () => { if (!blob) return; const a = document.createElement('a'); a.href = $('card').src; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); });
   $('share').addEventListener('click', () => { if (blob) navigator.share({ files: [new File([blob], fileName, { type: 'image/png' })] }).catch(() => {}); });
 
+  if (window.top !== window.self) { const l = document.querySelector('header a'); if (l) l.hidden = true; }   /* เปิดซ้อนในเกม: ไม่ต้องมีลิงก์ไปหลังบ้าน */
   form.elements.date.value = today();
   load().then(() => { $('app').hidden = false; }).catch((e) => {
     $('deniedText').textContent = e.status === 401 ? 'ยังไม่ได้เข้าสู่ระบบ — เข้าด้วยบัญชีแอดมินก่อน แล้วกลับมาหน้านี้' : e.status === 403 ? 'หน้านี้เปิดเฉพาะแอดมิน' : e.message;
