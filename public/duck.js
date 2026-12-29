@@ -10,8 +10,15 @@
     if (!b) { const g = dest.context.createGain(); g.gain.value = level; orig.call(g, dest); b = { dest, g }; buses.push(b); }
     orig.call(this, b.g); return dest;
   };
+  /* คืนเสียงแบบบังคับ (เจ้าของแจ้ง 2026-12-29 มือถือเสียงเบาค้าง) : ไม่พึ่งการไล่ระดับอย่างเดียว ตั้งค่าตรงซ้ำอีกที และหรี่ค้างได้ไม่เกิน 20 วินาที */
+  let back = 0, limit = 0;
+  const each = (fn) => buses.forEach((b) => { try { fn(b.g.gain, b.dest.context.currentTime); } catch (e) { /* ข้าม */ } });
+  const restore = () => { level = 1; each((p) => { p.cancelScheduledValues(0); p.value = 1; }); };
   window.__duck = (on) => {
+    clearTimeout(back); clearTimeout(limit);
     level = on ? LOW : 1;
-    buses.forEach((b) => { try { const t = b.dest.context.currentTime, p = b.g.gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(level, t + (on ? 0.25 : 0.8)); } catch (e) { /* ข้าม */ } });
+    each((p, t) => { p.cancelScheduledValues(0); p.setTargetAtTime(level, t, on ? 0.08 : 0.25); });
+    if (on) limit = setTimeout(restore, 20000); else back = setTimeout(restore, 1500);
   };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && level === 1) restore(); });
 })();
