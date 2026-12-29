@@ -37,7 +37,7 @@
     g.fillStyle = '#0b2a3a'; g.fillRect(0, 0, W, 190);
     let tx = M;
     if (logo.naturalWidth) { const h = 138, w = Math.min(300, h * logo.naturalWidth / logo.naturalHeight), hh = w * logo.naturalHeight / logo.naturalWidth; g.drawImage(logo, M, 26 + (h - hh) / 2, w, hh); tx = M + w + 28; }
-    t('ใบสั่งจัดการน้ำบ่อกุ้ง', tx, 90, 42, '#ffffff', true); t('AquaConnect', tx, 142, 30, '#67e8f9', true);
+    t('วิเคราะห์ผลและแนวทางจัดการ', tx, 90, 42, '#ffffff', true); t('AquaConnect', tx, 142, 30, '#67e8f9', true);
     y = 190;
     y += 62; t((inp.farm ? inp.farm + ' · ' : '') + 'บ่อ ' + inp.pond, M, y, 40, '#0f172a', true);
     y += 48; t('วันที่ ' + thDate(inp.date) + '   อายุ ' + inp.age + ' วัน   ขนาด ' + inp.area + ' ไร่', M, y, 30, '#334155');
