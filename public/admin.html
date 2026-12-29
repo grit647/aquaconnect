@@ -484,6 +484,11 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
       sw.addEventListener('change', async () => { try { const o = {}; o[it[0]] = sw.checked; await api('PUT', '/api/admin/sim-flags', o); st.textContent = sw.checked ? 'เปิด' : 'ปิด'; st.style.color = sw.checked ? 'var(--neon)' : '#f87171'; toast((sw.checked ? 'เปิด' : 'ปิด') + ' ' + it[1] + ' แล้ว'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } });
       row.append(t, sw, st); box.appendChild(row); if (it[0] === 'rainMode') rainRow();
     });
+    { const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode('🗣️ งบเสียงพูดข้อความแชท (บาท/เดือน)')); const sm = el('small', 'ใช้กับผู้เล่นในไลน์ (เสียง Gemini) • 0 = ปิด'); t.appendChild(sm);
+      const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 5000; inp.step = 10; inp.value = f.ttsBudget == null ? 50 : f.ttsBudget; inp.style.width = '80px';
+      const sv = el('button', 'บันทึก', 'act'); sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/sim-flags', { ttsBudget: inp.value }); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
+      api('GET', '/api/admin/game-tts-usage').then((u) => { sm.textContent += ' • เดือนนี้ใช้ ' + u.spent + ' บาท (' + u.count + ' ครั้ง)'; }).catch(() => {});
+      row.append(t, inp, sv); box.appendChild(row); }
     { const row = el('div', undefined, 'set'), t = el('div', undefined, 't'); t.appendChild(document.createTextNode('🫧 อัตราการดร๊อปของแพลงก์ตอน (%)')); t.appendChild(el('small', 'id: phyDropPct — ความเร็วที่แพลงก์ตอนวัยแก่ตาย • 100 = ค่าปกติ, ต่ำกว่า 100 = เบาลง, สูงกว่า 100 = น้ำล้มแรงและเร็วขึ้น, 0 = ไม่ตายจากความแก่ • ช่วง 0–500 • เกมที่เปิดอยู่รับค่าใหม่ภายในราว 2 นาที'));
       const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.max = 500; inp.step = 10; inp.value = f.phyDropPct == null ? 100 : f.phyDropPct; inp.style.width = '80px';
       const sv = el('button', 'บันทึก', 'act'); sv.addEventListener('click', async () => { try { await api('PUT', '/api/admin/sim-flags', { phyDropPct: Number(inp.value) }); toast('บันทึกอัตราการดร๊อป ' + inp.value + '% แล้ว'); } catch (e) { toast(e.message); } });

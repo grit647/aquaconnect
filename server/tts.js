@@ -231,4 +231,4 @@ async function synthesizeForUser(userId, rawText) {
   return { wav, seconds: round2(seconds), freeSecondsLeft: Math.max(0, round2(st.freeSecondsLeft - seconds)), settled };
 }
 
-module.exports = { SPEECH_CATEGORY, savePrefs, cleanStyles, STYLES, ALL_VOICES, status, synthesizeForUser, setSynthForTests, monthSpentThb, monthNow, wavInfo, pcmToWav, TtsError, VOICES, MAX_CHARS };
+module.exports = { synth: (text, voice, style) => synthImpl(text, voice, style), SPEECH_CATEGORY, savePrefs, cleanStyles, STYLES, ALL_VOICES, status, synthesizeForUser, setSynthForTests, monthSpentThb, monthNow, wavInfo, pcmToWav, TtsError, VOICES, MAX_CHARS };

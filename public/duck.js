@@ -5,7 +5,7 @@
   if (!window.AudioNode || !window.AudioDestinationNode) return;
   const LOW = 0.3, orig = AudioNode.prototype.connect, buses = []; let level = 1;
   AudioNode.prototype.connect = function (dest) {
-    if (!(dest instanceof AudioDestinationNode)) return orig.apply(this, arguments);
+    if (!(dest instanceof AudioDestinationNode) || this.__noDuck) return orig.apply(this, arguments);
     let b = buses.find((x) => x.dest === dest);
     if (!b) { const g = dest.context.createGain(); g.gain.value = level; orig.call(g, dest); b = { dest, g }; buses.push(b); }
     orig.call(this, b.g); return dest;

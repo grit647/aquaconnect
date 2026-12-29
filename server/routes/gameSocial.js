@@ -322,6 +322,20 @@ router.post('/chat/reply', async (req, res) => {   // ตอบข้อคว�
   } catch (err) { console.error('POST /api/game/social/chat/reply error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
+/* เสียง Gemini ของข้อความแชทที่ส่งถึงเรา : อ้างด้วยรหัสข้อความ ('dm12' หรือ 'farm<เจ้าของฟาร์ม>:<ลำดับ>') ไม่รับข้อความจากหน้าเว็บ */
+router.post('/tts', async (req, res) => {
+  try {
+    const pid = await auth(req, res); if (!pid) return; const key = String((req.body || {}).key || ''); let text = null;
+    const d = /^dm(\d{1,15})$/.exec(key), f = /^farm(.{1,60}):(\d{1,15})$/.exec(key);
+    if (d) { const r = await query('SELECT body FROM game_dm WHERE id = $1 AND (a = $2 OR b = $2) AND from_id <> $2', [Number(d[1]), pid]); if (r.rows[0]) text = r.rows[0].body; }
+    else if (f && isParticipant(pid, f[1])) { const room = chats.get(f[1]), m = room && room.msgs.find((x) => x.n === Number(f[2]) && x.from !== pid); if (m) text = m.text; }
+    if (text === null) return res.status(404).json({ error: 'ไม่พบข้อความ' });
+    text = String(text).replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'ส่งรูปภาพมา';
+    const wav = await require('../gameTts').speak(pid, text); if (!wav) return res.status(402).json({ error: 'เสียงพูดเดือนนี้เต็มงบแล้ว หรือถี่เกินไป' });
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(wav);
+  } catch (e) { console.error('game tts:', e.message); if (!res.headersSent) res.status(502).json({ error: 'สร้างเสียงไม่สำเร็จ' }); }
+});
+
 router.auth = auth; router.profileOf = profileOf;   // ใช้ร่วมกับแชทส่วนตัว (gameDm.js)
 router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;

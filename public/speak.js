@@ -15,22 +15,38 @@
     clearTimeout(safe); safe = setTimeout(() => { talking = 0; hush(false); }, 15000);   /* บางเครื่องไม่แจ้งตอนพูดจบ */
     window.speechSynthesis.speak(u);
   };
+  /* เบราว์เซอร์ในไลน์/เครื่องที่ไม่มีเสียงอ่าน = ใช้เสียง Gemini จากเซิร์ฟเวอร์ (มีเพดานงบที่หลังบ้าน) */
+  const cloud = !ok || / Line\//i.test(navigator.userAgent);
+  let ac = null, queue = Promise.resolve();
+  const audio = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume(); return ac; };
+  const sayCloud = (key) => {
+    queue = queue.then(async () => {
+      const c = audio(); if (!c) return;
+      const r = await fetch('/api/game/social/tts', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }); if (!r.ok) return;
+      const data = await r.arrayBuffer(), buf = await new Promise((yes, no) => c.decodeAudioData(data, yes, no));
+      await new Promise((done2) => {
+        const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = vol(); g.__noDuck = true; src.connect(g); g.connect(c.destination);
+        const end = () => { clearTimeout(t); hush(false); done2(); }; const t = setTimeout(end, buf.duration * 1000 + 1500); src.onended = end; hush(true); src.start();
+      });
+    }).catch(() => { hush(false); });
+  };
   /* key กันอ่านข้อความเดิมซ้ำ (แจ้งได้ทั้งจากกล่องแชทและตัวนับข้อความที่ยังไม่อ่าน) */
   window.__readMsg = (key, name, text) => {
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
     try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
-    if (!ok || !on) return;
+    if (!on) return;
+    if (cloud) { setTimeout(() => sayCloud(key), 500); return; }
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
     setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา'); } catch (e) { /* ข้าม */ } }, 800);
   };
   const btn = document.getElementById('chatTts');
-  const paint = () => { if (btn) btn.textContent = ok && on ? '🔊' : '🔇'; };
+  const paint = () => { if (btn) btn.textContent = on ? '🔊' : '🔇'; };
   if (btn) btn.addEventListener('click', () => {
-    if (!ok) { if (window.__dmHost) window.__dmHost.toast('เบราว์เซอร์นี้อ่านเสียงไม่ได้ (พบบ่อยในไลน์) ลองเปิดเกมใน Chrome หรือ Safari'); return; }
     on = !on; try { localStorage.setItem('aq_game_tts', on ? '1' : '0'); } catch (e) { /* ข้าม */ } paint();
-    try { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } catch (e) { /* ข้าม */ }
+    try { if (cloud) audio(); else { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } } catch (e) { /* ข้าม */ }
   });
   paint();
+  if (cloud) document.addEventListener('pointerdown', () => { try { audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
   /* มือถือบางเครื่องต้องแตะจอก่อนครั้งหนึ่งถึงจะออกเสียงได้ */
   if (ok) document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ข้าม */ } }, { once: true, capture: true });
 })();
