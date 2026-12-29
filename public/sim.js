@@ -4609,3 +4609,5 @@
   selectPond('culture');
   loadSaved(); if (window.__fnInit) window.__fnInit();   // ชื่อฟาร์มที่จำไว้ ชนะชื่อในเซฟฟอร์มเก่า
 })();
+/* เปิดแชทอยู่ = ซ่อนแถบบน : ใช้คลาสแทน body:has() ซึ่งทำให้เครื่องต้องคิดสไตล์ใหม่บ่อย */
+(function () { const b = document.getElementById('chatBox'); if (!b || !window.MutationObserver) return; const f = () => document.body.classList.toggle('chat-open', !b.hidden); new MutationObserver(f).observe(b, { attributes: true, attributeFilter: ['hidden'] }); f(); })();

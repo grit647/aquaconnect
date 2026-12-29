@@ -2,6 +2,7 @@
    หมายเหตุ: เบราว์เซอร์ในไลน์บางเครื่องไม่มีเสียงอ่าน (speechSynthesis) */
 (function () {
   'use strict';
+  if (window.__noChatVoice) return;   /* ปิดอยู่จากสวิตช์ทดสอบความลื่น */
   const ok = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   let on = true; try { on = localStorage.getItem('aq_game_tts') !== '0'; } catch (e) { /* ข้าม */ }
   const done = new Set();
