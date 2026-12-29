@@ -1290,20 +1290,20 @@
     if (window.__spectate || window.__hvNoAlert || !riskRes) return;
     riskRes.R.forEach((q) => { const k = alertKeyOf(q[1]); if (!/^(do|tan|no2|ph|alk|secchi|temp|tox)$/.test(k)) return; const s = alertSent[k], now = Date.now(); if (s && now - s.at < 600000 && q[0] <= s.lv) return; alertSent[k] = { at: now, lv: q[0] }; noteAct((q[0] >= 2 ? '🔴 ' : '🟡 ') + q[1].split(' — ')[0]); });
   }
-  /* ความเสี่ยงของค่าน้ำ (waterrisk.js) คิดจาก "วันที่ข้อมูลครบ" เท่านั้น (เจ้าของสั่ง 2026-12-29) : pH เช้า (05–08 น.) + ค่าน้ำทั้งหมดตอนบ่าย (14–17 น.) ของวันเดียวกัน ; ขึ้นวันใหม่จึงย้ายเป็นผลที่แสดง (cfg.riskDone) */
+  /* ความเสี่ยงของค่าน้ำ (waterrisk.js) คิดจาก "วันที่ข้อมูลครบ" เท่านั้น (เจ้าของสั่ง 2026-12-29) : pH อุณหภูมิ อัลคาไลน์ Ca Mg ความเค็ม อายุ ทั้งรอบเช้า (05–08 น.) และบ่าย (14–17 น.) ของวันเดียวกัน ; ขึ้นวันใหม่จึงย้ายเป็นผลที่แสดง (cfg.riskDone) */
   const riskDay = () => Math.floor((6 * 3600 + (state.simSec || 0)) / 86400);
   function phSample() {
     const c = state.cfg, pop = state.pop; if (!c || !c.wq || window.__spectate || !pop || !(pop.alive > 0) || !(state.water > 0.05)) return;
     const d = riskDay(), t0 = pop.t0 || 0, h = ((6 * 3600 + (state.simSec || 0)) % 86400) / 3600;
     let n = c.riskNow;
-    if (n && (n.d !== d || n.t0 !== t0)) { if (n.t0 === t0 && n.am != null && n.pm != null) c.riskDone = n; n = null; }
+    if (n && (n.d !== d || n.t0 !== t0)) { if (n.t0 === t0 && n.am && n.pm) c.riskDone = n; n = null; }
     if (!n) n = c.riskNow = { d, t0 };
-    if (h >= 5 && h < 8) n.am = Math.round(pondPH() * 100) / 100;
-    else if (h >= 14 && h < 17 && n.am != null) { const bk = wqBulk(); Object.assign(n, { pm: Math.round(pondPH() * 100) / 100, alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, temp: wTc(c), age: Math.max(0, Math.floor((state.simSec - t0) / 86400)) }); }
+    const k = h >= 5 && h < 8 ? 'am' : h >= 14 && h < 17 ? 'pm' : null; if (!k) return;
+    const bk = wqBulk(); n[k] = { ph: Math.round(pondPH() * 100) / 100, temp: wTc(c), alk: bk.alk * 50000, ca: bk.ca, mg: bk.mg, sal: bk.sal, age: Math.max(0, Math.floor((state.simSec - t0) / 86400)) };
   }
   window.__riskIn = () => {
     const c = state.cfg, pop = state.pop; if (!c || !c.wq || !(state.water > 0.05) || !pop || !(pop.alive > 0)) return null;
-    const r = c.riskDone; return r && r.t0 === (pop.t0 || 0) ? r : { wait: true };
+    const r = c.riskDone; return r && r.t0 === (pop.t0 || 0) && typeof r.am === 'object' ? r : { wait: true };
   };
   function riskTick(force) {
     phSample();

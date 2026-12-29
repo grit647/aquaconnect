@@ -7,19 +7,22 @@
     .forEach(function (g) { for (var i = 0; i < g[0]; i++) T.push([g[1], g[2], g[3]]); });
   var NAMES = ['EMS', 'ตัวแดง', 'หัวเหลือง', 'ตะคริว/ตัวขุ่น', 'ลอกคราบนิ่ม', 'EHP/ATM'];
   var SUB = ['Early Mortality Syndrome', 'Red Disease', 'Yellow Head Disease', 'Cramp / Cloudy Body', 'Soft Shell', 'EHP / ATM'];
-  /* x = { am, pm (pH เช้า/บ่าย), alk, ca, mg, sal, temp, age } ; คืน % ต่อโรค = สัดส่วนเงื่อนไขค่าน้ำ (pH, อัลคาไลน์, Ca, Mg) ที่เข้า ; 100 = เข้าครบตามสูตร Excel
-     ความเค็ม/อายุ/อุณหภูมิ เป็น "เงื่อนไขประตู" : ไม่เข้า = 0 (กันบ่ออายุน้อยขึ้น % สูงเองทั้งที่ค่าน้ำดี) ; null = ยังไม่มี pH */
+  /* x = { am, pm } แต่ละรอบ = { ph, temp, alk, ca, mg, sal, age } ; สูตรที่ใช้ pH เช้าดูค่าน้ำรอบเช้า สูตรที่ใช้ pH บ่ายดูรอบบ่าย
+     คืน % ต่อโรค = สัดส่วนเงื่อนไขค่าน้ำ (pH, อัลคาไลน์, Ca, Mg) ที่เข้า ; 100 = เข้าครบตามสูตร Excel
+     ความเค็ม/อายุ/อุณหภูมิ เป็น "เงื่อนไขประตู" : ไม่เข้า = 0 ; null = ยังไม่มีข้อมูล */
   function evaluate(x) {
-    var t = T[Math.max(0, Math.min(45, Math.round(x.sal)))], a = t[0], ca = t[1], mg = t[2];
-    var pct = function (ph, gate, list) { if (ph == null) return null; if (!gate) return 0; return Math.round(100 * list.filter(Boolean).length / list.length); };
-    var am = x.am, pm = x.pm;
+    var rule = function (v, gate, list) {
+      if (!v) return null; var t = T[Math.max(0, Math.min(45, Math.round(v.sal)))]; if (!gate(v)) return 0;
+      var c = list(v, t[0], t[1], t[2]); return Math.round(100 * c.filter(Boolean).length / c.length);
+    };
+    var any = function () { return true; };
     return [
-      pct(pm, true, [pm < 7.7, x.alk < a, x.ca < ca, x.mg > mg]),
-      pct(am, x.sal > 3, [am > 7.8, x.ca < ca, x.mg > mg]),
-      pct(am, x.sal < 10 && x.age < 50 && x.temp > 27, [am > 7.9, x.ca - ca > 180, x.mg < mg]),
-      pct(pm, true, [pm < 7.8, x.ca < ca, x.mg < mg]),
-      pct(am, x.age > 50, [am < 7.6, x.ca < ca, x.mg < mg, x.alk < a]),
-      pct(am, x.age < 45, [am > 8, x.ca > ca, x.mg < mg]),
+      rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.7, v.alk < a, v.ca < ca, v.mg > mg]; }),
+      rule(x.am, function (v) { return v.sal > 3; }, function (v, a, ca, mg) { return [v.ph > 7.8, v.ca < ca, v.mg > mg]; }),
+      rule(x.am, function (v) { return v.sal < 10 && v.age < 50 && v.temp > 27; }, function (v, a, ca, mg) { return [v.ph > 7.9, v.ca - ca > 180, v.mg < mg]; }),
+      rule(x.pm, any, function (v, a, ca, mg) { return [v.ph < 7.8, v.ca < ca, v.mg < mg]; }),
+      rule(x.am, function (v) { return v.age > 50; }, function (v, a, ca, mg) { return [v.ph < 7.6, v.ca < ca, v.mg < mg, v.alk < a]; }),
+      rule(x.am, function (v) { return v.age < 45; }, function (v, a, ca, mg) { return [v.ph > 8, v.ca > ca, v.mg < mg]; }),
     ];
   }
   if (typeof module !== 'undefined') { module.exports = { evaluate: evaluate, TARGETS: T, NAMES: NAMES }; return; }
@@ -50,8 +53,8 @@
   function tick() {
     if (!box && !build()) return;
     var x = window.__riskIn ? window.__riskIn() : null; box.hidden = !x; if (!x) return;
-    var r = x.wait ? [null, null, null, null, null, null] : evaluate(x), key = (x.wait ? 'w' : x.age) + ':' + r.join(); if (key === last) return; last = key;
-    info.textContent = x.wait ? 'รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)' : 'ข้อมูลของวันเลี้ยงที่ ' + x.age;
+    var r = x.wait ? [null, null, null, null, null, null] : evaluate(x), key = (x.wait ? 'w' : x.d) + ':' + r.join(); if (key === last) return; last = key;
+    info.textContent = x.wait ? 'รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)' : 'ข้อมูลของวันเลี้ยงที่ ' + x.pm.age;
     r.forEach(function (v, i) {
       var c = cells[i]; c.needle.style.transform = 'rotate(' + Math.round(8 + 1.64 * (v || 0)) + 'deg)';
       c.val.textContent = v == null ? 'รอข้อมูล' : v >= 100 ? 'เสี่ยง ' + v + '%' : v >= 50 ? 'เฝ้าระวัง ' + v + '%' : 'ปรกติ ' + v + '%';
