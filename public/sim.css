@@ -928,10 +928,10 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *):not(#chat
 .chat-kb { position: absolute; left: 0; right: 0; bottom: 0; z-index: 70; background: #e1e3e6; border-top: 1px solid #c4c7cc; padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 4px; }
 .chat-kb[hidden] { display: none; }
 .chat-kb .kb-r { display: flex; gap: 4px; justify-content: center; }
-.chat-kb { contain: layout style; } .chat-kb .kb-k { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; flex: 1 1 0; min-width: 0; max-width: 54px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: #fbfbfc; box-shadow: 0 1px 1px rgba(0, 0, 0, .22); color: #16181d; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.chat-kb { contain: layout style; } .chat-kb .kb-k { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; flex: 1 1 0; min-width: 0; max-width: 54px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: #fbfbfc; box-shadow: 0 1px 1px rgba(0, 0, 0, .22); color: #000; font: inherit; font-size: 22px; line-height: 1; font-weight: 600; cursor: pointer; }
 .chat-kb .kb-k:active { background: #b9bdc4; }   /* สีอ่อนแบบแป้นพิมพ์มือถือ (เจ้าของสั่ง 2026-12-29) */
 .chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-w { background: #c9ccd2; } .chat-kb .kb-sp { flex: 5 1 0; } .chat-kb .kb-go { background: #2f7cf6; color: #fff; } .chat-kb .kb-on { background: #16181d; color: #fff; } .chat-kb .kb-x { background: #e5484d; color: #fff; } .chat-box.kb-open #chatClose { display: none; }
-.chat-box.kb-open { bottom: 184px; max-height: calc(var(--sh, 360px) - 198px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }
+.chat-box.kb-open { bottom: 204px; max-height: calc(var(--sh, 360px) - 218px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }
 
 /* ผู้เล่นทั้งหมด 👥 + Online (เจ้าของสั่ง 2026-12-11: ใส่คำว่า Online ให้คนเห็นแล้วเข้าใจ) */
 .soc-t, .soc-o { height: 2.2em; border-radius: 999px; border: 1px solid var(--line); background: rgba(19, 26, 48, .88); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; font: inherit; font-size: .9em; white-space: nowrap; }
@@ -992,7 +992,7 @@ body.numpad-open .modal { padding-bottom: 60px; } input[data-numpad].np-on { bor
 .chat-in textarea { flex: 1; min-width: 0; font: inherit; font-size: 16px; line-height: 1.3; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0e1730; color: var(--text); resize: none; overflow-y: auto; }
 .chat-in { align-items: stretch; }
 .chat-box.adm .chat-in textarea { font-size: 22px; padding: 12px 14px; } .chat-box.adm.kb-open .chat-in textarea { font-size: 18px; }
-.chat-box.kb-open .chat-note { display: none; } .chat-box.kb-open .chat-list { min-height: 50px; max-height: max(56px, calc(var(--sh, 360px) - 308px)); }
+.chat-box.kb-open .chat-note { display: none; } .chat-box.kb-open .chat-list { min-height: 50px; max-height: max(56px, calc(var(--sh, 360px) - 328px)); }
 
 /* ถังหมักจุลินทรีย์ใบเล็ก: 2 หัวข้อ (ลงจุล / ลงสารเคมี) + เตือนให้เคลียร์ถังก่อนสลับชนิด (เจ้าของสั่ง 2026-12-13) */
 .pk-tabs { display: flex; gap: 6px; margin: 6px 0; } .pk-tab { flex: 1; padding: 9px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font: inherit; font-weight: 800; cursor: pointer; } .pk-tab.on { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; border-color: transparent; }
