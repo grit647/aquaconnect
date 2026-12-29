@@ -930,7 +930,7 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *):not(#chat
 .chat-kb .kb-r { display: flex; gap: 4px; justify-content: center; }
 .chat-kb { contain: layout style; } .chat-kb .kb-k { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; flex: 1 1 0; min-width: 0; max-width: 54px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: #fbfbfc; box-shadow: 0 1px 1px rgba(0, 0, 0, .22); color: #16181d; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .chat-kb .kb-k:active { background: #b9bdc4; }   /* สีอ่อนแบบแป้นพิมพ์มือถือ (เจ้าของสั่ง 2026-12-29) */
-.chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-w { background: #c9ccd2; } .chat-kb .kb-sp { flex: 5 1 0; } .chat-kb .kb-go { background: #2f7cf6; color: #fff; } .chat-kb .kb-on { background: #16181d; color: #fff; }
+.chat-kb .kb-w { flex: 1.6 1 0; max-width: 96px; } .chat-kb .kb-sp { flex: 5 1 0; max-width: none; } .chat-kb .kb-w { background: #c9ccd2; } .chat-kb .kb-sp { flex: 5 1 0; } .chat-kb .kb-go { background: #2f7cf6; color: #fff; } .chat-kb .kb-on { background: #16181d; color: #fff; } .chat-kb .kb-x { background: #e5484d; color: #fff; } .chat-box.kb-open #chatClose { display: none; }
 .chat-box.kb-open { bottom: 184px; max-height: calc(var(--sh, 360px) - 198px); width: min(420px, 70%); } .chat-box.kb-open .chat-list { min-height: 40px; max-height: 70px; }
 
 /* ผู้เล่นทั้งหมด 👥 + Online (เจ้าของสั่ง 2026-12-11: ใส่คำว่า Online ให้คนเห็นแล้วเข้าใจ) */

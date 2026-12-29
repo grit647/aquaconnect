@@ -4420,7 +4420,8 @@
     function kbType(ch) { const inp = $('chatInput'); if (inp.value.length >= 200) return; inp.value += ch; kbScroll(); if (kbSt.shift) { kbSt.shift = false; kbRender(); } }
     function kbRender() {
       const kb = $('chatKb'); kb.textContent = '';
-      const row = (keys) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); kb.appendChild(r); return r; };
+      const row = (keys) => { const r = document.createElement('div'); r.className = 'kb-r'; keys.forEach((k) => r.appendChild(k)); if (!kb.firstChild) r.appendChild(closeKey()); kb.appendChild(r); return r; };   /* ปุ่มปิดแชทอยู่ท้ายแถวบนสุดของแป้น (เจ้าของสั่ง 2026-12-29) */
+      const closeKey = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k kb-x'; b.textContent = '✕'; b.title = 'ปิดแชท'; b.setAttribute('aria-label', 'ปิดแชท'); b.addEventListener('click', () => $('chatClose').click()); return b; };
       const key = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-k' + (cls ? ' ' + cls : ''); b.textContent = label; b.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }); b.addEventListener('click', (e) => { if (e.detail === 0) fn(); }); return b; };   /* แตะแล้วทำงานทันที (pointerdown) ; click ที่ detail=0 = กดด้วยคีย์บอร์ดจริง */
       const back = key('⌫', () => { const inp = $('chatInput'); inp.value = Array.from(inp.value).slice(0, -1).join(''); kbScroll(); }, 'kb-w'), go = key('ส่ง', () => chatSend(), 'kb-w kb-go'), space = key('เว้นวรรค', () => kbType(' '), 'kb-sp');
       if (kbSt.num) {   // ชั้นตัวเลข/สัญลักษณ์ (เลขอารบิก + เลขไทย + เครื่องหมาย)
