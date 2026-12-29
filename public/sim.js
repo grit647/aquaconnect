@@ -2928,20 +2928,45 @@
       } else { e._aw = false; e._awWarn = 0; if (e.on) { e.on = false; log('🤖 ออโต้ ปิด ' + EQ_KINDS[e.type].name + ' (' + e.id + ') ตามเวลา ' + a.stop); } }
     });
   }
-  // เวลาอาหารหมดถัง (ออโต้): คืนเวลาเร็วสุด "HH:MM" เฉพาะเครื่องที่ถังจะหมดภายในช่วงเวลาที่ตั้งไว้ — ถ้าไม่หมดในช่วงนั้นคืน '' (เจ้าของสั่ง 2026-12-15)
-  function feedEmptyHM() {   // ไม่คำนวณล่วงหน้าแล้ว — บันทึกเวลาจริงตอนถังหมด (e.emptyAt) แล้วค่อยโชว์ ; เติมอาหารแล้วป้ายหาย
-    const c = state.cfg, g = c && c.feedAuto; if (!g || g.mode !== 'auto' || !g.showEmpty || !c.equip) return ''; let best = '';
-    c.equip.forEach((e) => { if (e.type !== 'feeder') return; if (e.emptyAt && e.tank > 0.001) { delete e.emptyAt; return; } if (e.emptyAt && e.tank <= 0.001 && (!best || e.emptyAt < best)) best = e.emptyAt; });
-    return best;
+  /* อาหารหมดถัง (เจ้าของสั่ง 2026-12-29): เด้งขึ้นแบบสติกเกอร์แล้วหายไป ครั้งเดียวต่อการหมด 1 ครั้ง ; เติมแล้วหมดใหม่จึงแจ้งอีก */
+  function feedEmptyNotify() {
+    const c = state.cfg, g = c && c.feedAuto; if (!c || !c.equip || window.__spectate) return; let n = 0;
+    c.equip.forEach((e) => {
+      if (e.type !== 'feeder' || !e.emptyAt) return;
+      if (e.tank > 0.001) { delete e.emptyAt; delete e.emptyShown; return; }
+      if (!g || !g.showEmpty || e.emptyShown === e.emptyAt) return;
+      e.emptyShown = e.emptyAt; const delay = n++ * 900;
+      setTimeout(() => {
+        const d = document.createElement('div'); d.className = 'st-float';
+        const ic = document.createElement('span'); ic.className = 'st-ic'; ic.style.fontSize = '26px'; ic.textContent = '🍤';
+        const tx = document.createElement('span'); tx.className = 'st-tx'; const b = document.createElement('b'); b.textContent = 'อาหารหมดถัง ' + e.emptyAt + ' น.'; const sm = document.createElement('small'); sm.textContent = EQ_KINDS.feeder.name + ' ' + e.id; tx.append(b, sm);
+        if (window.__clickSound) window.__clickSound.bell();
+        d.append(ic, tx); $('stage').appendChild(d); setTimeout(() => d.remove(), 5200);
+      }, delay);
+    });
   }
-  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; { const F = window.__simFlags || {}, has = !!(state.cfg && (state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0)); b.style.display = (F.showAutoBtn && has) ? '' : 'none'; }   /* ปุ่ม Auto: โชว์เมื่อหลังบ้านเปิด + มีเครื่องหว่านอาหารในบ่อแล้วเท่านั้น (เจ้าของสั่ง 2026-12-13) */ const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; let em = b.querySelector('.p3auto-empty'); const nw = performance.now(); if (!autoBtnUpd._t || nw - autoBtnUpd._t > 1500 || autoBtnUpd._on !== on) { autoBtnUpd._t = nw; autoBtnUpd._on = on; autoBtnUpd._hm = on ? feedEmptyHM() : ''; } const hm = autoBtnUpd._hm;   /* คำนวณทุก ~1.5 วินาที ไม่ทุกเฟรม กันสะดุด */ if (hm) { if (!em) { em = document.createElement('span'); em.className = 'p3auto-empty'; b.appendChild(em); } const tx = '🍤หมด ' + hm; if (em.textContent !== tx) em.textContent = tx; } else if (em) em.remove(); }
+  /* อาหารเหลือในถังของแต่ละเครื่อง (ในหน้าต่างของไอคอน 🕒) */
+  function renderFeedLeft() {
+    const box = $('autoFeedLeft'); if (!box) return; box.textContent = '';
+    const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => e.type === 'feeder'), max = EQ_KINDS.feeder.tank;
+    fe.forEach((e) => {
+      const kg = Math.max(0, Number(e.tank) || 0), fr = Math.min(1, kg / max), row = document.createElement('div'); row.style.cssText = 'margin:8px 0';
+      const t = document.createElement('div'); t.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700';
+      const a = document.createElement('span'); a.textContent = '🍤 อาหารเหลือในถัง (' + e.id + ')'; const b = document.createElement('span'); b.textContent = kg.toFixed(1) + ' / ' + max + ' กก.'; t.append(a, b);
+      const bar = document.createElement('div'); bar.style.cssText = 'height:10px;border-radius:6px;background:#27345c;overflow:hidden;margin-top:4px';
+      const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:' + Math.round(fr * 100) + '%;background:' + (fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444'); bar.appendChild(fill);
+      row.append(t, bar); box.appendChild(row);
+    });
+  }
+  function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; { const F = window.__simFlags || {}, has = !!(state.cfg && (state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0)); b.style.display = (F.showAutoBtn && has) ? '' : 'none'; }   /* ปุ่ม Auto: โชว์เมื่อหลังบ้านเปิด + มีเครื่องหว่านอาหารในบ่อแล้วเท่านั้น (เจ้าของสั่ง 2026-12-13) */ const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; const nw = performance.now(); if (!autoBtnUpd._t || nw - autoBtnUpd._t > 1500) { autoBtnUpd._t = nw; feedEmptyNotify(); if (!$('autoBox').hidden) renderFeedLeft(); } }   /* ตรวจทุก ~1.5 วินาที ไม่ทุกเฟรม กันสะดุด */
   function renderAutoBox() {
     const a = feedAuto(); if (!a) return; const m = $('autoMode'); m.textContent = '';
     [['manual', '✋ แมนนวล — สั่งเปิด/ปิดเครื่องเอง'], ['auto', '🤖 ออโต้ — เปิด/ปิดตามเวลาของแต่ละเครื่อง']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (a.mode === k ? ' on' : ''); b.textContent = (a.mode === k ? '✓ ' : '') + lb;
       b.addEventListener('click', () => { a.mode = k; if (k === 'auto') (state.cfg.equip || []).forEach((e) => { delete e._aw; }); autoBtnUpd(); if (k === 'auto') autoFeedTick(); renderAutoBox(); }); m.appendChild(b); });
-    { const row = document.createElement('label'); row.className = 'tiny'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin:8px 0 2px;cursor:pointer'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!a.showEmpty; cb.addEventListener('change', () => { a.showEmpty = cb.checked; autoBtnUpd(); }); row.appendChild(cb); row.appendChild(document.createTextNode('แสดงเวลาอาหารหมดถังบนไอคอน 🕒 (ขึ้นเมื่ออาหารหมดถังจริง)')); m.parentNode.insertBefore(row, $('autoList')); const old = m.parentNode.querySelectorAll('label.al-empty'); old.forEach((x) => x.remove()); row.classList.add('al-empty'); }
+    { const row = document.createElement('label'); row.className = 'tiny'; row.style.cssText = 'display:flex;gap:6px;align-items:center;margin:8px 0 2px;cursor:pointer'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!a.showEmpty; cb.addEventListener('change', () => { a.showEmpty = cb.checked; if (cb.checked) (state.cfg.equip || []).forEach((e) => { delete e.emptyShown; }); autoBtnUpd._t = 0; autoBtnUpd(); }); row.appendChild(cb); row.appendChild(document.createTextNode('แจ้งเมื่ออาหารหมดถัง (เด้งขึ้นแล้วหายไป)')); m.parentNode.insertBefore(row, $('autoList')); const old = m.parentNode.querySelectorAll('label.al-empty'); old.forEach((x) => x.remove()); row.classList.add('al-empty'); }
     const list = $('autoList'); list.textContent = ''; const fe = ((state.cfg && state.cfg.equip) || []).filter((e) => AUTO_TYPES.indexOf(e.type) >= 0);
-    fe.forEach((e) => { const d = document.createElement('div'); d.className = 'al-dev'; const x = devAuto(e); d.textContent = '• ' + EQ_KINDS[e.type].name + ' ' + e.id + ' — เปิด ' + x.start + ' ปิด ' + x.stop + ' น. • ' + (e.on ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่') + (e.type === 'feeder' ? ' • อาหารในถัง ' + (e.tank || 0).toFixed(1) + ' กก.' : ''); list.appendChild(d); });
+    fe.forEach((e) => { const d = document.createElement('div'); d.className = 'al-dev'; const x = devAuto(e); d.textContent = '• ' + EQ_KINDS[e.type].name + ' ' + e.id + ' — เปิด ' + x.start + ' ปิด ' + x.stop + ' น. • ' + (e.on ? '🟢 เปิดอยู่' : '⚪ ปิดอยู่'); list.appendChild(d); });
+    renderFeedLeft();
     const n = document.createElement('div'); n.className = 'muted'; n.style.marginTop = '6px';
     n.textContent = fe.length ? 'ตั้งเวลาเปิด-ปิดของแต่ละเครื่องที่การ์ดอุปกรณ์ (แตะที่เครื่อง → ตั้งค่า → ตั้งเวลาอัตโนมัติ) • ทำงานตามเวลาในเกม ไม่ว่าจะเล่นความเร็วปกติ/ปานกลาง/เร็ว • อาหารหมดถังเครื่องจะหยุดเอง (ไม่เติมให้)' : 'ยังไม่มีอุปกรณ์ที่ตั้งออโต้ได้ในบ่อ — หยิบเครื่องหว่านอาหารจากคลังอุปกรณ์มาวางก่อน'; list.appendChild(n);
   }
