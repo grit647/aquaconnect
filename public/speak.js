@@ -12,9 +12,10 @@
   const thVoices = () => { try { return window.speechSynthesis.getVoices().filter((v) => /^th/i.test(v.lang)); } catch (e) { return []; } };
   const female = () => thVoices().find((v) => /premwadee|achara|kanya|narisa|google|female|หญิง/i.test(v.name)) || null;
   const maleOnly = () => thVoices().length > 0 && !female();
+  const male = () => thVoices().find((v) => !/female|หญิง/i.test(v.name) && /pattara|niwat|\bmale\b|ชาย/i.test(v.name)) || null;
   if (ok) thVoices();   /* บางเบราว์เซอร์โหลดรายชื่อเสียงหลังถูกเรียกครั้งแรก */
-  const say = (text) => {
-    const fv = female();
+  const say = (text, man) => {
+    const fv = man ? male() : female();
     const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; if (fv) u.voice = fv; u.volume = vol(); let ended = false;
     const end = () => { if (ended) return; ended = true; talking = Math.max(0, talking - 1); if (!talking) { clearTimeout(safe); hush(false); } };
     u.onend = end; u.onerror = end; talking++; hush(true);   /* หรี่เสียงเกมระหว่างพูด */
@@ -41,10 +42,22 @@
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
     try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
     if (!on) return;
-    if (cloud || maleOnly()) { setTimeout(() => sayCloud(key), 500); return; }
+    if (cloud) { setTimeout(() => sayCloud(key), 500); return; }
     const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
-    setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา'); } catch (e) { /* ข้าม */ } }, 800);
+    const who = api('POST', '/voice', { key }).then((j) => j.g === 'm').catch(() => false);   /* เสียงชาย/หญิงตามที่ระบบจำของคนส่ง */
+    setTimeout(() => { who.then((man) => { try { if (man ? !male() : maleOnly()) { sayCloud(key); return; } if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา', man); } catch (e) { /* ข้าม */ } }); }, 800);
   };
+  /* ปุ่มเลือกว่าเสียงของเราเป็นชายหรือหญิง (เพื่อนจะได้ยินตามนี้) */
+  const api = (method, path, body) => fetch('/api/game/social' + path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }).then((r) => { if (!r.ok) throw new Error('voice'); return r.json(); });
+  const sex = document.getElementById('chatSex');
+  let mine = null, fixed = false;
+  const paintSex = () => { if (sex) sex.textContent = mine === 'm' ? '👨' : mine === 'f' ? '👩' : '👤'; };
+  const loadSex = () => api('GET', '/voice/me').then((j) => { mine = j.g; fixed = !!j.fixed; paintSex(); }).catch(() => {});
+  if (sex) {
+    sex.addEventListener('click', () => { if (fixed) return; const g = mine === 'm' ? 'f' : 'm'; api('PUT', '/voice/me', { g }).then((j) => { mine = j.g; paintSex(); if (window.__dmHost) window.__dmHost.toast(mine === 'm' ? 'เสียงของคุณ: ผู้ชาย 👨 (แตะอีกครั้งเพื่อเปลี่ยน)' : 'เสียงของคุณ: ผู้หญิง 👩 (แตะอีกครั้งเพื่อเปลี่ยน)'); }).catch(() => {}); });
+    const box = document.getElementById('chatBox'); if (box && window.MutationObserver) new MutationObserver(() => { if (!box.hidden) loadSex(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+    paintSex();
+  }
   const btn = document.getElementById('chatTts');
   const paint = () => { if (btn) btn.textContent = on ? '🔊' : '🔇'; };
   if (btn) btn.addEventListener('click', () => {
@@ -52,7 +65,7 @@
     try { if (cloud || maleOnly()) audio(); else { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } } catch (e) { /* ข้าม */ }
   });
   paint();
-  document.addEventListener('pointerdown', () => { try { if (cloud || maleOnly()) audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
+  document.addEventListener('pointerdown', () => { try { audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
   /* มือถือบางเครื่องต้องแตะจอก่อนครั้งหนึ่งถึงจะออกเสียงได้ */
   if (ok) document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ข้าม */ } }, { once: true, capture: true });
 })();

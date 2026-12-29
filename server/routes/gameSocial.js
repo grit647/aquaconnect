@@ -322,16 +322,46 @@ router.post('/chat/reply', async (req, res) => {   // ตอบข้อคว�
   } catch (err) { console.error('POST /api/game/social/chat/reply error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
-/* เสียง Gemini ของข้อความแชทที่ส่งถึงเรา : อ้างด้วยรหัสข้อความ ('dm12' หรือ 'farm<เจ้าของฟาร์ม>:<ลำดับ>') ไม่รับข้อความจากหน้าเว็บ */
+/* เสียงชาย/หญิงของคนส่ง (เจ้าของสั่ง 2026-12-29) : ใช้ค่าที่จำไว้ ; ยังไม่มี = ดูคำลงท้ายส่วนใหญ่ในข้อความที่ผ่านมาแล้วจำไว้ ; แอดมินเป็นผู้หญิงเสมอ */
+const genderOf = (s) => (/ครับ|ครัฟ|(?<!บัง)(คับ|ฮับ)(?![ก-๙])/.test(s) ? 'm' : /(ค่ะ|คะ|จ้ะ|จ๊ะ)(?![ก-๙])/.test(s) ? 'f' : null);
+async function voiceOf(from, said) {
+  if (from === ADMIN_PID) return 'f';
+  const gt = require('../gameTts'), known = await gt.getGender(from); if (known) return known;
+  const all = said.map(genderOf).filter(Boolean); if (!all.length) return 'f';
+  const g = all.filter((x) => x === 'm').length * 2 >= all.length ? 'm' : 'f'; await gt.setGender(from, g, false); return g;
+}
+/* ข้อความแชทที่ส่งถึงเรา อ้างด้วยรหัส ('dm12' หรือ 'farm<เจ้าของฟาร์ม>:<ลำดับ>') ; ไม่ใช่ของเรา = null */
+async function findMsg(pid, key) {
+  const d = /^dm(\d{1,15})$/.exec(key), f = /^farm(.{1,60}):(\d{1,15})$/.exec(key);
+  if (d) {
+    const r = await query('SELECT body, a, b, from_id FROM game_dm WHERE id = $1 AND (a = $2 OR b = $2) AND from_id <> $2', [Number(d[1]), pid]), m = r.rows[0]; if (!m) return null;
+    const said = await query('SELECT body FROM game_dm WHERE a = $1 AND b = $2 AND from_id = $3 ORDER BY id DESC LIMIT 20', [m.a, m.b, m.from_id]);
+    return { text: m.body, from: m.from_id, said: said.rows.map((x) => x.body) };
+  }
+  if (f && isParticipant(pid, f[1])) {
+    const room = chats.get(f[1]), m = room && room.msgs.find((x) => x.n === Number(f[2]) && x.from !== pid); if (!m) return null;
+    return { text: m.text, from: m.from, said: room.msgs.filter((x) => x.from === m.from).map((x) => x.text) };
+  }
+  return null;
+}
+router.get('/voice/me', async (req, res) => {
+  try { const pid = await auth(req, res); if (!pid) return; res.json(pid === ADMIN_PID ? { g: 'f', fixed: true } : { g: await require('../gameTts').getGender(pid) }); } catch (e) { console.error('voice:', e.message); res.status(500).json({ error: 'อ่านไม่สำเร็จ' }); }
+});
+router.put('/voice/me', async (req, res) => {
+  try { const pid = await auth(req, res); if (!pid) return; const g = (req.body || {}).g; if (g !== 'm' && g !== 'f') return res.status(400).json({ error: 'ค่าไม่ถูกต้อง' });
+    if (pid === ADMIN_PID) return res.json({ g: 'f', fixed: true }); await require('../gameTts').setGender(pid, g, true); res.json({ g }); } catch (e) { console.error('voice:', e.message); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
+router.post('/voice', async (req, res) => {   /* เสียงของคนส่งข้อความนี้ (ใช้กับเสียงอ่านในเครื่อง) */
+  try { const pid = await auth(req, res); if (!pid) return; const m = await findMsg(pid, String((req.body || {}).key || '')); if (!m) return res.status(404).json({ error: 'ไม่พบข้อความ' });
+    res.json({ g: await voiceOf(m.from, m.said) }); } catch (e) { console.error('voice:', e.message); res.status(500).json({ error: 'อ่านไม่สำเร็จ' }); }
+});
+/* เสียง Gemini ของข้อความนั้น (ไม่รับข้อความจากหน้าเว็บ) */
 router.post('/tts', async (req, res) => {
   try {
-    const pid = await auth(req, res); if (!pid) return; const key = String((req.body || {}).key || ''); let text = null;
-    const d = /^dm(\d{1,15})$/.exec(key), f = /^farm(.{1,60}):(\d{1,15})$/.exec(key);
-    if (d) { const r = await query('SELECT body FROM game_dm WHERE id = $1 AND (a = $2 OR b = $2) AND from_id <> $2', [Number(d[1]), pid]); if (r.rows[0]) text = r.rows[0].body; }
-    else if (f && isParticipant(pid, f[1])) { const room = chats.get(f[1]), m = room && room.msgs.find((x) => x.n === Number(f[2]) && x.from !== pid); if (m) text = m.text; }
-    if (text === null) return res.status(404).json({ error: 'ไม่พบข้อความ' });
-    text = String(text).replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'ส่งรูปภาพมา';
-    const wav = await require('../gameTts').speak(pid, text); if (!wav) return res.status(402).json({ error: 'เสียงพูดเดือนนี้เต็มงบแล้ว หรือถี่เกินไป' });
+    const pid = await auth(req, res); if (!pid) return; const m = await findMsg(pid, String((req.body || {}).key || ''));
+    if (!m) return res.status(404).json({ error: 'ไม่พบข้อความ' });
+    const text = String(m.text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'ส่งรูปภาพมา';
+    const wav = await require('../gameTts').speak(pid, text, await voiceOf(m.from, m.said)); if (!wav) return res.status(402).json({ error: 'เสียงพูดเดือนนี้เต็มงบแล้ว หรือถี่เกินไป' });
     res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(wav);
   } catch (e) { console.error('game tts:', e.message); if (!res.headersSent) res.status(502).json({ error: 'สร้างเสียงไม่สำเร็จ' }); }
 });
