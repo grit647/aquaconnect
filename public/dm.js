@@ -122,7 +122,7 @@
   }
   /* มีข้อความเข้า = พูดเลย ไม่ต้องเปิดอ่าน (เจ้าของสั่ง 2026-12-29) : เช็คทุก 5 วินาที */
   setInterval(async () => {
-    if (window.__noChatVoice || !(window.__simFlags && window.__simFlags.playerDM === true)) return;   /* ย่อหน้าจอ/สลับแท็บอยู่ก็ยังแจ้งเสียง */
+    if (!(window.__simFlags && window.__simFlags.playerDM === true)) return;   /* ย่อหน้าจอ/สลับแท็บอยู่ก็ยังแจ้งเสียง */
     try { const j = await get('/unread'); if (j.last && window.__readMsg) window.__readMsg('dm' + j.last.n, j.last.name, j.last.text, j.last.peer); } catch (e) { /* ข้าม */ }
   }, 5000);
   /* ปุ่ม 👋 ทักทายเพื่อนใหม่ (เจ้าของสั่ง 2026-12-29) : ข้อความสำเร็จรูป ชวนเปิดเสียง ; ทักคนเดิมได้วันละครั้ง */

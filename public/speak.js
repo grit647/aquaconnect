@@ -2,7 +2,6 @@
    หมายเหตุ: เบราว์เซอร์ในไลน์บางเครื่องไม่มีเสียงอ่าน (speechSynthesis) */
 (function () {
   'use strict';
-  if (window.__noChatVoice) return;   /* ปิดอยู่จากสวิตช์ทดสอบความลื่น */
   const ok = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   let on = true; try { on = localStorage.getItem('aq_game_tts') !== '0'; } catch (e) { /* ข้าม */ }
   const done = new Set();
@@ -26,8 +25,8 @@
   };
   /* เบราว์เซอร์ในไลน์/เครื่องที่ไม่มีเสียงอ่าน = ใช้เสียง Gemini จากเซิร์ฟเวอร์ (มีเพดานงบที่หลังบ้าน) */
   const cloud = !ok || / Line\//i.test(navigator.userAgent);
-  let ac = null, queue = Promise.resolve();
-  const audio = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume(); return ac; };
+  let queue = Promise.resolve();
+  const audio = () => (window.__clickSound ? window.__clickSound.context() : null);   /* ใช้ตัวเล่นเสียงตัวเดียวกับเสียงปุ่มของเกม (ไม่เปิดเพิ่มอีกตัว) */
   const sayCloud = (key, fallback) => {
     queue = queue.then(async () => {
       const c = audio(); if (!c) return;
@@ -86,7 +85,6 @@
     try { if (cloud || maleOnly()) audio(); else { window.speechSynthesis.cancel(); if (on) say('เปิดอ่านข้อความแล้ว'); } } catch (e) { /* ข้าม */ }
   });
   paint();
-  document.addEventListener('pointerdown', () => { try { audio(); } catch (e) { /* ข้าม */ } }, { capture: true });   /* มือถือต้องแตะจอก่อนถึงจะเล่นเสียงได้ */
   /* มือถือบางเครื่องต้องแตะจอก่อนครั้งหนึ่งถึงจะออกเสียงได้ */
   if (ok) document.addEventListener('pointerdown', () => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) { /* ข้าม */ } }, { once: true, capture: true });
 })();
