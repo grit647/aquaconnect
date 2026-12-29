@@ -17,6 +17,7 @@ const RULES = [
   { id: 'night_cam', label: '🔭 ใช้กล้องส่องกลางคืน (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'aer_repair', label: '🛠️ ซ่อมเครื่องตีน้ำชำรุด 50% (หักเครดิต ต่อครั้ง)', amt: 1, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'aer_repair_full', label: '🛠️ ซ่อมเครื่องตีน้ำพัง 100% (หักเครดิต ต่อครั้ง)', amt: 2, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'rx_use', label: '📋 วิเคราะห์การจัดการบ่อเลี้ยงจริง (หักเครดิต ต่อครั้ง)', amt: 15, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'profit', label: 'กำไรจากการเลี้ยง', amt: 1, limit: 0, per: 'ครั้ง/รุ่น', step: 1000 },
   { id: 'rank_up', label: 'เลื่อนอันดับ Ranking ขึ้นจากเดิม', amt: 5, limit: 1, per: 'ครั้ง/วัน' },
   { id: 'rank_1', label: 'Ranking อันดับ 1 (ให้ใหม่ทุกวัน)', amt: 15, limit: 1, per: 'ครั้ง/วัน' },
@@ -165,6 +166,15 @@ async function take(pid, id, key, exact) {   /* ต้องเรียกภ�
     return r.rows.length ? -amount : 0;
 }
 /* ค่าสมัครมิสชั่น: หักครั้งเดียว ต้องมีเครดิตครบ ; เครดิตกลับเข้ากองกลาง (ยอดติดลบ) */
+function pay(pid, id, key) {   /* บริการที่ผู้เล่นกดใช้เอง : เครดิตต้องพอ (ไม่ต่ำกว่าพื้น) ; key เดิม = ไม่หักซ้ำ */
+  return serial(async () => {
+    if (!await allowed(pid)) return { ok: false, why: 'off' }; await ensure(); const c = await config(), rule = c.rules.find((x) => x.id === id), rid = tag(c, id), cost = rule && rule.on && rule.amt > 0 ? rule.amt : 0;
+    if (!cost || await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref = $3', [pid, rid, key])) return { ok: true, cost: 0 };
+    if ((await balance(pid)).balance - cost < FLOOR) return { ok: false, why: 'low', cost, floor: FLOOR };
+    await query('INSERT INTO game_credit_ledger (player_id, rule_id, ref, amount) VALUES ($1, $2, $3, $4)', [pid, rid, key, -cost]); return { ok: true, cost };
+  }).then((r) => r || { ok: false, why: 'error' });
+}
+async function price(id) { const r = (await config()).rules.find((x) => x.id === id); return r && r.on && r.amt > 0 ? r.amt : 0; }
 function payEntry(pid, cost, key) {
   return serial(async () => {
     if (!(cost > 0)) return true; if (!await allowed(pid)) return false; await ensure(); const rid = tag(await config(), 'mission_entry');
@@ -287,4 +297,4 @@ async function overview() {
   return { pool: await pool(c.testOnly), players: [...players.values()].sort((a, b) => b.balance - a.balance), recent };
 }
 // ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
-module.exports = { idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { pay, price, FLOOR, idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

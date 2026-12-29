@@ -65,13 +65,11 @@
       });
     }
 
-    if (res.adjust.length) { head('สูตรปรับค่าอัลคาไลน์'); res.adjust.forEach((a) => para('• ' + a, 30, '#0f172a')); }
+    if (res.adjust.length) { head('สูตรปรับค่าอัลคาร์ไลค์'); res.adjust.forEach((a) => para('• ' + a, 30, '#0f172a')); }
 
     head('ความเสี่ยงจากค่าน้ำ');
     const bad = res.risk.filter((r) => r.bad).map((r) => r.name);
     if (bad.length) para('⚠ บ่อมีความเสี่ยง: ' + bad.join(', '), 32, '#b91c1c', true); else para('✓ ปกติ', 32, '#15803d', true);
-
-    if (inp.note) { head('หมายเหตุ'); para(inp.note, 30, '#0f172a'); }
 
     y += 120; t('ผู้สั่ง ..............................', M, y, 28, '#334155'); t('ผู้ปฏิบัติ ..............................', W - M, y, 28, '#334155', false, 'right');
     y += 64; t('คำนวณจากค่าน้ำที่กรอก • ควรตรวจสอบก่อนใช้จริง', W / 2, y, 22, '#94a3b8', false, 'center');
@@ -86,11 +84,26 @@
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, h); paint(g, inp, res);
     blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
     fileName = 'ใบสั่ง_' + inp.pond.replace(/[\\/:*?"<>|\s]+/g, '-') + '_' + inp.date + '.png';
-    if ($('card').src) URL.revokeObjectURL($('card').src);
-    $('card').src = URL.createObjectURL(blob);
+    $('card').src = c.toDataURL('image/png');   /* data URL: กดค้างบันทึกรูปได้แม้ในเบราว์เซอร์ของ LINE */
+    showAdjust(res);
     $('out').hidden = false;
     $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([blob], fileName, { type: 'image/png' })] }));
     $('out').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function showAdjust(res) {
+    const box = $('adjust'), on = !!(res && res.adjust.length);
+    box.classList.toggle('on', on);
+    box.textContent = on ? res.adjust.map((a) => '• ' + a).join('\n') : res ? 'ค่าน้ำยังไม่เข้าเกณฑ์ฉุกเฉิน ไม่ต้องปรับ' : 'จะแสดงเมื่อค่าน้ำเข้าเกณฑ์ฉุกเฉิน';
+  }
+  /* เครดิตคงเหลือ + ราคาต่อครั้ง */
+  let price = 0, reqId = '';
+  const newReq = () => { reqId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); };
+  function showWallet(w) {
+    price = w.price || 0;
+    $('wallet').textContent = w.admin ? 'แอดมิน ใช้ฟรี' : '💰 ' + Number(w.balance).toLocaleString('th-TH') + ' เครดิต';
+    $('go').textContent = 'คำนวณและบันทึก' + (price ? ' (' + price + ' เครดิต)' : '');
+    $('backAdmin').hidden = !w.admin || window.top !== window.self;
   }
 
   /* ---------- ฟอร์ม / ประวัติ ---------- */
@@ -119,21 +132,22 @@
     const days = Math.round((Date.parse(form.elements.date.value) - Date.parse(r.input.date)) / 86400000) || 0;
     fill({ farm: r.input.farm, area: r.input.area, age: Math.max(1, r.input.age + days), sal: r.input.sal });
   });
+  form.addEventListener('input', () => { newReq(); showAdjust(null); });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault(); $('msg').textContent = '';
     const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     try {
-      const j = await api('POST', '/api/rx/records', Object.fromEntries(new FormData(form)));
-      await show(j.input, j.result); await load();
+      const j = await api('POST', '/api/rx/records', Object.assign(Object.fromEntries(new FormData(form)), { reqId }));
+      newReq(); showWallet(j.wallet); await show(j.input, j.result); await load();
     } catch (e) { $('msg').textContent = e.message; } finally { btn.disabled = false; }
   });
   $('dl').addEventListener('click', () => { if (!blob) return; const a = document.createElement('a'); a.href = $('card').src; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); });
   $('share').addEventListener('click', () => { if (blob) navigator.share({ files: [new File([blob], fileName, { type: 'image/png' })] }).catch(() => {}); });
 
-  if (window.top !== window.self) { const l = document.querySelector('header a'); if (l) l.hidden = true; }   /* เปิดซ้อนในเกม: ไม่ต้องมีลิงก์ไปหลังบ้าน */
+  newReq();
   form.elements.date.value = today();
-  load().then(() => { $('app').hidden = false; }).catch((e) => {
-    $('deniedText').textContent = e.status === 401 ? 'ยังไม่ได้เข้าสู่ระบบ — เข้าด้วยบัญชีแอดมินก่อน แล้วกลับมาหน้านี้' : e.status === 403 ? 'หน้านี้เปิดเฉพาะแอดมิน' : e.message;
+  api('GET', '/api/rx/me').then(showWallet).then(load).then(() => { $('app').hidden = false; }).catch((e) => {
+    $('deniedText').textContent = e.message;
     $('denied').hidden = false;
   });
 })();

@@ -1,8 +1,9 @@
-/* ปุ่ม "วิเคราะห์การจัดการบ่อเลี้ยงจริง" ในการ์ดบ่อเลี้ยง (เจ้าของสั่ง 2026-12-29) — เฉพาะแอดมิน
+/* ปุ่ม "วิเคราะห์การจัดการบ่อเลี้ยงจริง" ในการ์ดบ่อเลี้ยง (เจ้าของสั่ง 2026-12-29) — แอดมิน หรือผู้เล่นเมื่อหลังบ้านเปิดสวิตช์
  * เปิด /rx ซ้อนบนเกม (iframe) เกมที่เล่นค้างอยู่ไม่หาย ; ซ้อนนอก #stage จึงตั้งตรงบนมือถือแนวตั้ง */
 (function () {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
+  let allowed = false;
   function open() {
     if (document.getElementById('rxOver')) return;
     const o = document.createElement('div'); o.id = 'rxOver';
@@ -16,7 +17,7 @@
   }
   function build() {
     const ng = document.getElementById('newGameBtn');
-    if (!ng || document.getElementById('rxBtn') || !document.body.classList.contains('sim-admin')) return;
+    if (!allowed || !ng || document.getElementById('rxBtn')) return;
     const card = ng.parentNode;
     const set = (el, a) => Object.keys(a).forEach((k) => el.setAttribute(k, a[k]));
     /* ยุบสองปุ่มเดิมให้เตี้ยลง เพื่อให้มีที่สำหรับปุ่มที่สาม */
@@ -30,6 +31,8 @@
     g.addEventListener('click', (ev) => { ev.stopPropagation(); open(); });   /* ไม่ให้การ์ดเปิดฟาร์ม 3 มิติ */
     card.appendChild(g);
   }
-  build();
-  new MutationObserver(build).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  /* ถามเซิร์ฟเวอร์ว่าใช้ได้ไหม: ตอนเปิดเกม และอีกครั้งเมื่อรู้ตัวผู้เล่น */
+  function check() { fetch('/api/rx/me', { credentials: 'same-origin', cache: 'no-store' }).then((r) => { if (r.ok) { allowed = true; build(); } }).catch(() => {}); }
+  check();
+  window.addEventListener('sim-player', () => { if (!allowed) check(); });
 })();

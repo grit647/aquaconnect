@@ -50,7 +50,7 @@ app.use('/api/groups', require('./routes/groups'));
 app.use('/api/album', require('./routes/album'));
 app.use('/api/imagegen', require('./routes/imagegen'));
 app.use('/api/admin', adminRouter);
-app.use('/api/rx', require('./routes/rx'));   // ใบสั่งจัดการน้ำ (เฉพาะแอดมิน)
+app.use('/api/rx', require('./routes/rx'));   // วิเคราะห์บ่อเลี้ยงจริง (แอดมิน / ผู้เล่นเมื่อเปิดสวิตช์)
 app.use('/api/meetings', require('./routes/meetings'));
 
 // เช็คสุขภาพระบบ (ใช้กับ UptimeRobot ได้) — แตะฐานข้อมูลเบาๆ ด้วย ช่วยกันโปรเจกต์ Supabase แผนฟรีโดนพักจากไม่มีการใช้งาน
