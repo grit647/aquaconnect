@@ -79,6 +79,15 @@
       ready = true;
     } catch (e) { /* ออฟไลน์/เซิร์ฟเวอร์หลับ → ลองใหม่รอบหน้า */ } finally { busy = false; if (again) { again = false; setTimeout(sync, 1500); } }
   }
+  /* ส่งฟาร์มขึ้นบัญชีให้เสร็จก่อนย้ายเครื่อง/เบราว์เซอร์ : true = บนบัญชีตรงกับในเครื่องแล้ว */
+  window.__cloudFlush = async () => {
+    if (!window.__simPlayer || window.__simPlayer.admin) return false;
+    for (let i = 0; i < 40; i++) {
+      if (!busy) { await sync(); const d = local(), m = get(META); if (ready && (!d || (m && m.at === d.savedAt))) return true; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    return false;
+  };
   window.__cloudSaved = () => { if (ready) sync(); else setTimeout(sync, 0); };
   window.__cloudDelete = async () => { try { if (!window.__simPlayer || window.__simPlayer.admin) return; const r = await api(URL0, { method: 'DELETE' }); if (r.ok) localStorage.removeItem(META); } catch (e) { /* ข้าม */ } };
   window.addEventListener('sim-player', () => sync());

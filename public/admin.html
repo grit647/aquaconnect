@@ -100,6 +100,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goCredits" type="button"><b>12. เครดิตในเกม</b><small>กติกาการให้เครดิตเป็นข้อ ๆ • แก้จำนวน/เพดาน เปิด-ปิดรายข้อ • สวิตช์รวมปิดอยู่</small></button>
     <button class="choice" type="button" onclick="location.href='/rx'"><b>13. ใบสั่งจัดการน้ำ (ทดลอง)</b><small>กรอกค่าน้ำบ่อจริง → ปูน เวลาลง ความเสี่ยง • โหลดเป็นรูปไปสั่งงาน</small></button>
     <label class="choice" style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="rxPublic" style="width:22px;height:22px;flex:none"><span><b>เปิดข้อ 13 ให้ผู้เล่นใช้</b><small>ปิด = เฉพาะแอดมิน • เปิด = ผู้เล่นใช้ได้ หักเครดิตต่อครั้ง (ตั้งจำนวนที่ข้อ 12)</small></span></label>
+    <div class="choice" style="cursor:default"><label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="ooOn" style="width:22px;height:22px;flex:none"><span><b>ปุ่ม "เล่นต่อในเบราว์เซอร์" (ผู้เล่นใน LINE)</b><small>ปิด = เฉพาะรายชื่อทดสอบด้านล่าง • เปิด = ทุกคน</small></span></label><input type="text" id="ooNames" placeholder="ชื่อในเกมของผู้ทดสอบ คั่นด้วย ," style="width:100%;margin-top:8px"></div>
   </main>
   <main id="adsMain" hidden>
     <h2>โฆษณาในเกม</h2>
@@ -808,6 +809,10 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
   $('gcSave').addEventListener('click', async () => { if (!gcRows.length) return; try { gcRender(await api('PUT', '/api/admin/game-credits', { on: $('gcOn').checked, testOnly: $('gcTest').checked, testers: $('gcTesters').value.split('\n'), idle: { on: $('gcIdleOn').checked, free: $('gcIdleFree').value, steps: $('gcIdleSteps').value, floor: $('gcIdleFloor').value }, rules: gcRows.map((r) => ({ id: r.id, on: r.on.checked, amt: r.amt.value, limit: r.lim.value, step: r.step ? r.step.value : undefined })) })); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } });
   $('goSound').addEventListener('click', () => showView('sound'));
   $('goBroadcast').addEventListener('click', () => showView('broadcast'));
+  { const sw = $('ooOn'), names = $('ooNames'), list = () => names.value.split(',').map((x) => x.trim()).filter(Boolean);
+    api('GET', '/api/openout/settings').then((s) => { sw.checked = s.on; names.value = s.testers.join(', '); }).catch(() => {});
+    const save = async () => { try { await api('PUT', '/api/openout/settings', { on: sw.checked, testers: list() }); toast('บันทึกแล้ว'); } catch (e) { toast(e.message); } };
+    sw.addEventListener('change', save); names.addEventListener('change', save); }
   { const sw = $('rxPublic'); api('GET', '/api/admin/sim-flags').then((f) => { sw.checked = !!f.rxPublic; }).catch(() => {});
     sw.addEventListener('change', async () => { try { await api('PUT', '/api/admin/sim-flags', { rxPublic: sw.checked }); toast(sw.checked ? 'เปิดให้ผู้เล่นใช้แล้ว' : 'ปิดแล้ว (เฉพาะแอดมิน)'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } }); }
   $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goItems').addEventListener('click', () => showView('items')); $('goRank').addEventListener('click', () => showView('rank')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });

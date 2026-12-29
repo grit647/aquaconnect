@@ -51,6 +51,8 @@ app.use('/api/groups', require('./routes/groups'));
 app.use('/api/album', require('./routes/album'));
 app.use('/api/imagegen', require('./routes/imagegen'));
 app.use('/api/admin', adminRouter);
+app.use('/api/openout', require('./routes/openout').api);
+app.use('/go', require('./routes/openout').go);   // เล่นต่อในเบราว์เซอร์ (ลิงก์ใช้ครั้งเดียว)
 app.use('/api/rx', require('./routes/rx'));   // วิเคราะห์บ่อเลี้ยงจริง (แอดมิน / ผู้เล่นเมื่อเปิดสวิตช์)
 app.use('/rx-img', require('./routes/rx').view);   // รูปใบสั่งชั่วคราว (เปิดนอก LINE เพื่อบันทึก)
 app.use('/api/meetings', require('./routes/meetings'));

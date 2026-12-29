@@ -3422,6 +3422,7 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (window.__cloudSaved) window.__cloudSaved(); if (silent === true) { $('hSave').title = 'บันทึกล่าสุด ' + new Date().toLocaleTimeString('th-TH'); return; } toast(state.started ? '💾 บันทึกเกมแล้ว (' + clockText().hhmm + ' ระดับน้ำบ่อเลี้ยง ' + state.water.toFixed(2) + ' ม.)' : '💾 บันทึกค่าที่ตั้งไว้แล้ว'); }
     catch (e) { toast('บันทึกไม่ได้ — เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล'); }
   }
+  window.__saveNow = () => { if (state.started && $('resumeBox').hidden) saveGame(true); };   /* ก่อนย้ายไปเบราว์เซอร์ ; ยังไม่กดเล่นต่อ = ห้ามบันทึกทับ */
   function askDelete() {
     if (window.__mission) { toast('มิสชั่นเล่นได้คนละ 1 รอบ ลบ/เริ่มใหม่ไม่ได้'); return; }
     $('cfTitle').textContent = '🗑 ลบเกมที่บันทึกไว้?';
