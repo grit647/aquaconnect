@@ -30,6 +30,7 @@ app.use(/^\/api\/chat\/conversations\/[^/]+\/messages$/, express.json({ limit: '
 // อัลบั้มรูป: รูปที่หน้าเว็บย่อแล้ว (base64) ใหญ่กว่า 1MB ได้ — ขยายเฉพาะเส้นทางอัปโหลด (ต้องประกาศก่อน express.json ตัวทั่วไปด้านล่าง)
 app.post('/api/album', express.json({ limit: '4mb' }));
 app.use('/api/admin/payment-qr', express.json({ limit: '3mb' }));
+app.use('/api/rx/image', express.json({ limit: '4mb' }));
 app.use('/api/admin/game-sponsors', express.json({ limit: '1.5mb' }));   // โลโก้สปอนเซอร์ (หน้าเว็บย่อแล้ว ≤ ~900 KB)
 // เก็บ body ดิบไว้ด้วย (req.rawBody) เพราะการตรวจลายเซ็น webhook ของ LINE ต้องใช้ข้อความดิบก่อนถูกแปลงเป็น JSON
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
@@ -51,6 +52,7 @@ app.use('/api/album', require('./routes/album'));
 app.use('/api/imagegen', require('./routes/imagegen'));
 app.use('/api/admin', adminRouter);
 app.use('/api/rx', require('./routes/rx'));   // วิเคราะห์บ่อเลี้ยงจริง (แอดมิน / ผู้เล่นเมื่อเปิดสวิตช์)
+app.use('/rx-img', require('./routes/rx').view);   // รูปใบสั่งชั่วคราว (เปิดนอก LINE เพื่อบันทึก)
 app.use('/api/meetings', require('./routes/meetings'));
 
 // เช็คสุขภาพระบบ (ใช้กับ UptimeRobot ได้) — แตะฐานข้อมูลเบาๆ ด้วย ช่วยกันโปรเจกต์ Supabase แผนฟรีโดนพักจากไม่มีการใช้งาน

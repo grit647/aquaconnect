@@ -11,7 +11,7 @@
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ กลับเข้าเกม';
     x.style.cssText = 'flex:none;padding:12px;border:0;border-bottom:1px solid #27345c;background:#131a30;color:#22d3ee;font:700 16px system-ui,sans-serif;cursor:pointer';
     x.addEventListener('click', () => o.remove());
-    const f = document.createElement('iframe'); f.src = '/rx'; f.allow = 'web-share'; f.title = 'วิเคราะห์การจัดการบ่อเลี้ยงจริง';
+    const f = document.createElement('iframe'); f.src = '/rx' + (/\sLine\//i.test(navigator.userAgent) ? '?line=1' : ''); f.allow = 'web-share'; f.title = 'วิเคราะห์การจัดการบ่อเลี้ยงจริง';
     f.style.cssText = 'flex:1;width:100%;border:0';
     o.append(x, f); document.body.appendChild(o);
   }

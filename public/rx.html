@@ -25,6 +25,7 @@ input { width:100%; margin-top:3px; background:#1b2442; color:#e8ecff; border:1p
 input[type=date] { min-height:48px; color-scheme:dark; }
 .wide { grid-column:1 / -1; }
 button { font:inherit; font-weight:700; border:0; border-radius:11px; padding:13px; cursor:pointer; background:#22d3ee; color:#06121c; width:100%; }
+a.btn { display:block; text-align:center; font-weight:700; border-radius:11px; padding:13px; background:#22d3ee; color:#06121c; }
 button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
 .btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
 #msg { color:#fb7185; font-size:14px; margin:0 0 10px; }
@@ -66,7 +67,7 @@ button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
     </form>
     <p id="msg"></p>
     <div id="out" hidden>
-      <div class="btns"><button id="dl" type="button">⬇️ โหลดรูปใบสั่ง</button><button id="share" type="button" class="ghost">📤 แชร์</button></div>
+      <div class="btns"><a id="lineSave" class="btn" target="_blank" rel="noopener" hidden>⬇️ เปิดเพื่อบันทึกรูป</a><button id="dl" type="button">⬇️ โหลดรูปใบสั่ง</button><button id="share" type="button" class="ghost">📤 แชร์</button></div>
       <img id="card" alt="ใบสั่งจัดการน้ำ">
       <p class="hint">กดค้างที่รูปเพื่อบันทึกก็ได้</p>
     </div>
@@ -76,6 +77,6 @@ button.ghost { background:#1b2442; color:#e8ecff; border:1px solid #27345c; }
     </div>
   </div>
 </main>
-<script src="/rx.js?v=5"></script>
+<script src="/rx.js?v=6"></script>
 </body>
 </html>

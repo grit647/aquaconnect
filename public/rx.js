@@ -7,6 +7,8 @@
   const logo = new Image(); logo.src = '/brand/aqua-farm-simulator-logo.jpg';
   const logoReady = new Promise((ok) => { logo.onload = ok; logo.onerror = ok; });
   let records = [], blob = null, fileName = 'ใบสั่ง.png';
+  /* เบราว์เซอร์ใน LINE ดาวน์โหลดไฟล์ไม่ได้ */
+  const inLine = /\sLine\//i.test(navigator.userAgent) || /[?&]line=1/.test(location.search);
 
   async function api(method, url, body) {
     const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -86,6 +88,7 @@
     fileName = 'ใบสั่ง_' + inp.pond.replace(/[\\/:*?"<>|\s]+/g, '-') + '_' + inp.date + '.png';
     $('card').src = c.toDataURL('image/png');   /* data URL: กดค้างบันทึกรูปได้แม้ในเบราว์เซอร์ของ LINE */
     showAdjust(res);
+    if (inLine) prepareLineSave($('card').src);
     $('out').hidden = false;
     $('share').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([blob], fileName, { type: 'image/png' })] }));
     $('out').scrollIntoView({ behavior: 'smooth' });
@@ -105,6 +108,17 @@
     $('go').textContent = 'คำนวณและบันทึก' + (price ? ' (' + price + ' เครดิต)' : '');
     $('backAdmin').hidden = !w.admin || window.top !== window.self;
   }
+
+  /* ฝากรูปไว้ก่อน แล้วให้ปุ่มเป็นลิงก์จริง (กดแล้วเปิดได้ทันที ไม่โดนบล็อก) */
+  async function prepareLineSave(image) {
+    const a = $('lineSave'); a.hidden = false; a.removeAttribute('href'); a.textContent = '⏳ กำลังเตรียมรูป…'; $('dl').hidden = true;
+    try { const j = await api('POST', '/api/rx/image', { image }); a.href = location.origin + j.url + '?openExternalBrowser=1'; a.textContent = '⬇️ เปิดเพื่อบันทึกรูป'; }
+    catch (e) { a.textContent = 'เตรียมรูปไม่สำเร็จ'; $('msg').textContent = e.message; }
+  }
+  $('lineSave').addEventListener('click', (ev) => {
+    const lf = (window.parent && window.parent.liff) || window.liff, href = $('lineSave').getAttribute('href');
+    try { if (href && lf && lf.isInClient && lf.isInClient()) { ev.preventDefault(); lf.openWindow({ url: href, external: true }); } } catch (e) { /* ใช้ลิงก์ปกติ */ }
+  });
 
   /* ---------- ฟอร์ม / ประวัติ ---------- */
   function fill(inp) { Object.keys(inp).forEach((k) => { if (form.elements[k]) form.elements[k].value = inp[k]; }); }
