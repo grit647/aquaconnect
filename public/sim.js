@@ -2864,7 +2864,7 @@
           const cyc = e.cast + e.rest, t0 = e.ph || 0, t1 = t0 + dt, cw = (t) => Math.floor(t / cyc) * e.cast + Math.min(t % cyc, e.cast);
           let used = cw(t1) - cw(t0), g = flow * used, out = false; if (g > e.tank * 1000) { g = e.tank * 1000; out = true; }
           e.tank -= g / 1000; c.feedPond = (c.feedPond || 0) + g / 1000 * (e.land == null ? 1 : e.land); elemAddFeed(g / 1000 * (e.land == null ? 1 : e.land)); if (g > 0 && window.__p3FeedDrop) window.__p3FeedDrop(e.id, g * (e.land == null ? 1 : e.land)); state.cost.feedKg = (state.cost.feedKg || 0) + g / 1000; feedCostAdd(g / 1000); state.cost.kwh += k.kw * dt / 3600; e.ph = t1 % cyc;
-          if (out || e.tank <= 0.001) { e.emptyAt = hmS(((6 * 3600 + state.simSec) / 3600) % 24); stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); } return;
+          if (out || e.tank <= 0.001) { e.emptyAt = hmS(((6 * 3600 + state.simSec) / 3600) % 24); e._aw = false; stop('อาหารหมดถัง — เปิดการ์ดแล้วกด "เติมอาหาร"'); } return;
         }
         { const rvE = e.pond === 'reservoir'; if ((rvE ? c.reservoir.level > 0.05 : state.water > 0.05) && k.kw) { const kwh = (e.type === 'aerator' ? aerPowerKw(e) : k.kw) * dt / 3600; state.cost.kwh += kwh; if (rvE) { const R = state.cost.res || (state.cost.res = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }); R.kwh += kwh; } } } return;
       }
@@ -2916,6 +2916,7 @@
     const hh = ((6 * 3600 + state.simSec) / 3600) % 24;
     c.equip.forEach((e) => {
       if (AUTO_TYPES.indexOf(e.type) < 0) return; const a = devAuto(e), s = hmH(a.start), p = hmH(a.stop), want = hh >= s && hh < p && !noShrimp();   // ภายในวันเดียว ไม่ข้ามเที่ยงคืน
+      if (want && !e.on && !(e.tank > 0.001)) e._aw = false;   /* อาหารหมดถังระหว่างรอบ : ยังถือว่าไม่ได้เปิด เติมแล้วต้องเปิดเองต่อ (เจ้าของแจ้ง 2026-12-29) */
       if (e._aw === want) return;
       if (want) {
         if (e.on) { e._aw = true; return; }
@@ -2955,7 +2956,9 @@
       const a = document.createElement('span'); a.textContent = '🍤 อาหารเหลือในถัง (' + e.id + ')'; const b = document.createElement('span'); b.textContent = kg.toFixed(1) + ' / ' + max + ' กก.'; t.append(a, b);
       const bar = document.createElement('div'); bar.style.cssText = 'height:10px;border-radius:6px;background:#27345c;overflow:hidden;margin-top:4px';
       const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:' + Math.round(fr * 100) + '%;background:' + (fr > 0.4 ? '#22d36b' : fr > 0.15 ? '#fbbf24' : '#ef4444'); bar.appendChild(fill);
-      row.append(t, bar); box.appendChild(row);
+      row.append(t, bar);
+      if (kg <= 0.001) { const w = document.createElement('div'); w.style.cssText = 'margin-top:4px;font-size:14px;font-weight:800;color:#ffd24a'; w.textContent = e.emptyAt ? '⏱ อาหารหมดถังเวลา ' + e.emptyAt + ' น.' : '⏱ อาหารหมดถังแล้ว'; row.appendChild(w); }   /* เจ้าของสั่ง 2026-12-29 */
+      box.appendChild(row);
     });
   }
   function autoBtnUpd() { const b = $('p3Auto'), a = state.cfg && state.cfg.feedAuto; if (!b) return; { const F = window.__simFlags || {}, has = !!(state.cfg && (state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0)); b.style.display = (F.showAutoBtn && has) ? '' : 'none'; }   /* ปุ่ม Auto: โชว์เมื่อหลังบ้านเปิด + มีเครื่องหว่านอาหารในบ่อแล้วเท่านั้น (เจ้าของสั่ง 2026-12-13) */ const on = !!(a && a.mode === 'auto'); b.classList.toggle('on', on); b.classList.toggle('run', on && ((state.cfg.equip || []).some((e) => AUTO_TYPES.indexOf(e.type) >= 0 && e.on))); const tg = $('p3AutoTag'); if (tg && tg.textContent !== (on ? 'A' : 'M')) tg.textContent = on ? 'A' : 'M'; const nw = performance.now(); if (!autoBtnUpd._t || nw - autoBtnUpd._t > 1500) { autoBtnUpd._t = nw; feedEmptyNotify(); if (!$('autoBox').hidden) renderFeedLeft(); } }   /* ตรวจทุก ~1.5 วินาที ไม่ทุกเฟรม กันสะดุด */
@@ -4005,7 +4008,7 @@
   (function simFlagsAndUpdate() {
     document.body.classList.add('hide-zoom', 'hide-cyc');
     fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { window.__simFlags = f || {}; document.body.classList.toggle('hide-zoom', !(f && f.showZoom)); document.body.classList.toggle('hide-cyc', !(f && f.showCycleBtn) && !window.__simAdminUi); try { autoBtnUpd(); } catch (e) { /* ข้าม */ } }).catch(() => {});
-    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'english', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'volWelcome', 'volDay', 'volSongNight', 'volEvening', 'volThief', 'volSiren', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct', 'thiefMode', 'phyAge', 'phyDropPct', 'phyReactPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
+    setInterval(() => { fetch('/api/sim/flags', { cache: 'no-store' }).then((r) => r.json()).then((f) => { if (f) { const o = window.__simFlags || (window.__simFlags = {}); ['btnSound', 'alertSound', 'nightSound', 'lightning', 'actFeed', 'actSticker', 'coach', 'english', 'playerDM', 'volMusic', 'volClick', 'volAlarm', 'volBell', 'volCricket', 'volFrog', 'volDog', 'volRain', 'volThunder', 'volWelcome', 'volDay', 'volSongNight', 'volEvening', 'volThief', 'volSiren', 'rainMode', 'rainStart', 'rainEnd', 'rainMm', 'rainLevel', 'alkNitPct', 'alkPhyPct', 'alkShrPct', 'thiefMode', 'phyAge', 'phyDropPct', 'phyReactPct'].forEach((k) => { o[k] = f[k]; }); } }).catch(() => {}); }, 45000);   /* ฝน: แอดมินแก้หลังบ้าน เกมที่เปิดอยู่รับค่าใหม่ภายใน ~1.5 นาที (เซิร์ฟเวอร์แคช 60 วิ) */
     let base = null, baseCalc = null, calcNew = false; const chip = $('chipUpd'), num = $('chipUpdN');
     // ป๊อปอัปกลางจอ "มีเวอร์ชันใหม่" (เจ้าของสั่ง 2026-12-17): ปกติมี 2 ปุ่ม (อัปเดตเลย/ไว้ทีหลัง เด้งซ้ำทุก 10 นาที) ; ถ้าเปิดสวิตช์ "บังคับอัปเดต" ในหลังบ้าน = ปุ่มเดียว ปิดไม่ได้ ; อยู่ใน #stage (กันหมุนจอแนวตั้งบนมือถือ)
     let pop = null, dismissedAt = 0;
@@ -4231,11 +4234,13 @@
       if (f.stocked && f.dens) bits.push('หนาแน่น ' + f.dens + ' ตัว/ลบ.ม.');
       return bits.length ? '<br>' + bits.join(' • ') : '';
     }
+    let online = []; const closeVisit = () => { listOpen = false; $('visitBox').hidden = true; };
     async function renderList() {
       const box = $('visitList');
       try { const j = await (await fetch('/api/game/social/online', { credentials: 'same-origin', cache: 'no-store' })).json(); const ps = j.players || [];
         const pend = curOut && curOut.status === 'pending' ? '<div class="vrow"><span class="vt"><b>📨 รอ ' + esc(curOut.to && curOut.to.name) + ' ตอบรับ…</b><small class="muted">คุณส่งคำขอเข้าชมไว้แล้ว (ส่งคำขอใหม่ไม่ได้จนกว่าจะตอบ/ยกเลิก)</small></span><button class="btn small ghost" data-cancel="' + esc(curOut.id) + '" type="button">ยกเลิกคำขอ</button></div>' : '';
-        box.innerHTML = pend + (ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button></div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>');
+        box.innerHTML = pend + (ps.length ? ps.map((p) => '<div class="vrow"><span class="vav">' + (p.pic ? '<img src="' + esc(p.pic) + '" alt="">' : '👤') + '</span><span class="vt"><b>' + esc(p.name) + '</b><small class="muted">' + (p.farm && p.farm.name ? esc(p.farm.name) + ' • ' + (p.farm.stocked ? 'เลี้ยงมา ' + p.farm.day + ' วัน' : 'กำลังเตรียมบ่อ') : 'กำลังตั้งค่าฟาร์ม') + farmDetail(p.farm) + '</small></span><button class="btn small" data-v="' + esc(p.id) + '" type="button">ขอเข้าชม</button>' + (window.__dm && window.__dm.on() ? '<button class="btn small ghost" data-dm="' + esc(p.id) + '" type="button">💬 แชท</button>' : '') + '</div>').join('') : '<div class="muted">ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้</div>');
+        online = ps; if (window.__dm) { if (window.__dm.on()) window.__dm.threads($('dmThreads'), false, closeVisit); else $('dmThreads').textContent = ''; }
       } catch (e) { box.innerHTML = '<div class="muted">โหลดรายชื่อไม่สำเร็จ ลองใหม่อีกครั้ง</div>'; }
     }
     $('socOnline').addEventListener('click', () => { ping(); toast('🟢 ออนไลน์ตอนนี้ ' + $('socN').textContent + ' คน (รวมคุณ)'); });
@@ -4294,6 +4299,7 @@
     $('visitBox').addEventListener('click', (e) => { if (e.target === $('visitBox')) { listOpen = false; $('visitBox').hidden = true; } });   // แตะพื้นที่นอกกล่อง = ปิด (เหมือนปุ่มปิด) เจ้าของสั่ง 2026-12-13
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('visitBox').hidden) { listOpen = false; $('visitBox').hidden = true; } });
     $('visitList').addEventListener('click', async (ev) => { const cb = ev.target.closest('[data-cancel]'); if (cb) { cb.disabled = true; try { await post('/visit/end', { id: cb.dataset.cancel }); curOut = null; toast('ยกเลิกคำขอแล้ว'); renderList(); ping(); } catch (e) { cb.disabled = false; toast('ยกเลิกไม่สำเร็จ'); } return; }
+      const dmb = ev.target.closest('[data-dm]'); if (dmb) { const p = online.find((x) => String(x.id) === dmb.dataset.dm); if (p && window.__dm) { closeVisit(); window.__dm.open(p); } return; }
       const b = ev.target.closest('[data-v]'); if (!b) return; b.disabled = true;
       try { const { ok, j } = await post('/visit', { toId: b.dataset.v }); if (!ok) { toast(j.error || 'ส่งคำขอไม่สำเร็จ'); b.disabled = false; return; } listOpen = false; $('visitBox').hidden = true; toast('📨 ส่งคำขอแล้ว รอเจ้าของฟาร์มอนุญาต (สูงสุด 5 นาที)'); window.__socKick(); } catch (e) { toast('ส่งคำขอไม่สำเร็จ'); b.disabled = false; } });
     $('visitYes').addEventListener('click', async () => { const id = reqShown; $('visitReq').hidden = true; if (id) { try { await post('/visit/respond', { id, accept: true }); toast('✅ อนุญาตให้เข้าชมแล้ว'); } catch (e) { /* ข้าม */ } reqShown = id; try { await ping(); lastFullReset(); pushSnap(); } catch (e) { /* ข้าม */ } window.__socKick(); } });
@@ -4316,7 +4322,7 @@
     let chatHost = null, chatSeq = 0, chatTick = 0, chatUnread = 0;
     const chatCtx = () => (window.__spectate ? window.__spectate.hostId : (watchersN > 0 ? window.__socMe : null)) || null;
     const chatDots = () => { const on = chatUnread > 0; $('chatDot').hidden = $('specChatDot').hidden = !on; $('socChat').classList.toggle('chat-blink', on); $('specChat').classList.toggle('chat-blink', on); };   // มีข้อความใหม่ที่ยังไม่อ่าน: จุดแดง + ปุ่ม 💬 กระพริบ ทั้งฝั่งเจ้าของฟาร์มและผู้ชม (เจ้าของสั่ง 2026-12-11) ; เปิดแชทอ่านแล้วหยุด
-    function chatReset() { chatFirst = true; chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); }
+    function chatReset() { chatFirst = true; chatHost = null; chatSeq = 0; chatUnread = 0; $('chatList').textContent = ''; $('chatBox').hidden = true; kbHide(); chatDots(); if (window.__dm) window.__dm.reset(); }
     let myChatName = '';
     function chatPaint(msgs) {
       const box = $('chatList'), me = window.__socMe;
@@ -4326,7 +4332,7 @@
     }
     let liveSid = '';   // ห้องแชทสดตอนนี้ (ใช้ทำเครื่องหมายว่าอ่านแล้ว)
     let chatBusy = false, chatSending = false, chatFirst = true;   /* chatFirst: โพลครั้งแรกหลังเปิดห้องเป็นประวัติเก่า ไม่ส่งเสียง */   // กันโพลซ้อน/กดส่งซ้ำ: เดิมกดส่งแล้วโพลทันที ชนกับโพลตามเวลา ได้ข้อความเดียวกัน 2 รอบ → ขึ้นข้อความซ้ำ (เจ้าของแจ้ง 2026-12-11)
-    async function chatPoll() { if (chatBusy) return; chatBusy = true; try { await chatPollOnce(); } finally { chatBusy = false; } }
+    async function chatPoll() { if (chatBusy || (window.__dm && window.__dm.active())) return; chatBusy = true; try { await chatPollOnce(); } finally { chatBusy = false; } }
     async function chatPollOnce() {
       const h = chatCtx(); if (!h) { if (chatHost) chatReset(); return; }
       if (h !== chatHost) { chatReset(); chatHost = h; }
@@ -4377,14 +4383,14 @@
     const unreadBtn = (() => { const soc = $('soc'); if (!soc) return null; const b = document.createElement('button'); b.type = 'button'; b.className = 'soc-c'; b.id = 'socUnread'; b.hidden = true; b.title = 'ข้อความที่ยังไม่ได้อ่าน'; b.style.cssText = 'width:auto;padding:0 .7em;border-radius:1.1em;gap:.3em;font-weight:800'; b.innerHTML = '✉️<b id="socUnreadN">0</b>'; soc.appendChild(b); return b; })();
     async function unreadPoll() {
       if (!unreadBtn || window.__spectate) return;
-      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); const prevU = unreadTotal; unreadTotal = j.total || 0; if (unreadTotal > prevU && prevU >= 0 && unreadPolled) { try { window.__sfx.ding(); } catch (e2) { /* ข้าม */ } } unreadPolled = true; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
+      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); const prevU = unreadTotal; unreadTotal = (j.total || 0) + (window.__dm ? await window.__dm.unread() : 0); if (unreadTotal > prevU && prevU >= 0 && unreadPolled) { try { window.__sfx.ding(); } catch (e2) { /* ข้าม */ } } unreadPolled = true; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
     }
     async function openUnread() {
       let o = document.getElementById('unreadBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'unreadBox'; o.className = 'modal'; o.style.zIndex = '64';
       const card = document.createElement('div'); card.className = 'card cat-card'; card.style.maxWidth = '560px'; const hd = document.createElement('div'); hd.className = 'cat-head'; const tt = document.createElement('div'); tt.className = 'card-t'; tt.textContent = '✉️ ข้อความที่ยังไม่ได้อ่าน'; const cl = document.createElement('button'); cl.type = 'button'; cl.className = 'btn small'; cl.textContent = '✕ ปิด'; cl.addEventListener('click', () => { o.remove(); unreadPoll(); }); hd.append(tt, cl);
       const body = document.createElement('div'); body.className = 'adm-body'; card.append(hd, body); o.appendChild(card); o.addEventListener('click', (e) => { if (e.target === o) { o.remove(); unreadPoll(); } }); ($('stage') || document.body).appendChild(o); body.textContent = 'กำลังโหลด…';
       let rooms = []; try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); rooms = (await r.json()).rooms || []; } catch (e) { body.textContent = 'โหลดไม่สำเร็จ ลองใหม่ภายหลัง'; return; }
-      body.textContent = ''; if (!rooms.length) { const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ไม่มีข้อความที่ยังไม่ได้อ่านแล้วครับ'; body.appendChild(d); return; }
+      body.textContent = ''; const dmBox = document.createElement('div'); body.appendChild(dmBox); const dmN = window.__dm ? await window.__dm.threads(dmBox, true, () => o.remove()) : 0; if (!rooms.length) { if (dmN) return; const d = document.createElement('div'); d.className = 'muted'; d.textContent = 'ไม่มีข้อความที่ยังไม่ได้อ่านแล้วครับ'; body.appendChild(d); return; }
       rooms.forEach((rm) => {
         const row = document.createElement('div'); row.className = 'adm-card'; row.style.cssText = 'margin-bottom:6px;cursor:pointer';
         const t = document.createElement('b'); t.style.fontSize = '1em'; t.textContent = '✉️ จาก ' + rm.from + ' · ' + rm.host; const s2 = document.createElement('small'); s2.textContent = histTh(rm.last) + ' · ' + rm.n + ' ข้อความที่ยังไม่ได้อ่าน (กดเพื่ออ่าน)'; const msgs = document.createElement('div'); msgs.hidden = true; row.append(t, document.createElement('br'), s2, msgs);
@@ -4400,9 +4406,11 @@
     }
     if (unreadBtn) { unreadBtn.addEventListener('click', openUnread); setTimeout(unreadPoll, 4000); setInterval(() => { if (!document.hidden) unreadPoll(); }, 20000); }
     $('chatHistBtn').addEventListener('click', openChatHist); $('chatHistClose').addEventListener('click', () => { $('chatHist').hidden = true; }); $('chatHist').addEventListener('click', (e) => { if (e.target === $('chatHist')) $('chatHist').hidden = true; });
-    function chatToggle() { const h = chatCtx(); if (!h) return; if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin);   /* แอดมินเห็นกล่องใหญ่กลางจอ */ /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden && liveSid) unreadMark(liveSid); if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
-    $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { $('chatBox').hidden = true; kbHide(); });
+    function chatToggle() { const h = chatCtx(); if (!h) return; if (window.__dm && window.__dm.active()) chatReset(); if (h !== chatHost) { chatReset(); chatHost = h; } const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin);   /* แอดมินเห็นกล่องใหญ่กลางจอ */ /* ซิงก์ห้องก่อนเปิด ไม่งั้นรอบโพลแรกจะรีเซ็ตแล้วปิดกล่อง */ box.hidden = !box.hidden; if (!box.hidden && liveSid) unreadMark(liveSid); if (!box.hidden) { chatUnread = 0; chatDots(); chatPoll(); if (kbWanted()) kbShow(); else setTimeout(() => $('chatInput').focus(), 50); } else kbHide(); }
+    $('socChat').addEventListener('click', chatToggle); $('specChat').addEventListener('click', chatToggle); $('chatClose').addEventListener('click', () => { if (window.__dm && window.__dm.active()) chatReset(); else { $('chatBox').hidden = true; kbHide(); } });
+    window.__dmHost = { reset: chatReset, toast, show: () => { const box = $('chatBox'); box.classList.toggle('adm', !!window.__simAdmin); box.hidden = false; if (kbWanted()) kbShow(); else kbHide(); } };   /* แชทส่วนตัว (dm.js) ใช้กล่องแชท+แป้นพิมพ์ชุดเดียวกัน */
     async function chatSend() {
+      if (window.__dm && window.__dm.active()) return window.__dm.send();
       const inp = $('chatInput'), text = inp.value.trim(), h = chatCtx(); if (!text || !h || chatSending) return; chatSending = true; inp.value = '';   /* ล้างช่องทันที กันกดซ้ำ ถ้าส่งไม่สำเร็จคืนข้อความให้ */
       chatPaint([{ from: window.__socMe, name: myChatName, text }]); const mine = $('chatList').lastElementChild; mine.style.opacity = '.55';   /* ขึ้นทันที จางไว้จนเซิร์ฟเวอร์รับ */
       try { const { ok, j } = await post('/chat/send', { hostId: h, text }); if (!ok) { mine.remove(); toast(j.error || 'ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; return; } if (j.n === chatSeq + 1) { chatSeq = j.n; chatFirst = false; mine.style.opacity = ''; } else { mine.remove(); chatPoll(); } } catch (e) { mine.remove(); toast('ส่งข้อความไม่สำเร็จ'); if (!inp.value) inp.value = text; } finally { chatSending = false; }

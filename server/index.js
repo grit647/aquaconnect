@@ -39,6 +39,7 @@ app.use(cookieParser());
 app.use('/api/auth', authRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/line', lineRouter);
+app.use('/api/game/social/dm', require('./routes/gameDm'));   // แชทส่วนตัวระหว่างผู้เล่น (ข้อความ + รูป เก็บคู่ละ 100 ข้อความ)
 app.use('/api/game/social', require('./routes/gameSocial'));   // ผู้เล่นออนไลน์ + ขอเข้าเยี่ยมฟาร์ม (ในหน่วยความจำ ไม่แตะ DB)
 app.use('/api/game/missions', require('./routes/gameMissions'));   // มิสชั่นแข่งเลี้ยง
 app.use('/api/game/save', require('./routes/gameSave'));   // เซฟฟาร์มตามบัญชี (เล่นต่อได้ทุกเครื่อง)

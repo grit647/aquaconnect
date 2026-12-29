@@ -322,5 +322,6 @@ router.post('/chat/reply', async (req, res) => {   // ตอบข้อคว�
   } catch (err) { console.error('POST /api/game/social/chat/reply error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาด' }); }
 });
 
+router.auth = auth; router.profileOf = profileOf;   // ใช้ร่วมกับแชทส่วนตัว (gameDm.js)
 router._test = { chats, chatRate, CHAT_MAX_LEN, CHAT_PER_MIN, MAX_WATCHERS, players, requests, snaps, adminCache };
 module.exports = router;

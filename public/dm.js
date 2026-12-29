@@ -1,0 +1,100 @@
+/* แชทส่วนตัวระหว่างผู้เล่น (เจ้าของสั่ง 2026-12-29) : ข้อความ + รูป • ใช้กล่องแชทและแป้นพิมพ์ในเกมชุดเดียวกับแชทเยี่ยมฟาร์ม (ต่อผ่าน window.__dmHost จาก sim.js) */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const URL_ = '/api/game/social/dm';
+  const el = (tag, text, css, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (css) n.style.cssText = css; if (cls) n.className = cls; return n; };
+  const on = () => !!(window.__simFlags && window.__simFlags.playerDM === true) && !window.__spectate;
+  const toast = (m) => { const h = window.__dmHost; if (h) h.toast(m); };
+  const when = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  const get = async (p) => { const r = await fetch(URL_ + p, { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  let peer = null, seq = 0, busy = false, sending = false, first = true, total = 0, polled = false;
+
+  function zoom(src) {
+    const bg = el('div', null, 'position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:pointer');
+    const im = el('img', null, 'max-width:94%;max-height:92%;border-radius:10px'); im.alt = ''; im.src = src; bg.appendChild(im);
+    bg.addEventListener('click', () => bg.remove()); $('stage').appendChild(bg);
+  }
+  function paint(msgs) {
+    const list = $('chatList');
+    msgs.forEach((m) => {
+      const d = el('div', null, null, 'chat-m' + (m.me ? ' me' : ''));
+      if (m.img) { const im = el('img', null, null, 'dm-img'); im.alt = 'รูปภาพ'; im.src = URL_ + '/img/' + m.n; im.addEventListener('click', () => zoom(im.src)); im.addEventListener('load', () => { list.scrollTop = list.scrollHeight; }); d.appendChild(im); }
+      if (m.text) d.appendChild(el('span', m.text));
+      d.appendChild(el('small', when(m.t), null, 'dm-t'));
+      list.appendChild(d);
+    });
+    while (list.children.length > 100) list.removeChild(list.firstChild);
+    list.scrollTop = list.scrollHeight;
+  }
+  async function poll() {
+    if (!peer || busy || $('chatBox').hidden) return; busy = true; const p = peer;
+    try {
+      const j = await get('/with/' + encodeURIComponent(p.id) + '?after=' + seq); if (p !== peer) return;
+      const fresh = (j.msgs || []).filter((m) => m.n > seq); if (fresh.length) { seq = fresh[fresh.length - 1].n; paint(fresh); if (!first && fresh.some((m) => !m.me)) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } }
+      first = false;
+    } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ } finally { busy = false; }
+  }
+  function open(p) {
+    const h = window.__dmHost; if (!h || !on()) return;
+    h.reset(); peer = p; seq = 0; first = true; busy = false;
+    const box = $('chatBox'); box.classList.add('dm'); box.querySelector('.chat-h b').textContent = '💬 ' + p.name; box.querySelector('.chat-note').textContent = 'แชทส่วนตัว — เก็บ 100 ข้อความล่าสุด';
+    $('chatImg').hidden = false; h.show(); poll();
+  }
+  /* sim.js เรียกตอนรีเซ็ตกล่องแชท (ปิด/สลับไปแชทเยี่ยมฟาร์ม) */
+  function reset() {
+    const box = $('chatBox'); if (!peer && !box.classList.contains('dm')) return; peer = null;
+    box.classList.remove('dm'); box.querySelector('.chat-h b').textContent = '💬 แชทเยี่ยมฟาร์ม'; box.querySelector('.chat-note').textContent = 'เก็บประวัติ 30 วัน — ดูย้อนหลังได้เฉพาะคนที่เคยคุยกัน (ปุ่ม 🕘 ประวัติ)';
+    $('chatImg').hidden = true;
+  }
+  async function post(body) {
+    const r = await fetch(URL_ + '/send', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'ส่งไม่สำเร็จ'); return j;
+  }
+  async function send() {
+    const inp = $('chatInput'), text = inp.value.trim(), p = peer; if (!p || !text || sending) return; sending = true; inp.value = '';
+    try { await post({ to: p.id, text }); poll(); } catch (e) { toast(e.message); if (!inp.value) inp.value = text; } finally { sending = false; }
+  }
+  /* ย่อรูปในเครื่องก่อนส่ง (ด้านยาวไม่เกิน 900px) : ประหยัดเน็ตและที่เก็บ และตัดข้อมูลพิกัดในไฟล์ออกไปด้วย */
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = el('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        let q = 0.8, d = c.toDataURL('image/jpeg', q); while (d.length > 600000 && q > 0.35) { q -= 0.15; d = c.toDataURL('image/jpeg', q); } ok(d);
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); no(new Error('เปิดรูปนี้ไม่ได้')); }; im.src = u;
+    });
+  }
+  async function sendFile() {
+    const f = $('chatFile').files[0], p = peer; $('chatFile').value = ''; if (!f || !p || sending) return; sending = true; $('chatImg').disabled = true;
+    try { await post({ to: p.id, img: await shrink(f) }); poll(); } catch (e) { toast(e.message); } finally { sending = false; $('chatImg').disabled = false; }
+  }
+  /* รายชื่อคนที่เคยคุย : ใช้ทั้งในหน้าเยี่ยมฟาร์ม และหน้า ✉️ ข้อความที่ยังไม่ได้อ่าน */
+  async function threads(box, onlyUnread, close) {
+    if (!box || !on()) return 0;
+    try {
+      const list = ((await get('/threads')).threads || []).filter((t) => !onlyUnread || t.unread);
+      box.textContent = ''; if (!list.length) return 0;
+      box.appendChild(el('div', onlyUnread ? '💬 แชทส่วนตัวที่ยังไม่ได้อ่าน' : '💬 แชทล่าสุด', 'font-weight:800;margin:6px 0'));
+      list.forEach((t) => {
+        const r = el('div', null, 'cursor:pointer', 'vrow'), av = el('span', t.pic ? null : '👤', null, 'vav'), mid = el('span', null, null, 'vt');
+        if (t.pic) { const im = el('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = t.pic; av.appendChild(im); }
+        mid.append(el('b', t.name), el('br'), el('small', (t.me ? 'คุณ: ' : '') + t.text.slice(0, 40) + ' • ' + when(t.t), null, 'muted'));
+        r.append(av, mid); if (t.unread) r.appendChild(el('b', String(t.unread), 'background:#e5484d;color:#fff;border-radius:999px;padding:1px 8px'));
+        r.addEventListener('click', () => { if (close) close(); open(t); }); box.appendChild(r);
+      });
+      return list.length;
+    } catch (e) { return 0; }
+  }
+  async function unread() {
+    if (!on()) { total = 0; return 0; }
+    try { const n = (await get('/unread')).total || 0; if (n > total && polled) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } total = n; polled = true; } catch (e) { /* ข้าม */ }
+    return total;
+  }
+  window.__dm = { on, open, reset, send, threads, unread, active: () => !!peer };
+  const img = $('chatImg'), file = $('chatFile');
+  if (img && file) { img.addEventListener('click', () => file.click()); file.addEventListener('change', sendFile); }
+  setInterval(() => { if (!document.hidden) poll(); }, 2000);
+})();

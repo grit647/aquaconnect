@@ -36,7 +36,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 })();
 </script>
 <title>ฟาร์มกุ้งจำลอง — AquaConnect</title>
-<link rel="stylesheet" href="/sim.css?v=142">
+<link rel="stylesheet" href="/sim.css?v=143">
 <style>
 #gfxLog { margin-top: 4px; }
 .pf-tabs { display: flex; gap: 6px; margin: 8px 0; }
@@ -560,6 +560,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
     <div class="card-t">🏡 เข้าเยี่ยมฟาร์ม</div>
     <div class="muted tiny" id="visitInfo">ผู้เล่นที่ออนไลน์อยู่ตอนนี้ — เจ้าของฟาร์มต้องกดอนุญาตก่อนถึงจะเข้าชมได้ (รอสูงสุด 5 นาที)</div>
     <div id="visitList" style="display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:46vh;overflow-y:auto"></div>
+    <div id="dmThreads" style="max-height:24vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px"></div>
     <div class="row"><button class="btn ghost" id="visitClose" type="button">ปิด</button></div>
   </div>
 </div>
@@ -605,7 +606,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
   <div class="chat-h"><b>💬 แชทเยี่ยมฟาร์ม</b><span><button id="chatHistBtn" type="button" title="ประวัติการคุย">🕘 ประวัติ</button> <button id="chatClose" type="button" title="ปิดแชท">✕</button></span></div>
   <div class="chat-note">เก็บประวัติ 30 วัน — ดูย้อนหลังได้เฉพาะคนที่เคยคุยกัน (ปุ่ม 🕘 ประวัติ)</div>
   <div class="chat-list" id="chatList"></div>
-  <div class="chat-in"><textarea id="chatInput" rows="2" maxlength="200" placeholder="พิมพ์ข้อความ…" autocomplete="off" enterkeyhint="send"></textarea><button id="chatSend" type="button">ส่ง</button></div>
+  <div class="chat-in"><button id="chatImg" type="button" title="ส่งรูป" aria-label="ส่งรูป" hidden>📷</button><input type="file" id="chatFile" accept="image/*" hidden><textarea id="chatInput" rows="2" maxlength="200" placeholder="พิมพ์ข้อความ…" autocomplete="off" enterkeyhint="send"></textarea><button id="chatSend" type="button">ส่ง</button></div>
 </div>
 <div class="chat-kb" id="chatKb" hidden></div>
 <div class="num-kb" id="numKb" hidden></div>
@@ -971,7 +972,7 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/nightbugs.js?v=2"></script>
 <script src="/i18n-en.js?v=28"></script>
 <script src="/i18n.js?v=3"></script>
-<script src="/pond3d.js?v=474"></script>
+<script src="/pond3d.js?v=475"></script>
 <script src="/clicksound.js?v=8"></script>
 <script src="/nightsound.js?v=15"></script>
 <script src="/music.js?v=7"></script>
@@ -981,7 +982,8 @@ window.CDN_BASE = 'https://sparkling-queen-5c55.biomass647.workers.dev'; window.
 <script src="/rec-ui.js"></script>
 <script src="/pin.js?v=1"></script>
 <script src="/stickers.js?v=1"></script>
-<script src="/sim.js?v=556"></script>
+<script src="/sim.js?v=558"></script>
+<script src="/dm.js?v=1"></script>
 <script src="/rxlink.js?v=3"></script>
 <script src="/waterrisk.js?v=6"></script>
 <script src="/funnel.js?v=1"></script>

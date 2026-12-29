@@ -921,6 +921,12 @@ body.spectating input:not(#specHud *):not(#musicBox *):not(#chatBox *):not(#chat
 .chat-m { background: #1c2745; border-radius: 10px; padding: 4px 8px; font-size: .88em; word-break: break-word; } .chat-m b { color: #7dd3fc; margin-right: 6px; } .chat-m.me { background: #164e63; align-self: flex-end; } .chat-m.me b { color: #fbbf24; }
 .chat-in { display: flex; gap: 6px; } .chat-in input { flex: 1; min-width: 0; font-size: 16px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0e1730; color: var(--text); }
 .chat-in button { background: linear-gradient(135deg, #22d3ee, #8b5cf6); color: #fff; border: 0; border-radius: 10px; padding: 0 14px; font-weight: 800; cursor: pointer; }
+.chat-box.dm:not(.kb-open) { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(420px, 94%); max-height: 86%; z-index: 66; }
+.chat-box.dm .chat-list { min-height: 130px; max-height: 52vh; } .chat-box.dm.kb-open .chat-list { min-height: 50px; max-height: max(56px, calc(var(--sh, 360px) - 328px)); }
+.chat-box.dm .chat-m { max-width: 85%; } .chat-box.dm .chat-m { align-self: flex-start; } .chat-box.dm .chat-m.me { align-self: flex-end; }
+.chat-box.dm #chatHistBtn { display: none; }
+.dm-img { display: block; max-width: 160px; max-height: 160px; border-radius: 8px; cursor: zoom-in; } .dm-t { display: block; opacity: .6; font-size: .72em; }
+.chat-in #chatImg { background: #27345c; padding: 0 10px; font-size: 18px; } .chat-in #chatImg[hidden] { display: none; }
 .chat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; margin-left: 3px; vertical-align: top; } .chat-dot[hidden] { display: none; }
 #soc #socChat[hidden] { display: none; }
 

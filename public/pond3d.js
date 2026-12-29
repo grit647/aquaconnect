@@ -3022,9 +3022,10 @@
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(DOG.bp[0], y, DOG.bp[1]); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.woof) DOG.woof.visible = false; window.__p3DogPlace();
     return true;
   }
-  function dogHit(e) {   /* แตะใกล้ตัวหมา (รัศมีกว้างขึ้นบนจอสัมผัส) */
-    if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) return false; const nd = ptrNdc(e), v = DOG.sp.position.clone(); v.y += 1.0; v.project(R.camera); if (v.z > 1) return false;
-    return Math.hypot((v.x - nd.x) * cv.clientWidth / 2, (v.y - nd.y) * cv.clientHeight / 2) < (e.pointerType === 'mouse' ? 40 : 60);
+  function dogHit(e) {   /* แตะใกล้ตัวหมา ; หมาหิว (มีวงเหลือง) = แตะตรงไหนในวงก็ติด แม้มองจากด้านบน (เจ้าของแจ้ง 2026-12-29) */
+    if (!DOG.sp || !DOG.sp.visible || DOG.run > 0) return false; const nd = ptrNdc(e), w = cv.clientWidth / 2, h = cv.clientHeight / 2, hungry = !!(DOG.hring && DOG.hring.visible);
+    const lim = e.pointerType === 'mouse' ? (hungry ? 70 : 40) : (hungry ? 110 : 60);
+    return [0, 1.0, 2.3].some((up) => { if (up > 1 && !hungry) return false; const v = DOG.sp.position.clone(); v.y += up; v.project(R.camera); return v.z <= 1 && Math.hypot((v.x - nd.x) * w, (v.y - nd.y) * h) < lim; });
   }
   function frame(t) {
     if (!open) return; raf = requestAnimationFrame(frame); if (window.__kbOpen) { kbSkip = !kbSkip; if (kbSkip) return; }   /* แป้นพิมพ์ในเกมเปิดอยู่: วาดภาพ 3 มิติเว้นเฟรม ให้การกดแป้นตอบสนองไวขึ้น */
