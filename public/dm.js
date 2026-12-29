@@ -8,7 +8,7 @@
   const toast = (m) => { const h = window.__dmHost; if (h) h.toast(m); };
   const when = (iso) => { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   const get = async (p) => { const r = await fetch(URL_ + p, { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
-  let peer = null, seq = 0, busy = false, sending = false, first = true, total = 0, polled = false;
+  let peer = null, seq = 0, busy = false, sending = false, first = true, total = 0;
 
   function zoom(src) {
     const bg = el('div', null, 'position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:pointer');
@@ -31,7 +31,7 @@
     if (!peer || busy || $('chatBox').hidden) return; busy = true; const p = peer;
     try {
       const j = await get('/with/' + encodeURIComponent(p.id) + '?after=' + seq); if (p !== peer) return;
-      const fresh = (j.msgs || []).filter((m) => m.n > seq); if (fresh.length) { seq = fresh[fresh.length - 1].n; paint(fresh); if (!first && fresh.some((m) => !m.me)) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } }
+      const fresh = (j.msgs || []).filter((m) => m.n > seq); if (fresh.length) { seq = fresh[fresh.length - 1].n; paint(fresh); if (!first && fresh.some((m) => !m.me)) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } if (window.__readMsg) fresh.filter((m) => !m.me).slice(-3).forEach((m) => window.__readMsg('dm' + m.n, p.name, m.text)); } }
       first = false;
     } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ } finally { busy = false; }
   }
@@ -90,7 +90,7 @@
   }
   async function unread() {
     if (!on()) { total = 0; return 0; }
-    try { const n = (await get('/unread')).total || 0; if (n > total && polled) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } total = n; polled = true; } catch (e) { /* ข้าม */ }
+    try { const j = await get('/unread'), n = j.total || 0; if (j.last && n > total && window.__readMsg) window.__readMsg('dm' + j.last.n, j.last.name, j.last.text); total = n; } catch (e) { /* ข้าม */ }
     return total;
   }
   window.__dm = { on, open, reset, send, threads, unread, active: () => !!peer };

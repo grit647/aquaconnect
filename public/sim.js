@@ -4341,7 +4341,7 @@
         if (r.status === 403) { if (chatHost) chatReset(); return; }
         const j = await r.json(); if (h !== chatHost || !j.msgs) return; if (j.sid) liveSid = j.sid; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return; if (!$('chatBox').hidden && j.sid) unreadMark(j.sid);
         chatPaint(fresh); chatSeq = Math.max(chatSeq, j.last);
-        { const o2 = fresh.filter((m) => m.from !== window.__socMe); if (o2.length && !chatFirst) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } chatFirst = false; }
+        { const o2 = fresh.filter((m) => m.from !== window.__socMe); if (o2.length && !chatFirst) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } if (window.__readMsg) o2.slice(-3).forEach((m) => window.__readMsg('farm' + h + ':' + m.n, m.name, m.text)); } chatFirst = false; }
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }

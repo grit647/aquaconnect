@@ -41,7 +41,12 @@ const UNREAD = 'SELECT CASE WHEN m.a = $1 THEN m.b ELSE m.a END AS peer, count(*
 
 router.get('/unread', wrap(async (req, res, pid) => {
   const r = await query(UNREAD, [pid]);
-  res.json({ total: r.rows.reduce((s, x) => s + x.n, 0) });
+  const total = r.rows.reduce((s, x) => s + x.n, 0); let last = null;   /* ข้อความล่าสุดที่ยังไม่อ่าน ไว้ให้เกมอ่านออกเสียง */
+  if (total) {
+    const m = (await query('SELECT m.id, m.from_id, m.body FROM game_dm m LEFT JOIN game_dm_read r ON r.pid = $1 AND r.peer = m.from_id WHERE (m.a = $1 OR m.b = $1) AND m.from_id <> $1 AND m.id > COALESCE(r.last_id, 0) ORDER BY m.id DESC LIMIT 1', [pid])).rows[0];
+    if (m) { const p = await social.profileOf(m.from_id); last = { n: Number(m.id), name: (p && p.name) || 'ผู้เล่น', text: m.body }; }
+  }
+  res.json({ total, last });
 }));
 
 router.get('/threads', wrap(async (req, res, pid) => {
