@@ -4341,7 +4341,7 @@
         if (r.status === 403) { if (chatHost) chatReset(); return; }
         const j = await r.json(); if (h !== chatHost || !j.msgs) return; if (j.sid) liveSid = j.sid; const fresh = j.msgs.filter((m) => m.n > chatSeq); if (!fresh.length) return; if (!$('chatBox').hidden && j.sid) unreadMark(j.sid);
         chatPaint(fresh); chatSeq = Math.max(chatSeq, j.last);
-        { const o2 = fresh.filter((m) => m.from !== window.__socMe); if (o2.length && !chatFirst) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } } if (window.__readMsg) fresh.filter((m) => m.from !== window.__socMe && Date.now() - m.t < 60000).slice(-3).forEach((m) => window.__readMsg('farm' + h + ':' + m.n, m.name, m.text)); chatFirst = false; }
+        { const o2 = fresh.filter((m) => m.from !== window.__socMe); if (window.__readMsg) fresh.filter((m) => m.from !== window.__socMe && Date.now() - m.t < 60000).slice(-3).forEach((m) => window.__readMsg('farm' + h + ':' + m.n, m.name, m.text)); chatFirst = false; }
         if ($('chatBox').hidden) { const others = fresh.filter((m) => m.from !== window.__socMe); if (others.length) { if (!chatUnread) toast('💬 ' + others[0].name + ': ' + others[0].text.slice(0, 40)); chatUnread += others.length; chatDots(); } }
       } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ }
     }
@@ -4383,7 +4383,7 @@
     const unreadBtn = (() => { const soc = $('soc'); if (!soc) return null; const b = document.createElement('button'); b.type = 'button'; b.className = 'soc-c'; b.id = 'socUnread'; b.hidden = true; b.title = 'ข้อความที่ยังไม่ได้อ่าน'; b.style.cssText = 'width:auto;padding:0 .7em;border-radius:1.1em;gap:.3em;font-weight:800'; b.innerHTML = '✉️<b id="socUnreadN">0</b>'; soc.appendChild(b); return b; })();
     async function unreadPoll() {
       if (!unreadBtn || window.__spectate) return;
-      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); const prevU = unreadTotal; unreadTotal = (j.total || 0) + (window.__dm ? await window.__dm.unread() : 0); if (unreadTotal > prevU && prevU >= 0 && unreadPolled) { try { window.__sfx.ding(); } catch (e2) { /* ข้าม */ } } unreadPolled = true; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
+      try { const r = await fetch('/api/game/social/chat-unread', { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); const inLive = !!chatCtx(); const prevU = unreadTotal; unreadTotal = (j.total || 0) + (window.__dm ? await window.__dm.unread() : 0); const farmN = j.total || 0, farmWas = unreadPoll.farm || 0; unreadPoll.farm = farmN; if (farmN > farmWas && unreadPolled) { try { window.__sfx.ding(); } catch (e2) { /* ข้าม */ } } unreadPolled = true; const show = unreadTotal > 0 && !inLive; unreadBtn.hidden = !show; $('socUnreadN').textContent = String(unreadTotal); unreadBtn.classList.toggle('chat-blink', show); unreadBtn.dataset.rooms = JSON.stringify(j.rooms || []); } catch (e) { /* ข้าม */ }
     }
     async function openUnread() {
       let o = document.getElementById('unreadBox'); if (o) o.remove(); o = document.createElement('div'); o.id = 'unreadBox'; o.className = 'modal'; o.style.zIndex = '64';

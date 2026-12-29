@@ -31,7 +31,7 @@
     if (!peer || busy || $('chatBox').hidden) return; busy = true; const p = peer;
     try {
       const j = await get('/with/' + encodeURIComponent(p.id) + '?after=' + seq); if (p !== peer) return;
-      const fresh = (j.msgs || []).filter((m) => m.n > seq); if (fresh.length) { seq = fresh[fresh.length - 1].n; paint(fresh); if (!first && fresh.some((m) => !m.me)) { try { window.__sfx.ding(); } catch (e) { /* ข้าม */ } if (window.__readMsg) fresh.filter((m) => !m.me).slice(-3).forEach((m) => window.__readMsg('dm' + m.n, p.name, m.text)); } }
+      const fresh = (j.msgs || []).filter((m) => m.n > seq); if (fresh.length) { seq = fresh[fresh.length - 1].n; paint(fresh); if (!first && fresh.some((m) => !m.me)) { if (window.__readMsg) fresh.filter((m) => !m.me).slice(-3).forEach((m) => window.__readMsg('dm' + m.n, p.name, m.text)); } }
       first = false;
     } catch (e) { /* เครือข่ายสะดุด รอรอบหน้า */ } finally { busy = false; }
   }

@@ -10,9 +10,11 @@
   /* key กันอ่านข้อความเดิมซ้ำ (แจ้งได้ทั้งจากกล่องแชทและตัวนับข้อความที่ยังไม่อ่าน) */
   window.__readMsg = (key, name, text) => {
     if (done.has(key)) return; done.add(key); if (done.size > 300) done.delete(done.values().next().value);
-    if (!ok || !on || document.hidden) return;
-    const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120), n = String(name || '').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 30);
-    try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say('มีข้อความเข้าจาก ' + n + ' ' + (t || 'ส่งรูปภาพมา')); } catch (e) { /* ข้าม */ }
+    if (document.hidden) return;
+    try { window.__sfx.ding(); } catch (e) { /* ข้าม */ }   /* เสียงเตือนก่อน แล้วตามด้วยเสียงพูดข้อความ (ไม่อ่านชื่อ — เจ้าของสั่ง 2026-12-29) */
+    if (!ok || !on) return;
+    const t = String(text || '').replace(/https?:\/\/\S+/g, 'ลิงก์').replace(/\p{Extended_Pictographic}/gu, '').trim().slice(0, 120);
+    setTimeout(() => { try { if (window.speechSynthesis.pending) window.speechSynthesis.cancel(); say(t || 'ส่งรูปภาพมา'); } catch (e) { /* ข้าม */ } }, 800);
   };
   const btn = document.getElementById('chatTts');
   const paint = () => { if (btn) btn.textContent = ok && on ? '🔊' : '🔇'; };
