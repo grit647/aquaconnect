@@ -2869,6 +2869,7 @@
   function dogFrame(dt, dtReal, tm) {
     const info = window.__dogState ? window.__dogState() : null; houseFrame(info);
     dogDrops(dtReal, null); if (DOG.sp) DOG.sp.rotation.z = 0;
+    if (DOG.hring) DOG.hring.visible = false;
     if (!S || !S.scene || !info || (!info.show && !(DOG.run > 0) && !(DOG.wet && DOG.wet.then))) { if (DOG.woof) DOG.woof.visible = false; if (DOG.ring) DOG.ring.visible = false; if (DOG.sp) DOG.sp.visible = false; return; }
     if (!DOG.sp) { if (!THREE.GLTFLoader) return; DOG.sp = dogBuild(); DOG.icon = emojiSprite('🍖', 0.8); DOG.icon.material.depthTest = false; DOG.icon.renderOrder = 46; }
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
@@ -2910,6 +2911,11 @@
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(p[0], y, p[1]); DOG.sp.visible = true;
     DOG.icon.visible = !!(info.guard && info.hungry); DOG.icon.position.set(p[0], y + 2.3 + 0.08 * Math.sin(tm * 4), p[1]);
     DOG.hop = Math.max(0, (DOG.hop || 0) - dtReal); const barking = atPost && DOG.hop > 0;
+    if (info.guard && info.hungry) {   /* หมาหิว : วงกลมกะพริบรอบตัว ให้หาเจอแม้ตอนมืด (เจ้าของสั่ง 2026-12-29) */
+      if (!DOG.hring) { DOG.hring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.3, 48), new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); DOG.hring.rotation.x = -Math.PI / 2; DOG.hring.renderOrder = 45; }
+      if (DOG.hring.parent !== S.scene) S.scene.add(DOG.hring);
+      const bl = 0.5 + 0.5 * Math.sin(performance.now() / 160); DOG.hring.material.opacity = 0.15 + 0.85 * bl; DOG.hring.scale.setScalar(1 + 0.18 * bl); DOG.hring.position.set(p[0], y + 0.2, p[1]); DOG.hring.visible = true;
+    }
     if (barking) DOG.sp.position.y += Math.abs(Math.sin(DOG.hop * 9)) * 0.12;
     if (barking && !DOG.woof) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1e293b'; g.strokeText('โฮ่ง! โฮ่ง!', 128, 48); g.fillStyle = '#fff'; g.fillText('โฮ่ง! โฮ่ง!', 128, 48); DOG.woof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); DOG.woof.scale.set(3.2, 1.2, 1); DOG.woof.renderOrder = 47; }
     if (DOG.woof) { if (DOG.woof.parent !== S.scene) S.scene.add(DOG.woof); DOG.woof.visible = barking; DOG.woof.position.set(p[0], y + 3.3, p[1]); }
