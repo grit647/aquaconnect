@@ -12,8 +12,28 @@
 
   function zoom(src) {
     const bg = el('div', null, 'position:absolute;inset:0;z-index:90;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:pointer');
-    const im = el('img', null, 'max-width:94%;max-height:92%;border-radius:10px'); im.alt = ''; im.src = src; bg.appendChild(im);
+    bg.style.flexDirection = 'column';
+    const im = el('img', null, 'max-width:94%;max-height:76%;border-radius:10px'); im.alt = ''; im.src = src; bg.appendChild(im);
+    bg.appendChild(saveBar(src));
     bg.addEventListener('click', () => bg.remove()); $('stage').appendChild(bg);
+  }
+  /* ปุ่มบันทึก / แชร์รูป (เจ้าของสั่ง 2026-12-29) */
+  function saveBar(src) {
+    const bar = el('div', null, 'display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:center;cursor:default');
+    const css = 'border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:800;text-decoration:none;cursor:pointer;';
+    bar.addEventListener('click', (e) => e.stopPropagation());   /* กดปุ่มแล้วไม่ปิดรูป */
+    if (/ Line\//i.test(navigator.userAgent)) {
+      const a = el('a', '⏳ กำลังเตรียม…', css + 'background:#38d6e8;color:#06202a'); a.target = '_blank'; a.rel = 'noopener'; bar.appendChild(a);
+      fetch(src + '/link', { method: 'POST', credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+        .then((j) => { a.href = location.origin + j.url + '?openExternalBrowser=1'; a.textContent = '⬇️ บันทึก / แชร์รูป'; }).catch(() => { a.textContent = 'เตรียมรูปไม่สำเร็จ'; });
+      return bar;
+    }
+    const d = el('a', '⬇️ บันทึกรูป', css + 'background:#38d6e8;color:#06202a'); d.href = src; d.download = 'aquaconnect-photo.jpg'; bar.appendChild(d);
+    fetch(src, { credentials: 'same-origin' }).then((r) => r.blob()).then((b) => {
+      const f = new File([b], 'aquaconnect-photo.jpg', { type: 'image/jpeg' }); if (!(navigator.canShare && navigator.canShare({ files: [f] }))) return;
+      const s = el('button', '📤 แชร์', css + 'background:#ffd166;color:#2a1c00'); s.type = 'button'; s.addEventListener('click', () => navigator.share({ files: [f] }).catch(() => {})); bar.appendChild(s);
+    }).catch(() => {});
+    return bar;
   }
   function paint(msgs) {
     const list = $('chatList');

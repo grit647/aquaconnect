@@ -95,4 +95,34 @@ router.get('/img/:id', wrap(async (req, res, pid) => {
   res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }).send(Buffer.from(r.rows[0].img));
 }));
 
+/* บันทึก/แชร์รูปจากในไลน์ : เบราว์เซอร์ในไลน์โหลดไฟล์ไม่ได้ จึงให้เปิดนอกไลน์ด้วยลิงก์ชั่วคราว 15 นาที (เดาไม่ได้ ; ขอได้เฉพาะคนในห้องแชทนั้น) */
+const temp = new Map(), TEMP_MS = 15 * 60 * 1000, TEMP_MAX = 40;
+router.post('/img/:id/link', wrap(async (req, res, pid) => {
+  const id = Math.floor(Number(req.params.id)) || 0;
+  const r = await query('SELECT img FROM game_dm WHERE id = $1 AND (a = $2 OR b = $2) AND img IS NOT NULL', [id, pid]);
+  if (!r.rows[0]) return res.status(404).json({ error: 'ไม่พบรูป' });
+  const now = Date.now(); for (const [k, v] of temp) if (v.exp < now) temp.delete(k);
+  while (temp.size >= TEMP_MAX) temp.delete(temp.keys().next().value);
+  const token = require('crypto').randomBytes(18).toString('hex'); temp.set(token, { buf: Buffer.from(r.rows[0].img), exp: now + TEMP_MS });
+  res.json({ url: '/api/game/social/dm/open/' + token });
+}));
+const found = (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff' });
+  const v = temp.get(req.params.token); if (v && v.exp > Date.now()) return v;
+  res.status(404).type('text/plain; charset=utf-8').send('ลิงก์รูปหมดอายุแล้ว กลับไปที่เกมแล้วกดรูปอีกครั้ง'); return null;
+};
+router.get('/open/:token.jpg', (req, res) => {
+  const v = found(req, res); if (!v) return;
+  if (req.query.dl) res.set('Content-Disposition', 'attachment; filename="aquaconnect-photo.jpg"');
+  res.type('image/jpeg').send(v.buf);
+});
+router.get('/open/:token', (req, res) => {
+  if (!found(req, res)) return; const src = '/api/game/social/dm/open/' + req.params.token + '.jpg';
+  const btn = 'display:block;width:100%;box-sizing:border-box;border:0;font:700 16px sans-serif;text-decoration:none;padding:14px;border-radius:11px;margin-bottom:8px;';
+  res.type('html').send('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>บันทึกรูป</title></head><body style="margin:0;background:#0b0f1e;color:#e8ecff;font-family:sans-serif;text-align:center;padding:12px">'
+    + '<a href="' + src + '?dl=1" style="' + btn + 'background:#22d3ee;color:#06121c">⬇️ บันทึกรูป</a><button id="s" hidden type="button" style="' + btn + 'background:#ffd166;color:#2a1c00">📤 แชร์</button>'
+    + '<p style="font-size:13px;color:#8d98c4;margin:0 0 10px">หรือกดค้างที่รูปแล้วเลือกบันทึก • ลิงก์ใช้ได้ 15 นาที</p><img src="' + src + '" alt="รูป" style="max-width:100%;border-radius:10px">'
+    + '<script>fetch("' + src + '").then(r=>r.blob()).then(b=>{const f=new File([b],"aquaconnect-photo.jpg",{type:"image/jpeg"}),s=document.getElementById("s");if(navigator.canShare&&navigator.canShare({files:[f]})){s.hidden=false;s.onclick=()=>navigator.share({files:[f]}).catch(()=>{})}}).catch(()=>{})</script></body></html>');
+});
+
 module.exports = router;
