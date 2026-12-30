@@ -2983,14 +2983,16 @@
   window.addEventListener('pointerdown', () => { dogUiOpen = document.body.classList.contains('popup-open') || document.body.classList.contains('side-open') || [...document.querySelectorAll(DOG_POPS)].some((el) => !el.hidden && el.getClientRects().length > 0); }, true);
   /* แตะพื้น = ปุ่มเรียกหมาเล็กๆ ตรงจุดที่แตะ */
   function dogCallAsk(e) {
-    const old = $('dogCall'); if (old) old.remove(); if (dogUiOpen || window.__spectate || DR.on || !DOG.sp || !DOG.sp.visible || DOG.run > 0) return;
+    const old = $('dogCall'); if (old) { old.remove(); return; }   /* ปุ่มค้างอยู่ : แตะครั้งถัดไปคือเอาออก แตะอีกครั้งจึงขึ้นจุดใหม่ (เจ้าของสั่ง 2026-12-30) */
+    if (dogUiOpen || window.__spectate || DR.on || !DOG.sp || !DOG.sp.visible || DOG.run > 0) return;
     const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.2), pt)) return;
     if (!(pt.x > F.x0 && pt.x < F.x1 && pt.z > F.z0 && pt.z < F.z1) || !dogLand(pt.x, pt.z)) return;
     const host = cv.parentElement, nd = ptrNdc(e), w = cv.clientWidth, h = cv.clientHeight, b = document.createElement('button');   /* พิกัดในกรอบ canvas : มือถือแนวตั้งหมุนจอ 90 องศา จะใช้พิกัดนิ้วตรงๆ ไม่ได้ */ b.id = 'dogCall'; b.type = 'button'; b.textContent = '📣 เรียก';
-    b.style.cssText = 'position:absolute;z-index:40;transform:translate(-50%,-130%);padding:5px 12px;border-radius:999px;border:1.5px solid #facc15;background:rgba(15,23,42,.92);color:#fff;font:700 13px sans-serif;cursor:pointer';
+    b.style.cssText = 'position:absolute;z-index:40;transform:translate(-50%,-175%);padding:5px 12px;border-radius:999px;border:1.5px solid #facc15;background:rgba(15,23,42,.92);color:#fff;font:700 13px sans-serif;cursor:pointer';
     b.style.left = Math.round(cv.offsetLeft + Math.max(60, Math.min(w - 60, (nd.x + 1) / 2 * w))) + 'px'; b.style.top = Math.round(cv.offsetTop + Math.max(56, Math.min(h - 10, (1 - nd.y) / 2 * h))) + 'px';
     b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); b.remove(); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
+    const born = performance.now(); b.addEventListener('click', (ev) => { ev.stopPropagation(); if (performance.now() - born < 450) return;   /* คลิกที่ตามมาจากการแตะครั้งเดียวกัน ไม่นับว่ากดปุ่ม */
+      b.remove(); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
     host.appendChild(b); setTimeout(() => b.remove(), 4500);
   }
   function dogRing(x, y, z) {   /* วงกลมกะพริบรอบตัวหมา : ตอนหิว และตอนนั่งรอหลังถูกเรียก */
