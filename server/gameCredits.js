@@ -39,6 +39,7 @@ const RULES = [
   { id: 'visited', label: 'เพื่อนเข้าเยี่ยมฟาร์มของเรา (นับคนละ 1 ครั้ง/วัน)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'visited_long', label: 'เพื่อนอยู่เยี่ยมครบ 5 นาที (ได้เพิ่มอีก)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
   { id: 'visit_pay', label: '🏡 เยี่ยมฟาร์มเพื่อน (หักผู้เยี่ยมเท่าที่เจ้าของฟาร์มได้ อัตโนมัติ ช่องเครดิตไม่มีผล)', amt: 5, limit: 0, per: 'ครั้ง/วัน' },
+  { id: 'dog_gift', label: '🎁 ของขวัญจากหมา (สุ่ม สูงสุดตามค่านี้ วันละครั้ง)', amt: 5, limit: 1, per: 'ครั้ง/วัน' },   /* เข้าฟาร์มมาใหม่ หมาคาบของขวัญมาให้ (เจ้าของสั่ง 2026-12-30) */
   { id: 'survey', label: 'ตอบแบบสอบถาม', amt: 20, limit: 1, per: 'ครั้งเดียว' },
   { id: 'feedback', label: 'แจ้งปัญหา / เสนอแนะ', amt: 10, limit: 1, per: 'ครั้ง/วัน' },
 ];
@@ -144,6 +145,18 @@ function serial(job) { const p = chain.then(job).catch((e) => { console.error('g
 function award(pid, id, key, units) {
   if (!UUID.test(String(pid))) return Promise.resolve(0);
   return serial(async () => { if (!await allowed(pid)) return 0; await ensure(); return give(pid, id, String(key == null ? 1 : key).slice(0, 80), units == null ? 1 : units); });
+}
+// ของขวัญจากหมา : เซิร์ฟเวอร์เป็นคนสุ่ม 1..amt และกันรับซ้ำในวันเดียว ; claim = false คือแค่ถามว่ายังมีสิทธิ์ไหม
+function dogGift(pid, claim) {
+  if (!UUID.test(String(pid))) return Promise.resolve({ ready: false, got: 0 });
+  return serial(async () => {
+    const no = { ready: false, got: 0 }; if (!await allowed(pid)) return no; await ensure();
+    const c = await config(), rule = c.rules.find((x) => x.id === 'dog_gift'); if (!rule || !rule.on || !(rule.amt > 0)) return no;
+    const rid = tag(c, 'dog_gift'), day = bkkDay();
+    if (await count('SELECT count(*) AS c FROM game_credit_ledger WHERE player_id = $1 AND rule_id = $2 AND ref LIKE $3', [pid, rid, day + '|%'])) return no;
+    if (!claim) return { ready: true, got: 0 };
+    return { ready: false, got: await insert(pid, rid, day + '|gift', require('crypto').randomInt(1, rule.amt + 1)) };
+  }).then((r) => r || { ready: false, got: 0 });
 }
 // หักเครดิต (โจรขโมยกุ้ง • นกกินกุ้ง) : บันทึกเป็นยอดติดลบ ไม่ให้ยอดคงเหลือต่ำกว่า 0 ; คืนค่าติดลบ = จำนวนที่หักจริง
 function lose(pid, id, key) {
@@ -297,4 +310,4 @@ async function overview() {
   return { pool: await pool(c.testOnly), players: [...players.values()].sort((a, b) => b.balance - a.balance), recent };
 }
 // ระบบหักเครดิตใช้กับคนนี้อยู่ แต่เครดิตหมด (ใช้กล้องกลางคืนไม่ได้)
-module.exports = { pay, price, FLOOR, idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };
+module.exports = { dogGift, pay, price, FLOOR, idleSweep, idleNotice, idleTake, payEntry, overview, visit, gift, breakdown, balances, ADMIN, RULES, merge, toStore, ensure, forget, pool, poolAdmin, topUp, allowed, award, onLogin, onPlay, fromGame, balance };

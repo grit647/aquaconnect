@@ -467,6 +467,14 @@ router.get('/credits', async (req, res) => {
   try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const out = await gameCredits.balance(pid), idleLost = out.on ? await gameCredits.idleNotice(pid) : 0; res.json(idleLost ? { ...out, idleLost } : out); }
   catch (e) { console.error('GET /api/game/credits error:', e.message); res.status(500).json({ error: 'โหลดเครดิตไม่สำเร็จ' }); }
 });
+router.get('/dog-gift', async (req, res) => {
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json({ ready: (await gameCredits.dogGift(pid, false)).ready }); }
+  catch (e) { console.error('GET /api/game/dog-gift error:', e.message); res.json({ ready: false }); }
+});
+router.post('/dog-gift', rl('credit', 900), async (req, res) => {
+  try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const got = (await gameCredits.dogGift(pid, true)).got; res.json({ got, balance: got ? (await gameCredits.balance(pid)).balance : undefined }); }
+  catch (e) { console.error('POST /api/game/dog-gift error:', e.message); res.json({ got: 0 }); }
+});
 router.post('/credit-event', rl('credit', 900), async (req, res) => {
   try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); const got = await gameCredits.fromGame(pid, req.body); res.json({ got, balance: got ? (await gameCredits.balance(pid)).balance : undefined }); }
   catch (e) { console.error('POST /api/game/credit-event error:', e.message); res.json({ got: 0 }); }
