@@ -2866,6 +2866,59 @@
     for (let x = F.x0 + 12; x < F.x1 - 12; x += 3) for (let z = F.z0 + 12; z < F.z1 - 12; z += 3) { const d = Math.hypot(x - prefX, z - prefZ); if (d < bd && bldValid('dog', x, z, 0)) { bd = d; best = [x, z]; } }
     if (!best) return false; window.__bldStore.dog = { x: +best[0].toFixed(2), z: +best[1].toFixed(2), r: 0 }; bldApply('dog', best[0], best[1], 0); return true;
   };
+  /* ===== หมาตอนทีมงานเข้าฟาร์ม (เจ้าของสั่ง 2026-12-30) : ฉีดเลน = ลงไปวิ่งเล่นน้ำใกล้คนฉีด แล้วขึ้นไปนอนใกล้คนพัก ; จับกุ้ง = วิ่งตามรถ เฝ้าแถวโรงคัด ===== */
+  function dogJob(info, dt, held) {
+    let J = DOG.jp; const fx = S.flFx, flush = info.job === 'flush' && !!(fx && fx.g.visible && fx.g.userData.want), shed = S.bldObj && S.bldObj.shed && S.bldObj.shed.holder, harvest = info.job === 'harvest' && !!shed, job = flush ? 'flush' : harvest ? 'harvest' : null;
+    if (!job && !J) return false;
+    dt = Math.min(0.2, Math.max(0, dt || 0));
+    if (!J) { const p = dogCrest(DOG.ang); J = DOG.jp = { x: p[0], z: p[1], gx: p[0], gz: p[1], mode: 'new', t: 0, drip: 0 }; }
+    if (job && J.job !== job) { J.job = job; J.mode = 'new'; J.t = 0; }
+    const rnd = (a, b) => a + Math.random() * (b - a), ys = -MAXD + ((S.cfg && S.cfg.water) || 0);
+    let speed = 3.2, rest = 'stand', follow = false;
+    if (!job) {   /* ทีมกลับแล้ว : เดินกลับขึ้นคัน */
+      if (J.mode !== 'home') { J.mode = 'home'; DOG.ang = Math.atan2(J.z, J.x); }
+      const p = dogCrest(DOG.ang); J.gx = p[0]; J.gz = p[1]; if (Math.hypot(J.x - p[0], J.z - p[1]) < 0.4) { DOG.jp = null; DOG.st = 'stand'; DOG.left = 3; if (DOG.ring) DOG.ring.visible = false; return false; }
+    } else if (job === 'flush') {
+      const H = fx.helper, spraying = !!fx.g.userData.want.on, men = fx.jets.filter((m) => m.man);
+      J.t -= dt;
+      if (J.mode === 'new' || (spraying && J.mode === 'nap' && J.t <= 0)) { J.mode = 'play'; J.t = rnd(30, 50); J.near = null; }
+      else if (J.mode === 'play' && (!spraying || J.t <= 0)) { J.mode = 'nap'; J.t = rnd(18, 30); J.spot = null; J.shake = 2; }
+      if (J.mode === 'play') {
+        speed = 4.6;
+        if (J.near == null || Math.hypot(J.gx - J.x, J.gz - J.z) < 0.6) { const m = men.length ? men[(Math.random() * men.length) | 0].man.position : { x: 0, z: 0 }, a = rnd(0, 6.283), r = rnd(3, 8); J.near = 1; J.gx = Math.max(-A() * 0.8, Math.min(A() * 0.8, m.x + Math.cos(a) * r)); J.gz = Math.max(-B() * 0.8, Math.min(B() * 0.8, m.z + Math.sin(a) * r)); }
+      } else {   /* ไปนอนใกล้คนที่นั่งพัก */
+        if (!J.spot) { const bx = H && H.x != null ? H.x : (fx.g.userData.v.wx || 0), bz = H && H.x != null ? H.z : (fx.g.userData.v.wz || 0); J.spot = [bx + rnd(-2.2, -1.2), bz + rnd(1.2, 2.2)]; }
+        J.gx = J.spot[0]; J.gz = J.spot[1]; rest = 'lie';
+      }
+    } else {   /* จับกุ้ง : มีรถวิ่ง = วิ่งตาม ; รถจอด = เฝ้าแถวหน้าโรงคัด */
+      const mv = DR.on && S.parkTruck ? { x: DR.x, z: DR.z } : (() => { const v = (S.vehicles || []).find((q) => q.path && Number.isFinite(q.wx)); return v ? { x: v.wx, z: v.wz } : null; })();
+      if (mv && (J.truck == null || Math.hypot(mv.x - J.truck.x, mv.z - J.truck.z) > 0.02)) J.moved = 1.5; J.truck = mv ? { x: mv.x, z: mv.z } : null; J.moved = Math.max(0, (J.moved || 0) - dt);
+      if (mv && J.moved > 0) { follow = true; speed = 7; J.mode = 'follow'; const dx = J.x - mv.x, dz = J.z - mv.z, d = Math.hypot(dx, dz) || 1; J.gx = mv.x + dx / d * 4; J.gz = mv.z + dz / d * 4; }
+      else {
+        J.t -= dt;
+        if (J.mode !== 'guard' || J.t <= 0) { const sz = S.bldObj.shed.size, th = shed.rotation.y, lx = rnd(-sz[0] * 0.75, sz[0] * 0.75), lz = sz[2] / 2 + rnd(3, 11); J.mode = 'guard'; J.gx = shed.position.x + lx * Math.cos(th) + lz * Math.sin(th); J.gz = shed.position.z - lx * Math.sin(th) + lz * Math.cos(th); J.t = rnd(10, 26); J.pose = Math.random() < 0.4 ? 'lie' : Math.random() < 0.5 ? 'sit' : 'stand'; }
+        rest = J.pose || 'stand';
+      }
+    }
+    const inPond = job === 'flush' || J.mode === 'home';
+    const dx = J.gx - J.x, dz = J.gz - J.z, dist = Math.hypot(dx, dz), step = held ? 0 : Math.min(dist, speed * dt); let moving = false;
+    if (dist > 0.35 && step > 0) {
+      let nx = J.x + dx / dist * step, nz = J.z + dz / dist * step;
+      if (!inPond && !dogDry(nx, nz) && dogDry(J.x, J.z)) {   /* ข้างหน้าเป็นน้ำ : อ้อมไปตามคัน */
+        const r = Math.hypot(J.x, J.z) || 1, a0 = Math.atan2(J.z, J.x), d = Math.atan2(Math.sin(Math.atan2(J.gz, J.gx) - a0), Math.cos(Math.atan2(J.gz, J.gx) - a0)), a = a0 + Math.sign(d || 1) * step / r; nx = Math.cos(a) * r * 1.004; nz = Math.sin(a) * r * 1.004;
+      }
+      DOG.yaw = Math.atan2(nx - J.x, nz - J.z); J.x = nx; J.z = nz; moving = true;
+    }
+    const fy = terrainY(J.x, J.z), inWater = inPond && ys - fy > 0.12, y = inWater ? Math.max(fy, ys - 0.55) : Math.max(-0.2, inPond ? Math.max(fy, -MAXD - 0.1) : fy) + 0.05;
+    let pose;
+    if (moving) { DOG.step += dt * (follow ? 2.4 : 1.6); pose = (Math.floor(DOG.step / 0.18) % 2) ? 'walk' : 'stand'; } else pose = held ? 'stand' : rest;
+    if (held) DOG.yaw = Math.atan2(R.camera.position.x - J.x, R.camera.position.z - J.z);
+    Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(J.x, y, J.z); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.woof) DOG.woof.visible = false;
+    if (DOG.ring) DOG.ring.visible = false;
+    if (job === 'flush' && J.mode === 'play' && moving) { J.drip -= dt; if (J.drip <= 0) { J.drip = 0.22; dogDrops(0, DOG.sp.position); } }   /* วิ่งลุยเลนน้ำกระเด็น */
+    if (job === 'flush' && J.mode === 'nap' && !moving && J.shake > 0) { J.shake -= dt; const q = performance.now() / 26; DOG.sp.rotation.y += Math.sin(q) * 0.22; DOG.sp.rotation.z = Math.sin(q + 1.3) * 0.24; dogDrops(0, DOG.sp.position); }   /* ขึ้นมาสลัดขนก่อนนอน */
+    window.__p3DogPlace(); return true;
+  }
   function dogFrame(dt, dtReal, tm) {
     const info = window.__dogState ? window.__dogState() : null; houseFrame(info);
     dogDrops(dtReal, null); if (DOG.sp) DOG.sp.rotation.z = 0;
@@ -2875,7 +2928,8 @@
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }
     let atPost = false; let pose = DOG.st; const held = !!$('dogBox') && $('dogBox').dataset.at !== 'house' && !(DOG.run > 0);   /* เมนูเปิดอยู่ = หมายืนรอ */
     if (DOG.fetch && !(DOG.run > 0)) { DOG.wet = null; if (DOG.ring) DOG.ring.visible = false; dogFetchStep(dtReal); return; }
-    if (!(DOG.run > 0) && !held && dogHunt(info)) { DOG.wet = null; if (DOG.ring) DOG.ring.visible = false; return; }
+    if (!(DOG.run > 0) && !held && dogHunt(info)) { DOG.wet = null; DOG.jp = null; if (DOG.ring) DOG.ring.visible = false; return; }
+    if (DOG.run > 0 || (info.guard && info.hungry)) DOG.jp = null; else if (dogJob(info, dtReal, held)) { DOG.wet = null; return; }
     if (DOG.run > 0) DOG.bp = null;
     else if (!held && !(DOG.drill > 0) && !DOG.wet && dogBird(info, dt > 0 ? Math.min(0.1, dtReal) : 0)) { if (DOG.ring) DOG.ring.visible = false; return; }
     if (!(DOG.run > 0) && !(DOG.drill > 0) && dogWet(info, dtReal, tm, held)) return;
