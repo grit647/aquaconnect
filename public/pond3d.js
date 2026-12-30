@@ -483,9 +483,9 @@
     ov.update(); return ov;
   }
   function fsAttach(wg, cfg, yw) {   // เรียกทุกครั้งที่สร้างฉากน้ำใหม่
-    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(window.__p3Harvest ? Math.max(nw, 1.0) : nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null;   // โหมดจับ: คง mask ทั้งบ่อ ไม่งั้นเลนในจุดที่น้ำแห้งถูกล้างเป็น 0
+    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(window.__p3Harvest || window.__p3Bed ? Math.max(nw, 1.0) : nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null;   // โหมดจับ: คง mask ทั้งบ่อ ไม่งั้นเลนในจุดที่น้ำแห้งถูกล้างเป็น 0
     S.flowW = { at: (x, z) => F.atW(x, z) }; fsWeights();
-    F.bed = window.__p3Harvest && cfg.flowMode !== 'floor' ? fsBed(wg, yw) : null;
+    F.bed = (window.__p3Harvest || window.__p3Bed) && cfg.flowMode !== 'floor' ? fsBed(wg, yw) : null;
     if (!cfg.flowOn) return;
     const v = { tr: [], ov: [] };
     if (cfg.flowMode !== 'feed' && cfg.flowMode !== 'floor' && cfg.flowMode !== 'dose') v.ov.push(fsOverlay(wg, yw, 'sludge'));
@@ -1722,7 +1722,7 @@
       S.boatObj = { bg, hs, hc, hTex, hDef, picUrl: '', pts, pos, sx, tl, age, N, yw, os, opos, opts, ost: [] };
     }
     S.flowW = null;
-    if (has || window.__p3Harvest) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.bed = null; FS.u.fill(0); FS.v.fill(0); }
+    if (has || window.__p3Harvest || window.__p3Bed) fsAttach(wg, cfg, yw); else if (FS) { FS.view = null; FS.bed = null; FS.u.fill(0); FS.v.fill(0); }
     // น้ำไหลลงจากปากท่อ (เฉพาะตอนกำลังสูบเข้าบ่อเลี้ยง)
     if (SHOW_FIXED && cfg.pumping && window.PondFX) {
       const E = S.pipeEnd, mx = E.x + 0.5, mz = E.z + 0.5;

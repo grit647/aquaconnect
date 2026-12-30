@@ -123,6 +123,8 @@
   // ค่าประมาณ: ที่ 100% สูบ ~1,000 ลบ.ม./ชม. (ท่อ 12" ความเร็วน้ำ ~3.8 ม./วิ) ; อัตราไหลแปรตามคันเร่ง ; ดีเซล ≈ 4 + 28×คันเร่ง³ ลิตร/ชม. (กำลังแปรตามรอบยกกำลังสาม)
   const HV_Q_MAX = 1000, HV_MIN_WATER = 0, HV_PART_FLOOR = 0.5;   // สูบได้จนแห้ง (เจ้าของสั่ง) — หลุมจับลึกกว่าก้นบ่อ ยังมีน้ำขังให้กุ้งรวมตัว
   Object.defineProperty(window, '__p3Harvest', { configurable: true, get: () => !!(state.cfg && state.cfg.harvest && state.cfg.harvest.started && !state.cfg.harvest.part) });
+  /* หลังจับกุ้ง/ระหว่างฉีดเลน : ยังแสดงพื้นบ่อจริง (เลน ตะกอน) ไม่ใช่พื้นเกลี้ยง (เจ้าของแจ้ง 2026-12-30) */
+  Object.defineProperty(window, '__p3Bed', { configurable: true, get: () => { const c = state.cfg; return !!(c && !state.stocked && (c.flush || ((c.harvestLog || []).length && state.water <= 0.15))); } });
   const hvActive = () => !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn && !window.__spectate);
   const hvTubSum = () => ((state.cfg && state.cfg.harvest && state.cfg.harvest.tubs) || []).reduce((a, b) => a + b, 0);
   const HV_DRY = 0.05, HV_LOW_HAUL = 100, HV_CLEAN_SEC = 10 * 60;   // น้ำแห้ง (ม.) • อวนล่าสุดได้ไม่เกินนี้ = หยุดลาก รอจับก้นบ่อ (กก.) • เวลาทีมคัดเก็บของ/ล้างโรงคัด (เวลาเกม)
