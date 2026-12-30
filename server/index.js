@@ -31,6 +31,7 @@ app.use(/^\/api\/chat\/conversations\/[^/]+\/messages$/, express.json({ limit: '
 app.post('/api/album', express.json({ limit: '4mb' }));
 app.use('/api/admin/payment-qr', express.json({ limit: '3mb' }));
 app.use('/api/rx/image', express.json({ limit: '4mb' }));
+app.use('/api/game-report/image', express.json({ limit: '4mb' }));
 app.use('/api/admin/game-sponsors', express.json({ limit: '1.5mb' }));   // โลโก้สปอนเซอร์ (หน้าเว็บย่อแล้ว ≤ ~900 KB)
 // เก็บ body ดิบไว้ด้วย (req.rawBody) เพราะการตรวจลายเซ็น webhook ของ LINE ต้องใช้ข้อความดิบก่อนถูกแปลงเป็น JSON
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
@@ -53,6 +54,8 @@ app.use('/api/album', require('./routes/album'));
 app.use('/api/imagegen', require('./routes/imagegen'));
 app.use('/api/admin', adminRouter);
 app.use('/api/openout', require('./routes/openout').api);
+app.use('/api/game-report', require('./routes/gameReport').api);
+app.use('/report-img', require('./routes/gameReport').view);   // รูปรายงานผลการเลี้ยงชั่วคราว (เปิดนอก LINE เพื่อบันทึก)
 app.use('/go', require('./routes/openout').go);   // เล่นต่อในเบราว์เซอร์ (ลิงก์ใช้ครั้งเดียว)
 app.use('/api/rx', require('./routes/rx'));   // วิเคราะห์บ่อเลี้ยงจริง (แอดมิน / ผู้เล่นเมื่อเปิดสวิตช์)
 app.use('/rx-img', require('./routes/rx').view);   // รูปใบสั่งชั่วคราว (เปิดนอก LINE เพื่อบันทึก)
