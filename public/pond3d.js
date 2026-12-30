@@ -2967,12 +2967,12 @@
     const old = $('dogCall'); if (old) old.remove(); if (window.__spectate || DR.on || !DOG.sp || !DOG.sp.visible || DOG.run > 0) return;
     const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.2), pt)) return;
     if (!(pt.x > F.x0 && pt.x < F.x1 && pt.z > F.z0 && pt.z < F.z1) || !dogLand(pt.x, pt.z)) return;
-    const host = R.renderer.domElement.parentElement, rc = host.getBoundingClientRect(), b = document.createElement('button'); b.id = 'dogCall'; b.type = 'button'; b.textContent = '📣 เรียก';
+    const host = cv.parentElement, nd = ptrNdc(e), w = cv.clientWidth, h = cv.clientHeight, b = document.createElement('button');   /* พิกัดในกรอบ canvas : มือถือแนวตั้งหมุนจอ 90 องศา จะใช้พิกัดนิ้วตรงๆ ไม่ได้ */ b.id = 'dogCall'; b.type = 'button'; b.textContent = '📣 เรียก';
     b.style.cssText = 'position:absolute;z-index:40;transform:translate(-50%,-130%);padding:5px 12px;border-radius:999px;border:1.5px solid #facc15;background:rgba(15,23,42,.92);color:#fff;font:700 13px sans-serif;cursor:pointer';
-    b.style.left = Math.max(44, Math.min(rc.width - 44, e.clientX - rc.left)) + 'px'; b.style.top = Math.max(44, e.clientY - rc.top) + 'px';
+    b.style.left = Math.round(cv.offsetLeft + Math.max(60, Math.min(w - 60, (nd.x + 1) / 2 * w))) + 'px'; b.style.top = Math.round(cv.offsetTop + Math.max(56, Math.min(h - 10, (1 - nd.y) / 2 * h))) + 'px';
     b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     b.addEventListener('click', (ev) => { ev.stopPropagation(); b.remove(); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
-    host.appendChild(b); setTimeout(() => b.remove(), 3500);
+    host.appendChild(b); setTimeout(() => b.remove(), 4500);
   }
   function dogWoof() {
     if (!DOG.woof) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1e293b'; g.strokeText('โฮ่ง! โฮ่ง!', 128, 48); g.fillStyle = '#fff'; g.fillText('โฮ่ง! โฮ่ง!', 128, 48); DOG.woof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); DOG.woof.scale.set(3.2, 1.2, 1); DOG.woof.renderOrder = 47; }
