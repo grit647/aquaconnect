@@ -2962,9 +2962,13 @@
     if (info.guard && dt > 0 && window.__birdScare && !window.__spectate) { DOG.since += dt; if (DOG.since > 0.5) { DOG.since = 0; window.__birdScare(J.x, J.z, 8); } }
     window.__p3DogPlace(); return true;
   }
+  /* มีป๊อปอัป/การ์ด/เมนูข้างเปิดอยู่ตอนนิ้วเริ่มแตะ = แตะครั้งนี้คือการออกจากหน้าต่างนั้น ไม่ขึ้นปุ่มเรียก (เจ้าของสั่ง 2026-12-30) ; ต้องเช็คก่อนหน้าต่างจะถูกปิด */
+  const DOG_POPS = '.modal, .eqcard, .al-pop, #alPop, #bldCard, #cropEditBox, #dangerBox, #dogBox, #flushBox, #greetCard, #hvAsk, #hvBox, #hvDragBox, #hvPartAsk, #hvPumpBox, #lowResBox, #mfBox, #perfBox, #prepBox, #thiefBox, #unreadBox, #waterBox, #chatBox, #bioMenu, #flowMenu, #infoPop, #nvOv, #scopeOv, #repBox, #openOutBox';
+  let dogUiOpen = false;
+  window.addEventListener('pointerdown', () => { dogUiOpen = document.body.classList.contains('popup-open') || document.body.classList.contains('side-open') || [...document.querySelectorAll(DOG_POPS)].some((el) => !el.hidden && el.getClientRects().length > 0); }, true);
   /* แตะพื้น = ปุ่มเรียกหมาเล็กๆ ตรงจุดที่แตะ */
   function dogCallAsk(e) {
-    const old = $('dogCall'); if (old) old.remove(); if (window.__spectate || DR.on || !DOG.sp || !DOG.sp.visible || DOG.run > 0) return;
+    const old = $('dogCall'); if (old) old.remove(); if (dogUiOpen || window.__spectate || DR.on || !DOG.sp || !DOG.sp.visible || DOG.run > 0) return;
     const pt = new THREE.Vector3(); if (!tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.2), pt)) return;
     if (!(pt.x > F.x0 && pt.x < F.x1 && pt.z > F.z0 && pt.z < F.z1) || !dogLand(pt.x, pt.z)) return;
     const host = cv.parentElement, nd = ptrNdc(e), w = cv.clientWidth, h = cv.clientHeight, b = document.createElement('button');   /* พิกัดในกรอบ canvas : มือถือแนวตั้งหมุนจอ 90 องศา จะใช้พิกัดนิ้วตรงๆ ไม่ได้ */ b.id = 'dogCall'; b.type = 'button'; b.textContent = '📣 เรียก';
