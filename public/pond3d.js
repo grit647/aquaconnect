@@ -2970,6 +2970,7 @@
     if (held || (faceCam && !moving)) DOG.yaw = Math.atan2(R.camera.position.x - J.x, R.camera.position.z - J.z);
     DOG.hop = Math.max(0, (DOG.hop || 0) - dt); const barking = barkNow && DOG.hop > 0;
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(J.x, y + (barking ? Math.abs(Math.sin(DOG.hop * 9)) * 0.12 : 0), J.z); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.ring) DOG.ring.visible = false;
+    if (job === 'call' && J.mode === 'wait') dogRing(J.x, y, J.z);
     if (barking) dogWoof(); if (DOG.woof) { if (DOG.woof.parent !== S.scene) S.scene.add(DOG.woof); DOG.woof.visible = barking; DOG.woof.position.set(J.x, y + 3.3, J.z); }
     if (inPond && J.mode === 'play' && moving) { J.drip -= dt; if (J.drip <= 0) { J.drip = 0.22; dogDrops(0, DOG.sp.position); } }
     if (inPond && J.mode === 'nap' && !moving && J.shake > 0) { J.shake -= dt; const q = performance.now() / 26; DOG.sp.rotation.y += Math.sin(q) * 0.22; DOG.sp.rotation.z = Math.sin(q + 1.3) * 0.24; dogDrops(0, DOG.sp.position); }
@@ -2991,6 +2992,11 @@
     b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     b.addEventListener('click', (ev) => { ev.stopPropagation(); b.remove(); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
     host.appendChild(b); setTimeout(() => b.remove(), 4500);
+  }
+  function dogRing(x, y, z) {   /* วงกลมกะพริบรอบตัวหมา : ตอนหิว และตอนนั่งรอหลังถูกเรียก */
+    if (!DOG.hring) { DOG.hring = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.3, 64), new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); DOG.hring.rotation.x = -Math.PI / 2; DOG.hring.renderOrder = 45; }
+    if (DOG.hring.parent !== S.scene) S.scene.add(DOG.hring);
+    const bl = 0.5 + 0.5 * Math.sin(performance.now() / 160); DOG.hring.material.opacity = 0.15 + 0.85 * bl; DOG.hring.scale.setScalar(1 + 0.18 * bl); DOG.hring.position.set(x, y + 0.2, z); DOG.hring.visible = true;
   }
   function dogWoof() {
     if (!DOG.woof) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1e293b'; g.strokeText('โฮ่ง! โฮ่ง!', 128, 48); g.fillStyle = '#fff'; g.fillText('โฮ่ง! โฮ่ง!', 128, 48); DOG.woof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); DOG.woof.scale.set(3.2, 1.2, 1); DOG.woof.renderOrder = 47; }
@@ -3044,9 +3050,7 @@
     DOG.icon.visible = !!(info.guard && info.hungry); DOG.icon.position.set(p[0], y + 2.3 + 0.08 * Math.sin(tm * 4), p[1]);
     DOG.hop = Math.max(0, (DOG.hop || 0) - dtReal); const barking = atPost && DOG.hop > 0;
     if (info.guard && info.hungry) {   /* หมาหิว : วงกลมกะพริบรอบตัว ให้หาเจอแม้ตอนมืด (เจ้าของสั่ง 2026-12-29) */
-      if (!DOG.hring) { DOG.hring = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.3, 64), new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); DOG.hring.rotation.x = -Math.PI / 2; DOG.hring.renderOrder = 45; }
-      if (DOG.hring.parent !== S.scene) S.scene.add(DOG.hring);
-      const bl = 0.5 + 0.5 * Math.sin(performance.now() / 160); DOG.hring.material.opacity = 0.15 + 0.85 * bl; DOG.hring.scale.setScalar(1 + 0.18 * bl); DOG.hring.position.set(p[0], y + 0.2, p[1]); DOG.hring.visible = true;
+      dogRing(p[0], y, p[1]);
     }
     if (barking) DOG.sp.position.y += Math.abs(Math.sin(DOG.hop * 9)) * 0.12;
     if (barking) dogWoof();
