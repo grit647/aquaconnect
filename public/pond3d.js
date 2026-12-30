@@ -150,7 +150,21 @@
     const main = document.getElementById('p3Flow'), menu = document.getElementById('flowMenu'); if (!main || !menu) return;
     const items = Array.prototype.slice.call(menu.querySelectorAll('[data-fm]'));
     let cam0 = null;
+    /* กราฟิกเครื่องตีน้ำ/กระแสผิวน้ำ/พื้นบ่อ (เจ้าของสั่ง 2026-12-30) : โชว์ 3 นาทีเวลาเกม แล้วค่อยๆ จางปิด ; กดเร่งเวลา = จางปิด ; วางอุปกรณ์ = ปิดทันที */
+    const AUTO = { aer: 1, surf: 1, bot: 1 }, FLOW_SEC = 180, FADE_MS = 1500; let T = null;
+    const pc = () => window.__pond3dCfg || {};
+    window.__p3FlowAuto = (view) => {
+      if (!T) return; const c = pc(), sim = Number(c.simSec) || 0, sp = Number(c.speed) || 0;
+      if (sim < T.t0) T.t0 = sim;
+      if (T.fade == null && (sim - T.t0 >= FLOW_SEC || (sp !== T.sp && sp > 1))) T.fade = performance.now();
+      T.sp = sp; if (T.fade == null) return;
+      const k = Math.max(0, 1 - (performance.now() - T.fade) / FADE_MS);
+      ((view && view.objs) || []).forEach((o) => o.traverse((n) => { const m = n.material; if (!m) return; if (m.userData.op0 == null) m.userData.op0 = m.opacity; m.transparent = true; m.opacity = m.userData.op0 * k; }));
+      if (k <= 0) { T = null; setTimeout(() => apply('off'), 0); }
+    };
+    window.__p3FlowStop = () => { if (T) { T = null; apply('off'); } };
     const apply = (m) => { const prevM = window.__p3FlowMode; window.__p3FlowMode = m === 'off' ? '' : m;
+      T = AUTO[m] ? { t0: Number(pc().simSec) || 0, sp: Number(pc().speed) || 0, fade: null } : null;
       if (window.__p3FlowMode === 'floor' && prevM !== 'floor') { cam0 = { tx: orb.tx, tz: orb.tz, dist: orb.dist, pol: orb.pol, az: orb.az }; orb.tx = 0; orb.tz = 0; orb.az = 0; orb.pol = 0.14; if (R) orb.dist = fitDist(); }
       else if (prevM === 'floor' && window.__p3FlowMode !== 'floor' && cam0) { Object.assign(orb, cam0); cam0 = null; }
       main.classList.toggle('on', !!window.__p3FlowMode); { const fl = document.getElementById('floorLeg'); if (fl) fl.hidden = window.__p3FlowMode !== 'floor'; } items.forEach((b) => b.classList.toggle('on', b.dataset.fm === window.__p3FlowMode)); menu.hidden = true; if (open && S) buildWater(getCfg()); };
@@ -483,11 +497,11 @@
     ov.update(); return ov;
   }
   function fsAttach(wg, cfg, yw) {   // เรียกทุกครั้งที่สร้างฉากน้ำใหม่
-    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(window.__p3Harvest || window.__p3Bed ? Math.max(nw, 1.0) : nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null;   // โหมดจับ: คง mask ทั้งบ่อ ไม่งั้นเลนในจุดที่น้ำแห้งถูกล้างเป็น 0
+    const nw = waterN(yw), F = fsEnsure(); F.nw = nw; F.yw = yw; F.depth = cfg.water; fsMask(window.__p3Harvest || window.__p3Bed ? Math.max(nw, 1.0) : nw); fsForces(cfg, nw); F.sig = fsSig(cfg); F.view = null; const n0_ = () => wg.children.length;   // โหมดจับ: คง mask ทั้งบ่อ ไม่งั้นเลนในจุดที่น้ำแห้งถูกล้างเป็น 0
     S.flowW = { at: (x, z) => F.atW(x, z) }; fsWeights();
     F.bed = (window.__p3Harvest || window.__p3Bed) && cfg.flowMode !== 'floor' ? fsBed(wg, yw) : null;
     if (!cfg.flowOn) return;
-    const v = { tr: [], ov: [] };
+    const v = { tr: [], ov: [] }, from = n0_();
     if (cfg.flowMode !== 'feed' && cfg.flowMode !== 'floor' && cfg.flowMode !== 'dose') v.ov.push(fsOverlay(wg, yw, 'sludge'));
     if (cfg.flowMode === 'floor') { v.ov.push(fsOverlay(wg, yw, 'floor')); }
     else if (cfg.flowMode === 'dose') { v.ov.push(fsOverlay(wg, yw, 'dose')); v.tr.push(fsTracers(wg, yw, 90, false)); }
@@ -500,7 +514,7 @@
     else if (cfg.flowMode === 'floor') { /* ภาพรวมพื้นบ่อ: แผ่นสีอย่างเดียว */ }
     else if (cfg.flowMode === 'bot') v.tr.push(fsTracers(wg, yw, 200, true));
     else { v.ov.push(fsOverlay(wg, yw, 'reach')); v.tr.push(fsTracers(wg, yw, 150, false)); }
-    F.view = v; fsWeights(); v.ov.forEach((o) => o.update());
+    v.objs = wg.children.slice(from); F.view = v; fsWeights(); v.ov.forEach((o) => o.update());
   }
 
   // ===== เม็ดอาหารจมในน้ำที่ไหล: ความเร็วปลายทาง (สมการแรงต้าน) + กระแสพา → จุดตกถึงพื้นบ่อ =====
@@ -794,7 +808,7 @@
   function fsFrame(dtR) {   // วาดเท่านั้น: อนุภาคตามกระแส + แผ่นสี
     const F = FS; if (!F || !S || !S.hasWater) return;
     F.tW += dtR; if (F.tW > 0.8) { F.tW = 0; fsWeights(); }
-    if (F.view) { F.view.tr.forEach((t) => t.update(dtR)); F.tO += dtR; if (F.tO > 0.6) { F.tO = 0; F.view.ov.forEach((o) => o.update()); } }
+    if (F.view) { F.view.tr.forEach((t) => t.update(dtR)); F.tO += dtR; if (F.tO > 0.6) { F.tO = 0; F.view.ov.forEach((o) => o.update()); } if (window.__p3FlowAuto) window.__p3FlowAuto(F.view); }
     if (F.bed) { F.bedT = (F.bedT || 0) + dtR; if (F.bedT > 1) { F.bedT = 0; F.bed.update(); } }
   }
   window.__p3FlowStat = () => { if (!FS) return null; let m = 0, k = 0; for (let n = 0; n < FS.N; n++) { const sp = Math.hypot(FS.u[n], FS.v[n]); if (sp > m) m = sp; if (sp > 0.03) k++; } return { maxSpeed: m, cellsOver3cm: k, cells: FS.N, force: FS.hasForce, last: FS.last }; };
@@ -3412,7 +3426,8 @@
     if (!moveGhost || moveGhost.parent !== S.group) { moveGhost = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 6, 32), new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 })); moveGhost.rotation.x = Math.PI / 2; moveGhost.renderOrder = 47; S.group.add(moveGhost); }
     moveGhost.visible = true; moveGhost.scale.setScalar(1); moveGhost.material.color.set(0x22d3ee); moveGhost.position.set(x, yw + 0.3, z);
   }
-  window.__p3Move = (id) => { const wasB = moveId && String(moveId).indexOf('__b') === 0; moveId = id || null; if (!moveId && wasB && window.__vehSaved) window.__vehSaved(); cv.style.cursor = moveId ? 'move' : ''; if (!moveId) { clearTimeout(moveRefTm); moveRefTm = null; if (moveGhost) moveGhost.visible = false; if (window.__p3Refresh) window.__p3Refresh(); } };
+  window.__p3Move = (id) => { if (id && window.__p3FlowStop) window.__p3FlowStop();   /* วาง/ย้ายอุปกรณ์ : ปิดกราฟิกกระแสน้ำ กันภาพกระตุก */
+    const wasB = moveId && String(moveId).indexOf('__b') === 0; moveId = id || null; if (!moveId && wasB && window.__vehSaved) window.__vehSaved(); cv.style.cursor = moveId ? 'move' : ''; if (!moveId) { clearTimeout(moveRefTm); moveRefTm = null; if (moveGhost) moveGhost.visible = false; if (window.__p3Refresh) window.__p3Refresh(); } };
 
   // ===== รถขนส่งลูกกุ้ง (เจ้าของสั่ง 2026-12-09) =====
   // สถานะรถ (เก็บใน cfg.trucks ฝั่ง sim.js — ที่นี่แค่ขยับ/วาด): drive_in → wait (รอผู้เล่นเลือกจุด) → to_spot → parked (แตะรถเปิดหน้าต่างปล่อย) → releasing → leaving → gone
