@@ -2919,9 +2919,12 @@
     const go = (x, z) => { J.gx = x; J.gz = z; J.path = dogPath(J.x, J.z, x, z); };
     let speed = 3.2, rest = 'stand', inPond = false, barkNow = false, faceCam = false;
     if (job === 'call') {
-      speed = 9; if (J.mode === 'new') { J.mode = 'come'; go(C.x, C.z); }
+      const sk = Math.min(4, Math.max(0, (info.sulk || 0) - 1));   /* เรียกแล้วไม่ให้ขนมบ่อยๆ = น้อยใจ มาช้าลง (ครั้งแรกยังไม่เป็นไร) */
+      speed = 9 - sk * 1.7; if (J.mode === 'new') { J.mode = 'come'; go(C.x, C.z); J.sulkT = sk >= 3 ? 2.5 : 0; }
+      if (J.sulkT > 0) { J.sulkT -= dt; speed = 0; rest = 'lie'; }   /* น้อยใจมาก : นอนเมินแป๊บหนึ่งก่อนลุกมา */
       if (J.mode === 'come' && !J.path.length) { J.mode = 'wait'; J.t = 12; J.bark = 0; }
-      if (J.mode === 'wait') { rest = 'sit'; faceCam = true; J.t -= dt; J.bark -= dt; if (J.bark <= 0) { J.bark = rnd(2.5, 3.5); DOG.hop = 1.4; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); } barkNow = true; if (J.t <= 0) { DOG.call = null; } }
+      if (J.mode === 'wait') { rest = 'sit'; faceCam = true; J.t -= dt; J.bark -= dt; if (J.bark <= 0) { J.bark = rnd(2.5, 3.5); DOG.hop = 1.4; if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); } barkNow = true; if (J.t <= 0) { DOG.call = null; if (window.__dogSulk) window.__dogSulk(false); } }
+      if (J.mode === 'eat') { rest = 'sit'; faceCam = true; J.t -= dt; DOG.hop = Math.max(DOG.hop || 0, 0.2); if (J.t <= 0) DOG.call = null; }
     } else if (job === 'hungry') {   /* หิว : เดินไปสามแยกถนน แล้วให้ท่านั่งเห่าเดิมทำงานต่อ */
       speed = 7; if (J.mode === 'new') { const keep = DOG.off; DOG.off = 0; const p = dogCrest(TR.TH0); DOG.off = keep; J.mode = 'post'; go(p[0], p[1]); }
       if (!J.path.length) { DOG.ang = TR.TH0; DOG.jp = null; return false; }
@@ -2970,7 +2973,8 @@
     if (held || (faceCam && !moving)) DOG.yaw = Math.atan2(R.camera.position.x - J.x, R.camera.position.z - J.z);
     DOG.hop = Math.max(0, (DOG.hop || 0) - dt); const barking = barkNow && DOG.hop > 0;
     Object.keys(DOG_M).forEach((k) => { DOG.models[k].visible = k === pose; }); DOG.sp.rotation.y = DOG.yaw + DOG_M[pose].off; DOG.sp.position.set(J.x, y + (barking ? Math.abs(Math.sin(DOG.hop * 9)) * 0.12 : 0), J.z); DOG.sp.visible = true; DOG.icon.visible = false; if (DOG.ring) DOG.ring.visible = false;
-    if (job === 'call' && J.mode === 'wait') dogRing(J.x, y, J.z);
+    if (job === 'call' && J.mode === 'wait') { dogRing(J.x, y, J.z); dogTreatShow(J.x, y, J.z, held); }
+    if (job === 'call' && J.mode === 'eat') { if (!DOG.bone) { DOG.bone = emojiSprite('🦴', 0.9); DOG.bone.material.depthTest = false; DOG.bone.renderOrder = 47; } if (DOG.bone.parent !== S.scene) S.scene.add(DOG.bone); DOG.bone.visible = true; DOG.bone.position.set(J.x, y + 1.9 + 0.15 * Math.abs(Math.sin(performance.now() / 150)), J.z); }
     if (barking) dogWoof(); if (DOG.woof) { if (DOG.woof.parent !== S.scene) S.scene.add(DOG.woof); DOG.woof.visible = barking; DOG.woof.position.set(J.x, y + 3.3, J.z); }
     if (inPond && J.mode === 'play' && moving) { J.drip -= dt; if (J.drip <= 0) { J.drip = 0.22; dogDrops(0, DOG.sp.position); } }
     if (inPond && J.mode === 'nap' && !moving && J.shake > 0) { J.shake -= dt; const q = performance.now() / 26; DOG.sp.rotation.y += Math.sin(q) * 0.22; DOG.sp.rotation.z = Math.sin(q + 1.3) * 0.24; dogDrops(0, DOG.sp.position); }
@@ -2992,8 +2996,18 @@
     b.style.left = Math.round(cv.offsetLeft + Math.max(60, Math.min(w - 60, (nd.x + 1) / 2 * w))) + 'px'; b.style.top = Math.round(cv.offsetTop + Math.max(56, Math.min(h - 10, (1 - nd.y) / 2 * h))) + 'px';
     b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     const born = performance.now(); b.addEventListener('click', (ev) => { ev.stopPropagation(); if (performance.now() - born < 450) return;   /* คลิกที่ตามมาจากการแตะครั้งเดียวกัน ไม่นับว่ากดปุ่ม */
-      b.remove(); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
+      b.remove(); if (DOG.call && DOG.jp && DOG.jp.mode === 'wait' && window.__dogSulk) window.__dogSulk(false); DOG.call = { x: pt.x, z: pt.z }; DOG.wet = null; if (DOG.jp) DOG.jp.job = null; });
     host.appendChild(b); setTimeout(() => b.remove(), 4500);
+  }
+  function dogTreatShow(x, y, z, held) {   /* ปุ่ม "ให้ขนม" ลอยเหนือหมาตอนมานั่งรอ : เป็นรางวัล ไม่หักอะไร */
+    let b = $('dogTreat'); if (window.__spectate || held) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.id = 'dogTreat'; b.type = 'button'; b.textContent = '🦴 ให้ขนม';
+      b.style.cssText = 'position:absolute;z-index:40;transform:translate(-50%,-100%);padding:7px 14px;border-radius:999px;border:2px solid #facc15;background:#fff;color:#111827;font:700 14px sans-serif;cursor:pointer';
+      b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      b.addEventListener('click', (ev) => { ev.stopPropagation(); b.remove(); if (!DOG.call || !DOG.jp || DOG.jp.mode !== 'wait') return; DOG.jp.mode = 'eat'; DOG.jp.t = 3.5; if (window.__dogSulk) window.__dogSulk(true); if (window.__nightSound && window.__nightSound.guardBark) window.__nightSound.guardBark(); });
+      cv.parentElement.appendChild(b); }
+    const v = new THREE.Vector3(x, y + 2.6, z).project(R.camera), w = cv.clientWidth, h = cv.clientHeight;
+    b.style.left = Math.round(cv.offsetLeft + Math.max(60, Math.min(w - 60, (v.x + 1) / 2 * w))) + 'px'; b.style.top = Math.round(cv.offsetTop + Math.max(52, Math.min(h - 10, (1 - v.y) / 2 * h))) + 'px';
   }
   function dogRing(x, y, z) {   /* วงกลมกะพริบรอบตัวหมา : ตอนหิว และตอนนั่งรอหลังถูกเรียก */
     if (!DOG.hring) { DOG.hring = new THREE.Mesh(new THREE.RingGeometry(2.05, 2.3, 64), new THREE.MeshBasicMaterial({ color: 0xffe14a, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); DOG.hring.rotation.x = -Math.PI / 2; DOG.hring.renderOrder = 45; }
@@ -3007,6 +3021,7 @@
     const info = window.__dogState ? window.__dogState() : null; houseFrame(info);
     dogDrops(dtReal, null); if (DOG.sp) DOG.sp.rotation.z = 0;
     if (DOG.hring) DOG.hring.visible = false;
+    if (DOG.bone) DOG.bone.visible = false; if (!(DOG.call && DOG.jp && DOG.jp.mode === 'wait' && info && info.show)) { const t = $('dogTreat'); if (t) t.remove(); }
     if (!S || !S.scene || !info || (!info.show && !(DOG.run > 0) && !(DOG.wet && DOG.wet.then))) { if (DOG.woof) DOG.woof.visible = false; if (DOG.ring) DOG.ring.visible = false; if (DOG.sp) DOG.sp.visible = false; return; }
     if (!DOG.sp) { if (!THREE.GLTFLoader) return; DOG.sp = dogBuild(); DOG.icon = emojiSprite('🍖', 0.8); DOG.icon.material.depthTest = false; DOG.icon.renderOrder = 46; }
     if (DOG.sp.parent !== S.scene) { S.scene.add(DOG.sp); S.scene.add(DOG.icon); }

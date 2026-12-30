@@ -3241,7 +3241,13 @@
   const dogNow = () => 6 * 3600 + state.simSec, dogFood = (d) => (d.guard && d.fedAt != null ? Math.max(0, Math.min(1, 1 - (dogNow() - d.fedAt) / 86400)) : 0);
   /* ฝีมือหมาเก็บเป็น % : ไล่ขโมย/ไล่นก ฝึกครั้งละ 10 , คาบของ 20 , ลืมให้อาหารลดครั้งละ 20 (เจ้าของสั่ง 2026-12-28) ; เซฟเดิมเก็บเป็นขั้นละ 20% จึงแปลงครั้งเดียว */
   function dogTrain(d) { const t = d.train || (d.train = {}); if (!t.pct) { ['chase', 'bird', 'fetch'].forEach((k) => { t[k] = Math.min(100, (t[k] || 0) * 20); }); t.pct = 1; } return t; }
-  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d), fl_ = state.cfg.flush, hv_ = state.cfg.harvest; return { stocked: !!state.stocked, job: fl_ && fl_.st === 'run' ? 'flush' : hv_ && hv_.tow && hvNow() >= hv_.tow.at && hv_.phase !== 'done' ? 'harvest' : null, show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.round(dogTrain(d).chase / 10), bird: Math.round(dogTrain(d).bird / 10), night: isNight(), hot: !isNight() && Number(state.cfg.airT) >= 34, airT: Number(state.cfg.airT), day: dogDay() }; };
+  window.__dogSulk = (treat) => {   /* ความน้อยใจของหมา : ให้ขนม = หาย ; เรียกแล้วไม่ให้ = สะสม (สูงสุด 5) */
+    if (window.__spectate || !state.cfg) return; const d = dogCfg();
+    if (treat) { const was = d.sulk || 0; d.sulk = 0; log('🦴 ให้ขนมหมา'); toast(was >= 2 ? '🐕 หมาหายน้อยใจแล้ว' : '🐕 หมาดีใจได้ขนม'); }
+    else { d.sulk = Math.min(5, (d.sulk || 0) + 1); if (d.sulk === 2) toast('🐕 เรียกมาแล้วไม่ให้ขนม หมาเริ่มน้อยใจ'); }
+    if (window.__vehSaved) window.__vehSaved();
+  };
+  window.__dogState = () => { if (!state.started || !state.cfg) return null; const d = state.cfg.dog || {}, f = dogFood(d), fl_ = state.cfg.flush, hv_ = state.cfg.harvest; return { sulk: d.sulk || 0, stocked: !!state.stocked, job: fl_ && fl_.st === 'run' ? 'flush' : hv_ && hv_.tow && hvNow() >= hv_.tow.at && hv_.phase !== 'done' ? 'harvest' : null, show: d.away !== dogDay(), guard: !!d.guard, house: !!d.house, food: f, hungry: !!d.guard && f <= 0, chase: Math.round(dogTrain(d).chase / 10), bird: Math.round(dogTrain(d).bird / 10), night: isNight(), hot: !isNight() && Number(state.cfg.airT) >= 34, airT: Number(state.cfg.airT), day: dogDay() }; };
   /* ===== จอมโจร (เจ้าของสั่ง 2026-12-27) : มาช่วง 18:00–04:00 เวลาสุ่ม (ราว 3 ใน 4 คืน) ; ครั้งแรกมาดูเฉยๆ ; ครั้งต่อไปสุ่มว่าจะขโมย ; กุ้งไม่หาย หักเครดิตอย่างเดียว ; เปิดให้ทุกคน = สวิตช์หลังบ้าน thiefMode ===== */
   function thiefTick() {
     if (!window.__thiefOn || window.__mission /* มิสชั่นไม่มีโจร */ || window.__spectate || !state.started || !state.cfg || !window.__p3Thief) return;   /* บ่อไม่มีกุ้งก็มาได้ (หว่านแหได้ แต่ไม่หักเครดิต) */
