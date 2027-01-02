@@ -3724,3 +3724,5 @@ push ล่าสุดถึงงานหมาไล่นก (8c9529f) + �
 ### หลายบ่อ ขั้น 1 (2027-01-02)
 - public/ponds.js + server/pondsTest.js (ไม่ใช้ DB) : POND_CFG = คีย์ของบ่อ ที่เหลือส่วนกลาง • บ่อที่ไม่ได้ดูพักใน cfg.pondStore • pool ต้นทุนกลาง + drawShare ตามน้ำ • ยังไม่ต่อเข้าเกม (ไม่ได้โหลดใน sim.html)
 - ขั้น 2 ต้องทำ: โหลด ponds.js, ส่ง pop/floor เข้า switchTo, ล้างแคชใน sim.js/pond3d.js ตอนสลับ, เรียก addPool ตอนสูบคลอง/เตรียมน้ำบ่อพัก และ drawShare ตอนถ่ายน้ำเข้าบ่อ, ต้นทุนอื่นที่นับ state.cost.res/can ต้องตรวจซ้ำ
+
+- สูบน้ำตอนมีบ่อ 2: askPond() ถามก่อน • pumps.pond2 → cfg.pond2.water / cfg.pond2.cost (สมุดต้นทุนบ่อ 2) • พื้นบ่อ 2 ใช้ groundMat() เดียวกับบ่อ 1 ; ยังไม่ทำ: ปันต้นทุนบ่อพัก (ponds.js pool), คุณภาพน้ำ/ระเหย/ฝนของบ่อ 2, สลับดูบ่อ — ตอนรวมเข้า ponds.js ต้องย้าย cfg.pond2.water/cost เข้า pondStore

@@ -849,12 +849,12 @@
     const btn = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.style.cssText = 'margin:4px;min-width:90px'; b.textContent = text; b.addEventListener('click', () => { ov.remove(); if (fn) fn(); }); card.appendChild(b); };
     const place = (rai) => {
       const at = window.__p3PondAuto && window.__p3PondAuto(rai); if (!at) { toast('เปิดภาพ 3 มิติบ่อก่อน แล้วลองอีกครั้ง'); return; }
-      state.cfg.pond2 = { rai, pe, x: at.x, z: at.z }; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = state.cfg.pond2; saveGame(true); const kind = pe ? 'บ่อ PE' : 'บ่อดิน'; log('➕ สร้างบ่อเลี้ยงที่ 2 ' + kind + ' ขนาด ' + rai + ' ไร่'); toast('สร้างบ่อที่ 2 ' + kind + ' ' + rai + ' ไร่ แล้ว'); setTimeout(() => window.__p3PondLook && window.__p3PondLook(at), 700);
+      state.cfg.pond2 = { rai, pe, x: at.x, z: at.z, water: (old && old.water) || 0, cost: (old && old.cost) || { fuelL: 0, kwh: 0 } }; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = state.cfg.pond2; saveGame(true); const kind = pe ? 'บ่อ PE' : 'บ่อดิน'; log('➕ สร้างบ่อเลี้ยงที่ 2 ' + kind + ' ขนาด ' + rai + ' ไร่'); toast('สร้างบ่อที่ 2 ' + kind + ' ' + rai + ' ไร่ แล้ว'); setTimeout(() => window.__p3PondLook && window.__p3PondLook(at), 700);
     };
     let pe = old ? !!old.pe : false;
     { const row = document.createElement('div'); row.style.cssText = 'margin:0 0 8px'; const kinds = [[false, '🟤 บ่อดิน'], [true, '⬛ บ่อ PE']].map(([v, text]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.style.cssText = 'margin:4px;min-width:110px'; b.addEventListener('click', () => { pe = v; mark(); }); row.appendChild(b); return [v, b]; }); const mark = () => kinds.forEach(([v, b]) => { b.className = v === pe ? 'btn small' : 'btn ghost small'; }); mark(); const h1 = document.createElement('div'); h1.textContent = '① ชนิดบ่อ'; const h2 = document.createElement('div'); h2.textContent = '② ขนาดบ่อ (แตะเพื่อสร้าง)'; card.append(h1, row, h2); }
     const sizes = () => [1, 1.5, 2, 2.5, 3, 4, 5].forEach((rai) => btn(rai + ' ไร่', 'btn small', () => place(rai)));
-    if (old) { sizes(); btn('ลบบ่อที่ 2', 'btn ghost small', () => { delete state.cfg.pond2; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = null; saveGame(true); toast('ลบบ่อที่ 2 แล้ว'); }); }
+    if (old) { sizes(); btn('ลบบ่อที่ 2', 'btn ghost small', () => { delete state.cfg.pond2; if (state.pumps) state.pumps.pond2 = null; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = null; saveGame(true); toast('ลบบ่อที่ 2 แล้ว'); }); }
     else sizes();
     btn('ปิด', 'btn ghost small'); ov.appendChild(card); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov);
   }
@@ -882,14 +882,15 @@
       { label: 'ท่อ 8 นิ้ว • มอเตอร์ 10 HP', hp: 10, q: 380, kw: 8.5 },
     ],
   };
-  const PNAME = { reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', resout: 'ระบายบ่อพักลงคลอง' };   // resout = โรงสูบมุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง (เจ้าของสั่ง 2026-12-15)
+  const PNAME = { reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง', pond2: 'บ่อเลี้ยงที่ 2', resout: 'ระบายบ่อพักลงคลอง' };   // resout = โรงสูบมุมซ้ายบนของบ่อพัก สูบบ่อพักทิ้งลงคลอง (เจ้าของสั่ง 2026-12-15)
   const RES_DRAIN_TO = 0.05;   // ระบายบ่อพักลงถึงระดับนี้ (ม.) = ทิ้งเกือบทั้งหมด
   const SRC_MIN = 0.8;                       // ระดับน้ำต่ำสุดที่ยังสูบจากบ่อพักได้ (ม.) — เจ้าของสั่ง 80 ซม. (2026-12-10) กันลืมปิดเครื่องแล้วบ่อแห้ง
   Object.assign(state, { pumps: { reservoir: null, culture: null }, simSec: 0, cost: { fuelL: 0, kwh: 0 }, pumpSel: { mode: 'engine', idx: 0 }, pumpPond: null });
   const aRes = () => state.cfg.reservoir.rai * 1600;
-  const pondArea = (k) => (k === 'reservoir' || k === 'resout' ? aRes() : state.cfg.rai * 1600);
-  const pondLevel = (k) => (k === 'reservoir' || k === 'resout' ? state.cfg.reservoir.level : state.water);
-  const setLevel = (k, v) => { if (k === 'reservoir' || k === 'resout') state.cfg.reservoir.level = v; else state.water = v; };
+  const pondArea = (k) => (k === 'reservoir' || k === 'resout' ? aRes() : (k === 'pond2' ? state.cfg.pond2.rai : state.cfg.rai) * 1600);
+  const pondLevel = (k) => (k === 'reservoir' || k === 'resout' ? state.cfg.reservoir.level : k === 'pond2' ? state.cfg.pond2.water || 0 : state.water);
+  const setLevel = (k, v) => { if (k === 'reservoir' || k === 'resout') state.cfg.reservoir.level = v; else if (k === 'pond2') state.cfg.pond2.water = v; else state.water = v; };
+  const fillsPond = (k) => k === 'culture' || k === 'pond2';   /* สูบจากบ่อพักเข้าบ่อเลี้ยง */
   const pondTarget = (k) => (k === 'resout' ? RES_DRAIN_TO : k === 'reservoir' ? 3.0 : state.cfg.level);
   const eqOf = (m, i) => PUMPS[m][i];
   const hourCost = (eq) => (eq.lph ? eq.lph * PRICE.diesel : eq.kw * PRICE.kwh);
@@ -917,10 +918,20 @@
     if (state.cfg) refreshSim();
     if (state.started && !window.__spectate) { if (!document.body.classList.contains('in-3d')) toast(spdText(n)); }
   }
-  function openPump(k) {
+  function askPond() {   /* มีมากกว่า 1 บ่อ : ถามก่อนว่าจะเอาน้ำเข้าบ่อไหน */
+    const old = document.getElementById('pondAskBox'); if (old) old.remove();
+    const o = document.createElement('div'); o.id = 'pondAskBox'; o.className = 'modal'; o.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(5,10,24,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    const card = document.createElement('div'); card.className = 'card pick-card'; card.style.maxWidth = '380px';
+    const t = document.createElement('div'); t.className = 'card-t'; t.textContent = '🚰 จะเอาน้ำเข้าบ่อไหน'; card.appendChild(t);
+    const btn = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.style.cssText = 'display:block;width:100%;margin:6px 0'; b.addEventListener('click', () => { o.remove(); if (fn) fn(); }); card.appendChild(b); };
+    [['culture', '③ บ่อเลี้ยง 1'], ['pond2', 'บ่อเลี้ยง 2']].forEach(([k, name]) => btn(name + ' • ' + pondArea(k) / 1600 + ' ไร่ • น้ำ ' + pondLevel(k).toFixed(2) + ' ม.' + (state.pumps[k] ? ' • กำลังสูบ' : ''), 'btn primary', () => openPump(k, true)));
+    btn('ปิด', 'btn ghost small'); o.appendChild(card); document.body.appendChild(o);
+  }
+  function openPump(k, picked) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
+    if (k === 'culture' && !picked && state.cfg && state.cfg.pond2 && !window.__spectate) { $('pumpBox').hidden = true; askPond(); return; }
     if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
-    if (k === 'culture' && state.cfg && !state.pumps.culture && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { $('pumpBox').hidden = true; lowResAlert(); return; }
+    if (fillsPond(k) && state.cfg && !state.pumps[k] && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { $('pumpBox').hidden = true; lowResAlert(); return; }
     state.pumpPond = k; $('pumpBox').hidden = false; renderPump();
   }
   function renderPump() {
@@ -932,7 +943,7 @@
     qsa('[data-pm]').forEach((b) => b.classList.toggle('on', b.dataset.pm === state.pumpSel.mode));
     const go = $('pumpGo');
     if (run) { updatePumpStatus(); go.textContent = '⏹ หยุดสูบ'; go.disabled = false; return; }
-    const lowRes = k === 'culture' && !(state.cfg.reservoir.level > SRC_MIN + 0.005);
+    const lowRes = fillsPond(k) && !(state.cfg.reservoir.level > SRC_MIN + 0.005);
     if (lowRes) $('pumpInfo').textContent = '⚠️ น้ำบ่อพักเหลือ ' + state.cfg.reservoir.level.toFixed(2) + ' ม. ต้องสูงกว่า ' + SRC_MIN + ' ม. จึงสูบเข้าบ่อเลี้ยงได้ — กดปุ่มด้านล่างเพื่อสูบจากคลองเข้าบ่อพักก่อน';
     setTimeout(() => { if (state.pumpPond === k && !state.pumps[k]) go.textContent = lowRes ? '🚰 สูบเข้าบ่อพักก่อน' : '▶ เริ่มสูบ'; if (lowRes) go.disabled = false; }, 0);
     const list = $('pumpList'); list.textContent = '';
@@ -946,7 +957,7 @@
     const eq = eqOf(state.pumpSel.mode, state.pumpSel.idx), need = Math.max(0, (tg - lv) * ar);
     let est = need <= 0 ? 'ระดับน้ำถึงเป้าหมายแล้ว ไม่ต้องสูบเพิ่ม' : 'ต้องเติม ' + fmt(Math.round(need)) + ' ลบ.ม. → ใช้เวลาประมาณ ' + fmtDur(need / eq.q) + ' (เวลาเกมแบบเรียลไทม์) • ต้นทุนประมาณ ' + baht(need / eq.q * hourCost(eq));
     let can = need > 0;
-    if (k === 'culture') { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (avail < need) { est += ' • ⚠️ น้ำในบ่อพักมีให้ใช้ ~' + fmt(Math.round(avail)) + ' ลบ.ม. ไม่พอ ต้องสูบเข้าบ่อพักเพิ่มก่อน'; } if (avail <= 0) can = false; }
+    if (fillsPond(k)) { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (avail < need) { est += ' • ⚠️ น้ำในบ่อพักมีให้ใช้ ~' + fmt(Math.round(avail)) + ' ลบ.ม. ไม่พอ ต้องสูบเข้าบ่อพักเพิ่มก่อน'; } if (avail <= 0) can = false; }
     if (k === 'resout') { const nd = Math.max(0, (lv - tg) * ar); est = nd <= 0 ? 'บ่อพักแห้งแล้ว ไม่ต้องระบายเพิ่ม' : 'ต้องระบาย ' + fmt(Math.round(nd)) + ' ลบ.ม. → ใช้เวลาประมาณ ' + fmtDur(nd / eq.q) + ' (เวลาในเกม) • ค่าใช้จ่ายประมาณ ' + baht(nd / eq.q * hourCost(eq)); can = nd > 0; }
     $('pumpEst').textContent = est; go.textContent = '▶ เริ่มสูบ'; go.disabled = !can;
   }
@@ -959,7 +970,7 @@
     const sel = state.pumpSel, eq = eqOf(sel.mode, sel.idx);
     if (state.pumps[k]) return;
     if (k === 'culture' && state.cfg && state.cfg.flush) { $('pumpBox').hidden = true; toast('🚫 นัดฉีดเลนไว้แล้ว เอาน้ำเข้าบ่อได้หลังฉีดเสร็จและดูดน้ำแห้ง'); return; }
-    if (k === 'culture' && state.cfg && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { toast('⚠️ น้ำบ่อพักไม่พอ (ต้องสูงกว่า ' + SRC_MIN + ' ม.) — สูบจากคลองเข้าบ่อพักก่อนครับ'); return; }
+    if (fillsPond(k) && state.cfg && !(state.cfg.reservoir.level > SRC_MIN + 0.005)) { toast('⚠️ น้ำบ่อพักไม่พอ (ต้องสูงกว่า ' + SRC_MIN + ' ม.) — สูบจากคลองเข้าบ่อพักก่อนครับ'); return; }
     state.pumps[k] = { mode: sel.mode, idx: sel.idx, vol: 0, sec: 0 };
     if (!state.speed) setSpeed(1);
     log('[' + clockText().hhmm + '] เริ่มสูบเข้า ' + PNAME[k] + ' ด้วย ' + eq.label + (eq.lph ? ' (เครื่องยนต์)' : ' (ไฟฟ้า)') + ' • เป้าหมาย ' + pondTarget(k).toFixed(1) + ' ม.');
@@ -983,8 +994,9 @@
     if (state.pumpPond === k && !$('pumpBox').hidden) renderPump(); refreshSim();
   }
   function pumpTick(dt) {
-    ['reservoir', 'culture', 'resout'].forEach((k) => {
+    ['reservoir', 'culture', 'pond2', 'resout'].forEach((k) => {
       const p = state.pumps[k]; if (!p) return;
+      if (k === 'pond2' && !(state.cfg && state.cfg.pond2)) { state.pumps[k] = null; return; }
       if (k === 'resout') {   // ระบายบ่อพักลงคลอง: ลดระดับบ่อพักจนถึงเป้าหมาย ไม่ผสมน้ำเข้าคลอง; ต้นทุนเป็นของบ่อพัก
         const eq = eqOf(p.mode, p.idx), qs = eq.q / 3600, ar = aRes(); let vol = qs * dt, why = ''; const room = Math.max(0, (state.cfg.reservoir.level - RES_DRAIN_TO) * ar);
         if (vol >= room) { vol = room; why = 'บ่อพักแห้งแล้ว (ถึงระดับเป้าหมาย)'; }
@@ -995,11 +1007,11 @@
       const eq = eqOf(p.mode, p.idx), qs = eq.q / 3600, ar = pondArea(k); let vol = qs * dt, why = '';
       const room = Math.max(0, (pondTarget(k) - pondLevel(k)) * ar);
       if (vol >= room) { vol = room; why = 'ถึงระดับเป้าหมายแล้ว'; }
-      if (k === 'culture') { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (vol >= avail) { vol = avail; why = 'น้ำในบ่อพักเหลือน้อย (ต่ำกว่า ' + SRC_MIN + ' ม.) สูบต่อไม่ได้'; } }
-      setLevel(k, pondLevel(k) + vol / ar); if (k === 'culture') state.cfg.reservoir.level -= vol / aRes(); bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol, k === 'culture' && window.__p3PortToward ? window.__p3PortToward('reservoir') : null);
-      const sec = vol / qs; if (eq.lph) state.cost.fuelL += eq.lph * sec / 3600; else state.cost.kwh += eq.kw * sec / 3600;
+      if (fillsPond(k)) { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (vol >= avail) { vol = avail; why = 'น้ำในบ่อพักเหลือน้อย (ต่ำกว่า ' + SRC_MIN + ' ม.) สูบต่อไม่ได้'; } }
+      setLevel(k, pondLevel(k) + vol / ar); if (fillsPond(k)) state.cfg.reservoir.level -= vol / aRes(); if (k !== 'pond2') bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol, k === 'culture' && window.__p3PortToward ? window.__p3PortToward('reservoir') : null);
+      const sec = vol / qs, LG = k === 'pond2' ? state.cfg.pond2.cost || (state.cfg.pond2.cost = { fuelL: 0, kwh: 0 }) : state.cost; if (eq.lph) LG.fuelL += eq.lph * sec / 3600; else LG.kwh += eq.kw * sec / 3600;   /* ต้นทุนแยกสมุดรายบ่อ */
       if (k === 'reservoir') { const C = state.cost.can || (state.cost.can = { kwh: 0, fuelL: 0 }); if (eq.lph) C.fuelL += eq.lph * sec / 3600; else C.kwh += eq.kw * sec / 3600; }   // สูบจากคลอง = ต้นทุนคลอง
-      p.vol += vol; p.sec += sec; if (why) { stopPump(k, why); if (k === 'culture' && why.indexOf('น้ำในบ่อพัก') === 0) lowResAlert(); }
+      p.vol += vol; p.sec += sec; if (why) { stopPump(k, why); if (fillsPond(k) && why.indexOf('น้ำในบ่อพัก') === 0) lowResAlert(); }
     });
   }
   // ===== อุปกรณ์ในฟาร์ม (เก็บใน state.cfg.equip → บันทึกเกมอัตโนมัติ) =====

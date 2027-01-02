@@ -1168,10 +1168,11 @@
       wAttr[i * 4 + 3] = sh;
     }
     g.setAttribute('aW', new THREE.BufferAttribute(wAttr, 4)); g.computeVertexNormals();
-    const tF = cfg.pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud2.jpg', 5), tS = tex('tex-dike-sand2.jpg', 6), tG = tex('tex-ground-grass2.jpg', 9);
+    const groundMat = (pe) => {   /* วัสดุพื้นดิน/ทราย/หญ้า แบบไม่เห็นรอยต่อ ; pe = พื้นบ่อปูผ้า */
+    const tF = pe ? tex('tex-floor-pe.jpg', 6) : tex('tex-floor-mud2.jpg', 5), tS = tex('tex-dike-sand2.jpg', 6), tG = tex('tex-ground-grass2.jpg', 9);
     const tmat = mkMat(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }));
     tmat.onBeforeCompile = (sh) => {
-      sh.uniforms.tF = { value: tF }; sh.uniforms.tS = { value: tS }; sh.uniforms.tG = { value: tG }; sh.uniforms.rep = { value: new THREE.Vector3(1 / (cfg.pe ? 6 : 5), 1 / 6, 1 / 9) };
+      sh.uniforms.tF = { value: tF }; sh.uniforms.tS = { value: tS }; sh.uniforms.tG = { value: tG }; sh.uniforms.rep = { value: new THREE.Vector3(1 / (pe ? 6 : 5), 1 / 6, 1 / 9) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW;\nvarying vec4 vW;\nvarying vec2 vXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vXZ = position.xz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vW;\nvarying vec2 vXZ;\nuniform sampler2D tF; uniform sampler2D tS; uniform sampler2D tG; uniform vec3 rep;')
         .replace('#include <map_fragment>', `
@@ -1181,6 +1182,9 @@
           vec3 cg = mix(texture2D(tG, vXZ * rep.z).rgb, texture2D(tG, R2 * vXZ * rep.z * 0.23 + vec2(0.71, 0.43)).rgb, 0.5);
           diffuseColor.rgb *= (cf * vW.x + cs * vW.y + cg * vW.z) * vW.w;`);
     };
+    return tmat;
+    };
+    const tmat = groundMat(cfg.pe);
     group.add(new THREE.Mesh(g, tmat));
     const addCone = (ox, oz, yAt) => {   // หลุมกลางบ่อ: กรวยปูสีเข้มมีขอบปาก Ø8 ม. แนบตามพื้น (เจ้าของส่งภาพจริง 2026-12-21)
       const cv = document.createElement('canvas'); cv.width = cv.height = 256; const q = cv.getContext('2d'), gr = q.createRadialGradient(128, 128, 0, 128, 128, 126);
@@ -1212,12 +1216,11 @@
         const ringPts = []; for (let i = 0; i <= 160; i++) ringPts.push(trRingPt(TR.TH0 + (i / 160) * 2 * Math.PI));
         [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); });
         if (F.p2 && cfg.pond2) {   /* ผิวบ่อ 2 ตามชนิดที่เลือก : ดิน หรือ ปูผ้า PE (คลุมพื้น+ลาดคันถึงขอบบน) */
-          const NR = 90, NT = 360, top = 1 + (RAMP + 0.8) / F.p2.ref, unit = superPtsB(F.p2, 1, NT), pos = [], uv = [], col = [], idx = [];
-          for (let r = 0; r <= NR; r++) { const n = top * r / NR, d = (n - 1) * F.p2.ref; for (let t = 0; t <= NT; t++) { const q = unit[t % NT], x = F.p2.cx + q.x * n, z = F.p2.cz + q.y * n; pos.push(x, p2Y(x, z) + 0.07, z); uv.push(x / 8, z / 8); let sh = d < 0 ? 1 - 0.28 * sstep((d + 6) / 6) : 0.72 + 0.28 * sstep(d / RAMP); if (n <= 1) sh *= 1 - 0.45 * pitShape(Math.hypot(x - F.p2.cx, z - F.p2.cz), 0.9, 3.8); col.push(sh, sh, sh); } }
+          const NR = 90, NT = 360, top = 1 + (RAMP + 0.8) / F.p2.ref, unit = superPtsB(F.p2, 1, NT), pos = [], w4 = [], idx = [];
+          for (let r = 0; r <= NR; r++) { const n = top * r / NR, d = (n - 1) * F.p2.ref; for (let t = 0; t <= NT; t++) { const q = unit[t % NT], x = F.p2.cx + q.x * n, z = F.p2.cz + q.y * n, toSand = sstep((d + 0.8) / 1.6); pos.push(x, p2Y(x, z) + 0.07, z); let sh = d < 0 ? 1 - 0.28 * sstep((d + 6) / 6) : 0.72 + 0.28 * sstep(d / RAMP); if (n <= 1) sh *= 1 - 0.45 * pitShape(Math.hypot(x - F.p2.cx, z - F.p2.cz), 0.9, 3.8); w4.push(1 - toSand, toSand, 0, sh); } }
           for (let r = 0; r < NR; r++) for (let t = 0; t < NT; t++) { const a0 = r * (NT + 1) + t, b0 = a0 + NT + 1; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
-          const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.setIndex(idx); bg.computeVertexNormals();
-          const t2 = loadAsset(cfg.pond2.pe ? 'tex-floor-pe.jpg' : 'tex-floor-mud2.jpg'); t2.wrapS = t2.wrapT = THREE.RepeatWrapping;
-          const bed = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ map: t2, vertexColors: true, side: THREE.DoubleSide })); bed.userData.farm = true; group.add(bed);
+          const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('aW', new THREE.Float32BufferAttribute(w4, 4)); bg.setIndex(idx); bg.computeVertexNormals();
+          const bed = new THREE.Mesh(bg, groundMat(cfg.pond2.pe)); bed.userData.farm = true; group.add(bed);
           { // โครงสร้างประจำบ่อเหมือนบ่อ 1 : หลุมกลาง + ท่อระบาย + ถังสีฟ้า 2 ใบ
             const cx = F.p2.cx, cz = F.p2.cz, dy2 = p2Y(cx, cz), txp = cx - asP2(() => dxAt(RAMP + 1.2));
             addCone(cx, cz, (x, z) => p2Y(x + cx, z + cz) + 0.04);
@@ -1455,6 +1458,15 @@
   }
 
   // ---------- ส่วนที่เปลี่ยนตามระดับน้ำ/การสูบ: ผิวน้ำ เครื่องตีน้ำ ตะกอน น้ำไหลจากท่อ ----------
+  function p2Water() {   /* ผิวน้ำบ่อ 2 : สร้างใหม่เฉพาะตอนระดับเปลี่ยนเกิน 5 มม. */
+    const c = window.__pond3dCfg && window.__pond3dCfg.pond2, lv = F && F.p2 && c ? Math.max(0, Number(c.water) || 0) : 0;
+    if (S.p2Mesh && S.p2Mesh.parent === S.group && Math.abs(lv - S.p2Lv) < 0.005) return;
+    if (S.p2Mesh) { if (S.p2Mesh.parent) S.p2Mesh.parent.remove(S.p2Mesh); S.clipped = S.clipped.filter((m) => m !== S.p2Mesh.material); S.p2Mesh.geometry.dispose(); S.p2Mesh.material.dispose(); S.p2Mesh = null; }
+    if (!(lv > 0.01)) return;
+    const nw = asP2(() => waterN(-MAXD + lv)), eg = new THREE.ExtrudeGeometry(new THREE.Shape(superPtsB(F.p2, Math.max(nw, 1), 160)), { depth: lv, bevelEnabled: false, curveSegments: 1 }); eg.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(eg, mkMat(new THREE.MeshBasicMaterial({ map: tex('tex-water.jpg', 9), color: 0xbfe8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })));
+    m.position.set(F.p2.cx, -MAXD, F.p2.cz); S.group.add(m); S.p2Mesh = m; S.p2Lv = lv;
+  }
   function buildWater(cfg) {
     if (S.water) {   // เอาของเก่าออก (รวมวัสดุที่ผูกกับระนาบตัด)
       S.group.remove(S.water); const mats = new Set(); S.water.traverse((m) => { if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => mats.add(x)); });
@@ -3219,7 +3231,7 @@
     const lim = e.pointerType === 'mouse' ? (hungry ? 70 : 40) : (hungry ? 110 : 60);
     return [0, 1.0, 2.3].some((up) => { if (up > 1 && !hungry) return false; const v = DOG.sp.position.clone(); v.y += up; v.project(R.camera); return v.z <= 1 && Math.hypot((v.x - nd.x) * w, (v.y - nd.y) * h) < lim; });
   }
-  function frame(t) {
+  function frame(t) { if (S && S.group) p2Water();
     if (!open) return; raf = requestAnimationFrame(frame); if (window.__kbOpen) { kbSkip = !kbSkip; if (kbSkip) return; }   /* แป้นพิมพ์ในเกมเปิดอยู่: วาดภาพ 3 มิติเว้นเฟรม ให้การกดแป้นตอบสนองไวขึ้น */
     _pf0 = performance.now();
     const _gap = frameT ? t - frameT : 0; frameT = t;
