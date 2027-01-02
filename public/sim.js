@@ -93,7 +93,7 @@
     state.pond = key;
     qsa('.pond', $('pondTabs')).forEach((b) => b.classList.toggle('on', b.dataset.pond === key));
     qsa('.node', $('scene')).forEach((g) => g.classList.toggle('on', g.dataset.pond === key));
-    $('pondName').textContent = PONDS[key];
+    $('pondName').textContent = PONDS[key] + (key === 'culture' && state.cfg && state.cfg.pond2 ? ' ' + (curPond() + 1) : '');
   }
   // ===== โหมดจัดการบ่อ (เจ้าของสั่ง 2026-12-15): กดสัญลักษณ์วงแหวนที่บ่อในฉาก 3 มิติ → เข้าโหมดบ่อนั้น (รอบ 1: ป้ายโหมด + เลือกบ่อ; รอบถัดไปจะผูกอุปกรณ์/ต้นทุนกับโหมด) =====
   window.__pondMode = 'culture';
@@ -122,7 +122,7 @@
     if (window.__p3Import) { window.__p3Import(null); window.__p3Import(res.floor); }
     state.pop = pondMem[i] || null; if (state.pop) { state.popSaved = null; state.massSaved = null; } window.__shrimpPop = state.pop; bioTick._fs = null; bioTick._kgT = 0; refreshSim._sw = null; state.costScope = i ? 'p2' : 'p1';
     if (window.__pondMode !== 'culture') window.__setPondMode('culture');
-    paintGame(); pmLabel(); if (window.__p3Tick) window.__p3Tick(0); refreshSim();
+    state.pond = 'culture'; paintGame(); pmLabel(); if (window.__p3Tick) window.__p3Tick(0); refreshSim();
     catchUp(s.left[i] == null ? state.simSec : s.left[i], () => { saveGame(true); toast('🧭 จัดการบ่อเลี้ยง ' + (i + 1) + ' • บ่อเลี้ยง ' + (cur + 1) + ' อยู่ด้านหลัง'); if (then) then(); });
   }
   function catchUp(from, done) {   /* เดินเวลาของบ่อที่เพิ่งกลับมา ทีละ 150 วิเกม (เท่ากับเล่นความเร็ว ×600) ; ของส่วนกลางเดินไปแล้ว จึงคืนค่าเดิมหลังคำนวณ */
@@ -139,7 +139,7 @@
         while (t < now && performance.now() < until) {
           const dt = Math.min(STEP, now - t); t += dt; state.simSec = t; const lv = c.reservoir.level, pumping = !!state.pumps.culture;
           truckTick(dt); pumpTick(dt); if (pumping) drawn += Math.max(0, lv - c.reservoir.level);
-          rainTick(dt); overflowTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); if (window.__p3Tick) window.__p3Tick(dt);
+          rainTick(dt); overflowTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); phSample(); jrTick(); if (window.__p3Tick) window.__p3Tick(dt);
         }
       } catch (e) { console.error(e); t = now; }
       state.simSec = t; o.textContent = '⏳ กำลังคำนวณเวลาที่ผ่านไปของบ่อนี้ ' + Math.round((t - t0) / Math.max(1, now - t0) * 100) + '%';
@@ -864,9 +864,10 @@
   // วาดหน้าจอเกมจากข้อมูลใน state.cfg (ใช้ทั้งตอนเริ่มเกมใหม่และตอนโหลดเกมที่บันทึกไว้)
   function paintGame() {
     const c = state.cfg, sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
-    $('farmName').textContent = c.name; pmLabel();
-    $('kvFarm').textContent = c.name; $('kvSpecies').textContent = sel('fSpecies'); $('kvSystem').textContent = sel('fSystem');
-    $('kvSalinity').textContent = sel('fSalinity'); $('kvSize').textContent = sel('fSize'); $('kvStock').textContent = fmt(c.stock) + ' ตัว';
+    $('farmName').textContent = c.name; pmLabel(); if (!state.pond || state.pond === 'culture') selectPond('culture');
+    const optOf = (id, v) => { const o = Array.from($(id).options).find((x) => x.value === String(v)); return o ? o.text : String(v); };   /* ค่าของบ่อที่กำลังดู (จาก cfg) ไม่ใช่จากฟอร์มตั้งค่าซึ่งเป็นของบ่อ 1 */
+    $('kvFarm').textContent = c.name; $('kvSpecies').textContent = optOf('fSpecies', c.species); $('kvSystem').textContent = optOf('fSystem', c.system);
+    $('kvSalinity').textContent = optOf('fSalinity', c.salinity); $('kvSize').textContent = c.rai + ' ไร่'; $('kvStock').textContent = fmt(c.stock) + ' ตัว';
     $('kvDensity').textContent = (c.stock / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม.';
     $('kvProvince').textContent = sel('fProvince');
     $('chipWx').textContent = sel('fProvince'); $('chipCash').textContent = '–';
@@ -3221,6 +3222,19 @@
   $('p3Auto').addEventListener('click', () => { if (!state.cfg) return; renderAutoBox(); $('autoBox').hidden = false; });
   $('autoClose').addEventListener('click', () => { $('autoBox').hidden = true; });
   $('autoBox').addEventListener('click', (e) => { if (e.target === $('autoBox')) $('autoBox').hidden = true; });
+  /* แท็บกุ้ง : ผลการเลี้ยงของบ่อที่กำลังดู */
+  function kvPerfUpd() {
+    const c = state.cfg; if (!c || !$('kvAbw')) return; const key = [c.pondStore ? c.pondStore.active : 0, !!state.stocked, !!state.pop, c.rai, c.stock, c.level].join('|'), nw = performance.now();
+    if (key === kvPerfUpd._k && nw - kvPerfUpd._t < 3000) return; kvPerfUpd._k = key; kvPerfUpd._t = nw;
+    const pop = state.pop, p = state.stocked && pop ? perfNow() : null, set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
+    const n = p ? p.stocked : c.stock, lab = $('kvStock').parentNode.firstElementChild.firstChild, lt = p ? 'จำนวนที่ปล่อย' : 'จำนวนที่จะปล่อย'; if (lab && lab.nodeValue !== lt) lab.nodeValue = lt;
+    set('kvStock', fmt(n) + ' ตัว'); set('kvDensity', (n / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.');
+    const g = p && p.mean > 0 ? p.mean : 0; let sm = null; if (p) { try { sm = Shrimp.summary(pop); } catch (e) { sm = null; } }
+    set('kvAbw', (g ? g.toFixed(g < 1 ? 3 : 2) : '–') + ' ก.'); set('kvCnt', g ? fmt(Math.round(1000 / g)) : '–');
+    set('kvAdg', p && p.adg != null ? p.adg.toFixed(3) : '–'); set('kvFcr', p && p.fcr != null && p.feed > 0 ? p.fcr.toFixed(2) : '–');
+    set('kvSurv', (p ? Math.min(100, p.surv).toFixed(1) : '–') + ' %');
+    set('kvHealth', sm && sm.hp != null ? 'พลังชีวิต ' + Math.round(sm.hp * 100) + '% • หิว ' + Math.round((sm.hungry || 0) * 100) + '%' : '–');
+  }
   function refreshSim() {
     if (state.cfg && !refreshSim._pm) { refreshSim._pm = 1; const pm = state.cfg.pondMode; if (pm && pm !== 'culture' && PONDS[pm]) { window.__pondMode = pm; document.body.dataset.pmode = pm; if (window.__pmLabel) window.__pmLabel(); try { selectPond(pm); renderCatalog(); } catch (e) { /* ข้าม */ } } }   /* โหมดจัดการบ่อติดไปกับเซฟ — รีโหลด/ดีพลอยแล้วไม่เด้งกลับบ่อเลี้ยง (เจ้าของแจ้ง: ต้นทุนบ่อพักหาย) */
     { const b1 = document.querySelector('.sp[data-sp="1"]'); if (b1) b1.classList.toggle('setup-blink', !window.__spectate && truckBusy()); }   // รถขนส่งลูกกุ้งอยู่ในฟาร์ม (ยังไม่จ่ายค่ารถ) → ปุ่ม ▶ ×1 กระพริบให้รู้ว่าเล่นได้แค่ ×1
@@ -3229,7 +3243,7 @@
     if (!state.cfg) return;
     ensureEquip();
     const c = clockText(); $('chipTime').textContent = c.hhmm; { const pop = state.pop; if (pop) { const age = Math.max(0, Math.floor((state.simSec - (pop.t0 || 0)) / 86400)), prep = Math.floor((6 * 3600 + (pop.t0 || 0)) / 86400); $('chipDay').textContent = 'อายุกุ้ง ' + age + ' วัน';   /* ปล่อยกุ้งแล้ว: ซ่อนวันเตรียมน้ำ (ดูได้ในสมุดบันทึก) */ } else if (state.stocked) $('chipDay').textContent = 'เลี้ยงกุ้ง'; else $('chipDay').textContent = 'ก่อนปล่อยกุ้ง (เตรียมน้ำ ' + c.day + ' วัน)'; }   // หลังปล่อยกุ้ง: บอกอายุกุ้งเป็นหลัก วันเตรียมน้ำไว้ในวงเล็บด้านหลัง
-    updateBars(); updateParams();
+    updateBars(); updateParams(); kvPerfUpd();
     const rl = state.cfg.reservoir.level;
     $('nodeCulSub').textContent = state.cfg.rai + ' ไร่ • ' + (state.water > 0.01 ? 'น้ำ ' + state.water.toFixed(3) + ' ม.' : 'บ่อแห้ง'); $('nodeResSub').textContent = '7 ไร่ • น้ำ ' + rl.toFixed(2) + ' ม.';
     { const lb = $('p3Lv'); if (lb) lb.style.visibility = hvActive() && !state.cfg.harvest.part ? 'hidden' : ''; }   // โหมดรอจับ: ซ่อนหลอดระดับน้ำมุมซ้าย (เจ้าของสั่ง — ดูระดับน้ำจากแถบกลางบนแทน)

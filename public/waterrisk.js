@@ -55,7 +55,7 @@
   function tick() {
     if (!box && !build()) return;
     var x = window.__riskIn ? window.__riskIn() : null; box.hidden = !x; if (!x) return;
-    var r = x.wait ? [null, null, null, null, null, null] : evaluate(x), key = (x.wait ? 'w' : x.d) + ':' + r.join(); if (key === last) return; last = key;
+    var r = x.wait ? [null, null, null, null, null, null] : evaluate(x), key = (x.wait ? 'w' : x.d + '|' + x.t0 + '|' + x.pm.age) + ':' + r.join(); if (key === last) return; last = key;
     info.textContent = x.wait ? 'รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)' : 'ข้อมูลของวันเลี้ยงที่ ' + x.pm.age;
     r.forEach(function (v, i) {
       var c = cells[i]; c.needle.style.transform = 'rotate(' + Math.round(8 + 1.64 * (v || 0)) + 'deg)';

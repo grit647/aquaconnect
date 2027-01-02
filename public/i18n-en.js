@@ -5,6 +5,7 @@ window.__EN = {
 "ตอบได้เฉพาะห้องที่เคยคุยกัน": "You can only reply in chats you were part of",
 "รอข้อมูลครบ 1 วัน (pH เช้าและบ่าย)": "Waiting for one full day of data (morning and afternoon pH)",
 "ข้อมูลของวันเลี้ยงที่ {}": "Data from culture day {}",
+"พลังชีวิต {}% • หิว {}%": "Vitality {}% • Hunger {}%",
 "รอข้อมูล": "Waiting",
 "การประเมินความเสี่ยงด้านสุขภาพกุ้ง": "Shrimp health risk",
 "เสี่ยง {}%": "At risk {}%",
