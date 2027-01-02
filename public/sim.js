@@ -127,9 +127,11 @@
     const pop = state.pop, live = { pop: pop && window.Shrimp ? Shrimp.save(pop) : state.popSaved, mass: (pop && pop.mass) || state.massSaved, floor: window.__p3Export ? window.__p3Export() : null };
     pondMem[cur] = pop || null; (s.left || (s.left = {}))[cur] = state.simSec;
     const farmEq = (c.equip || []).filter(FARM_EQ), ox = (c.vs && c.vs.x) || 0, oz = (c.vs && c.vs.z) || 0; c.equip = (c.equip || []).filter((e) => !FARM_EQ(e));
+    const carry = state.alMsg; if (carry) carry.forEach((m) => { if (m.pond == null) m.pond = cur; });   /* ข้อความเตือนที่ค้างเป็นของฟาร์ม ไม่หายตอนสลับบ่อ */
     const res = Ponds.switchTo(state, i, live); if (!res) { c.equip = (c.equip || []).concat(farmEq); return; }
     { const own = (c.equip || []).filter((e) => !FARM_EQ(e)), old = (c.equip || []).filter(FARM_EQ); old.forEach((e) => moveXZ(e, ox, oz));   /* ของบ่อพักเป็นของฟาร์ม ไม่ตามบ่อเลี้ยง (old = ค้างในบ่อจากเวอร์ชันก่อน) */ c.equip = own.concat(farmEq, old); }
     const other = s.recs[cur]; c.pond2 = { rai: other.cfg.rai, pe: other.cfg.system === 'pe', level: other.cfg.level, x: c.pond2.x, z: c.pond2.z, water: other.water };
+    state.alMsg = carry;
     if (window.__p3Import) { window.__p3Import(null); window.__p3Import(res.floor); }
     state.pop = pondMem[i] || null; if (state.pop) { state.popSaved = null; state.massSaved = null; } window.__shrimpPop = state.pop; bioTick._fs = null; bioTick._kgT = 0; refreshSim._sw = null; state.costScope = i ? 'p2' : 'p1';
     const vx0 = ox, vz0 = oz; syncShift();
@@ -3335,14 +3337,40 @@
   const AL_TYPES = [['feed', '🍤 หว่านอาหาร'], ['tray', '🔍 เช็คยอ'], ['lime', '🧂 ลงปูน/สารเคมี'], ['micro', '🧫 ลงจุลินทรีย์'], ['note', '📝 เตือนเฉยๆ'], ['other', '✏️ อื่นๆ']], alType = (k) => (AL_TYPES.find((q) => q[0] === k) || AL_TYPES[4])[1];
   const alTod = (hhmm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : null; }, alNow = () => { const t = 6 * 3600 + state.simSec; return { day: Math.floor(t / 86400), sec: t % 86400 }; };
   const alList = () => { const c = state.cfg; if (!c) return []; if (!Array.isArray(c.alarms)) c.alarms = []; return c.alarms; };
-  function alFire(a) { const ck = clockText(); state.alMsg = state.alMsg || []; state.alMsg.push({ id: a.id, time: a.time, type: a.type, note: a.note }); log('⏰ เตือนงาน ' + a.time + ' ' + alType(a.type).replace(/^\S+ /, '') + (a.note ? ' — ' + a.note : '')); }
+  /* สองบ่อ (คุณต้นเลือกข้อ ข 2027-01-02) : เตือนของบ่อที่ไม่ได้ดูเด้งตรงเวลาด้วย + ตารางเวลารวม ; ข้อความเตือนมี pond บอกว่าเป็นของบ่อไหน */
+  const twoPonds = () => !!(state.cfg && state.cfg.pond2 && state.cfg.pondStore);
+  const otherPond = () => { if (!twoPonds()) return null; const i = 1 - curPond(), r = state.cfg.pondStore.recs[i]; return r ? { i, r } : null; };
+  const recShrimp = (r) => !!(r.stocked && !(r.cfg.shr && r.cfg.shr.alive === 0));
+  const alPondName = (i) => (twoPonds() ? 'บ่อ ' + ((i == null ? curPond() : i) + 1) + ' ' : '');
+  function alFire(a, pi) { const i = pi == null ? curPond() : pi; state.alMsg = state.alMsg || []; state.alMsg.push({ id: a.id, time: a.time, type: a.type, note: a.note, pond: i }); log('⏰ เตือนงาน ' + alPondName(i) + a.time + ' ' + alType(a.type).replace(/^\S+ /, '') + (a.note ? ' — ' + a.note : '')); }
   function alarmCheck() {
-    if (state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn) { if (state.alMsg) state.alMsg = null; return; }   // โหมดจับกุ้ง: เวลาที่ตั้งไว้หยุดทำงาน (เจ้าของสั่ง 2026-12-20)
-    const L = alList(); if (!L.length) return; const n = alNow(); let fired = false;
-    L.forEach((a) => { const s = alTod(a.time); if (s == null) return; if ((a.daily || a.day === n.day) && a.lastKey !== n.day && n.sec >= s) { a.lastKey = n.day; if (a.type === 'feed' && noShrimp()) return; alFire(a); fired = true; } });
+    const hv = !!(state.stocked && state.cfg && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn);   // โหมดจับกุ้ง: เวลาที่ตั้งไว้ของบ่อนั้นหยุดทำงาน (เจ้าของสั่ง 2026-12-20)
+    if (hv && state.alMsg) { const keep = state.alMsg.filter((m) => m.pond != null && m.pond !== curPond()); state.alMsg = keep.length ? keep : null; }
+    const n = alNow(); let fired = false;
+    const due = (a) => { const s = alTod(a.time); if (s == null || !((a.daily || a.day === n.day) && a.lastKey !== n.day && n.sec >= s)) return false; a.lastKey = n.day; return true; };
+    if (!hv) alList().forEach((a) => { if (!due(a) || (a.type === 'feed' && noShrimp())) return; alFire(a); fired = true; });
+    const o = window.__spectate || window.__catchUp ? null : otherPond();
+    if (o) (o.r.cfg.alarms || []).forEach((a) => { if (!due(a) || (a.type === 'feed' && !recShrimp(o.r))) return; alFire(a, o.i); fired = true; });
     if (fired && state.speed) { state.speed = 0; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === 0)); toast('⏰ ถึงเวลาแจ้งเตือน — เกมหยุด'); refreshSim(); }
     if (fired) updatePlayBanner();
   }
+  function renderAlAll() {   /* ตารางเวลารวมของทั้ง 2 บ่อ (บ่อที่กำลังตั้ง = ค่าในฟอร์มตอนนี้) */
+    const list = $('alList'); let box = $('alAll');
+    if (!twoPonds()) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'alAll'; box.style.cssText = 'margin-top:12px;border-top:1px solid rgba(120,140,190,.35);padding-top:8px'; list.parentNode.appendChild(box); }
+    const cur = curPond(), o = otherPond(), at = {}, add = (time, i, text) => { const row = at[time] || (at[time] = [[], []]); row[i].push(text); };
+    qsa('.al-row', list).forEach((r) => add(alGetTime(r), cur, alType(r.querySelector('.al-k').value) + (r.querySelector('.al-d').checked ? '' : ' (วันเดียว)')));
+    if (o) (o.r.cfg.alarms || []).forEach((a) => { if (a.daily === false && a.day != null && a.day < alNow().day) return; add(a.time, o.i, alType(a.type) + (a.daily === false ? ' (วันเดียว)' : '')); });
+    [[cur, state.cfg], o ? [o.i, o.r.cfg] : null].forEach((q) => { if (!q) return; const cf = q[1]; if (!cf.feedAuto || cf.feedAuto.mode !== 'auto') return; const seen = {}; (cf.equip || []).forEach((e) => { if (AUTO_TYPES.indexOf(e.type) < 0) return; const d = e.auto || { start: cf.feedAuto.start || '06:00', stop: cf.feedAuto.stop || '18:00' }, k = d.start + '|' + d.stop; seen[k] = (seen[k] || 0) + 1; }); Object.keys(seen).forEach((k) => { const t = k.split('|'); add(t[0], q[0], '🤖 เครื่องหว่าน ' + seen[k] + ' ตัว ถึง ' + t[1]); }); });
+    box.textContent = ''; const cell = (text, bold) => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = 'padding:3px 6px;font-size:13px' + (bold ? ';font-weight:800' : ''); return d; };
+    box.appendChild(cell('🗓️ ตารางเวลารวม 2 บ่อ', true));
+    const grid = document.createElement('div'); grid.style.cssText = 'display:grid;grid-template-columns:auto 1fr 1fr;gap:2px 4px';
+    grid.append(cell('เวลา', true), cell('บ่อเลี้ยง 1', true), cell('บ่อเลี้ยง 2', true));
+    Object.keys(at).sort().forEach((t) => { const row = at[t], same = row[0].length && row[1].length, cells = [cell(t + (same ? ' ⚠️' : ''), true), cell(row[0].join(', ') || '–'), cell(row[1].join(', ') || '–')]; if (same) cells.forEach((c) => { c.style.background = 'rgba(251,191,36,.18)'; }); grid.append(...cells); });
+    box.appendChild(Object.keys(at).length ? grid : cell('ยังไม่มีการตั้งเวลา'));
+    box.appendChild(cell('⚠️ = สองบ่อตั้งเวลาตรงกัน • จะแก้เวลาของอีกบ่อ ให้สลับไปบ่อนั้นก่อน'));
+  }
+
   // ===== ป๊อปอัพข้อมูลสั้นกลางจอ: แตะ "วันที่เลี้ยง" / "น้ำ °C" / "pH" (เจ้าของสั่ง 2026-12-03) — การ์ดเล็ก ตัวใหญ่ แตะที่ใดก็ได้เพื่อปิด =====
   let infoKey = '', infoClosedAt = 0;
   function infoShow(key) {
@@ -3385,19 +3413,19 @@
   function updatePlayBanner() {
     const el = $('playBanner'); if (!el) return; if (!state.started || !state.cfg) { if (!el.hidden) el.hidden = true; const o = $('p3Next'); if (o) o.remove(); return; }
     const inP3 = !!($('pond3d') && !$('pond3d').hidden && $('p3Lv') && !/reservoir|canal/.test(document.body.dataset.pmode || ''));   /* มุมมอง 3 มิติ: แถบเวลาที่ตั้งไว้อยู่ใต้ระดับน้ำ (เจ้าของสั่ง 2026-12-24) */
-    const L = alList(), n = alNow(), msgs = state.alMsg || [], nxt = L.filter((a) => { const s = alTod(a.time); return s != null && (a.daily || a.day === n.day) && a.lastKey !== n.day && !(a.type === 'feed' && noShrimp()); }).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
-    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id).join(','), nxt.map((a) => a.id + a.time + a.note).join('|'), inP3 ? 'p3' : ''].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
+    const n = alNow(), msgs = state.alMsg || [], op = otherPond(), soon = (a) => alTod(a.time) != null && (a.daily || a.day === n.day) && a.lastKey !== n.day, nxt = alList().filter((a) => soon(a) && !(a.type === 'feed' && noShrimp())).map((a) => Object.assign({ pond: curPond() }, a)).concat(op ? (op.r.cfg.alarms || []).filter((a) => soon(a) && !(a.type === 'feed' && !recShrimp(op.r))).map((a) => Object.assign({}, a, { pond: op.i })) : []).sort((x, y) => alTod(x.time) - alTod(y.time)).slice(0, 3);
+    const wT = state.cfg.airT != null && window.Bio ? wTc(state.cfg) : null, phv = bannerPH(), hvw = !!(state.stocked && state.cfg.harvest && state.cfg.harvest.tow && window.__harvestModeOn), key = [hvw ? 'hv' + state.water.toFixed(2) + ':' + (state.cfg.harvest.weighed || 0) : '', state.speed, wT == null ? '' : wT.toFixed(1), phv ? phv.t + phv.v.toFixed(2) : '', msgs.map((m) => m.id + ':' + m.pond).join(','), nxt.map((a) => a.id + a.time + a.note + a.pond).join('|'), inP3 ? 'p3' : '', curPond()].join('#'); if (key === pbKey && !el.hidden) return; pbKey = key; el.textContent = ''; el.hidden = false; { const o = $('p3Next'); if (o) o.remove(); }
     { const sp = document.createElement('span'); sp.className = 'pb-pill ' + (state.speed ? 'play' + (state.speed >= 600 ? ' x600' : state.speed >= 60 ? ' x60' : '') : 'stop'); sp.textContent = spdText(state.speed); el.appendChild(sp); }   // สถานะความเร็วแสดงตลอดกลางจอบน : หยุด=นิ่ง ×1=กระพริบช้า ×60=เร็วขึ้น ×600=เร็ว (เจ้าของสั่ง 2026-12-24)
     if (hvw) { const wl = document.createElement('span'); wl.className = 'pb-pill temp'; wl.style.pointerEvents = 'none'; wl.textContent = '💧 น้ำในบ่อ ' + state.water.toFixed(2) + ' ม.'; el.appendChild(wl); }   // โหมดรอจับกุ้ง: ซ่อนอุณหภูมิน้ำ/pH แสดงระดับน้ำแทน จะได้เห็นตอนสูบน้ำออก (เจ้าของสั่ง 2026-12-20)
     const card = (cls, html) => { const d = document.createElement('div'); d.className = 'pb-card ' + cls; d.innerHTML = html; el.appendChild(d); return d; }, esc = (t) => String(t || '').replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
     // โหมดจับกุ้ง: ซ่อนแถบเวลาที่ตั้งไว้ แสดงน้ำหนักกุ้งที่ชั่งแล้วแทน (เจ้าของสั่ง 2026-12-20) — h.weighed (กก.) เพิ่มโดยขั้นชั่งที่โรงคัด
     if (hvw) card('next', '⚖️ ชั่งกุ้งแล้ว <b>' + Number(state.cfg.harvest.weighed || 0).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '</b> กก.');
     else if (!state.speed && msgs.length) {
-      const d = card('', msgs.map((m) => '⏰ <b>' + esc(m.time) + ' ' + esc(alType(m.type)) + '</b>' + (m.note ? ' — ' + esc(m.note) : '')).join('<br>') + '<div class="pb-act"></div>'), act = d.querySelector('.pb-act'), seen = {};
-      msgs.forEach((m) => { const go = { feed: () => { renderFeedBox(); $('feedBox').hidden = false; }, tray: () => openTrayBox(), lime: () => { const b = document.querySelector('[data-act=lime]'); if (b) b.click(); }, micro: () => { const b = document.querySelector('[data-act=probiotic]'); if (b) b.click(); } }[m.type]; if (!go || seen[m.type]) return; seen[m.type] = 1;
+      const d = card('', msgs.map((m) => '⏰ <b>' + alPondName(m.pond) + esc(m.time) + ' ' + esc(alType(m.type)) + '</b>' + (m.note ? ' — ' + esc(m.note) : '')).join('<br>') + '<div class="pb-act"></div>'), act = d.querySelector('.pb-act'), seen = {};
+      msgs.forEach((m) => { const go = { feed: () => { renderFeedBox(); $('feedBox').hidden = false; }, tray: () => openTrayBox(), lime: () => { const b = document.querySelector('[data-act=lime]'); if (b) b.click(); }, micro: () => { const b = document.querySelector('[data-act=probiotic]'); if (b) b.click(); } }[m.type]; if (m.pond != null && m.pond !== curPond() && twoPonds()) { if (seen['p' + m.pond]) return; seen['p' + m.pond] = 1; const g = document.createElement('button'); g.type = 'button'; g.className = 'btn small'; g.textContent = 'ไปบ่อเลี้ยง ' + (m.pond + 1); g.addEventListener('click', () => switchPond(m.pond)); act.appendChild(g); return; } if (!go || seen[m.type]) return; seen[m.type] = 1;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = 'ไปทำ: ' + alType(m.type); b.addEventListener('click', go); act.appendChild(b); });
       const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'btn small'; pl.textContent = '▶ เล่นต่อ'; pl.addEventListener('click', () => setSpeed(1)); act.appendChild(pl);
-    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); } }
+    } else if (!state.speed && nxt.length) { const nc = card('next', '⏰ ที่ตั้งไว้: ' + nxt.map((a) => '<b>' + alPondName(a.pond) + esc(a.time) + '</b> ' + esc(alType(a.type)) + (a.note ? ' — ' + esc(a.note) : '')).join(' • ')); if (inP3) { nc.id = 'p3Next'; $('p3Lv').after(nc); } }
   }
   let alPrevSpeed = 0;
   // เวลาตั้งแบบ 24 ชั่วโมง 00:00–23:59 ตามนาฬิกาในเกม (ไม่ใช้ช่อง time ของเบราว์เซอร์ที่ขึ้น AM/PM)
@@ -3413,8 +3441,9 @@
     return d;
   }
   function renderAlBox() {
-    const box = $('alList'); box.textContent = ''; const L = alList(); $('alNow').textContent = 'เวลาเกมตอนนี้ ' + clockText().hhmm + ' (วันที่ ' + (alNow().day + 1) + ' ของเกม) • เกมหยุดอยู่ระหว่างตั้งค่า';
+    const box = $('alList'); box.textContent = ''; const L = alList(); $('alNow').textContent = (twoPonds() ? 'กำลังตั้งของบ่อเลี้ยง ' + (curPond() + 1) + ' • ' : '') + 'เวลาเกมตอนนี้ ' + clockText().hhmm + ' (วันที่ ' + (alNow().day + 1) + ' ของเกม) • เกมหยุดอยู่ระหว่างตั้งค่า';
     if (!L.length) box.innerHTML = '<div class="al-empty">ยังไม่มีรายการ — กด "เพิ่มรายการ"</div>'; else L.forEach((a) => box.appendChild(alRow(a)));
+    renderAlAll();
   }
   function openAlBox() { if (!state.started || !state.cfg) { toast('กด "เริ่มเกม" ก่อนครับ'); return; } alPrevSpeed = state.speed; if (state.speed) setSpeed(0); renderAlBox(); $('alBox').hidden = false; }
   function closeAlBox(save) {
@@ -3428,6 +3457,8 @@
     }
     $('alBox').hidden = true; pbKey = ''; if (alPrevSpeed > 0 && !state.speed && !(state.alMsg && state.alMsg.length)) setSpeed(alPrevSpeed); else updatePlayBanner(); alPrevSpeed = 0;
   }
+  ['change', 'click'].forEach((ev) => $('alList').addEventListener(ev, () => setTimeout(renderAlAll, 0)));
+  $('alAdd').addEventListener('click', () => setTimeout(renderAlAll, 0));
   $('chipTimeBtn').addEventListener('click', openAlBox); $('chipTimeBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAlBox(); } });
   $('alAdd').addEventListener('click', () => { const box = $('alList'), em = box.querySelector('.al-empty'); if (em) em.remove(); const n = alNow(), t = ((Math.floor(n.sec / 3600) + 1) % 24); box.appendChild(alRow({ time: String(t).padStart(2, '0') + ':00', type: noShrimp() ? 'note' : 'feed', note: '', daily: true })); box.lastElementChild.dataset.oldType = ''; });   // ไม่โฟกัสช่องข้อความอัตโนมัติ — คีย์บอร์ดมือถือจะเด้งทันที (เจ้าของสั่ง 2026-12-03) ให้แตะช่องเองเมื่อจะพิมพ์
   $('alSave').addEventListener('click', () => closeAlBox(true)); $('alClose').addEventListener('click', () => closeAlBox(false)); $('alBox').addEventListener('click', (e) => { if (e.target === $('alBox')) closeAlBox(false); });
