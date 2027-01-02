@@ -993,7 +993,7 @@
     const sizes = () => [1, 1.5, 2, 2.5, 3, 4, 5].forEach((rai) => btn(rai + ' ไร่', 'btn small', () => place(rai)));
     if (old) { sizes(); btn('ลบบ่อที่ 2', 'btn ghost small', () => { if (stocked2()) { toast('บ่อ 2 มีกุ้งอยู่ ลบไม่ได้ครับ'); return; } delete state.cfg.pondStore; delete pondMem[1]; state.costScope = 'p1'; delete state.cfg.pond2; if (state.pumps) state.pumps.pond2 = null; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = null; saveGame(true); toast('ลบบ่อที่ 2 แล้ว'); }); }
     else sizes();
-    btn('ปิด', 'btn ghost small'); ov.appendChild(card); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov);
+    btn('ปิด', 'btn ghost small'); ov.appendChild(card); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); ($('stage') || document.body).appendChild(ov);
   }
 
   /* ราคากลางกุ้งจากหลังบ้านเมนู 14 : คิดเฉลี่ยระหว่างไซส์ ; ปลายตารางใช้ค่าปลาย ; ไม่มีตาราง = 0 (กรอกเอง) */
@@ -1062,7 +1062,7 @@
     const t = document.createElement('div'); t.className = 'card-t'; t.textContent = '🚰 จะเอาน้ำเข้าบ่อไหน'; card.appendChild(t);
     const btn = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.style.cssText = 'display:block;width:100%;margin:6px 0'; b.addEventListener('click', () => { o.remove(); if (fn) fn(); }); card.appendChild(b); };
     [0, 1].forEach((i) => { const here = i === curPond(), k = here ? 'culture' : 'pond2'; btn('บ่อเลี้ยง ' + (i + 1) + ' • ' + pondArea(k) / 1600 + ' ไร่ • น้ำ ' + pondLevel(k).toFixed(2) + ' / ' + pondTarget(k).toFixed(1) + ' ม.' + (here ? ' • กำลังดูอยู่' : ''), 'btn primary', () => { if (here) openPump('culture', true); else switchPond(i, () => openPump('culture', true)); }); });
-    btn('ปิด', 'btn ghost small'); o.appendChild(card); document.body.appendChild(o);
+    btn('ปิด', 'btn ghost small'); o.appendChild(card); ($('stage') || document.body).appendChild(o);
   }
   function openPump(k, picked) {
     if (!state.started) { toast('กด "เริ่มเกม" ก่อนครับ'); $('setup').hidden = false; return; }
@@ -1122,7 +1122,7 @@
     const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.style.cssText = 'width:100%;margin-top:8px'; b.addEventListener('click', () => { o.remove(); if (fn) fn(); }); card.appendChild(b); };
     if (!state.pumps.reservoir) btn('🚰 สูบน้ำเข้าบ่อพัก', 'btn primary', () => openPump('reservoir'));
     btn('ปิด', 'btn');
-    o.appendChild(card); document.body.appendChild(o);
+    o.appendChild(card); ($('stage') || document.body).appendChild(o);
   }
   function stopPump(k, why) {
     const p = state.pumps[k]; if (!p) return; const eq = eqOf(p.mode, p.idx);
