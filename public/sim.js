@@ -972,9 +972,10 @@
   // ===== เวลาเกม + สูบน้ำ (เรียลไทม์: ระดับน้ำขึ้นตามอัตราสูบจริงของอุปกรณ์) =====
   // ราคาวัสดุ ปูน/สารเคมี/ปุ๋ย/กากน้ำตาล (฿/กก.) จากหลังบ้าน (หน้าแอดมิน "ราคาปูน / สารเคมี / ปุ๋ย") → คิดเป็นต้นทุนตอนผู้เล่นใส่วัสดุ (เจ้าของเลือกแบบ A 2026-12-11) ; รายการที่ไม่มีราคา = ไม่คิดเงิน
   /* ===== เพิ่มบ่อเลี้ยง ขั้นที่ 1 : เลือกขนาด → วางบนแผนที่ (เจ้าของสั่ง 2027-01-02 ; เปิดให้เฉพาะคนที่หลังบ้านติ๊ก + แอดมิน) ===== */
+  const WK_ENABLED = false;   /* เจ้าของสั่งปิดโหมดผู้จัดการฟาร์ม 2027-01-02 (ซับซ้อน ผู้เล่นต้องสั่งงานเองเหมือนเดิม) ; เปิดใหม่ = true */
   let POND2_OK = false, WK_OK = false;   /* WK_OK = โหมดผู้จัดการฟาร์ม (มีคนงาน) ติ๊กแยกที่หลังบ้าน */
   { let asked = 0; const t = setInterval(async () => { const btn = document.querySelector('[data-act="addpond"]'); if (!btn) return; const show = POND2_OK && !!state.started && !window.__spectate; btn.style.display = show ? '' : 'none';
-      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; WK_OK = !!j.farmManager; if (!WK_OK && state.cfg) (state.cfg.equip || []).forEach((e) => { delete e.pend; }); if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
+      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; WK_OK = WK_ENABLED && !!j.farmManager; if (!WK_OK && state.cfg) (state.cfg.equip || []).forEach((e) => { delete e.pend; }); if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
   function openAddPond() {
     if (!state.cfg || window.__spectate) return;
     const ov = document.createElement('div'); ov.className = 'modal'; ov.style.zIndex = '60'; const card = document.createElement('div'); card.className = 'card'; card.style.maxWidth = '360px';
@@ -3050,7 +3051,7 @@
     if (c.shedLight && dt > 0) state.cost.kwh += SHED_KW * dt / 3600;   // ไฟโรงคัด 200 W
     c.equip.forEach((e) => {
       { const k0 = EQ_KINDS[e.type]; if (k0 && k0.light) { e.lit = lampLit(e); if (e.lit && dt > 0) state.cost.kwh += k0.kw * dt / 3600; return; } }   // เสาไฟ: คิดค่าไฟเฉพาะตอนไฟติดจริง
-      const k = EQ_KINDS[e.type]; if (e.pend) { e.on = false; return; } if (!e.on || !k) return;
+      const k = EQ_KINDS[e.type]; if (e.pend) { if (!WK_ENABLED) delete e.pend; else { e.on = false; return; } } if (!e.on || !k) return;
       const stop = (why) => { e.on = false; log('หยุด ' + k.name + ' (' + e.id + '): ' + why); toast(k.name + ' หยุด: ' + why); };
       if (!k.pump) {
         if (k.air) { if (!e.link || !e.link.ok) { stop('ท่อลมไม่ถึงบ่อ'); return; } state.cost.kwh += k.kw * dt / 3600; return; }
