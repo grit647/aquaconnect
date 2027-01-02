@@ -12,7 +12,7 @@
     // น้ำ ดิน สาร ในบ่อ (ของบ่อพักใช้ชื่อลงท้าย R : tankR ptankR relR rmgSed rdolMg rwq rbio → ส่วนกลาง)
     'wq', 'bio', 'tank', 'ptank', 'rel', 'mgSed', 'dolMg', 'floorLime', 'sludge', 'sludgeOutKg', 'flush', 'elem', 'alkLog', 'tanLed', 'cnFlow', 'scum', 'oxy', 'bloomMark', 'waterT', 'waterTm', 'ovfOn', 'ovfVol', 'ovfSpill', '_drainLog', '_lostLog',
     // อุปกรณ์ที่ติดตั้งในบ่อ
-    'equip', 'ritual',
+    'equip', 'ritual', 'wk',
     // รุ่นการเลี้ยง จับกุ้ง รายงาน
     'harvest', 'harvestLog', 'partials', 'crops', 'cid', 'costBase', 'viewBase', 'viewN', 'alarms', 'journal', 'wlog', 'riskDone', 'riskNow', 'failSeen', 'minGain', 'minKey'
   ];

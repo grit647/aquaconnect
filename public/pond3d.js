@@ -3106,7 +3106,30 @@
   function dogWoof() {
     if (!DOG.woof) { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = '800 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#1e293b'; g.strokeText('โฮ่ง! โฮ่ง!', 128, 48); g.fillStyle = '#fff'; g.fillText('โฮ่ง! โฮ่ง!', 128, 48); DOG.woof = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); DOG.woof.scale.set(3.2, 1.2, 1); DOG.woof.renderOrder = 47; }
   }
+  /* ===== คนงานประจำบ่อ : ใช้วงกลมเขียนชื่อแทนโมเดล 3 มิติไปก่อน (คุณต้นสั่ง 2027-01-02) ; ยืนข้างถังผสม เดินเข้าหาถังตอนทำงาน ===== */
+  const WK = { a: null, b: null };
+  function wkSprite(n) {
+    const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d');
+    g.beginPath(); g.arc(96, 96, 88, 0, Math.PI * 2); g.fillStyle = '#0f766e'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fef08a'; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 44px sans-serif'; g.fillText('คนงาน', 96, 72); g.font = 'bold 48px sans-serif'; g.fillText('บ่อ ' + n, 96, 128);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); sp.scale.set(4.6, 4.6, 1); sp.renderOrder = 47; sp.userData.n = n; return sp;
+  }
+  function wkPut(key, n) {
+    if (!n) { if (WK[key] && WK[key].parent) WK[key].parent.remove(WK[key]); return null; }
+    if (!WK[key] || WK[key].userData.n !== n) { if (WK[key] && WK[key].parent) WK[key].parent.remove(WK[key]); WK[key] = wkSprite(n); }
+    if (WK[key].parent !== S.scene) S.scene.add(WK[key]); return WK[key];
+  }
+  function workerFrame(tm) {
+    const w = window.__workerState && S && S.scene ? window.__workerState() : null;
+    if (!w) { ['a', 'b'].forEach((k) => { if (WK[k] && WK[k].parent) WK[k].parent.remove(WK[k]); }); return; }
+    const tx = -dxAt(RAMP + 1.2), a = wkPut('a', w.pond);
+    const x = tx - 4 + 1.6 * w.k, z = -11 + 8.5 * w.k, hop = w.move ? Math.abs(Math.sin(tm * 7)) * 0.35 : w.work ? Math.abs(Math.sin(tm * 3)) * 0.15 : 0;
+    a.position.set(x, groundY(x, z) + 2.6 + hop, z);
+    const b = wkPut('b', F.p2 ? w.other : 0); if (b) { const q = asP2(() => -dxAt(RAMP + 1.2)), bx = F.p2.cx + q - 4, bz = F.p2.cz - 11; b.position.set(bx, p2Y(bx, bz) + 2.6, bz); }
+  }
+  function workerHit() { for (const k of ['a', 'b']) { const sp = WK[k]; if (sp && sp.parent && tapRay.intersectObject(sp, false)[0]) return sp.userData.n; } return 0; }
   function dogFrame(dt, dtReal, tm) {
+    workerFrame(tm);
     const info = window.__dogState ? window.__dogState() : null; houseFrame(info);
     dogDrops(dtReal, null); if (DOG.sp) DOG.sp.rotation.z = 0;
     if (DOG.hring) DOG.hring.visible = false;
@@ -3804,6 +3827,7 @@
     tapRay.setFromCamera(ptrNdc(e), R.camera);
     if (!DR.on && !window.__spectate && thiefHit(e)) { if (window.__onThiefTap) window.__onThiefTap(); return; }
     if (window.__p3FetchPick && !DR.on && !window.__spectate) { fetchFromTap(); return; }
+    if (!DR.on && !window.__spectate && window.__onWorkerTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick) { const wn = workerHit(); if (wn) { window.__onWorkerTap(wn); return; } }
     if (!DR.on && !window.__spectate && window.__onDogTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick && dogHit(e)) { if (DOG.gift && window.__dogGiftClaim) { DOG.gift = false; window.__dogGiftClaim(); } else window.__onDogTap(); return; }
     if (!DR.on && !window.__spectate && DH.g && DH.g.parent && window.__onDogHouseTap && !window.__p3RitualPick && !window.__p3TruckPick && !window.__p3SaltPick) { DH.g.updateMatrixWorld(true); if (tapRay.intersectObject(DH.g, true)[0]) { window.__onDogHouseTap(); return; } }
     // รถทีมลาก: ไม่ใช่รถให้ขับ แตะ = สั่งงานลากกุ้ง (เจ้าของสั่ง 2026-12-20)
