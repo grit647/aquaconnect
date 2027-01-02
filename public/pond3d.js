@@ -95,7 +95,7 @@
   function getCfg() { const c = window.__pond3dCfg || {}; setPit(c.pitCorner); return { pitCorner: PIT.k, sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', pond2: c.pond2 || null, resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
   const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || ''].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai + '|' + c.pitCorner + '|' + p2Key(c);
-  const p2Key = (c) => (c.pond2 ? c.pond2.rai + ',' + c.pond2.x + ',' + c.pond2.z : '');   /* บ่อเลี้ยงที่ 2 (เจ้าของสั่ง 2027-01-02) */
+  const p2Key = (c) => (c.pond2 ? c.pond2.rai + ',' + c.pond2.x + ',' + c.pond2.z + ',' + (c.pond2.pe ? 1 : 0) : '');   /* บ่อเลี้ยงที่ 2 (เจ้าของสั่ง 2027-01-02) */
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
   const EQV = { ntu: ['item-ntu.png', 1.5, 1.351], pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], pump_rc: ['eq-pump-electric.png', 5, 512 / 440], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
@@ -1155,8 +1155,9 @@
     const g = new THREE.PlaneGeometry(W, D, Math.min(260, Math.round(W / 0.5)), Math.min(260, Math.round(D / 0.5))); g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position, wAttr = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), n = nrm(x, z), d = (n - 1) * REF();       // d = ระยะจากขอบบ่อ (ม.) ติดลบ = ในบ่อ
-      pos.setY(i, terrainY(x, z) + (n <= 1 && !cfg.pe ? Math.sin(x * 1.7) * Math.cos(z * 2.1) * 0.04 : 0));
+      const x = pos.getX(i), z = pos.getZ(i); let n = nrm(x, z), d = (n - 1) * REF(), hy = null;       // d = ระยะจากขอบบ่อ (ม.) ติดลบ = ในบ่อ
+      if (F.p2) { const n2 = F.p2.n(x, z), d2 = (n2 - 1) * F.p2.ref; if (d2 < d) { hy = profH(n2, F.p2.ref); n = n2; d = d2; } }   /* พื้นละเอียดของบ่อ 1 ยื่นไปถึงบ่อ 2 : ใช้รูปทรงบ่อ 2 ไม่ให้แผ่นพื้นคลุมทับ */
+      pos.setY(i, (hy != null ? hy : terrainY(x, z)) + (n <= 1 && !cfg.pe ? Math.sin(x * 1.7) * Math.cos(z * 2.1) * 0.04 : 0));
       const toSand = sstep((d + 0.8) / 1.6), toGrass = sstep((d - (RAMP + TOP + 0.5)) / 3.0);
       wAttr[i * 4] = 1 - toSand; wAttr[i * 4 + 1] = toSand * (1 - toGrass); wAttr[i * 4 + 2] = toGrass;
       // เงา/ความชื้น: ขอบน้ำในบ่อเข้มขึ้น (ดินเปียก) • ลาดคันไล่แสงจากล่างขึ้นบน • หลังคันสว่าง
@@ -1206,6 +1207,14 @@
         const alen = Math.hypot(e0.x - F.roadPts[bi].x, e0.z - F.roadPts[bi].z) || 1, u0 = -1.2 / alen, u1 = 1 + 1.8 / alen, acc = []; for (let i = 0; i <= 32; i++) { const u = u0 + (u1 - u0) * i / 32; acc.push({ x: F.roadPts[bi].x + (e0.x - F.roadPts[bi].x) * u, z: F.roadPts[bi].z + (e0.z - F.roadPts[bi].z) * u }); }
         const ringPts = []; for (let i = 0; i <= 160; i++) ringPts.push(trRingPt(TR.TH0 + (i / 160) * 2 * Math.PI));
         [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); });
+        if (F.p2 && cfg.pond2) {   /* ผิวบ่อ 2 ตามชนิดที่เลือก : ดิน หรือ ปูผ้า PE (คลุมพื้น+ลาดคันถึงขอบบน) */
+          const NR = 40, NT = 160, top = 1 + RAMP / F.p2.ref, unit = superPtsB(F.p2, 1, NT), pos = [], uv = [], idx = [];
+          for (let r = 0; r <= NR; r++) { const n = top * r / NR, y = profH(n, F.p2.ref) + 0.07; for (let t = 0; t <= NT; t++) { const q = unit[t % NT], x = F.p2.cx + q.x * n, z = F.p2.cz + q.y * n; pos.push(x, y, z); uv.push(x / 8, z / 8); } }
+          for (let r = 0; r < NR; r++) for (let t = 0; t < NT; t++) { const a0 = r * (NT + 1) + t, b0 = a0 + NT + 1; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+          const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); bg.computeVertexNormals();
+          const t2 = loadAsset(cfg.pond2.pe ? 'tex-floor-pe.jpg' : 'tex-floor-mud2.jpg'); t2.wrapS = t2.wrapT = THREE.RepeatWrapping;
+          const bed = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ map: t2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); bed.userData.farm = true; group.add(bed);
+        }
         if (F.p2) {   /* บ่อ 2 : ถนนรอบบ่อ + ทางเชื่อมเส้นที่สั้นที่สุดไปถนนเดิมโดยไม่ข้ามน้ำ */
           const ring2 = []; for (let i = 0; i <= 120; i++) { const th = i / 120 * 2 * Math.PI, c = Math.cos(th), sn = Math.sin(th), want = 1 + 6.5 / F.p2.ref; let lo = 0, hi = 500; for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (F.p2.n(F.p2.cx + m * c, F.p2.cz + m * sn) < want) lo = m; else hi = m; } ring2.push({ x: F.p2.cx + lo * c, z: F.p2.cz + lo * sn }); }
           const wet = (x, z) => nrm(x, z) < 1.04 || F.res.n(x, z) < 1.03 || F.waste.n(x, z) < 1.03 || F.p2.n(x, z) < 1.03 || distPoly(F.canalPts, x, z) < F.cw / 2 + 2;
