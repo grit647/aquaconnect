@@ -92,9 +92,10 @@
   const keys = { f: 0, s: 0 };
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
-  function getCfg() { const c = window.__pond3dCfg || {}; setPit(c.pitCorner); return { pitCorner: PIT.k, sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
+  function getCfg() { const c = window.__pond3dCfg || {}; setPit(c.pitCorner); return { pitCorner: PIT.k, sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', pond2: c.pond2 || null, resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null }; }
   const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || ''].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
-  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai + '|' + c.pitCorner;
+  const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai + '|' + c.pitCorner + '|' + p2Key(c);
+  const p2Key = (c) => (c.pond2 ? c.pond2.rai + ',' + c.pond2.x + ',' + c.pond2.z : '');   /* บ่อเลี้ยงที่ 2 (เจ้าของสั่ง 2027-01-02) */
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
   // ขนาดอุปกรณ์ = ขนาดจริง (กว้างเป็นเมตร): ปั๊มไฟฟ้า ~0.9 ม., เครื่องสูบดีเซล ~1.4 ม., ปั๊มแช่ ~0.55 ม., โบลเวอร์ ~1.6 ม., เครื่องหว่านอาหาร ~0.7×1.4 ม., ปั๊มดูดเลนบนทุ่น ~2.4 ม., ถาดเช็คอาหาร ~0.9 ม.
   const EQV = { ntu: ['item-ntu.png', 1.5, 1.351], pump_e: ['eq-pump-electric.png', 5, 512 / 440], pump_d: ['eq-pump-engine.png', 7, 472 / 512], pump_rc: ['eq-pump-electric.png', 5, 512 / 440], subpump: ['eq-pump-drain.png', 1.5, 444 / 512] };   // ปั๊ม/เครื่องหว่านอาหาร ไม่มีผลต่อกระแสน้ำ → ใช้ขนาดแสดงผลเดิม (เจ้าของสั่ง 2026-11-30) • เครื่องตีน้ำ/เรือ ใช้สเกลจริงเพราะมีผลต่อกระแสน้ำ
@@ -525,7 +526,7 @@
     for (let i = 0; i < 60; i++) { const Re = Math.max(0.05, v * d / nu), Cd = sh * (24 / Re * (1 + 0.15 * Math.pow(Re, 0.687)) + 0.42 / (1 + 42500 / Math.pow(Re, 1.16))); const vn = Math.sqrt(4 * 9.81 * d * (rp - rw) / (3 * Cd * rw)); v = 0.5 * v + 0.5 * vn; }
     return v;
   }
-  function geomEnsure(cfg) { if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } } }
+  function geomEnsure(cfg) { if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai + '|' + p2Key(cfg); if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai, cfg.pond2); _geomKey = k; FS = null; } } }
   function feedLanding(e, force) {
     const cfg = getCfg(), c = window.__pond3dCfg || {}; if (cfg.water < 0.05) return null; geomEnsure(cfg); const F = fsEnsure(); F.feedW = F.feedW || {};
     const key = [e.x.toFixed(1), e.z.toFixed(1), Number(e.rad || 5), cfg.water.toFixed(2), c.feedD, c.feedPellet, c.sal, c.feedVt, c.floatFeed ? 1 : 0, (c.windU || 0).toFixed(1), (c.windV || 0).toFixed(1)].join('|'), old = F.feedW[e.id];
@@ -779,7 +780,7 @@
   let _geomKey = '';
   function fsAdvance(dtG) {   // เดินแบบจำลองตามเวลาเกม (เรียกจากนาฬิกาเกม ไม่ต้องเปิดหน้า 3 มิติ)
     const cfg = getCfg(); if (cfg.water < 0.05 || window.__p3Harvest) return;   // โหมดจับ: หยุดคำนวณพื้นบ่อ เลนคงอยู่ตามที่สะสมไว้
-    if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } }
+    if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai + '|' + p2Key(cfg); if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai, cfg.pond2); _geomKey = k; FS = null; } }
     const F = fsEnsure(), sg = fsSig(cfg);
     if (F.sig !== sg) { F.sig = sg; F.depth = cfg.water; F.nw = waterN(-MAXD + cfg.water); fsMask(F.nw); fsForces(cfg, F.nw); }
     if (!(dtG > 0)) return; dtG = Math.min(dtG, 7200); F.simT += dtG;
@@ -799,7 +800,7 @@
   window.__p3Tick = fsAdvance;
   window.__p3FeedLand = (x, z, r) => {   // สัดส่วนของวงหว่านที่ตกในน้ำของบ่อเลี้ยง (ที่เหลือตกบนคัน)
     const cfg = getCfg(); if (cfg.water < 0.05) return 0;
-    if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai; if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); _geomKey = k; FS = null; } }
+    if (!(S && staticKey === keyOf(cfg))) { const k = cfg.rai + '|' + cfg.resRai + '|' + p2Key(cfg); if (_geomKey !== k) { WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai, cfg.pond2); _geomKey = k; FS = null; } }
     const nw = waterN(-MAXD + cfg.water); let inn = 0, tot = 0;
     for (let i = 0; i < 14; i++) { const rr = r * Math.sqrt((i + 0.5) / 14); for (let j = 0; j < 24; j++) { const a = j / 24 * Math.PI * 2; tot++; if (nrm(x + rr * Math.cos(a), z + rr * Math.sin(a)) < 0.97 * nw) inn++; } }
     return inn / tot;
@@ -1069,7 +1070,8 @@
     return -0.6;
   }
   function smoothPts(arr, n) { const c = new THREE.CatmullRomCurve3(arr.map((p) => new THREE.Vector3(p[0], 0, p[1]))); return c.getSpacedPoints(n); }
-  function layoutFarm(resRai) {
+  function layoutFarm(resRai, p2) {
+    F.p2 = null; if (p2 && p2.rai > 0) { const W2 = Math.sqrt(p2.rai * 1600 / 1.5); F.p2 = mkBasin(p2.x, p2.z, W2 * 1.5, W2, 5); }
     const a = A(), Wr = Math.sqrt((resRai || 7) * 1600 / 1.5), Lr = Wr * 1.5;
     F.res = mkBasin(-(a + 30 + Lr / 2), 0, Lr, Wr, 5);
     F.waste = mkBasin(a + 70, 6, 80, 56, 3);
@@ -1082,7 +1084,7 @@
     let best = { h: -0.6, d: 99 };
     const take = (h, d) => { if (d < best.d) best = { h, d }; };
     const nc = nrm(x, z), dc = (nc - 1) * REF(); if (dc < 12) take(terrainY(x, z), dc);
-    [F.res, F.waste].forEach((bs) => { const n = bs.n(x, z), d = (n - 1) * bs.ref; if (d < 12) take(profH(n, bs.ref), d); });
+    [F.res, F.waste, F.p2].forEach((bs) => { if (!bs) return; const n = bs.n(x, z), d = (n - 1) * bs.ref; if (d < 12) take(profH(n, bs.ref), d); });
     const dl = distPoly(F.canalPts, x, z) - F.cw / 2; if (dl < 9) take(canalH(dl), dl);
     return best;
   }
@@ -1141,7 +1143,7 @@
       R = { renderer, camera: new THREE.PerspectiveCamera(50, 2, 0.1, 1800) };
     }
     if (S) { disposeObj(S.scene); S = null; }
-    WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai); if (FS && FS.gk !== cfg.rai + '|' + cfg.resRai) FS = null;   // ขนาดบ่อเปลี่ยนเท่านั้นถึงรีเซ็ตสถานะก้นบ่อ/กระแสน้ำ
+    WD = Math.sqrt(cfg.rai * 1600 / 1.5); L = WD * 1.5; layoutFarm(cfg.resRai, cfg.pond2); if (FS && FS.gk !== cfg.rai + '|' + cfg.resRai) FS = null;   // ขนาดบ่อเปลี่ยนเท่านั้นถึงรีเซ็ตสถานะก้นบ่อ/กระแสน้ำ
     const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group);
     S = { scene, group, clip: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0), clipped: [], cfg, water: null, wheels: [], shrimp: null, sp: [], dust: null, stream: null, splash: null, waterCut: null, hasWater: false, dummy: new THREE.Object3D(), dummy2: new THREE.Object3D(), prim: new THREE.Group(), decals: new THREE.Group(), primTall: new THREE.Group(), decalsTall: new THREE.Group(), decalSets: [], explSet: null, fx: [], dimMats: [], waterMats: [], pipeMats: [], env: null, sky: null, amb: null, sun: null, dim: 1, wprim: null, wdec: null };
     group.add(S.prim, S.decals, S.primTall, S.decalsTall); S.pumpG = new THREE.Group(); group.add(S.pumpG);   // S.pumpG = โมเดล 3 มิติเครื่องสูบจับกุ้ง (โชว์ทุกมุมมอง รวมมองจากบนตรงๆ)
@@ -1203,7 +1205,13 @@
         const e0 = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e0.x, p.z - e0.z); if (d < bd) { bd = d; bi = i; } });
         const alen = Math.hypot(e0.x - F.roadPts[bi].x, e0.z - F.roadPts[bi].z) || 1, u0 = -1.2 / alen, u1 = 1 + 1.8 / alen, acc = []; for (let i = 0; i <= 32; i++) { const u = u0 + (u1 - u0) * i / 32; acc.push({ x: F.roadPts[bi].x + (e0.x - F.roadPts[bi].x) * u, z: F.roadPts[bi].z + (e0.z - F.roadPts[bi].z) * u }); }
         const ringPts = []; for (let i = 0; i <= 160; i++) ringPts.push(trRingPt(TR.TH0 + (i / 160) * 2 * Math.PI));
-        [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); }); }
+        [acc, ringPts].forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); });
+        if (F.p2) {   /* บ่อ 2 : ถนนรอบบ่อ + ทางเชื่อมเส้นที่สั้นที่สุดไปถนนเดิมโดยไม่ข้ามน้ำ */
+          const ring2 = []; for (let i = 0; i <= 120; i++) { const th = i / 120 * 2 * Math.PI, c = Math.cos(th), sn = Math.sin(th), want = 1 + 6.5 / F.p2.ref; let lo = 0, hi = 500; for (let j = 0; j < 30; j++) { const m = (lo + hi) / 2; if (F.p2.n(F.p2.cx + m * c, F.p2.cz + m * sn) < want) lo = m; else hi = m; } ring2.push({ x: F.p2.cx + lo * c, z: F.p2.cz + lo * sn }); }
+          const wet = (x, z) => nrm(x, z) < 1.04 || F.res.n(x, z) < 1.03 || F.waste.n(x, z) < 1.03 || F.p2.n(x, z) < 1.03 || distPoly(F.canalPts, x, z) < F.cw / 2 + 2;
+          let link = null, ld = 1e9; ring2.forEach((a0, i) => { if (i % 4) return; ringPts.concat(F.roadPts).forEach((b0) => { const d = Math.hypot(a0.x - b0.x, a0.z - b0.z); if (d >= ld) return; for (let k = 1; k < 20; k++) if (wet(a0.x + (b0.x - a0.x) * k / 20, a0.z + (b0.z - a0.z) * k / 20)) return; link = [a0, b0]; ld = d; }); });
+          const lines = [ring2]; if (link) { const pts = []; for (let i = 0; i <= 40; i++) pts.push({ x: link[0].x + (link[1].x - link[0].x) * i / 40, z: link[0].z + (link[1].z - link[0].z) * i / 40 }); lines.push(pts); }
+          lines.forEach((pts) => { const m = new THREE.Mesh(ribbon(pts, 3.6, hy, 3.6), rm); m.userData.farm = true; group.add(m); }); } }
       // โรงคัดกุ้ง (เจ้าของสั่ง 2026-12-17): ริมถนนเข้าบ่อเลี้ยง ฝั่งขวา กึ่งกลางทางไปถนนใหญ่ หันหน้าไปทางถนนใหญ่ — โมเดล 3 มิติ sorting-shed.glb (Hunyuan3D) แสดงให้ทุกคนเห็นในมุมมองทั้งฟาร์ม
       if (THREE.GLTFLoader) fetch('/sim-assets/sorting-shed.glb', { method: 'HEAD' }).then((rs) => { if (!rs.ok) return; new THREE.GLTFLoader().load('/sim-assets/sorting-shed.glb', (gl) => {
         const e0 = trRingPt(TR.TH0); let bi = 0, bd = 1e9; F.roadPts.forEach((p, i) => { const d = Math.hypot(p.x - e0.x, p.z - e0.z); if (d < bd) { bd = d; bi = i; } });
@@ -2073,7 +2081,7 @@
     const o = S.bldObj && S.bldObj[key]; if (!o) return false; const P = bldPts(o, x, z, r); let ymin = 1e9, ymax = -1e9;
     for (const [px, pz] of P) {
       if (px < F.x0 + 10 || px > F.x1 - 10 || pz < F.z0 + 10 || pz > F.z1 - 10) return false;
-      if (nrm(px, pz) < 1.12) return false; if (F.res && F.res.n(px, pz) < 1.12) return false; if (F.waste && F.waste.n && F.waste.n(px, pz) < 1.12) return false;
+      if (nrm(px, pz) < 1.12) return false; if (F.res && F.res.n(px, pz) < 1.12) return false; if (F.p2 && F.p2.n(px, pz) < 1.3) return false; if (F.waste && F.waste.n && F.waste.n(px, pz) < 1.12) return false;
       for (const q of F.canalPts) if (Math.hypot(px - q.x, pz - q.z) < F.cw / 2 + 4) return false;
       for (let i = 0; i + 1 < F.roadPts.length; i++) if (segDist(px, pz, F.roadPts[i].x, F.roadPts[i].z, F.roadPts[i + 1].x, F.roadPts[i + 1].z) < F.rw / 2 + 2.5) return false;
       if (S.entryRoad && segDist(px, pz, S.entryRoad.a.x, S.entryRoad.a.z, S.entryRoad.b.x, S.entryRoad.b.z) < 3.2) return false;
@@ -3448,6 +3456,24 @@
     if (portraitMq.matches) return { x: ((e.clientY - r.top) / cv.clientWidth) * 2 - 1, y: -(((r.right - e.clientX) / cv.clientHeight) * 2 - 1) };
     return { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -(((e.clientY - r.top) / r.height) * 2 - 1) };
   }
+  /* ===== วางบ่อเลี้ยงที่ 2 : ผู้เล่นเลือกแค่ขนาด ระบบวางตำแหน่งเอง (เจ้าของสั่ง 2027-01-02) ===== */
+  function p2Fits(x, z, a2, b2) {
+    const gap = 18, bx = [[0, 0, A(), B()], [F.res.cx, F.res.cz, F.res.a, F.res.b], [F.waste.cx, F.waste.cz, F.waste.a, F.waste.b]];
+    if (x - a2 - 12 < F.x0 || x + a2 + 12 > F.x1 || z - b2 - 12 < F.z0 || z + b2 + 12 > F.z1) return false;
+    if (bx.some((q) => Math.abs(x - q[0]) < q[2] + a2 + gap && Math.abs(z - q[1]) < q[3] + b2 + gap)) return false;
+    const near = (p, w) => Math.abs(p.x - x) < a2 + 9 + w && Math.abs(p.z - z) < b2 + 9 + w;
+    if (F.canalPts.some((p) => near(p, F.cw / 2)) || F.roadPts.some((p) => near(p, F.rw / 2))) return false;
+    return !Object.values((S && S.bldObj) || {}).some((o) => o.holder && near(o.holder.position, Math.max(o.size[0], o.size[2]) / 2));
+  }
+  /* ระบบวางให้เอง : ต่อจากบ่อ 1 ฝั่งตรงข้ามโรงเก็บของ (ทางคลอง) ; ไม่พอค่อยหาจุดใกล้ที่สุด */
+  window.__p3PondAuto = (rai) => {
+    if (!R || !S || !open) return null;
+    const W2 = Math.sqrt(rai * 1600 / 1.5), a2 = W2 * 0.75, b2 = W2 / 2; let at = null;
+    for (const x of [0, 10, -10, 20, -20, 35, -35, 50, -50]) { for (let z = -Math.ceil(B() + b2 + 18); z > -220 && !at; z -= 2) if (p2Fits(x, z, a2, b2)) at = { x, z }; if (at) break; }
+    if (!at) for (let r = 0; r < 300 && !at; r += 6) for (let i = 0; i < 24 && !at; i++) { const th = i / 24 * 2 * Math.PI, x = Math.round(r * Math.cos(th)), z = Math.round(r * Math.sin(th)); if (p2Fits(x, z, a2, b2)) at = { x, z }; }
+    return at;
+  };
+  window.__p3PondLook = (at) => { if (!R || !S || !open) return; setMode('farm'); orb.tx = at.x / 2; orb.tz = at.z / 2; orb.dist = 250; orb.pol = 0.75; orb.az = 0; placeOrbit(); };
   let moveGhost = null, moveRefT = 0, moveRefTm = null;
   function moveGhostAt(x, z, yw) {
     if (!S || !S.group) return;

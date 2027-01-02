@@ -592,6 +592,17 @@ router.get('/game-stats', async (req, res) => {
   } catch (err) { console.error('admin game-stats error:', err); res.status(500).json({ error: 'อ่านสถิติไม่สำเร็จ' }); }
 });
 // รายชื่อผู้เล่นทั้งหมด + โปรไฟล์ที่กรอก + สถานะเกมล่าสุดที่เกมส่งมา (กดชื่อดูใน popup)
+/* ติ๊กว่าผู้เล่นคนไหนเพิ่มบ่อเลี้ยงได้ (เจ้าของสั่ง 2027-01-02) */
+async function morePondIds() { const r = await query("SELECT value FROM app_settings WHERE key = 'multi_pond'"); return ((r.rows[0] && r.rows[0].value && r.rows[0].value.ids) || []).map(String); }
+router.put('/game-players/:id/more-ponds', async (req, res) => {
+  try {
+    const id = String(req.params.id); if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'รหัสผู้เล่นไม่ถูกต้อง' });
+    const ids = new Set(await morePondIds()); if (req.body && req.body.on === true) ids.add(id); else ids.delete(id);
+    await query("INSERT INTO app_settings (key, value) VALUES ('multi_pond', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify({ ids: [...ids].slice(0, 3000) })]);
+    res.json({ ok: true, on: ids.has(id) });
+  } catch (err) { console.error('admin more-ponds error:', err); res.status(500).json({ error: 'บันทึกไม่สำเร็จ' }); }
+});
+
 router.get('/game-players/all', async (req, res) => {
   try {
     await gameRouter.ensureStats(); const capCfg = await gameRouter.readCap(), safe = require('../line').safePictureUrl;
@@ -599,8 +610,8 @@ router.get('/game-players/all', async (req, res) => {
     const vt = {}; (await query('SELECT COALESCE(d.player_id, v.player_id) AS pid, count(*)::int AS days, sum(COALESCE(v.n, 1))::int AS visits FROM game_login_days d FULL JOIN game_visit_counts v ON v.player_id = d.player_id AND v.day = d.day GROUP BY 1')).rows.forEach((r) => { vt[r.pid] = r; });   // รวมครั้งที่เข้าเกมต่อคน (วันเก่าที่ยังไม่มีจำนวนครั้ง นับ 1 ครั้งต่อวัน)
     const answered = await gameRouter.surveyAnswered().catch((e) => { console.error('admin survey flags:', e.message); return new Set(); });
     const credit = await require('../gameCredits').balances().catch((e) => { console.error('admin credit balances:', e.message); return {}; });
-    const students = await require('../students').ids();
-    res.json({ players: rows.map((r) => ({ student: students.has(String(r.id)), credit: credit[r.id] || 0, surveyed: answered.has(r.id), visits: (vt[r.id] || {}).visits || 0, visitDays: (vt[r.id] || {}).days || 0, id: r.id, name: r.name || 'ผู้เล่น', picture: safe(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, device: r.device || '', suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)),
+    const students = await require('../students').ids(), ponds = new Set(await morePondIds());
+    res.json({ players: rows.map((r) => ({ morePonds: ponds.has(String(r.id)), student: students.has(String(r.id)), credit: credit[r.id] || 0, surveyed: answered.has(r.id), visits: (vt[r.id] || {}).visits || 0, visitDays: (vt[r.id] || {}).days || 0, id: r.id, name: r.name || 'ผู้เล่น', picture: safe(r.picture_url), createdAt: r.created_at, lastLoginAt: r.last_login_at, device: r.device || '', suspended: r.status !== 'active', test: !!(capCfg.cap && capCfg.since && r.created_at && new Date(r.created_at) >= new Date(capCfg.since)),
       profile: r.profile_status ? { displayName: r.display_name || '', status: gameRouter.PROFILE_STATUS[r.profile_status] || r.profile_status, province: r.profile_province || '', exp: gameRouter.PROFILE_EXP[r.profile_exp] || r.profile_exp || '', updatedAt: r.profile_updated_at } : null,
       game: r.last_status ? Object.assign({}, r.last_status, { speciesLabel: gameRouter.SPECIES[r.last_status.species] || '', strainLabel: (Shrimp.STRAINS[r.last_status.strain] && Shrimp.STRAINS[r.last_status.strain].name) || r.last_status.strain || '', at: r.last_status_at }) : null })) });
   } catch (err) { console.error('admin game-players/all error:', err); res.status(500).json({ error: 'อ่านรายชื่อผู้เล่นไม่สำเร็จ' }); }
