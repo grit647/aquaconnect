@@ -469,9 +469,11 @@ router.get('/credits', async (req, res) => {
 });
 /* สิทธิ์เพิ่มบ่อเลี้ยง : แอดมินได้เสมอ • ผู้เล่นต้องถูกติ๊กที่หลังบ้าน (app_settings 'multi_pond') */
 router.get('/farm-perm', async (req, res) => {
-  try { const pid = await creditPid(req); if (!pid) return res.json({ morePonds: false }); if (pid === gameCredits.ADMIN) return res.json({ morePonds: true });
-    const r = await query("SELECT value FROM app_settings WHERE key = 'multi_pond'"), ids = (r.rows[0] && r.rows[0].value && r.rows[0].value.ids) || []; res.json({ morePonds: ids.includes(String(pid)) }); }
-  catch (e) { console.error('GET /api/game/farm-perm error:', e.message); res.json({ morePonds: false }); }
+  const none = { morePonds: false, farmManager: false };
+  try { const pid = await creditPid(req); if (!pid) return res.json(none); if (pid === gameCredits.ADMIN) return res.json({ morePonds: true, farmManager: true });
+    const r = await query("SELECT key, value FROM app_settings WHERE key IN ('multi_pond', 'farm_manager')"), has = (k) => r.rows.some((x) => x.key === k && ((x.value && x.value.ids) || []).includes(String(pid)));
+    res.json({ morePonds: has('multi_pond'), farmManager: has('farm_manager') }); }
+  catch (e) { console.error('GET /api/game/farm-perm error:', e.message); res.json(none); }
 });
 router.get('/dog-gift', async (req, res) => {
   try { const pid = await creditPid(req); if (!pid) return res.status(401).json({ error: 'ยังไม่ได้ล็อกอิน' }); res.json({ ready: (await gameCredits.dogGift(pid, false)).ready }); }

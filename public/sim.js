@@ -972,9 +972,9 @@
   // ===== เวลาเกม + สูบน้ำ (เรียลไทม์: ระดับน้ำขึ้นตามอัตราสูบจริงของอุปกรณ์) =====
   // ราคาวัสดุ ปูน/สารเคมี/ปุ๋ย/กากน้ำตาล (฿/กก.) จากหลังบ้าน (หน้าแอดมิน "ราคาปูน / สารเคมี / ปุ๋ย") → คิดเป็นต้นทุนตอนผู้เล่นใส่วัสดุ (เจ้าของเลือกแบบ A 2026-12-11) ; รายการที่ไม่มีราคา = ไม่คิดเงิน
   /* ===== เพิ่มบ่อเลี้ยง ขั้นที่ 1 : เลือกขนาด → วางบนแผนที่ (เจ้าของสั่ง 2027-01-02 ; เปิดให้เฉพาะคนที่หลังบ้านติ๊ก + แอดมิน) ===== */
-  let POND2_OK = false;
+  let POND2_OK = false, WK_OK = false;   /* WK_OK = โหมดผู้จัดการฟาร์ม (มีคนงาน) ติ๊กแยกที่หลังบ้าน */
   { let asked = 0; const t = setInterval(async () => { const btn = document.querySelector('[data-act="addpond"]'); if (!btn) return; const show = POND2_OK && !!state.started && !window.__spectate; btn.style.display = show ? '' : 'none';
-      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
+      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; WK_OK = !!j.farmManager; if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
   function openAddPond() {
     if (!state.cfg || window.__spectate) return;
     const ov = document.createElement('div'); ov.className = 'modal'; ov.style.zIndex = '60'; const card = document.createElement('div'); card.className = 'card'; card.style.maxWidth = '360px';
@@ -3372,7 +3372,7 @@
   }
 
   /* ===== คนงานประจำบ่อ (คุณต้นสั่ง 2027-01-02) : แตะวงกลม "คนงาน บ่อ N" ในฉาก 3 มิติ → สั่งงาน + เวลา → คนงานเดินไปทำเอง ; งานแรก = ลงปูน/สารเคมีผ่านถังผสม
-     เก็บใน cfg.wk ของแต่ละบ่อ : jobs = คำสั่งที่ตั้งไว้, q = ถึงเวลาแล้วรอคิว, cur = งานที่ทำอยู่ ; เปิดเฉพาะคนที่หลังบ้านติ๊กข้อ 16 ===== */
+     เก็บใน cfg.wk ของแต่ละบ่อ : jobs = คำสั่งที่ตั้งไว้, q = ถึงเวลาแล้วรอคิว, cur = งานที่ทำอยู่ ; เปิดเฉพาะคนที่หลังบ้านติ๊ก "ผู้จัดการฟาร์ม" (ข้อ 16) ===== */
   const WK_WALK = 180;   // เดินไปถัง 3 นาทีเกม
   const wkData = () => { const c = state.cfg; if (!c.wk) c.wk = { jobs: [], q: [], cur: null, back: null }; return c.wk; };
   const wkName = (j) => ((CHEM_BY[j.mat] || {}).name || j.mat).split(' (')[0] + ' ' + j.kg + ' กก.';
@@ -3381,7 +3381,7 @@
   const wkTankBusy = (t) => t.pump || t.valve || t.vol > 1 || Object.keys(t.solids).some((k) => t.solids[k] > 0.05) || Object.keys(t.dis).some((k) => t.dis[k] > 0.05);
   function wkDue(j, n) { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && n.sec >= s)) return false; j.lastKey = n.day; return true; }
   function wkTick() {
-    const c = state.cfg; if (!c || !state.started || window.__spectate) return; const n = alNow();
+    const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return; const n = alNow();
     if (!window.__catchUp) { const o = otherPond(), w = o && o.r.cfg.wk; if (w) w.jobs.forEach((j) => { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && j.said !== n.day && n.sec >= s)) return; j.said = n.day; const t = '👷 คนงานบ่อ ' + (o.i + 1) + ' เริ่มงาน: ลง' + wkName(j) + ' — ผลจะเห็นเมื่อสลับไปบ่อนั้น'; log(t); toast(t); }); }
     const W = c.wk; if (!W) return;
     W.jobs.slice().forEach((j) => { if (!wkDue(j, n)) return; W.q.push({ mat: j.mat, kg: j.kg, rate: j.rate }); if (!j.daily) W.jobs.splice(W.jobs.indexOf(j), 1); });
@@ -3404,7 +3404,7 @@
     wkSay('ใส่' + wkName(j) + ' ลงถัง เปิดปั๊มและวาล์วแล้ว'); refreshSim();
   }
   window.__workerState = () => {
-    const c = state.cfg; if (!c || !state.started || window.__spectate || !POND2_OK) return null; const W = c.wk || {}, j = W.cur;
+    const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return null; const W = c.wk || {}, j = W.cur;
     let k = 0, move = false;
     if (j) { k = j.ph === 'run' ? 1 : j.ph === 'wait' ? 0.9 : Math.min(1, (state.simSec - j.t0) / WK_WALK); move = j.ph === 'walk'; }
     else if (W.back != null && state.simSec - W.back < WK_WALK) { k = 1 - (state.simSec - W.back) / WK_WALK; move = true; }
