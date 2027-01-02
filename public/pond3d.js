@@ -93,7 +93,7 @@
   const view = { yaw: Math.PI / 2, pitch: -0.15, x: -10, z: 0 };
 
   function getCfg() { const c = window.__pond3dCfg || {}; setPit(c.pitCorner); return { pitCorner: PIT.k, sludge: c.sludge, rai: c.rai || 1.5, pe: !!c.pe, water: Math.max(0, c.water || 0), shrimp: c.shrimp || 0, pumping: !!c.pumping, species: c.species || 'vannamei', pond2: c.pond2 ? (c.pondSw ? Object.assign({}, c.pond2, { x: -c.pond2.x, z: -c.pond2.z, sw: true }) : c.pond2) : null, resRai: c.resRai || 7, resLevel: Math.max(0, c.resLevel == null ? 1.5 : c.resLevel), wasteLevel: Math.max(0, c.wasteLevel == null ? 0.6 : c.wasteLevel), pumpingRes: !!c.pumpingRes, draining: !!c.draining, equip: Array.isArray(c.equip) ? c.equip : null, selEq: c.selEq || null, flowOn: !!window.__p3FlowMode, flowMode: window.__p3FlowMode || '', rel: c.rel || null, p2Eq: c.p2Eq || null, p2Water: Math.max(0, Number(c.p2Water) || 0) }; }
-  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || ''].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
+  const eqSig = (c) => (c.equip ? c.equip.map((e) => [e.id, e.type, Number(e.x).toFixed(1), Number(e.z).toFixed(1), e.on ? 1 : 0, Number(e.rot || 0).toFixed(2), Number(e.rad || 0).toFixed(1), e.no || 0, e.model || '', e.segs || 0, e.blade || '', e.pend ? (c.selEq === e.id ? 2 : 1) : 0].join(':')).join('|') + '|' + (c.flowMode === 'feed' ? (c.selEq || '') : '') + '|' + (c.flowMode || '') + (c.rel ? '|' + [c.rel.chem.x, c.rel.chem.z, c.rel.mic.x, c.rel.mic.z].map((v) => Number(v).toFixed(1)).join(':') : '') : '');
   const keyOf = (c) => c.rai + '|' + c.pe + '|' + (c.shrimp > 0) + '|' + c.species + '|' + c.resRai + '|' + c.pitCorner + '|' + p2Key(c);
   const p2Key = (c) => (c.pond2 ? c.pond2.rai + ',' + c.pond2.x + ',' + c.pond2.z + ',' + (c.pond2.pe ? 1 : 0) + (c.pond2.sw ? 's' : '') : '');   /* บ่อเลี้ยงที่ 2 (เจ้าของสั่ง 2027-01-02) */
   // ===== ปั๊ม: ตำแหน่งต้องถูกเงื่อนไข + ท่อต่อถึงแหล่งน้ำต้นทาง/ปลายทาง =====
@@ -1579,7 +1579,7 @@
         const pick = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); pick.position.set(x, yw + 0.8, z); pick.userData.eqId = e.id; wg.add(pick); S.picks.push(pick);
       })(e0); } finally { yw = ySave; }
       };
-      if (has) eqs.forEach(aerOne);
+      if (has) eqs.forEach((e) => { if (!e.pend || cfg.selEq === e.id) aerOne(e); });   /* pend = รอคนงานขนไปลง ยังไม่โผล่ในบ่อ */
       parkedAer = (list, pcfg, root, off) => {   /* เครื่องตีน้ำของบ่อที่พัก : ใช้โค้ดชุดเดียวกับบ่อที่เลือก (ละอองน้ำ/ฟอง/ลูกศร/ไฟสถานะครบ) */
         const a = new THREE.Group(), b = new THREE.Group(), c = new THREE.Group(); root.add(a, b, c);
         const keep = [yw, wprim, wdec, wlod, S.aerLod, wg, nw, lim, cfg];
@@ -1789,7 +1789,7 @@
         if (e.on && window.PondFX) gm.diff.forEach((p) => addFx(PondFX.createBubbles({ count: 70, center: { x: p.x, z: p.z }, radius: 1.1, floorY: fy(p.x, p.z), surfaceY: yw, size: 0.09 }), wg));
       }
     };
-    (cfg.equip || []).forEach((e) => eqOne(e, cfg, wg, yw, has));
+    (cfg.equip || []).forEach((e) => { if (!e.pend || cfg.selEq === e.id) eqOne(e, cfg, wg, yw, has); });   /* pend = รอคนงานขนไปลง ยังไม่โผล่ในบ่อ */
     /* บ่อเลี้ยงที่พัก (คุณต้น 2027-01-02 : ต้องเหมือนจริงทุกอย่าง ต่างแค่ว่าเราไปจัดการบ่อไหน) : วาดในกลุ่มที่เลื่อนไปตำแหน่งบ่อนั้น ใช้พิกัดและรูปทรงของบ่อนั้น */
     if (F.p2 && cfg.p2Eq && cfg.p2Eq.length && cfg.p2Water > 0.05 && parkedAer) {
       const off = { x: F.p2.cx, z: F.p2.cz }, root = new THREE.Group(); root.position.set(off.x, 0, off.z); wg.add(root);
@@ -3124,13 +3124,20 @@
     if (!w) { ['a', 'b'].forEach((k) => { if (WK[k] && WK[k].parent) WK[k].parent.remove(WK[k]); }); const m = $('wkMenu'); if (m) m.remove(); return; }
     const tx = -dxAt(RAMP + 1.2), a = wkPut('a', w.pond);
     const x = tx - 4 + 1.6 * w.k, z = -11 + 8.5 * w.k, hop = w.move ? Math.abs(Math.sin(tm * 7)) * 0.35 : w.work ? Math.abs(Math.sin(tm * 3)) * 0.15 : 0;
-    a.position.set(x, groundY(x, z) + 2.6 + hop, z); window.__p3WorkerPlace();
+    let px = x, pz = z;
+    if (w.from || w.to) {   /* เดินเลียบคันบ่อไปหาจุดที่ใกล้อุปกรณ์/เรือ */
+      const R0 = nrm(tx - 3, 0), bank = (qx, qz) => { const n = nrm(qx, qz); return n > 1e-6 ? [qx * R0 / n, qz * R0 / n] : [tx - 3, 0]; };
+      const A = w.from ? bank(w.from.x, w.from.z) : [tx - 4, -11], B = w.to ? bank(w.to.x, w.to.z) : [tx - 2.4, -2.5];
+      let a0 = Math.atan2(A[1], A[0]), d = Math.atan2(B[1], B[0]) - a0; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+      const th = a0 + d * w.k; [px, pz] = w.k >= 1 ? B : w.k <= 0 ? A : bank(Math.cos(th), Math.sin(th));
+    }
+    a.position.set(px, groundY(px, pz) + 2.6 + hop, pz); window.__p3WorkerPlace();
     const b = wkPut('b', F.p2 ? w.other : 0); if (b) { const q = asP2(() => -dxAt(RAMP + 1.2)), bx = F.p2.cx + q - 4, bz = F.p2.cz - 11; b.position.set(bx, p2Y(bx, bz) + 2.6, bz); }
   }
   window.__p3WorkerPlace = () => {   /* วางปุ่มเล็กให้ตรงตัวคนงานบนจอ */
     const el = $('wkMenu'), at = WK.a; if (!el) return; if (!at || !at.parent) { el.remove(); return; }
     const v = at.position.clone(); v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
-    el.style.left = Math.round(cv.offsetLeft + Math.max(170, Math.min(w - 170, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(140, Math.min(h - 125, (1 - v.y) / 2 * h))) + 'px';
+    el.style.left = Math.round(cv.offsetLeft + Math.max(170, Math.min(w - 170, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(140, Math.min(h - 165, (1 - v.y) / 2 * h))) + 'px';
   };
   function workerHit() { for (const k of ['a', 'b']) { const sp = WK[k]; if (sp && sp.parent && tapRay.intersectObject(sp, false)[0]) return sp.userData.n; } return 0; }
   function dogFrame(dt, dtReal, tm) {

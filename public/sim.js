@@ -974,7 +974,7 @@
   /* ===== เพิ่มบ่อเลี้ยง ขั้นที่ 1 : เลือกขนาด → วางบนแผนที่ (เจ้าของสั่ง 2027-01-02 ; เปิดให้เฉพาะคนที่หลังบ้านติ๊ก + แอดมิน) ===== */
   let POND2_OK = false, WK_OK = false;   /* WK_OK = โหมดผู้จัดการฟาร์ม (มีคนงาน) ติ๊กแยกที่หลังบ้าน */
   { let asked = 0; const t = setInterval(async () => { const btn = document.querySelector('[data-act="addpond"]'); if (!btn) return; const show = POND2_OK && !!state.started && !window.__spectate; btn.style.display = show ? '' : 'none';
-      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; WK_OK = !!j.farmManager; if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
+      if (POND2_OK || asked > 20 || !window.__simPlayer) return; asked++; try { const j = await (await fetch('/api/game/farm-perm', { credentials: 'same-origin', cache: 'no-store' })).json(); POND2_OK = !!j.morePonds; WK_OK = !!j.farmManager; if (!WK_OK && state.cfg) (state.cfg.equip || []).forEach((e) => { delete e.pend; }); if (!POND2_OK) asked = 99; } catch (e) { /* ลองใหม่รอบหน้า */ } }, 2000); }
   function openAddPond() {
     if (!state.cfg || window.__spectate) return;
     const ov = document.createElement('div'); ov.className = 'modal'; ov.style.zIndex = '60'; const card = document.createElement('div'); card.className = 'card'; card.style.maxWidth = '360px';
@@ -2725,17 +2725,17 @@
     }
     if (b.seg >= b.route.length - 1) boatStop('ครบทุกด้านที่เลือกแล้ว');
   }
-  function boatStart() {
-    const c = state.cfg, s = boatCfg(); if (!state.started) { toast('เริ่มเกมก่อนนะครับ'); return; }
-    if (state.water < 0.05) { toast('บ่อยังไม่มีน้ำ — สูบน้ำเข้าก่อนถึงจะหว่านได้'); return; }
-    if (!s.sides.length) { toast('เลือกด้านที่จะหว่านก่อน (A B C D)'); return; }
-    if (!(s.kg >= 1)) { toast('ตั้งปริมาณอาหารที่จะหว่านก่อน (ตอนนี้ 0 กก.)'); return; }
-    if (c.boat && c.boat.active) { boatStop('ผู้เล่นสั่งหยุด'); return; }
-    if (noShrimp()) { toast('ยังไม่มีกุ้งในบ่อ — ให้อาหารไม่ได้ ปล่อยกุ้งก่อน'); return; }
-    const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? -1.5 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { toast('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); return; }
-    let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { toast('เส้นทางสั้นเกินไป'); return; }
+  function boatStart(o) {   /* o = คำสั่งของคนงาน (คืนข้อความเมื่อหว่านไม่ได้, คืน '' เมื่อเริ่มแล้ว) ; ไม่ส่ง o = ผู้เล่นกดเอง */
+    const job = o && o.sides ? o : null, c = state.cfg, s = job || boatCfg(), fail = (m) => { if (!job) toast(m); return m; }; if (!state.started) { return fail('เริ่มเกมก่อนนะครับ'); }
+    if (state.water < 0.05) { return fail('บ่อยังไม่มีน้ำ — สูบน้ำเข้าก่อนถึงจะหว่านได้'); }
+    if (!s.sides.length) { return fail('เลือกด้านที่จะหว่านก่อน (A B C D)'); }
+    if (!(s.kg >= 1)) { return fail('ตั้งปริมาณอาหารที่จะหว่านก่อน (ตอนนี้ 0 กก.)'); }
+    if (c.boat && c.boat.active) { if (job) return 'กำลังหว่านอยู่'; boatStop('ผู้เล่นสั่งหยุด'); return; }
+    if (noShrimp()) { return fail('ยังไม่มีกุ้งในบ่อ — ให้อาหารไม่ได้ ปล่อยกุ้งก่อน'); }
+    const route = window.__p3BoatRoute ? window.__p3BoatRoute(s.sides, s.mode === 'hand' ? -1.5 : Math.max(3, s.rad * 0.6)) : []; if (route.length < 2) { return fail('ยังวางเส้นทางไม่ได้ (เปิดหน้า 3 มิติสักครั้งก่อน)'); }
+    let Lc = 0; for (let i = 1; i < route.length; i++) if (route[i][2]) Lc += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]); if (Lc < 1) { return fail('เส้นทางสั้นเกินไป'); }
     c.boat = { active: true, mode: s.mode, kg: s.kg, rad: s.mode === 'hand' ? Math.min(s.rad, 10) : s.rad, sides: s.sides.slice(), route, seg: 0, off: 0, x: route[0][0], z: route[0][1], hd: 0, casting: false, acc: 0, thrown: 0, gpm: s.kg * 1000 / Lc, len: Lc };
-    log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); $('feedBox').hidden = true; renderBoat();
+    log((s.mode === 'hand' ? 'หว่านด้วยมือ ' : 'หว่านด้วยเรือ ') + s.kg + ' กก. ด้าน ' + s.sides.join('') + ' รัศมี ' + c.boat.rad + ' ม.'); if (window.__p3Refresh) window.__p3Refresh(); if (job) { renderBoat(); return ''; } $('feedBox').hidden = true; renderBoat();
     if (!state.speed) setSpeed(1);   // เกมหยุดอยู่ (เช่นเด้งเตือนเวลาให้อาหาร) → กดเริ่มหว่านแล้วเดินเวลาต่อเอง ไม่ต้องกด ▶ เล่นต่อซ้ำ (เจ้าของสั่ง 2026-12-06)
       // กดเริ่มหว่านแล้วปิดหน้าต่างอาหารกุ้งทันที (เจ้าของสั่ง 2026-12-02) เพื่อดูเรือ/มือหว่าน
   }
@@ -2745,13 +2745,14 @@
     const sd = $('boatSides'); sd.textContent = ''; BOAT_SIDES.concat(['รอบบ่อ']).forEach((k) => { const all = k === 'รอบบ่อ', on = all ? s.sides.length === 4 : s.sides.indexOf(k) >= 0, x = document.createElement('button'); x.type = 'button'; x.className = 'fchip' + (on ? ' on' : ''); x.textContent = all ? 'รอบบ่อ' : 'ด้าน ' + k;
       x.addEventListener('click', () => { if (all) s.sides = s.sides.length === 4 ? ['A'] : BOAT_SIDES.slice(); else { const i = s.sides.indexOf(k); if (i >= 0) s.sides.splice(i, 1); else s.sides.push(k); } renderBoat(); }); sd.appendChild(x); });
     BOAT_SIDES.forEach((k) => $('bm' + k).classList.toggle('on', s.sides.indexOf(k) >= 0));
+    wkFeedSec();
     if (document.activeElement !== $('boatKg')) $('boatKg').value = s.kg; $('boatKgV').textContent = s.kg; if (document.activeElement !== $('boatRad')) $('boatRad').value = s.rad; $('boatRadV').textContent = s.rad; $('boatRadHint').textContent = s.mode === 'hand' ? '(ครึ่งวงกลมหันเข้าบ่อ จากริมคัน ไกลสุด 10 ม.)' : '(ครึ่งวงกลมหน้าเรือ)';
     $('boatGo').textContent = act ? '⏹ หยุดหว่าน' : (s.mode === 'hand' ? '🖐️ เริ่มหว่านด้วยมือ' : '🚤 เริ่มหว่านด้วยเรือ');
     $('boatInfo').textContent = act ? 'กำลังหว่าน' + (b.mode === 'hand' ? 'ด้วยมือ' : 'ด้วยเรือ') + ' ด้าน ' + b.sides.join('') + ' — หว่านแล้ว ' + (b.thrown || 0).toFixed(1) + ' / ' + b.kg + ' กก. (ต้องกดเล่นเวลาเรือถึงจะวิ่ง)' : 'ด้าน A = หน้า (ใกล้กล้อง) • B = ขวา • C = หลัง • D = ซ้าย • เรือวิ่ง ~2 ม./วินาที ใช้น้ำมันเครื่องท้าย ~1.5 ล./ชม. (ค่าประมาณ) • กดแล้วอาหารกระจายตามที่เรือผ่าน';
   }
   $('boatKg').addEventListener('input', () => { boatCfg().kg = Number($('boatKg').value); renderBoat(); });
   $('boatRad').addEventListener('input', () => { boatCfg().rad = Number($('boatRad').value); renderBoat(); });
-  $('boatGo').addEventListener('click', boatStart);
+  $('boatGo').addEventListener('click', () => boatStart());
   setInterval(() => { if (!$('feedBox').hidden && state.cfg) renderBoat(); }, 700);
   // ④ Auto feed (เจ้าของสั่ง 2026-12-18): มีเครื่องหว่านอาหาร (feeder) ในบ่อแล้ว → ในหน้าต่างอาหารกุ้งมีรายการเครื่อง + เปิด/ปิด + ไปตั้งค่า
   // แตะชื่อเครื่อง/ปุ่ม ⚙️ ในรายการ = ไปหน้าตั้งค่าหว่านอาหารของเครื่อง เหมือนแตะที่ตัวเครื่อง (เจ้าของสั่ง 2026-12-18)
@@ -2974,7 +2975,7 @@
   })();
   $('eqMove').addEventListener('click', () => { if (eqSel) startMove(eqSel); });
   $('eqSuck').addEventListener('click', () => { if (!eqSel) return; const id = '__slp:' + eqSel; closeSidePanels(); eqMove = id; selPush(); $('eqCard').hidden = true; $('eqBanner').hidden = false; $('eqDial').hidden = true; $('eqBannerTxt').textContent = '📍 ลากวงจุดดูดเลน (รัศมี 50 ซม.) ไปวางตรงที่อยากดูด'; if (window.__openPond3d) window.__openPond3d(); if (window.__p3Move) window.__p3Move(id); });
-  $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; eqMove = null; selPush(); if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); });
+  $('eqDone').addEventListener('click', () => { $('eqBanner').hidden = true; eqMove = null; selPush(); if (window.__p3Move) window.__p3Move(null); log('ย้ายอุปกรณ์เรียบร้อย'); refreshSim(); });
   $('eqRemove').addEventListener('click', () => {
     const c = state.cfg, i = c.equip.findIndex((q) => q.id === eqSel); if (i < 0) return;
     const nm = EQ_KINDS[c.equip[i].type].name; aerStash(c.equip[i]); c.equip.splice(i, 1); $('eqCard').hidden = true; eqSel = null; selPush(); log('เก็บ ' + nm + ' เข้าคลัง'); toast('เก็บเข้าคลังแล้ว — หยิบมาวางใหม่ได้จาก 🧰 คลัง'); refreshSim();
@@ -2990,6 +2991,7 @@
     if (!toRes && k.water && window.__credit) window.__credit('first_equip', cropKey((c.harvestLog || []).length));   /* เครดิต: ชิ้นแรกของรุ่น (เซิร์ฟเวอร์กันซ้ำด้วยรหัสรุ่น) */
     const id = 'a' + Date.now().toString(36); const nn = c.equip.length; ensureTrayNos(c); const rcs = type === 'pump_rc' && window.__p3ResCanalSpot ? window.__p3ResCanalSpot() : null, rs0 = toRes && window.__p3ResSpot ? window.__p3ResSpot() : null, rn = c.equip.filter((q) => q.pond === 'reservoir').length; c.equip.push({ id, type, pond: toRes ? 'reservoir' : undefined, on: false, src: type === 'pump_rc' ? 'reservoir' : undefined, dst: type === 'pump_rc' ? 'canal' : undefined, x: rcs ? rcs.x : rs0 ? rs0.cx + ((rn % 5) - 2) * 6 : k.ground ? ((nn % 5) - 2) * 7 : ((nn % 5) - 2) * 5, z: rcs ? rcs.z : rs0 ? rs0.cz + (Math.floor(rn / 5) % 3 - 1) * 6 : k.ground ? Math.sqrt(c.rai * 1600 / 1.5) / 2 + 6 : (Math.floor(nn / 5) % 3 - 1) * 5, model: type === 'aerator' ? (model || 'paddle') : type === 'feeder' ? (model || undefined) : undefined, segs: type === 'aerator' && model === 'arm' ? 1 : undefined, tank: k.feeder ? 0 : k.tank, hole: k.feeder ? 15 : undefined, rad: k.feeder ? 5 : undefined, cast: k.feeder ? 6 : undefined, rest: k.feeder ? 180 : undefined }); log('หยิบ ' + k.name + ' มาวาง' + (toRes ? 'ในบ่อพัก' : 'ในฟาร์ม'));
     aerUnstash(c.equip[c.equip.length - 1]);
+    if (WK_OK && type === 'aerator' && !toRes) { const ne = c.equip[c.equip.length - 1]; ne.pend = true; ne.on = false; toast('👷 เลือกจุดวาง แล้วกดเสร็จ — คนงานจะขนไปลงให้'); }
     $('catalogBox').hidden = true; if (window.__openPond3d) window.__openPond3d(); setTimeout(() => { refreshSim(); if (c.equip.find((q) => q.id === id && q.pond === 'reservoir') && window.__p3FocusPond) { window.__p3FocusPond('reservoir'); if (window.__p3Cam) { const sp = window.__p3ResSpot && window.__p3ResSpot(); if (sp) window.__p3Cam(sp.cx, sp.cz, Math.max(sp.a, sp.b) * 2.2 + 20); } } startMove(id); }, 400);   /* วางเครื่องในบ่อพักแล้วกล้องต้องอยู่ที่บ่อพัก (เดิมเด้งกลับบ่อเลี้ยง) */
   }
 
@@ -2998,6 +3000,7 @@
   document.addEventListener('pointerdown', (ev) => { const fl = $('floorLeg'); if (fl && !fl.hidden && !ev.target.closest('#p3Flow, #flowMenu, #floorLeg')) fl.hidden = true; }, true);   // แตะหน้าจอ = ซ่อนแถบอธิบายสีพื้นบ่อ (เลือกโหมดภาพรวมพื้นบ่อใหม่จะขึ้นอีกครั้ง)
   document.addEventListener('pointerdown', (ev) => { if (ev.target.closest && ev.target.closest('#selPick')) return; const cd = $('eqCard'); if (!cd.hidden && !cd.contains(ev.target) && ev.target.id !== 'pond3dCanvas') { cd.hidden = true; eqSel = null; selPush(); } const tc = $('tankCard'); if (!tc.hidden && !tc.contains(ev.target)) tc.hidden = true; const pc = $('ptankCard'); if (!pc.hidden && !pc.contains(ev.target)) pc.hidden = true; }, true);
   $('eqToggle').addEventListener('click', () => {
+    { const pe = state.cfg.equip.find((q) => q.id === eqSel); if (pe && pe.pend) { toast('👷 รอคนงานขนเครื่องไปลงก่อน'); return; } }
     const e = state.cfg && state.cfg.equip && state.cfg.equip.find((q) => q.id === eqSel); if (!e) return;
     if (EQ_KINDS[e.type] && EQ_KINDS[e.type].light) { e.mode = ({ auto: 'on', on: 'off', off: 'auto' })[e.mode || 'auto']; log('เสาไฟ ' + e.id + ' → ' + ({ auto: 'Auto (เปิดตอนมืด)', on: 'เปิด', off: 'ปิด' })[e.mode]); showEqCard(eqSel); refreshSim(); return; }
     if (!e.on && e.type === 'feeder' && noShrimp()) { toast('ยังไม่มีกุ้งในบ่อ — ให้อาหารไม่ได้ ปล่อยกุ้งก่อน'); return; }
@@ -3047,7 +3050,7 @@
     if (c.shedLight && dt > 0) state.cost.kwh += SHED_KW * dt / 3600;   // ไฟโรงคัด 200 W
     c.equip.forEach((e) => {
       { const k0 = EQ_KINDS[e.type]; if (k0 && k0.light) { e.lit = lampLit(e); if (e.lit && dt > 0) state.cost.kwh += k0.kw * dt / 3600; return; } }   // เสาไฟ: คิดค่าไฟเฉพาะตอนไฟติดจริง
-      const k = EQ_KINDS[e.type]; if (!e.on || !k) return;
+      const k = EQ_KINDS[e.type]; if (e.pend) { e.on = false; return; } if (!e.on || !k) return;
       const stop = (why) => { e.on = false; log('หยุด ' + k.name + ' (' + e.id + '): ' + why); toast(k.name + ' หยุด: ' + why); };
       if (!k.pump) {
         if (k.air) { if (!e.link || !e.link.ok) { stop('ท่อลมไม่ถึงบ่อ'); return; } state.cost.kwh += k.kw * dt / 3600; return; }
@@ -3348,9 +3351,9 @@
     if (hv && state.alMsg) { const keep = state.alMsg.filter((m) => m.pond != null && m.pond !== curPond()); state.alMsg = keep.length ? keep : null; }
     const n = alNow(); let fired = false;
     const due = (a) => { const s = alTod(a.time); if (s == null || !((a.daily || a.day === n.day) && a.lastKey !== n.day && n.sec >= s)) return false; a.lastKey = n.day; return true; };
-    if (!hv) alList().forEach((a) => { if (!due(a) || (a.type === 'feed' && noShrimp())) return; alFire(a); fired = true; });
+    if (!hv) alList().forEach((a) => { if (!due(a) || (a.type === 'feed' && noShrimp()) || wkCovers(state.cfg, a, n)) return; alFire(a); fired = true; });
     const o = window.__spectate || window.__catchUp ? null : otherPond();
-    if (o) (o.r.cfg.alarms || []).forEach((a) => { if (!due(a) || (a.type === 'feed' && !recShrimp(o.r))) return; alFire(a, o.i); fired = true; });
+    if (o) (o.r.cfg.alarms || []).forEach((a) => { if (!due(a) || (a.type === 'feed' && !recShrimp(o.r)) || wkCovers(o.r.cfg, a, n)) return; alFire(a, o.i); fired = true; });
     if (fired && state.speed) { state.speed = 0; qsa('.sp').forEach((x) => x.classList.toggle('on', Number(x.dataset.sp) === 0)); toast('⏰ ถึงเวลาแจ้งเตือน — เกมหยุด'); refreshSim(); }
     if (fired) updatePlayBanner();
   }
@@ -3374,7 +3377,7 @@
   /* ===== คนงานประจำบ่อ (คุณต้นสั่ง 2027-01-02) : แตะวงกลม "คนงาน บ่อ N" ในฉาก 3 มิติ → ปุ่มเล็กล้อมตัวแบบเมนูหมา → สั่งงาน + เวลา → คนงานเดินไปทำเอง
      เก็บใน cfg.wk ของแต่ละบ่อ : jobs = คำสั่งที่ตั้งไว้, q = ถึงเวลาแล้วรอคนงาน, cur = คนงานกำลังเดิน/ลงมือ, runs = งานที่เครื่องกำลังทำต่อ, rep = รายงาน
      เปิดเฉพาะคนที่หลังบ้านติ๊ก "ผู้จัดการฟาร์ม" (ข้อ 16) ===== */
-  const WK_WALK = 180, WK_ACT = 300;   // เดินไปถัง 3 นาทีเกม • ลงมือ 5 นาทีเกม
+  const WK_WALK = 180, WK_ACT = 300, WK_STEP = 150, WK_TOUCH = 120;   // เดินไปถัง 3 นาทีเกม • ลงมือ 5 นาทีเกม
   const wkData = () => { const c = state.cfg, W = c.wk || (c.wk = {}); ['jobs', 'q', 'runs', 'rep'].forEach((k) => { if (!Array.isArray(W[k])) W[k] = []; }); if (W.cur && (W.cur.ph === 'run' || W.cur.ph === 'wait')) { W.runs.push(W.cur); W.cur = null; } return W; };
   const wkHHMM = () => clockText().hhmm;
   const wkEq = (test) => (state.cfg.equip || []).filter((e) => { const k = EQ_KINDS[e.type]; if (e.pond === 'reservoir' || !k) return false; if (k.pump) { e.src = e.src || k.fixedSrc || 'canal'; e.dst = k.fixedDst || e.dst || (k.fixedSrc ? 'waste' : 'reservoir'); } return test(e, k); });   /* ค่าแหล่งน้ำตั้งต้นแบบเดียวกับตอนเปิดการ์ดปั๊ม */
@@ -3417,13 +3420,26 @@
         return false;
       }
     },
-    aer: {
-      btn: '🌀 ตีน้ำ', name: (j) => (j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำ',
-      start: (c, j) => {
-        const L = wkEq((e, k) => e.type === 'aerator' || k.air); let n = 0, bad = 0;
-        L.forEach((e) => { if (j.on && EQ_KINDS[e.type].air && !wkLinkOk(e)) { bad++; return; } e.on = !!j.on; n++; });
-        wkSay(L.length ? (j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำ/โบลเวอร์ ' + n + ' เครื่อง' + (bad ? ' (ต่อท่อไม่ครบ ' + bad + ' เครื่อง)' : '') : 'ไม่พบเครื่องตีน้ำในบ่อ'); return false;
-      }
+    aer: {   /* เดินไปเปิด/ปิดทีละตัว (เจ้าของสั่ง 2027-01-02) */
+      btn: '🌀 ตีน้ำ', name: (j) => (j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำ' + (j.ids ? ' ' + j.ids.length + ' เครื่อง' : 'ทั้งหมด'),
+      stops: (c, j) => wkAerList().filter((e) => !j.ids || j.ids.indexOf(e.id) >= 0).map((e) => e.id),
+      none: () => wkSay('ไม่พบเครื่องตีน้ำที่สั่งในบ่อ'),
+      visit: (c, j, e) => { if (j.on && EQ_KINDS[e.type].air && !wkLinkOk(e)) { j.bad = (j.bad || 0) + 1; return; } e.on = !!j.on; j.n = (j.n || 0) + 1; log('👷 คนงาน' + (j.on ? 'เปิด ' : 'ปิด ') + EQ_KINDS[e.type].name + ' (' + e.id + ')'); },
+      done: (c, j) => wkSay((j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำแล้ว ' + (j.n || 0) + ' เครื่อง' + (j.bad ? ' (ต่อท่อไม่ครบ ' + j.bad + ' เครื่อง)' : ''))
+    },
+    place: {   /* ขนเครื่องตีน้ำไปลงตรงจุดที่ผู้เล่นเลือก */
+      name: () => 'ขนเครื่องตีน้ำไปลงบ่อ',
+      stops: (c, j) => (c.equip || []).filter((e) => e.id === j.eq && e.pend).map((e) => e.id),
+      none: () => {},
+      visit: (c, j, e) => { delete e.pend; wkSay('ลง ' + wkEqName(e) + ' ตรงจุดแล้ว — แตะที่เครื่องเพื่อตั้งทิศและรอบได้เลย'); },
+      done: () => {}
+    },
+    cast: {   /* คนงานติดงานจนหว่านเสร็จ */
+      btn: '🍤 หว่านอาหาร', hold: true,
+      name: (j) => 'หว่านอาหาร' + (j.mode === 'hand' ? 'ด้วยมือ ' : 'ด้วยเรือ ') + j.kg + ' กก. เบอร์ ' + ((j.feed || {}).size || '') + ' ด้าน ' + (j.sides || []).join(''),
+      busy: (c) => (c.boat && c.boat.active ? 'การหว่านรอบก่อนเสร็จ' : ''),
+      start: (c, j) => { c.feed = Object.assign({}, c.feed, j.feed); const err = boatStart(j); if (err) { wkSay('หว่านอาหารไม่ได้: ' + err); return false; } wkSay('เริ่ม' + wkName(j)); return true; },
+      step: (c, j, el) => { const b = c.boat; if (b && b.active && el < 86400) return false; if (b && b.active) boatStop('เกินเวลา'); wkSay('หว่านอาหารจบ หว่านแล้ว ' + ((b && b.thrown) || 0).toFixed(1) + ' / ' + j.kg + ' กก.'); return true; }
     },
     feed: {
       btn: '🌾 เติมอาหาร', name: () => 'เติมอาหารเครื่องหว่าน',
@@ -3437,7 +3453,7 @@
       btn: '🔍 เช็คยอ', name: (j) => 'เช็คยอ' + (j.dump ? ' แล้วเทอาหารเหลือทิ้ง' : ''),
       start: (c, j) => {
         const L = wkEq((e) => e.type === 'tray'); ensureTrayNos(c); L.sort((a, b) => a.no - b.no); const sz = feedSz();
-        wkSay(L.length ? 'ยกยอ: ' + L.map((e) => { const n = Math.round(e.pel || 0); if (j.dump) e.pel = 0; return 'ยอ ' + e.no + (n < 1 ? ' หมด' : ' เหลือ ' + n.toLocaleString('en-US') + ' เม็ด (~' + (n / sz.ppg).toFixed(1) + ' ก.)'); }).join(' • ') : 'ยังไม่มียอในบ่อ'); return false;
+        wkSay(L.length ? 'ยกยอ: ' + L.map((e) => { const n = Math.round(e.pel || 0); if (j.dump) e.pel = 0; return 'ยอ ' + e.no + (n < 1 ? ' หมด' : ' เหลือ ' + n.toLocaleString('en-US') + ' เม็ด (~' + (n / sz.ppg).toFixed(2) + ' ก.)'); }).join(' • ') : 'ยังไม่มียอในบ่อ'); return false;
       }
     },
     test: {
@@ -3485,22 +3501,39 @@
       }
     }
   };
+  const wkAerList = () => wkEq((e, k) => e.type === 'aerator' || k.air).filter((e) => !e.pend);
+  const wkEqName = (e) => { const m = e.type === 'aerator' ? aerModel(e) : null; return m ? m.name : EQ_KINDS[e.type].name; };
+  const wkEqById = (id) => (state.cfg.equip || []).find((e) => e.id === id);
+  const wkPos = (id) => { const e = id && wkEqById(id); return e ? { x: e.x, z: e.z } : null; };
   const wkTaskOf = (j) => WK_TASK[j.type || 'lime'], wkName = (j) => wkTaskOf(j).name(j);
   function wkDue(j, n) { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && n.sec >= s)) return false; j.lastKey = n.day; return true; }
   const wkQueueOf = (j) => { const o = Object.assign({}, j); ['id', 'time', 'daily', 'day', 'lastKey', 'said'].forEach((k) => delete o[k]); return o; };
   function wkTick() {
     const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return; const n = alNow();
     if (!window.__catchUp) { const o = otherPond(), w = o && o.r.cfg.wk; if (w && w.jobs) w.jobs.forEach((j) => { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && j.said !== n.day && n.sec >= s)) return; j.said = n.day; const t = '👷 คนงานบ่อ ' + (o.i + 1) + ' เริ่มงาน: ' + wkName(j) + ' — ผลและรายงานจะเห็นเมื่อสลับไปบ่อนั้น'; log(t); toast(t); }); }
-    if (!c.wk) return; const W = wkData();
-    W.jobs.slice().forEach((j) => { if (!wkDue(j, n)) return; W.q.push(wkQueueOf(j)); if (!j.daily) W.jobs.splice(W.jobs.indexOf(j), 1); });
-    if (!W.cur && W.q.length) { W.cur = Object.assign(W.q.shift(), { ph: 'walk', t0: state.simSec }); W.back = null; }
+    const pend = (c.equip || []).filter((e) => e.pend && e.id !== eqMove); if (!c.wk && !pend.length) return; const W = wkData();
+    pend.forEach((e) => { if (!(W.q.some((q) => q.eq === e.id) || (W.cur && W.cur.eq === e.id))) W.q.push({ type: 'place', eq: e.id }); });
+    W.jobs.slice().forEach((j) => { if (!wkDue(j, n)) return; W.fired = (W.fired || []).concat(n.day + ':' + alTod(j.time) + ':' + (j.type || 'lime')).slice(-30); W.q.push(wkQueueOf(j)); if (!j.daily) W.jobs.splice(W.jobs.indexOf(j), 1); });
+    if (!W.cur && W.q.length) {
+      W.cur = Object.assign(W.q.shift(), { ph: 'walk', t0: state.simSec, i: 0 }); W.back = null; W.bp = null;
+      const T = wkTaskOf(W.cur); if (T.stops) { W.cur.st = T.stops(c, W.cur); if (!W.cur.st.length) { T.none(); W.cur = null; } }
+    }
     const j = W.cur;
-    if (j && j.ph === 'walk' && state.simSec - j.t0 >= WK_WALK) {
-      const T = wkTaskOf(j), wait = T.busy ? T.busy(c) : '', run = wkQueueOf(j);
-      if (wait) { run.ph = 'wait'; run.t0 = state.simSec; W.runs.push(run); wkSay('รอ' + wait + 'ก่อน: ' + wkName(j)); }
-      else if (T.start(c, run)) { run.ph = 'run'; run.t0 = state.simSec; W.runs.push(run); }
-      j.ph = 'act'; j.t0 = state.simSec; refreshSim(); saveGame(true);
-    } else if (j && j.ph === 'act' && state.simSec - j.t0 >= WK_ACT) { W.cur = null; W.back = state.simSec; }
+    if (j) {
+      const T = wkTaskOf(j), el = state.simSec - j.t0, home = (at) => { W.cur = null; W.back = state.simSec; W.bp = at || null; refreshSim(); saveGame(true); };
+      if (T.stops) {   /* เดินไปทีละจุด */
+        if (j.ph === 'walk' && el >= (j.i ? WK_STEP : WK_WALK)) { const e = wkEqById(j.st[j.i]); if (e) T.visit(c, j, e); j.ph = 'act'; j.t0 = state.simSec; refreshSim(); }
+        else if (j.ph === 'act' && el >= WK_TOUCH) { if (j.i + 1 < j.st.length) { j.i++; j.ph = 'walk'; j.t0 = state.simSec; } else { T.done(c, j); home(wkPos(j.st[j.i])); } }
+      } else if (T.hold) {   /* คนงานทำเองจนจบ งานอื่นรอคิว */
+        if (j.ph === 'walk' && el >= WK_WALK) { if (!T.busy(c)) { if (T.start(c, j)) { j.ph = 'hold'; j.t0 = state.simSec; refreshSim(); saveGame(true); } else home(); } else if (el > 6 * 3600) { wkSay('ยกเลิกงาน ' + wkName(j) + ': รอเกิน 6 ชม.'); home(); } }
+        else if (j.ph === 'hold' && T.step(c, j, el)) home(c.boat ? { x: c.boat.x, z: c.boat.z } : null);
+      } else if (j.ph === 'walk' && el >= WK_WALK) {
+        const wait = T.busy ? T.busy(c) : '', run = wkQueueOf(j);
+        if (wait) { run.ph = 'wait'; run.t0 = state.simSec; W.runs.push(run); wkSay('รอ' + wait + 'ก่อน: ' + wkName(j)); }
+        else if (T.start(c, run)) { run.ph = 'run'; run.t0 = state.simSec; W.runs.push(run); }
+        j.ph = 'act'; j.t0 = state.simSec; refreshSim(); saveGame(true);
+      } else if (j.ph === 'act' && el >= WK_ACT) { W.cur = null; W.back = state.simSec; }
+    }
     W.runs.slice().forEach((r) => {
       const T = wkTaskOf(r), el = state.simSec - r.t0; let end = false;
       if (r.ph === 'wait') {
@@ -3512,22 +3545,56 @@
   }
   window.__workerState = () => {
     const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return null; const W = c.wk || {}, j = W.cur;
-    let k = 0, move = false;
-    if (j) { k = j.ph === 'walk' ? Math.min(1, (state.simSec - j.t0) / WK_WALK) : 1; move = j.ph === 'walk'; }
-    else if (W.back != null && state.simSec - W.back < WK_WALK) { k = 1 - (state.simSec - W.back) / WK_WALK; move = true; }
+    let k = 0, move = false, from = null, to = null;
+    if (j) {
+      k = j.ph === 'walk' ? Math.min(1, (state.simSec - j.t0) / (j.st && j.i ? WK_STEP : WK_WALK)) : 1; move = j.ph === 'walk';
+      if (j.st) { from = j.i ? wkPos(j.st[j.i - 1]) : null; to = wkPos(j.st[j.i]); }
+      if (j.ph === 'hold' && c.boat && c.boat.active) { to = { x: c.boat.x, z: c.boat.z }; move = true; }
+    } else if (W.back != null && state.simSec - W.back < WK_WALK) { k = 1 - (state.simSec - W.back) / WK_WALK; move = true; to = W.bp || null; }
     const o = otherPond();
-    return { pond: curPond() + 1, k, move: move && state.speed > 0, work: !!(j && j.ph === 'act'), other: o ? o.i + 1 : 0 };
+    return { pond: curPond() + 1, k, move: move && state.speed > 0, work: !!(j && j.ph === 'act'), other: o ? o.i + 1 : 0, from, to };
   };
   window.__onWorkerTap = (n) => { if (n - 1 !== curPond()) switchPond(n - 1); else openWorkerMenu(); };
+  function wkWhen() {   /* ช่องเวลา + วันนี้/ทุกวัน (เจ้าของสั่ง 2027-01-02) ; add(งาน) = บันทึกเข้ารายการ คืน true เมื่อสำเร็จ */
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const css = 'background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit', row = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px';
+    const pad = (n) => String(n).padStart(2, '0'), sel = (len, val) => { const s = mk('select'); s.style.cssText = css; for (let i = 0; i < len; i++) { const o = mk('option', null, pad(i)); o.value = pad(i); s.appendChild(o); } s.value = val; return s; };
+    const h = Math.floor(alNow().sec / 3600), hh = sel(24, pad(h === 23 ? 23 : h + 1)), mm = sel(60, h === 23 ? '59' : '00'), el = mk('div');
+    const line = (label, node) => { const d = mk('div'); d.style.cssText = row; d.append(mk('span', null, label), node); el.appendChild(d); };
+    const tm = mk('span'); tm.append(hh, mk('span', null, ' : '), mm); line('เวลา', tm);
+    const pick = mk('span'), name = 'wkDay' + Math.random().toString(36).slice(2, 7), opt = (label, on) => { const l = mk('label'), r = mk('input'); r.type = 'radio'; r.name = name; r.checked = on; l.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-left:16px;cursor:pointer'; l.append(r, mk('span', null, label)); pick.appendChild(l); return r; };
+    opt('วันนี้', true); const daily = opt('ทุกวัน', false); line('ทำเมื่อไหร่', pick);
+    return { el, add: (p) => {
+      const W = wkData(), time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time); if (past && !daily.checked) { toast('วันนี้เวลา ' + time + ' น. ผ่านไปแล้ว เลือกเวลาใหม่ หรือสั่งทำเลย'); return false; }
+      const j = Object.assign(p, { id: 'w' + Date.now().toString(36), time, daily: daily.checked, day: daily.checked ? null : n.day, lastKey: past ? n.day : null }); W.jobs.push(j);
+      log('📋 สั่งคนงาน ' + time + ' น. ' + wkName(j)); toast(past ? 'เวลานี้ผ่านไปแล้ว คนงานจะทำพรุ่งนี้ ' + time + ' น.' : 'สั่งงานแล้ว ' + time + ' น.'); saveGame(true); return true;
+    } };
+  }
+  function wkFeedSec() {   /* หน้าต่างอาหารกุ้ง : สั่งคนงานหว่านตามเวลา ด้วยค่าที่ตั้งไว้ด้านบน */
+    let sec = $('wkFeedSec'); const show = WK_OK && !window.__spectate && (!window.__pondMode || window.__pondMode === 'culture');
+    if (!show) { if (sec) sec.remove(); return; } if (sec) return;
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    sec = mk('div'); sec.id = 'wkFeedSec'; const when = wkWhen(), b = mk('button', 'btn', '👷 ให้คนงานหว่าน'); b.type = 'button';
+    sec.append(mk('div', 'sec-t', '👷 ให้คนงานหว่านตามเวลา'), mk('div', 'muted tiny', 'ใช้ วิธีหว่าน ปริมาณ รัศมี ด้าน และเบอร์อาหาร ที่ตั้งไว้ตอนกดปุ่มนี้'), when.el, b);
+    b.addEventListener('click', () => {
+      const c = state.cfg, s = boatCfg(); if (!s.sides.length) { toast('เลือกด้านที่จะหว่านก่อน (A B C D)'); return; } if (!(s.kg >= 1)) { toast('ตั้งปริมาณอาหารที่จะหว่านก่อน (ตอนนี้ 0 กก.)'); return; }
+      if (when.add({ type: 'cast', mode: s.mode, kg: s.kg, rad: s.rad, sides: s.sides.slice(), feed: Object.assign({}, c.feed || { protein: 38, size: '01' }) })) $('feedBox').hidden = true;
+    });
+    $('boatInfo').after(sec);
+  }
+  function wkCovers(c, a, n) {   /* ตารางแจ้งเตือนเวลาเดียวกับงานที่สั่งคนงานไว้ = คนงานทำให้ เกมไม่ต้องหยุดเตือน */
+    const t = { feed: 'cast', tray: 'tray', lime: 'lime', micro: 'micro' }[a.type], W = c && c.wk, s = alTod(a.time); if (!WK_OK || !t || !W || s == null) return false;
+    return (W.jobs || []).some((j) => (j.type || 'lime') === t && alTod(j.time) === s && (j.daily || j.day === n.day)) || (W.fired || []).indexOf(n.day + ':' + s + ':' + t) >= 0;
+  }
   function openWorkerMenu() {   /* ปุ่มเล็กล้อมตัวคนงาน (แบบเมนูหมา) : pond3d เลื่อนตามตัว ; แตะที่อื่น = ปิด */
     const cvs = $('pond3dCanvas'); if (!state.cfg || !cvs) return; if ($('wkMenu')) $('wkMenu').remove();
     const box = document.createElement('div'); box.className = 'dog-pie aer-pie'; box.id = 'wkMenu';
     const off = (ev) => { if (!box.contains(ev.target)) close(); }, close = () => { document.removeEventListener('pointerdown', off, true); box.remove(); };
     const add = (cls, text, tr, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = cls; b.textContent = text; b.style.transform = tr; if (fn) { b.type = 'button'; b.addEventListener('click', () => { close(); fn(); }); } box.appendChild(b); };
     add('dp-t', '👷 คนงาน บ่อ ' + (curPond() + 1), 'translate(-50%, -132px)');
-    const keys = ['lime', 'micro', 'aer', 'feed', 'tray', 'test', 'water', 'sludge'];
-    keys.forEach((k, i) => add('dp-b', WK_TASK[k].btn, 'translate(' + (i < 4 ? 'calc(-100% - 36px)' : '36px') + ', ' + ((i % 4) * 42 - 80) + 'px)', () => openWorkerBox(k)));
-    add('dp-b', '🗒️ งาน / รายงาน', 'translate(-50%, 92px)', () => openWorkerBox('list'));
+    const keys = ['cast', 'lime', 'micro', 'aer', 'feed', 'tray', 'test', 'water', 'sludge'];
+    keys.forEach((k, i) => add('dp-b', WK_TASK[k].btn, 'translate(' + (i < 5 ? 'calc(-100% - 36px)' : '36px') + ', ' + ((i % 5) * 42 - 80) + 'px)', () => (k === 'cast' ? document.querySelector('[data-act="feed"]').click() : openWorkerBox(k))));
+    add('dp-b', '🗒️ งาน / รายงาน', 'translate(-50%, 132px)', () => openWorkerBox('list'));
     cvs.parentElement.appendChild(box); if (window.__p3WorkerPlace) window.__p3WorkerPlace(); document.addEventListener('pointerdown', off, true);
   }
   function openWorkerBox(type) {
@@ -3555,7 +3622,10 @@
         const prod = add('หัวเชื้อ', sel(PROBIO.map((m) => [m.id, m.name]), PROBIO[0].id)), g = add('หัวเชื้อ (กรัม)', num(100, 1, 1000)), sug = add('กากน้ำตาล (กก.)', num(3, 0, 30)), hrs = add('หมักกี่ชั่วโมง', num(24, 1, 72)), rate = add('อัตราปล่อย (ล./นาที)', num(20, 5, 60)); rel = '__relM';
         read = () => { const a = inRange(g, 'หัวเชื้อ'), b = inRange(sug, 'กากน้ำตาล'), h = inRange(hrs, 'ชั่วโมงหมัก'), r = inRange(rate, 'อัตราปล่อย'); return a == null || b == null || h == null || r == null ? null : { prod: prod.value, g: a, sug: b, hrs: h, rate: r }; };
       } else if (type === 'aer') {
-        const on = add('คำสั่ง', sel([['1', 'เปิดเครื่องตีน้ำทั้งหมด'], ['0', 'ปิดเครื่องตีน้ำทั้งหมด']], '1')); read = () => ({ on: on.value === '1' });
+        const on = add('คำสั่ง', sel([['1', 'เปิดเครื่องตีน้ำ'], ['0', 'ปิดเครื่องตีน้ำ']], '1')), L = wkAerList(), cnt = {};
+        head2('เลือกตัวที่จะให้คนงานไปเปิด/ปิด'); if (!L.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีเครื่องตีน้ำในบ่อ'));
+        const boxes = L.map((e) => { cnt[e.type] = (cnt[e.type] || 0) + 1; const b = chk(true); add(wkEqName(e) + ' #' + cnt[e.type] + (e.on ? ' 🟢' : ' ⚪'), b); return b; });
+        read = () => { const ids = L.filter((e, i) => boxes[i].checked).map((e) => e.id); if (!ids.length) { toast('เลือกเครื่องตีน้ำอย่างน้อย 1 ตัว'); return null; } return { on: on.value === '1', ids: ids.length === L.length ? null : ids }; };
       } else if (type === 'tray') {
         const dump = add('เทอาหารเหลือทิ้งด้วย', chk(false)); read = () => ({ dump: dump.checked });
       } else if (type === 'water') {
@@ -3566,16 +3636,11 @@
       } else if (type === 'sludge') {
         const hrs = add('เดินปั๊มกี่ชั่วโมง', num(2, 1, 12)); read = () => { const h = inRange(hrs, 'ชั่วโมง'); return h == null ? null : { hrs: h }; };
       } else read = () => ({});
-      const hh = sel(range(0, 23), String((Math.floor(alNow().sec / 3600) + 1) % 24).padStart(2, '0')), mm = sel(range(0, 59), '00'), tm = mk('span'); tm.append(hh, mk('span', null, ' : '), mm);
-      add('เวลา', tm); if (Math.floor(alNow().sec / 3600) === 23) { hh.value = '23'; mm.value = '59'; } const pick = mk('span'), opt = (label, on) => { const l = mk('label'), r = mk('input'); r.type = 'radio'; r.name = 'wkDay'; r.checked = on; l.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-left:16px;cursor:pointer'; l.append(r, mk('span', null, label)); pick.appendChild(l); return r; }; opt('วันนี้', true); const daily = opt('ทุกวัน', false); const dr = mk('div'); dr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px'; dr.append(mk('span', null, 'ทำเมื่อไหร่'), pick); body.appendChild(dr);   /* เจ้าของสั่ง 2027-01-02: ให้ติ๊กว่าวันนี้หรือทุกวัน */
+      const when = wkWhen(); body.appendChild(when.el);
       const row = mk('div', 'row'), ok = mk('button', 'btn', '✅ สั่งตามเวลา'), now = mk('button', 'btn', '▶ ทำเลย'); ok.type = now.type = 'button'; row.style.flexWrap = 'wrap'; ok.style.whiteSpace = now.style.whiteSpace = 'nowrap'; row.append(ok, now);
       if (rel) { const m = mk('button', 'btn ghost', '📍 ย้ายจุดปล่อย'); m.type = 'button'; m.style.whiteSpace = 'nowrap'; m.addEventListener('click', () => { close(); tankInit(state.cfg); startRelMove(rel); }); row.appendChild(m); }
       body.appendChild(row); body.appendChild(mk('div', 'muted tiny', 'เวลาเกมตอนนี้ ' + wkHHMM() + ' น.'));
-      ok.addEventListener('click', () => {
-        const p = read(); if (!p) return; const W = wkData(), time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time); if (past && !daily.checked) { toast('วันนี้เวลา ' + time + ' น. ผ่านไปแล้ว เลือกเวลาใหม่ หรือกด "ทำเลย"'); return; }
-        const j = Object.assign({ type }, p, { id: 'w' + Date.now().toString(36), time, daily: daily.checked, day: daily.checked ? null : n.day, lastKey: past ? n.day : null }); W.jobs.push(j);
-        log('📋 สั่งคนงาน ' + time + ' น. ' + wkName(j)); close(); toast(past ? 'เวลานี้ผ่านไปแล้ว คนงานจะทำพรุ่งนี้ ' + time + ' น.' : 'สั่งงานแล้ว ' + time + ' น.'); saveGame(true);
-      });
+      ok.addEventListener('click', () => { const p = read(); if (!p) return; if (when.add(Object.assign({ type }, p))) close(); });
       now.addEventListener('click', () => { const p = read(); if (!p) return; const j = Object.assign({ type }, p); wkData().q.push(j); log('📋 สั่งคนงานทำเลย: ' + wkName(j)); close(); if (!state.speed) setSpeed(60); toast('👷 คนงานกำลังไป: ' + wkName(j)); saveGame(true); });
     } else {
       const paint = () => {
