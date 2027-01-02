@@ -95,6 +95,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <button class="choice" id="goRank" type="button"><b>7. มิสชั่น &amp; Ranking</b><small>หัวข้อภารกิจและอันดับในเกม • 10 อันดับแรกของแต่ละหัวข้อ • กดชื่อดูข้อมูลผู้เล่น</small></button>
     <button class="choice" id="goItems" type="button"><b>9. ไอเท็ม</b><small>ตั้งราคากระสุนไล่นก / ระเบิดไล่นก (บาทต่อชิ้น) • ใส่ 0 = ใช้ฟรี (ค่าเริ่มต้น) • ผู้เล่นจะเห็นราคาในหน้าคลัง และต้นทุนเข้าบัญชีฟาร์มตอนใช้</small></button>
     <button class="choice" id="goShrimpPrice" type="button"><b>14. ราคากุ้งกลาง</b><small>ตั้งราคารับซื้อตามไซส์ (บาท/กก.) — ผู้เล่นใช้ราคานี้ตอนโทรแพ แก้เองไม่ได้</small></button>
+    <button class="choice" id="goHarvest" type="button"><b>15. ผลการจับกุ้งรายคน</b><small>น้ำหนัก ไซส์ ราคา กำไร ของผู้เล่นแต่ละคน • โหลดสรุปเป็นไฟล์ Excel ได้</small></button>
     <button class="choice" id="goPerf" type="button"><b>8. ประสิทธิภาพเกม</b><small>เซิร์ฟเวอร์ (CPU/หน่วยความจำ/เวลาตอบ) • เครื่องผู้เล่น (FPS/เวลาโหลด) • เวลาในขั้นตอนเยี่ยมฟาร์ม — ใช้ดูว่า "ช้าเพราะอะไร"</small></button>
     <button class="choice" id="goBroadcast" type="button"><b>10. ส่งข้อความ LINE</b><small>ส่งถึงผู้เล่นเกม กรองตามจำนวนครั้งที่เข้าเล่นรวม • ข่าวสาร/ชวนกลับมาเล่น</small></button>
     <button class="choice" id="goSound" type="button"><b>11. ซาวด์เอฟเฟกต์ในเกม</b><small>เปิด/ปิดเสียง • มิกซ์ความดัง เพลง ปุ่มกด แจ้งเตือน เสียงกลางคืน หมาเห่า ฝน ฟ้าร้อง • ปุ่มลองฟัง</small></button>
@@ -168,6 +169,12 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <div class="box tablewrap"><table id="shrimpPriceTbl"></table></div>
     <div class="box">ไซส์ใหญ่กว่าแถวแรกที่กรอก (เช่น 15 ตัว/กก.) : บวกเพิ่ม <input type="number" id="shrimpUp" min="0" max="20" step="any" style="width:80px"> % ต่อทุก 1 ตัวที่น้อยลง <div class="muted" id="shrimpUpEx"></div></div>
     <button class="act" id="shrimpPriceSave" type="button" style="margin-top:10px">บันทึก</button>
+  </main>
+  <main id="harvestMain" hidden>
+    <h2>ผลการจับกุ้งรายคน</h2>
+    <div class="muted" style="margin:4px 0 8px">แตะชื่อเพื่อดูแต่ละรุ่น • ⚠️ = ราคาที่ใช้สูงกว่าราคากลางของไซส์นั้น • ข้อมูลมาจากเซฟเกมล่าสุดของผู้เล่น</div>
+    <button class="act" id="harvestCsv" type="button" style="margin-bottom:10px">⬇️ โหลดสรุป (เปิดใน Excel)</button>
+    <div class="box tablewrap"><table id="harvestTbl"></table></div>
   </main>
   <main id="soundMain" hidden>
     <h2>ซาวด์เอฟเฟกต์ในเกม</h2>
@@ -548,6 +555,48 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     $('shrimpUpEx').textContent = 'ตัวอย่าง: ไซส์ ' + c + ' ตัว/กก. = ' + Math.round(Number(f.value) * (1 + up * 5 / 100)).toLocaleString('th-TH') + ' บาท (ไซส์ ' + base + ' = ' + Number(f.value).toLocaleString('th-TH') + ' บาท)';
   }
   $('shrimpPriceSave').addEventListener('click', async () => { try { const o = {}; $('shrimpPriceTbl').querySelectorAll('input').forEach((i) => { if (i.value !== '') o[i.dataset.size] = i.value; }); const rs = await api('PUT', '/api/admin/shrimp-price', { prices: o, up: Number($('shrimpUp').value) || 0 }); toast(Object.keys(rs.prices).length ? 'บันทึกราคากลางแล้ว' : 'ล้างราคากลางแล้ว (ผู้เล่นกรอกเอง)'); } catch (e) { toast(e.message); } });
+  /* ===== เมนู 15 : ผลการจับกุ้งรายคน ===== */
+  let hvData = [], hvPrice = [], hvUp = 0;
+  const hvN = (v, d) => (v == null ? '—' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: d || 0 }));
+  const hvCount = (mean) => (mean > 0 ? Math.round(1000 / mean) : null);
+  function hvCentral(count) {   /* สูตรเดียวกับ centralPrice ใน sim.js */
+    const S = hvPrice; if (!S.length || !(count > 0)) return null; if (count <= S[0][0]) return Math.round(S[0][1] * (1 + hvUp * (S[0][0] - count) / 100));
+    for (let i = 1; i < S.length; i++) if (count <= S[i][0]) { const a = S[i - 1], b = S[i]; return Math.round(a[1] + (b[1] - a[1]) * (count - a[0]) / (b[0] - a[0])); }
+    return S[S.length - 1][1];
+  }
+  const hvHigh = (q) => { const c = hvCentral(hvCount(q.mean)); return c != null && q.price > c * 1.05; };
+  const hvBad = (k) => (k.partials.length ? k.partials.some(hvHigh) : hvHigh(k));
+  const hvSum = (a, key) => a.reduce((s, k) => s + (Number(k[key]) || 0), 0);
+  async function loadHarvest() {
+    const tb = $('harvestTbl'); tb.textContent = 'กำลังโหลด…';
+    const [r, p] = await Promise.all([api('GET', '/api/admin/harvest-report'), api('GET', '/api/admin/shrimp-price')]);
+    hvData = r.players; hvUp = Number(p.up) || 0; hvPrice = Object.entries(p.prices).map(([c, v]) => [Number(c), Number(v)]).sort((a, b) => a[0] - b[0]);
+    tb.textContent = ''; const head = (t, list) => { const h = el('tr'); list.forEach((x) => h.appendChild(el('th', x))); t.appendChild(h); };
+    head(tb, ['ผู้เล่น', 'รุ่นที่จับ', 'น้ำหนักรวม (กก.)', 'รายรับรวม', 'กำไรรวม', 'เครดิตจากกำไร']);
+    if (!hvData.length) { tb.textContent = 'ยังไม่มีใครจับกุ้ง'; return; }
+    hvData.forEach((x) => {
+      const row = el('tr'), name = el('td', (x.crops.some(hvBad) || x.pending.some(hvHigh) ? '⚠️ ' : '▸ ') + x.name); row.style.cursor = 'pointer';
+      row.append(name, el('td', String(x.crops.length)), el('td', hvN(hvSum(x.crops, 'kg'))), el('td', hvN(hvSum(x.crops, 'income'))), el('td', hvN(hvSum(x.crops, 'profit'))), el('td', hvN(x.credit)));
+      const more = el('tr'), cell = el('td'); cell.colSpan = 6; more.hidden = true; more.appendChild(cell); const t = el('table'); cell.appendChild(t);
+      head(t, ['รุ่น', 'อายุ (วัน)', 'ไซส์ (ตัว/กก.)', 'น้ำหนัก (กก.)', 'ราคาที่ใช้', 'ราคากลาง', 'รายรับ', 'ต้นทุน', 'กำไร', 'รอด %', 'FCR']);
+      const line = (label, q, k) => { const tr = el('tr'), c = hvCentral(hvCount(q.mean)), pr = el('td', ((k ? hvBad(k) : hvHigh(q)) ? '⚠️ ' : '') + hvN(q.price)); tr.append(el('td', label), el('td', hvN(q.age)), el('td', hvN(hvCount(q.mean))), el('td', hvN(q.kg)), pr, el('td', hvN(c)), el('td', hvN(q.income)), el('td', k ? hvN(k.total) : ''), el('td', k ? hvN(k.profit) : ''), el('td', k ? hvN(k.surv, 1) : ''), el('td', k ? hvN(k.fcr, 2) : '')); t.appendChild(tr); };
+      x.crops.forEach((k, i) => { line(String(i + 1), k, k); k.partials.forEach((q, j) => line('↳ ' + (q.last ? 'จับหมด' : 'พาเชียน ' + (j + 1)), q)); });
+      x.pending.forEach((q, j) => line('กำลังเลี้ยง • พาเชียน ' + (j + 1), q));
+      row.addEventListener('click', () => { more.hidden = !more.hidden; });
+      tb.append(row, more);
+    });
+  }
+  $('harvestCsv').addEventListener('click', () => {
+    if (!hvData.length) { toast('ยังไม่มีข้อมูลให้โหลด'); return; }
+    const cell = (v) => { let s = v == null ? '' : String(v); if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const r2 = (v) => (v == null ? '' : Math.round(v * 100) / 100), rows = [['ผู้เล่น', 'ฟาร์ม', 'ประเภท', 'รุ่น', 'อายุ (วัน)', 'ไซส์ (ตัว/กก.)', 'น้ำหนัก (กก.)', 'ราคาที่ใช้ (บาท/กก.)', 'ราคากลางตอนนี้', 'สูงกว่าราคากลาง', 'รายรับ', 'ต้นทุน', 'กำไร', 'รอด %', 'FCR', 'เครดิตจากกำไร (รวมของผู้เล่น)']];
+    hvData.forEach((x) => {
+      const add = (type, n, q, k) => rows.push([x.name, x.farm, type, n, r2(q.age), r2(hvCount(q.mean)), r2(q.kg), r2(q.price), r2(hvCentral(hvCount(q.mean))), (k ? hvBad(k) : hvHigh(q)) ? 'ใช่' : '', r2(q.income), k ? r2(k.total) : '', k ? r2(k.profit) : '', k ? r2(k.surv) : '', k ? r2(k.fcr) : '', x.credit]);
+      x.crops.forEach((k, i) => { add('สรุปรุ่น', i + 1, k, k); k.partials.forEach((q) => add(q.last ? 'ย่อย: จับหมด' : 'ย่อย: พาเชียน', i + 1, q)); });
+      x.pending.forEach((q) => add('กำลังเลี้ยง: พาเชียน', x.crops.length + 1, q));
+    });
+    const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'harvest-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
   async function loadItems() {   // ไอเท็มไล่นก: ราคาต่อชิ้น (0 = ฟรี)
     const { items } = await api('GET', '/api/admin/sim-items'), tb = $('itemsTbl'); tb.textContent = ''; const hd = el('tr'); ['ไอเท็ม', 'ราคา (บาท/ชิ้น)', 'สถานะ', 'แก้ไข'].forEach((x) => hd.appendChild(el('th', x))); tb.appendChild(hd);
     items.forEach((s) => {
@@ -818,7 +867,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     const f = $('spFile').files[0]; if (!f) return toast('เลือกไฟล์โลโก้ก่อน');
     try { const img = await shrinkLogo(f); await api('POST', '/api/admin/game-sponsors', { name: $('spName').value, link: $('spLink').value, sec: Number($('spSec').value), ...img }); $('spFile').value = ''; $('spName').value = ''; $('spLink').value = ''; toast('อัปโหลดแล้ว (ยังปิดอยู่ — กดเปิดเมื่อพร้อม)'); await loadSponsors(); } catch (e) { toast(e.message); }
   });
-  function showView(v) { $('soundMain').hidden = v !== 'sound'; if (v === 'sound') loadSound().catch((e) => toast(e.message)); else if (window.__nightSound) window.__nightSound.stop(); $('broadcastMain').hidden = v !== 'broadcast'; if (v === 'broadcast') window.__loadBroadcast(); $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('creditsMain').hidden = v !== 'credits'; $('itemsMain').hidden = v !== 'items'; $('shrimpPriceMain').hidden = v !== 'shrimpPrice'; if (v === 'shrimpPrice') loadShrimpPrice().catch((e) => toast(e.message)); if (v === 'items') loadItems().catch((e) => toast(e.message)); $('perfMain').hidden = v !== 'perf'; if (v === 'perf') loadPerf().catch((e) => toast(e.message)); $('rankMain').hidden = v !== 'rank'; if (v === 'rank') loadRank().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
+  function showView(v) { $('soundMain').hidden = v !== 'sound'; if (v === 'sound') loadSound().catch((e) => toast(e.message)); else if (window.__nightSound) window.__nightSound.stop(); $('broadcastMain').hidden = v !== 'broadcast'; if (v === 'broadcast') window.__loadBroadcast(); $('chooser').hidden = v !== 'menu'; $('sysMain').hidden = v !== 'sys'; $('simMain').hidden = v !== 'sim'; $('adsMain').hidden = v !== 'ads'; $('playersMain').hidden = v !== 'players'; $('statsMain').hidden = v !== 'stats'; $('creditsMain').hidden = v !== 'credits'; $('itemsMain').hidden = v !== 'items'; $('harvestMain').hidden = v !== 'harvest'; if (v === 'harvest') loadHarvest().catch((e) => toast(e.message)); $('shrimpPriceMain').hidden = v !== 'shrimpPrice'; if (v === 'shrimpPrice') loadShrimpPrice().catch((e) => toast(e.message)); if (v === 'items') loadItems().catch((e) => toast(e.message)); $('perfMain').hidden = v !== 'perf'; if (v === 'perf') loadPerf().catch((e) => toast(e.message)); $('rankMain').hidden = v !== 'rank'; if (v === 'rank') loadRank().catch((e) => toast(e.message)); if (v === 'stats') loadStats().catch((e) => toast(e.message)); $('feedbackMain').hidden = v !== 'feedback'; if (v === 'feedback') loadFeedback().catch((e) => toast(e.message)); $('toMenu').hidden = v === 'menu'; if (v === 'players') loadGamePlayers().catch((e) => toast(e.message)); if (v === 'ads') loadSponsors().catch((e) => toast(e.message)); if (v === 'sim') { loadSimStrains().catch((e) => toast(e.message)); loadSimFeed().catch((e) => toast(e.message)); loadSimModules().catch((e) => toast(e.message)); loadSimFlags().catch((e) => toast(e.message)); loadGameCap().catch((e) => toast(e.message)); loadSimPrices().catch((e) => toast(e.message)); loadSimSupplies().catch((e) => toast(e.message)); } }
   let gcRows = [];
   function gcRender(c) {
     $('gcOn').checked = c.on; $('gcTest').checked = c.testOnly; $('gcTesters').value = c.testers.join('\n'); const t = $('gcTbl'); t.textContent = '';
@@ -849,7 +898,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     sw.addEventListener('change', save); names.addEventListener('change', save); }
   { const sw = $('rxPublic'); api('GET', '/api/admin/sim-flags').then((f) => { sw.checked = !!f.rxPublic; }).catch(() => {});
     sw.addEventListener('change', async () => { try { await api('PUT', '/api/admin/sim-flags', { rxPublic: sw.checked }); toast(sw.checked ? 'เปิดให้ผู้เล่นใช้แล้ว' : 'ปิดแล้ว (เฉพาะแอดมิน)'); } catch (e) { sw.checked = !sw.checked; toast(e.message); } }); }
-  $('goShrimpPrice').addEventListener('click', () => showView('shrimpPrice')); $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goItems').addEventListener('click', () => showView('items')); $('goRank').addEventListener('click', () => showView('rank')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
+  $('goShrimpPrice').addEventListener('click', () => showView('shrimpPrice')); $('goHarvest').addEventListener('click', () => showView('harvest')); $('goSys').addEventListener('click', () => showView('sys')); $('goSim').addEventListener('click', () => showView('sim')); $('goAds').addEventListener('click', () => showView('ads')); $('goPlayers').addEventListener('click', () => showView('players')); $('goStats').addEventListener('click', () => showView('stats')); $('goPerf').addEventListener('click', () => showView('perf')); $('goItems').addEventListener('click', () => showView('items')); $('goRank').addEventListener('click', () => showView('rank')); $('goFeedback').addEventListener('click', () => showView('feedback')); $('toMenu').addEventListener('click', (e) => { e.preventDefault(); showView('menu'); });
   const LINE_PIC_RE = /^https:\/\/profile\.line-scdn\.net\//;
   function avatarEl(name, picture) {
     const a = el('span', undefined, 'av');

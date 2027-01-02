@@ -615,6 +615,15 @@ router.get('/game-players/:id/visits', async (req, res) => {
     res.json({ month: mm, days, total, activeDays: days.length });
   } catch (err) { console.error('admin game-players visits error:', err); res.status(500).json({ error: 'อ่านสถิติการเข้าเล่นไม่สำเร็จ' }); }
 });
+router.get('/harvest-report', async (req, res) => {
+  try {
+    await gameRouter.ensureTable(); await require('../gameCredits').ensure();
+    const r = await query('SELECT p.id, p.name, s.data, s.updated_at FROM game_players p JOIN game_saves s ON s.player_id = p.id WHERE s.data IS NOT NULL ORDER BY s.updated_at DESC'), credit = {};
+    (await query("SELECT player_id, sum(amount)::int AS c FROM game_credit_ledger WHERE rule_id = 'profit' GROUP BY player_id")).rows.forEach((x) => { credit[x.player_id] = x.c; });
+    res.json({ players: require('../harvestReport').build(r.rows, credit) });
+  } catch (err) { console.error('admin harvest-report error:', err); res.status(500).json({ error: 'อ่านผลการจับไม่สำเร็จ' }); }
+});
+
 router.get('/game-players', async (req, res) => {
   try {
     await gameRouter.ensureTable();
