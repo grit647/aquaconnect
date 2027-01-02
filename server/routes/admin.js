@@ -543,16 +543,20 @@ async function readShrimpPrice() {
   SHRIMP_SIZES.forEach((c) => { const n = Number(saved[c]); if (Number.isFinite(n) && n > 0 && n <= 10000) out[c] = n; });
   return out;
 }
+/* ไซส์ใหญ่กว่าแถวแรกที่กรอก : บวกเพิ่มกี่ % ต่อทุก 1 ตัว/กก. ที่น้อยลง (เจ้าของสั่ง 2027-01-02) */
+async function readShrimpUp() { const r = await query("SELECT value FROM app_settings WHERE key = 'shrimp_price'"), n = Number(r.rows[0] && r.rows[0].value && r.rows[0].value.up); return Number.isFinite(n) && n > 0 && n <= 20 ? n : 0; }
+router.readShrimpUp = readShrimpUp;
 router.get('/shrimp-price', async (req, res) => {
-  try { res.json({ sizes: SHRIMP_SIZES, prices: await readShrimpPrice() }); }
+  try { res.json({ sizes: SHRIMP_SIZES, prices: await readShrimpPrice(), up: await readShrimpUp() }); }
   catch (err) { console.error('admin shrimp-price error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.put('/shrimp-price', async (req, res) => {
   try {
     const b = (req.body && req.body.prices) || {}, next = {};
     for (const c of SHRIMP_SIZES) { const v = b[c]; if (v === undefined || v === null || v === '') continue; const n = Number(v); if (!Number.isFinite(n) || n <= 0 || n > 10000) return res.status(400).json({ error: 'ไซส์ ' + c + ': ราคาต้องมากกว่า 0 และไม่เกิน 10,000' }); next[c] = Math.round(n * 100) / 100; }
-    await query("INSERT INTO app_settings (key, value) VALUES ('shrimp_price', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]);
-    res.json({ ok: true, prices: next });
+    const up = Number((req.body && req.body.up) || 0); if (!Number.isFinite(up) || up < 0 || up > 20) return res.status(400).json({ error: '% ที่บวกเพิ่มต้องอยู่ระหว่าง 0 ถึง 20' });
+    await query("INSERT INTO app_settings (key, value) VALUES ('shrimp_price', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(Object.assign({}, next, { up }))]);
+    res.json({ ok: true, prices: next, up });
   } catch (err) { console.error('admin shrimp-price save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.readShrimpPrice = readShrimpPrice;

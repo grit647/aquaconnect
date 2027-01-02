@@ -166,6 +166,7 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     <h2>ราคากุ้งกลาง (ตามไซส์)</h2>
     <div class="muted" style="margin:4px 0 8px">กรอกเฉพาะไซส์ที่ต้องการ • ไซส์ระหว่างกลางระบบคิดเฉลี่ยให้ • เล็ก/ใหญ่กว่าที่กรอกใช้ราคาปลายตาราง • ถ้าเว้นว่างทั้งตาราง ผู้เล่นกรอกราคาเองแบบเดิม • มีผลกับผู้เล่นเมื่อเข้าเกมใหม่</div>
     <div class="box tablewrap"><table id="shrimpPriceTbl"></table></div>
+    <div class="box">ไซส์ใหญ่กว่าแถวแรกที่กรอก (เช่น 15 ตัว/กก.) : บวกเพิ่ม <input type="number" id="shrimpUp" min="0" max="20" step="any" style="width:80px"> % ต่อทุก 1 ตัวที่น้อยลง <div class="muted" id="shrimpUpEx"></div></div>
     <button class="act" id="shrimpPriceSave" type="button" style="margin-top:10px">บันทึก</button>
   </main>
   <main id="soundMain" hidden>
@@ -537,10 +538,16 @@ button.choice:hover { border-color:var(--neon); } button.choice b { font-size:17
     });
   }
   async function loadShrimpPrice() {
-    const { sizes, prices } = await api('GET', '/api/admin/shrimp-price'), tb = $('shrimpPriceTbl'); tb.textContent = ''; const hd = el('tr'); ['ไซส์ (ตัว/กก.)', 'น้ำหนักต่อตัว', 'ราคา (บาท/กก.)'].forEach((x) => hd.appendChild(el('th', x))); tb.appendChild(hd);
+    const { sizes, prices, up } = await api('GET', '/api/admin/shrimp-price'), tb = $('shrimpPriceTbl'); tb.textContent = ''; const hd = el('tr'); ['ไซส์ (ตัว/กก.)', 'น้ำหนักต่อตัว', 'ราคา (บาท/กก.)'].forEach((x) => hd.appendChild(el('th', x))); tb.appendChild(hd);
     sizes.forEach((c) => { const r = el('tr'), inp = el('input'); inp.type = 'number'; inp.step = 'any'; inp.min = 0; inp.style.width = '110px'; inp.dataset.size = c; inp.value = prices[c] != null ? prices[c] : ''; const td = el('td'); td.appendChild(inp); r.append(el('td', String(c)), el('td', (Math.round(10000 / c) / 10) + ' กรัม'), td); tb.appendChild(r); });
+    $('shrimpUp').value = up || ''; shrimpUpExample(); tb.oninput = $('shrimpUp').oninput = shrimpUpExample;
   }
-  $('shrimpPriceSave').addEventListener('click', async () => { try { const o = {}; $('shrimpPriceTbl').querySelectorAll('input').forEach((i) => { if (i.value !== '') o[i.dataset.size] = i.value; }); const rs = await api('PUT', '/api/admin/shrimp-price', { prices: o }); toast(Object.keys(rs.prices).length ? 'บันทึกราคากลางแล้ว' : 'ล้างราคากลางแล้ว (ผู้เล่นกรอกเอง)'); } catch (e) { toast(e.message); } });
+  function shrimpUpExample() {
+    const f = [...$('shrimpPriceTbl').querySelectorAll('input')].find((i) => Number(i.value) > 0), up = Number($('shrimpUp').value) || 0;
+    if (!f) { $('shrimpUpEx').textContent = ''; return; } const base = Number(f.dataset.size), c = base - 5;
+    $('shrimpUpEx').textContent = 'ตัวอย่าง: ไซส์ ' + c + ' ตัว/กก. = ' + Math.round(Number(f.value) * (1 + up * 5 / 100)).toLocaleString('th-TH') + ' บาท (ไซส์ ' + base + ' = ' + Number(f.value).toLocaleString('th-TH') + ' บาท)';
+  }
+  $('shrimpPriceSave').addEventListener('click', async () => { try { const o = {}; $('shrimpPriceTbl').querySelectorAll('input').forEach((i) => { if (i.value !== '') o[i.dataset.size] = i.value; }); const rs = await api('PUT', '/api/admin/shrimp-price', { prices: o, up: Number($('shrimpUp').value) || 0 }); toast(Object.keys(rs.prices).length ? 'บันทึกราคากลางแล้ว' : 'ล้างราคากลางแล้ว (ผู้เล่นกรอกเอง)'); } catch (e) { toast(e.message); } });
   async function loadItems() {   // ไอเท็มไล่นก: ราคาต่อชิ้น (0 = ฟรี)
     const { items } = await api('GET', '/api/admin/sim-items'), tb = $('itemsTbl'); tb.textContent = ''; const hd = el('tr'); ['ไอเท็ม', 'ราคา (บาท/ชิ้น)', 'สถานะ', 'แก้ไข'].forEach((x) => hd.appendChild(el('th', x))); tb.appendChild(hd);
     items.forEach((s) => {
