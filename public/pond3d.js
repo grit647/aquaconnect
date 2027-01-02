@@ -3121,12 +3121,17 @@
   }
   function workerFrame(tm) {
     const w = window.__workerState && S && S.scene ? window.__workerState() : null;
-    if (!w) { ['a', 'b'].forEach((k) => { if (WK[k] && WK[k].parent) WK[k].parent.remove(WK[k]); }); return; }
+    if (!w) { ['a', 'b'].forEach((k) => { if (WK[k] && WK[k].parent) WK[k].parent.remove(WK[k]); }); const m = $('wkMenu'); if (m) m.remove(); return; }
     const tx = -dxAt(RAMP + 1.2), a = wkPut('a', w.pond);
     const x = tx - 4 + 1.6 * w.k, z = -11 + 8.5 * w.k, hop = w.move ? Math.abs(Math.sin(tm * 7)) * 0.35 : w.work ? Math.abs(Math.sin(tm * 3)) * 0.15 : 0;
-    a.position.set(x, groundY(x, z) + 2.6 + hop, z);
+    a.position.set(x, groundY(x, z) + 2.6 + hop, z); window.__p3WorkerPlace();
     const b = wkPut('b', F.p2 ? w.other : 0); if (b) { const q = asP2(() => -dxAt(RAMP + 1.2)), bx = F.p2.cx + q - 4, bz = F.p2.cz - 11; b.position.set(bx, p2Y(bx, bz) + 2.6, bz); }
   }
+  window.__p3WorkerPlace = () => {   /* วางปุ่มเล็กให้ตรงตัวคนงานบนจอ */
+    const el = $('wkMenu'), at = WK.a; if (!el) return; if (!at || !at.parent) { el.remove(); return; }
+    const v = at.position.clone(); v.project(R.camera); const w = cv.clientWidth, h = cv.clientHeight;
+    el.style.left = Math.round(cv.offsetLeft + Math.max(170, Math.min(w - 170, (v.x + 1) / 2 * w))) + 'px'; el.style.top = Math.round(cv.offsetTop + Math.max(140, Math.min(h - 125, (1 - v.y) / 2 * h))) + 'px';
+  };
   function workerHit() { for (const k of ['a', 'b']) { const sp = WK[k]; if (sp && sp.parent && tapRay.intersectObject(sp, false)[0]) return sp.userData.n; } return 0; }
   function dogFrame(dt, dtReal, tm) {
     workerFrame(tm);

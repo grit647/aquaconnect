@@ -1144,7 +1144,7 @@
         p.vol += vol; p.sec += sec; if (why) stopPump(k, why); return;
       }
       const eq = eqOf(p.mode, p.idx), qs = eq.q / 3600, ar = pondArea(k); let vol = qs * dt, why = '';
-      const room = Math.max(0, (pondTarget(k) - pondLevel(k)) * ar);
+      const room = Math.max(0, ((p.to != null ? p.to : pondTarget(k)) - pondLevel(k)) * ar);   /* p.to = เป้าที่คนงานถูกสั่ง */
       if (vol >= room) { vol = room; why = 'ถึงระดับเป้าหมายแล้ว'; }
       if (fillsPond(k)) { const avail = Math.max(0, (state.cfg.reservoir.level - SRC_MIN) * aRes()); if (vol >= avail) { vol = avail; why = 'น้ำในบ่อพักเหลือน้อย (ต่ำกว่า ' + SRC_MIN + ' ม.) สูบต่อไม่ได้'; } }
       setLevel(k, pondLevel(k) + vol / ar); if (fillsPond(k)) state.cfg.reservoir.level -= vol / aRes(); if (k !== 'pond2') bioFlow(k === 'culture' ? 'reservoir' : 'canal', k, vol, k === 'culture' && window.__p3PortToward ? window.__p3PortToward('reservoir') : null);
@@ -3371,78 +3371,226 @@
     box.appendChild(cell('⚠️ = สองบ่อตั้งเวลาตรงกัน • จะแก้เวลาของอีกบ่อ ให้สลับไปบ่อนั้นก่อน'));
   }
 
-  /* ===== คนงานประจำบ่อ (คุณต้นสั่ง 2027-01-02) : แตะวงกลม "คนงาน บ่อ N" ในฉาก 3 มิติ → สั่งงาน + เวลา → คนงานเดินไปทำเอง ; งานแรก = ลงปูน/สารเคมีผ่านถังผสม
-     เก็บใน cfg.wk ของแต่ละบ่อ : jobs = คำสั่งที่ตั้งไว้, q = ถึงเวลาแล้วรอคิว, cur = งานที่ทำอยู่ ; เปิดเฉพาะคนที่หลังบ้านติ๊ก "ผู้จัดการฟาร์ม" (ข้อ 16) ===== */
-  const WK_WALK = 180;   // เดินไปถัง 3 นาทีเกม
-  const wkData = () => { const c = state.cfg; if (!c.wk) c.wk = { jobs: [], q: [], cur: null, back: null }; return c.wk; };
-  const wkName = (j) => ((CHEM_BY[j.mat] || {}).name || j.mat).split(' (')[0] + ' ' + j.kg + ' กก.';
+  /* ===== คนงานประจำบ่อ (คุณต้นสั่ง 2027-01-02) : แตะวงกลม "คนงาน บ่อ N" ในฉาก 3 มิติ → ปุ่มเล็กล้อมตัวแบบเมนูหมา → สั่งงาน + เวลา → คนงานเดินไปทำเอง
+     เก็บใน cfg.wk ของแต่ละบ่อ : jobs = คำสั่งที่ตั้งไว้, q = ถึงเวลาแล้วรอคนงาน, cur = คนงานกำลังเดิน/ลงมือ, runs = งานที่เครื่องกำลังทำต่อ, rep = รายงาน
+     เปิดเฉพาะคนที่หลังบ้านติ๊ก "ผู้จัดการฟาร์ม" (ข้อ 16) ===== */
+  const WK_WALK = 180, WK_ACT = 300;   // เดินไปถัง 3 นาทีเกม • ลงมือ 5 นาทีเกม
+  const wkData = () => { const c = state.cfg, W = c.wk || (c.wk = {}); ['jobs', 'q', 'runs', 'rep'].forEach((k) => { if (!Array.isArray(W[k])) W[k] = []; }); if (W.cur && (W.cur.ph === 'run' || W.cur.ph === 'wait')) { W.runs.push(W.cur); W.cur = null; } return W; };
   const wkHHMM = () => clockText().hhmm;
-  function wkSay(msg) { const t = '👷 คนงาน ' + (twoPonds() ? 'บ่อ ' + (curPond() + 1) + ' ' : '') + msg; log(t + ' (' + wkHHMM() + ' น.)'); if (!window.__catchUp) toast(t); }
-  const wkTankBusy = (t) => t.pump || t.valve || t.vol > 1 || Object.keys(t.solids).some((k) => t.solids[k] > 0.05) || Object.keys(t.dis).some((k) => t.dis[k] > 0.05);
+  const wkEq = (test) => (state.cfg.equip || []).filter((e) => { const k = EQ_KINDS[e.type]; if (e.pond === 'reservoir' || !k) return false; if (k.pump) { e.src = e.src || k.fixedSrc || 'canal'; e.dst = k.fixedDst || e.dst || (k.fixedSrc ? 'waste' : 'reservoir'); } return test(e, k); });   /* ค่าแหล่งน้ำตั้งต้นแบบเดียวกับตอนเปิดการ์ดปั๊ม */
+  const wkLinkOk = (e) => { if (window.__p3Link && (!e.link || !e.link.ok)) e.link = window.__p3Link(e); return !!(e.link && e.link.ok); };
+  const wkWhyNot = (L, none) => { const e = L.find((q) => q.link && !q.link.ok); return e ? 'ปั๊มต่อไม่ครบ — ' + e.link.reason : none; };
+  const wkSum = (o) => Object.keys(o || {}).reduce((a, k) => a + (o[k] || 0), 0);
+  function wkSay(msg) { const t = '👷 คนงาน ' + (twoPonds() ? 'บ่อ ' + (curPond() + 1) + ' ' : '') + msg; log(t + ' (' + wkHHMM() + ' น.)'); const W = wkData(); W.rep.unshift({ d: alNow().day + 1, t: wkHHMM(), m: msg }); W.rep.length = Math.min(W.rep.length, 20); if (!window.__catchUp) toast(t); }
+  /* งานแต่ละชนิด : busy = ต้องรอ • start คืน true ถ้าเครื่องต้องทำต่อ • step คืน true เมื่อจบ */
+  const WK_TASK = {
+    lime: {
+      btn: '🧂 ลงปูน', name: (j) => 'ลง' + ((CHEM_BY[j.mat] || {}).name || j.mat).split(' (')[0] + ' ' + j.kg + ' กก.',
+      busy: (c) => { tankInit(c); const t = c.tank; return t.pump || t.valve || t.vol > 1 || wkSum(t.solids) > 0.05 || wkSum(t.dis) > 0.05 ? 'ถังผสมว่าง' : ''; },
+      start: (c, j) => {
+        if (state.water <= 0.1) { wkSay(wkName(j) + ' ไม่ได้: บ่อไม่มีน้ำให้ปั๊มดูด'); return false; }
+        wqInit(c); const t = c.tank; t.solids = {}; t.dis = {}; t.solids[j.mat] = j.kg; t.rate = j.rate; t.pump = true; t.valve = true; t.melting = false;
+        const cb = matCost(j.mat, j.kg, 'matBaht'); if (cb) log('💰 ค่าวัสดุ ' + wkName(j) + ' = ' + cb.toLocaleString('en-US') + ' บาท');
+        wkSay('ใส่ถังแล้ว เปิดปั๊มและวาล์ว: ' + wkName(j)); return true;
+      },
+      step: (c, j, el) => {
+        const t = c.tank;
+        if (!t.pump && t.vol < 1) { t.valve = false; const left = wkSum(t.solids); wkSay(wkName(j) + (left > 0.5 ? ' จบแล้ว เหลือตะกอนในถัง ' + left.toFixed(1) + ' กก.' : ' เรียบร้อย')); return true; }
+        if (el > 86400) { t.pump = false; t.valve = false; wkSay('หยุดงาน ' + wkName(j) + ': เกิน 1 วัน ตรวจถังผสมด้วย'); return true; }
+        return false;
+      }
+    },
+    micro: {
+      btn: '🧫 จุลินทรีย์', name: (j) => 'ลง ' + ((PROBIO_BY[j.prod] || {}).name || j.prod).split(' (')[0] + ' ' + j.g + ' ก. หมัก ' + j.hrs + ' ชม.',
+      busy: (c) => { ptankInit(c); const t = c.ptank; return t.pump || t.aer || t.valve || t.vol > 1 || t.ncfu > 0 ? 'ถังหมักว่าง' : ''; },
+      start: (c, j) => {
+        if (state.water <= 0.1) { wkSay(wkName(j) + ' ไม่ได้: บ่อไม่มีน้ำ'); return false; }
+        wqInit(c); ptankInit(c); Object.assign(c.ptank, { vol: 0, prod: j.prod, ncfu: j.g * PROBIO_BY[j.prod].cfu, sugar: j.sug * 500, pump: true, aer: true, valve: false, rate: j.rate, hrs: 0, chem: {}, acid: 0, addedG: j.g, addedSug: j.sug });
+        const cb = matCost('molasses', j.sug, 'micBaht'); if (cb) log('💰 ค่ากากน้ำตาล ' + j.sug + ' กก. = ' + cb.toLocaleString('en-US') + ' บาท');
+        j.st = 'fill'; wkSay('ใส่หัวเชื้อและกากน้ำตาลแล้ว เปิดปั๊มน้ำกับปั๊มลม'); return true;
+      },
+      step: (c, j, el) => {
+        const t = c.ptank;
+        if (j.st === 'fill') { if (t.vol >= PTANK_CAP * 0.98) { t.pump = false; j.st = 'ferment'; j.t1 = state.simSec; } else if (el > 6 * 3600) { t.pump = false; t.aer = false; wkSay('หยุดงานจุลินทรีย์: น้ำไม่เข้าถังหมัก'); return true; } return false; }
+        if (j.st === 'ferment') { if (state.simSec - j.t1 >= j.hrs * 3600) { t.valve = true; j.st = 'drain'; wkSay('หมักครบ ' + j.hrs + ' ชม. เปิดวาล์วปล่อยลงบ่อ'); } return false; }
+        if (t.vol < 1) { Object.assign(t, { valve: false, aer: false, pump: false, prod: null, ncfu: 0, sugar: 0, hrs: 0, acid: 0, addedG: 0, addedSug: 0 }); wkSay(wkName(j) + ' เรียบร้อย'); return true; }
+        return false;
+      }
+    },
+    aer: {
+      btn: '🌀 ตีน้ำ', name: (j) => (j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำ',
+      start: (c, j) => {
+        const L = wkEq((e, k) => e.type === 'aerator' || k.air); let n = 0, bad = 0;
+        L.forEach((e) => { if (j.on && EQ_KINDS[e.type].air && !wkLinkOk(e)) { bad++; return; } e.on = !!j.on; n++; });
+        wkSay(L.length ? (j.on ? 'เปิด' : 'ปิด') + 'เครื่องตีน้ำ/โบลเวอร์ ' + n + ' เครื่อง' + (bad ? ' (ต่อท่อไม่ครบ ' + bad + ' เครื่อง)' : '') : 'ไม่พบเครื่องตีน้ำในบ่อ'); return false;
+      }
+    },
+    feed: {
+      btn: '🌾 เติมอาหาร', name: () => 'เติมอาหารเครื่องหว่าน',
+      start: () => {
+        const L = wkEq((e) => e.type === 'feeder'); let kg = 0;
+        L.forEach((e) => { feederDefaults(e); const add = Math.max(0, feederTankMax(e) - e.tank); noteFeedAdd(e, add); e.tank = feederTankMax(e); e.tankSet = e.tank; kg += add; });
+        wkSay(L.length ? 'เติมอาหารเครื่องหว่าน ' + L.length + ' เครื่องจนเต็ม (เพิ่ม ' + Math.round(kg) + ' กก.)' : 'ไม่พบเครื่องหว่านอาหารในบ่อ'); return false;
+      }
+    },
+    tray: {
+      btn: '🔍 เช็คยอ', name: (j) => 'เช็คยอ' + (j.dump ? ' แล้วเทอาหารเหลือทิ้ง' : ''),
+      start: (c, j) => {
+        const L = wkEq((e) => e.type === 'tray'); ensureTrayNos(c); L.sort((a, b) => a.no - b.no); const sz = feedSz();
+        wkSay(L.length ? 'ยกยอ: ' + L.map((e) => { const n = Math.round(e.pel || 0); if (j.dump) e.pel = 0; return 'ยอ ' + e.no + (n < 1 ? ' หมด' : ' เหลือ ' + n.toLocaleString('en-US') + ' เม็ด (~' + (n / sz.ppg).toFixed(1) + ' ก.)'); }).join(' • ') : 'ยังไม่มียอในบ่อ'); return false;
+      }
+    },
+    test: {
+      btn: '🧪 ตรวจน้ำ', name: () => 'ตรวจน้ำ',
+      start: (c) => {
+        if (!(state.water > 0.05) || !c.wq || !c.bio || !window.Bio) { wkSay('ตรวจน้ำไม่ได้: บ่อยังไม่มีน้ำ'); return false; }
+        const w = wqBulk(), pH = pondPH(), v = Bio.view(c.bio, { T: wTc(c), pH, sal: w.sal, depth: state.water });
+        wkSay('ผลตรวจน้ำ: DO ' + v.do.toFixed(1) + ' • pH ' + pH.toFixed(2) + ' • แอมโมเนีย ' + v.tan.toFixed(2) + ' • ไนไตรท์ ' + v.no2.toFixed(3) + ' • ด่าง ' + Math.max(0, Math.round(w.alk * 50000)) + ' • ' + wTc(c).toFixed(1) + ' °C • เค็ม ' + w.sal.toFixed(1) + ' • ระดับน้ำ ' + state.water.toFixed(2) + ' ม.'); return false;
+      }
+    },
+    water: {
+      btn: '💧 น้ำเข้า/ออก', name: (j) => (j.dir === 'in' ? 'สูบน้ำเข้าถึง ' : 'สูบน้ำออกเหลือ ') + j.level.toFixed(2) + ' ม.',
+      busy: () => (state.pumps.culture ? 'ปั๊มสูบเข้าว่าง' : ''),
+      start: (c, j) => {
+        if (j.dir === 'in') {
+          if (c.flush) { wkSay('สูบน้ำเข้าไม่ได้: นัดฉีดเลนไว้'); return false; }
+          if (state.water >= j.level - 0.005) { wkSay('ระดับน้ำ ' + state.water.toFixed(2) + ' ม. ถึงเป้าแล้ว ไม่ต้องสูบ'); return false; }
+          if (!(c.reservoir.level > SRC_MIN + 0.005)) { wkSay('สูบน้ำเข้าไม่ได้: น้ำบ่อพักเหลือน้อย'); return false; }
+          state.pumps.culture = { mode: j.mode, idx: j.idx, vol: 0, sec: 0, to: j.level }; wkSay('เริ่มสูบน้ำเข้า เป้าหมาย ' + j.level.toFixed(2) + ' ม. (' + eqOf(j.mode, j.idx).label + ')'); return true;
+        }
+        if (state.water <= j.level + 0.005) { wkSay('ระดับน้ำ ' + state.water.toFixed(2) + ' ม. ถึงเป้าแล้ว ไม่ต้องถ่าย'); return false; }
+        const A = wkEq((e, k) => k.pump && !k.sludge && (e.src || k.fixedSrc) === 'culture' && (e.dst || k.fixedDst || 'waste') !== 'culture'), L = A.filter(wkLinkOk);
+        if (!L.length) { wkSay('ถ่ายน้ำไม่ได้: ' + wkWhyNot(A, 'ยังไม่มีปั๊มสูบออกจากบ่อเลี้ยง (คลังอุปกรณ์ → ปั๊ม)')); return false; }
+        L.forEach((e) => { e.on = true; }); j.ids = L.map((e) => e.id); wkSay('เปิดปั๊มสูบออก ' + L.length + ' ตัว เป้าหมาย ' + j.level.toFixed(2) + ' ม.'); return true;
+      },
+      step: (c, j, el) => {
+        if (j.dir === 'in') { if (state.pumps.culture) return false; wkSay('สูบน้ำเข้าจบ ระดับน้ำ ' + state.water.toFixed(2) + ' ม.'); return true; }
+        const L = (c.equip || []).filter((e) => j.ids.indexOf(e.id) >= 0), done = state.water <= j.level + 0.005;
+        if (!done && L.some((e) => e.on) && el < 3 * 86400) return false;
+        L.forEach((e) => { e.on = false; }); wkSay((done ? 'ถ่ายน้ำถึงเป้าแล้ว' : 'ปั๊มสูบออกหยุดก่อนถึงเป้า') + ' ระดับน้ำ ' + state.water.toFixed(2) + ' ม.'); return true;
+      }
+    },
+    sludge: {
+      btn: '🟤 ดูดเลน', name: (j) => 'ดูดเลน ' + j.hrs + ' ชม.',
+      busy: (c) => ((c.equip || []).some((e) => e.type === 'sludgepump' && e.on) ? 'ปั๊มดูดเลนว่าง' : ''),
+      start: (c, j) => {
+        const A = wkEq((e) => e.type === 'sludgepump'), L = A.filter(wkLinkOk);
+        if (!L.length || state.water <= 0.1) { wkSay('ดูดเลนไม่ได้: ' + (L.length ? 'บ่อไม่มีน้ำ' : wkWhyNot(A, 'ยังไม่มีปั๊มดูดเลนวางในบ่อ'))); return false; }
+        L.forEach((e) => { e.on = true; }); j.ids = L.map((e) => e.id); wkSay('เปิดปั๊มดูดเลน ' + L.length + ' ตัว นาน ' + j.hrs + ' ชม.'); return true;
+      },
+      step: (c, j, el) => {
+        const L = (c.equip || []).filter((e) => j.ids.indexOf(e.id) >= 0);
+        if (el < j.hrs * 3600 && L.some((e) => e.on)) return false;
+        const early = el < j.hrs * 3600; L.forEach((e) => { e.on = false; }); wkSay(early ? 'ปั๊มดูดเลนหยุดก่อนครบเวลา' : 'ดูดเลนครบ ' + j.hrs + ' ชม. ปิดปั๊มแล้ว'); return true;
+      }
+    }
+  };
+  const wkTaskOf = (j) => WK_TASK[j.type || 'lime'], wkName = (j) => wkTaskOf(j).name(j);
   function wkDue(j, n) { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && n.sec >= s)) return false; j.lastKey = n.day; return true; }
+  const wkQueueOf = (j) => { const o = Object.assign({}, j); ['id', 'time', 'daily', 'day', 'lastKey', 'said'].forEach((k) => delete o[k]); return o; };
   function wkTick() {
     const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return; const n = alNow();
-    if (!window.__catchUp) { const o = otherPond(), w = o && o.r.cfg.wk; if (w) w.jobs.forEach((j) => { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && j.said !== n.day && n.sec >= s)) return; j.said = n.day; const t = '👷 คนงานบ่อ ' + (o.i + 1) + ' เริ่มงาน: ลง' + wkName(j) + ' — ผลจะเห็นเมื่อสลับไปบ่อนั้น'; log(t); toast(t); }); }
-    const W = c.wk; if (!W) return;
-    W.jobs.slice().forEach((j) => { if (!wkDue(j, n)) return; W.q.push({ mat: j.mat, kg: j.kg, rate: j.rate }); if (!j.daily) W.jobs.splice(W.jobs.indexOf(j), 1); });
-    if (!W.cur) { if (!W.q.length) return; W.cur = Object.assign({ ph: 'walk', t0: state.simSec }, W.q.shift()); W.back = null; wkSay('ออกไปลง' + wkName(W.cur)); }
-    const j = W.cur; wqInit(c); tankInit(c); const t = c.tank, el = state.simSec - j.t0, end = (msg) => { W.cur = null; W.back = state.simSec; wkSay(msg); saveGame(true); };
-    if (j.ph === 'walk') {
-      if (el < WK_WALK) return;
-      if (state.water <= 0.1) { end('ลง' + wkName(j) + ' ไม่ได้: บ่อไม่มีน้ำให้ปั๊มดูด'); return; }
-      if (wkTankBusy(t)) { j.ph = 'wait'; j.t0 = state.simSec; wkSay('รอถังผสมว่างก่อน'); return; }
-      wkStart(c, j);
-    } else if (j.ph === 'wait') {
-      if (!wkTankBusy(t)) wkStart(c, j); else if (el > 6 * 3600) end('ยกเลิกงานลง' + wkName(j) + ': ถังผสมไม่ว่างเกิน 6 ชม. (กด "เคลียร์ถัง" ก่อน)');
-    } else if (!t.pump && t.vol < 1) {
-      t.valve = false; const left = Object.keys(t.solids).reduce((a, k) => a + t.solids[k], 0); end('ลง' + wkName(j) + (left > 0.5 ? ' จบแล้ว เหลือตะกอนในถัง ' + left.toFixed(1) + ' กก.' : ' เรียบร้อย'));
-    } else if (el > 86400) { t.pump = false; t.valve = false; end('หยุดงานลง' + wkName(j) + ': ใช้เวลาเกิน 1 วัน ตรวจถังผสมด้วย'); }
-  }
-  function wkStart(c, j) {
-    const t = c.tank; t.solids = {}; t.dis = {}; t.solids[j.mat] = j.kg; t.rate = j.rate; t.pump = true; t.valve = true; t.melting = false; j.ph = 'run'; j.t0 = state.simSec;
-    const cb = matCost(j.mat, j.kg, 'matBaht'); if (cb) log('💰 ค่าวัสดุ ' + wkName(j) + ' = ' + cb.toLocaleString('en-US') + ' บาท');
-    wkSay('ใส่' + wkName(j) + ' ลงถัง เปิดปั๊มและวาล์วแล้ว'); refreshSim();
+    if (!window.__catchUp) { const o = otherPond(), w = o && o.r.cfg.wk; if (w && w.jobs) w.jobs.forEach((j) => { const s = alTod(j.time); if (s == null || !((j.daily || j.day === n.day) && j.lastKey !== n.day && j.said !== n.day && n.sec >= s)) return; j.said = n.day; const t = '👷 คนงานบ่อ ' + (o.i + 1) + ' เริ่มงาน: ' + wkName(j) + ' — ผลและรายงานจะเห็นเมื่อสลับไปบ่อนั้น'; log(t); toast(t); }); }
+    if (!c.wk) return; const W = wkData();
+    W.jobs.slice().forEach((j) => { if (!wkDue(j, n)) return; W.q.push(wkQueueOf(j)); if (!j.daily) W.jobs.splice(W.jobs.indexOf(j), 1); });
+    if (!W.cur && W.q.length) { W.cur = Object.assign(W.q.shift(), { ph: 'walk', t0: state.simSec }); W.back = null; }
+    const j = W.cur;
+    if (j && j.ph === 'walk' && state.simSec - j.t0 >= WK_WALK) {
+      const T = wkTaskOf(j), wait = T.busy ? T.busy(c) : '', run = wkQueueOf(j);
+      if (wait) { run.ph = 'wait'; run.t0 = state.simSec; W.runs.push(run); wkSay('รอ' + wait + 'ก่อน: ' + wkName(j)); }
+      else if (T.start(c, run)) { run.ph = 'run'; run.t0 = state.simSec; W.runs.push(run); }
+      j.ph = 'act'; j.t0 = state.simSec; refreshSim(); saveGame(true);
+    } else if (j && j.ph === 'act' && state.simSec - j.t0 >= WK_ACT) { W.cur = null; W.back = state.simSec; }
+    W.runs.slice().forEach((r) => {
+      const T = wkTaskOf(r), el = state.simSec - r.t0; let end = false;
+      if (r.ph === 'wait') {
+        if (!T.busy(c)) { if (T.start(c, r)) { r.ph = 'run'; r.t0 = state.simSec; } else end = true; }
+        else if (el > 6 * 3600) { wkSay('ยกเลิกงาน ' + wkName(r) + ': รอเกิน 6 ชม.'); end = true; }
+      } else end = T.step(c, r, el);
+      if (end) { W.runs.splice(W.runs.indexOf(r), 1); refreshSim(); saveGame(true); }
+    });
   }
   window.__workerState = () => {
     const c = state.cfg; if (!c || !state.started || window.__spectate || !WK_OK) return null; const W = c.wk || {}, j = W.cur;
     let k = 0, move = false;
-    if (j) { k = j.ph === 'run' ? 1 : j.ph === 'wait' ? 0.9 : Math.min(1, (state.simSec - j.t0) / WK_WALK); move = j.ph === 'walk'; }
+    if (j) { k = j.ph === 'walk' ? Math.min(1, (state.simSec - j.t0) / WK_WALK) : 1; move = j.ph === 'walk'; }
     else if (W.back != null && state.simSec - W.back < WK_WALK) { k = 1 - (state.simSec - W.back) / WK_WALK; move = true; }
     const o = otherPond();
-    return { pond: curPond() + 1, k, move: move && state.speed > 0, work: !!(j && j.ph === 'run'), other: o ? o.i + 1 : 0 };
+    return { pond: curPond() + 1, k, move: move && state.speed > 0, work: !!(j && j.ph === 'act'), other: o ? o.i + 1 : 0 };
   };
-  window.__onWorkerTap = (n) => { if (n - 1 !== curPond()) switchPond(n - 1); else openWorkerBox(); };
-  function openWorkerBox() {
-    if (!state.cfg || $('wkBox')) return; const prev = state.speed; if (prev) setSpeed(0);
+  window.__onWorkerTap = (n) => { if (n - 1 !== curPond()) switchPond(n - 1); else openWorkerMenu(); };
+  function openWorkerMenu() {   /* ปุ่มเล็กล้อมตัวคนงาน (แบบเมนูหมา) : pond3d เลื่อนตามตัว ; แตะที่อื่น = ปิด */
+    const cvs = $('pond3dCanvas'); if (!state.cfg || !cvs) return; if ($('wkMenu')) $('wkMenu').remove();
+    const box = document.createElement('div'); box.className = 'dog-pie aer-pie'; box.id = 'wkMenu';
+    const off = (ev) => { if (!box.contains(ev.target)) close(); }, close = () => { document.removeEventListener('pointerdown', off, true); box.remove(); };
+    const add = (cls, text, tr, fn) => { const b = document.createElement(fn ? 'button' : 'span'); b.className = cls; b.textContent = text; b.style.transform = tr; if (fn) { b.type = 'button'; b.addEventListener('click', () => { close(); fn(); }); } box.appendChild(b); };
+    add('dp-t', '👷 คนงาน บ่อ ' + (curPond() + 1), 'translate(-50%, -132px)');
+    const keys = ['lime', 'micro', 'aer', 'feed', 'tray', 'test', 'water', 'sludge'];
+    keys.forEach((k, i) => add('dp-b', WK_TASK[k].btn, 'translate(' + (i < 4 ? 'calc(-100% - 36px)' : '36px') + ', ' + ((i % 4) * 42 - 80) + 'px)', () => openWorkerBox(k)));
+    add('dp-b', '🗒️ งาน / รายงาน', 'translate(-50%, 92px)', () => openWorkerBox('list'));
+    cvs.parentElement.appendChild(box); if (window.__p3WorkerPlace) window.__p3WorkerPlace(); document.addEventListener('pointerdown', off, true);
+  }
+  function openWorkerBox(type) {
+    if (!state.cfg || $('wkBox')) return; const prev = state.speed; if (prev) setSpeed(0); const c = state.cfg;
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const box = mk('div', 'modal'); box.id = 'wkBox'; box.style.zIndex = '60'; const card = mk('div', 'card'); card.style.cssText = 'max-width:380px;max-height:100%;overflow:auto';
-    const head = mk('div', 'cat-head'), x = mk('button', 'btn small', '✕ ปิด'), body = mk('div'); x.type = 'button'; head.append(mk('div', 'card-t', '👷 คนงาน บ่อ ' + (curPond() + 1)), x); card.append(head, body); box.appendChild(card);
+    const head = mk('div', 'cat-head'), x = mk('button', 'btn small', '✕ ปิด'), body = mk('div'); x.type = 'button'; head.append(mk('div', 'card-t', (type === 'list' ? '🗒️ งาน / รายงาน' : WK_TASK[type].btn) + ' • คนงานบ่อ ' + (curPond() + 1)), x); card.append(head, body); box.appendChild(card);
     const close = () => { box.remove(); if (prev && !state.speed) setSpeed(prev); };
     x.addEventListener('click', close); box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    const css = 'background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit';
     const field = (label, el) => { const d = mk('label'); d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px'; d.append(mk('span', null, label), el); return d; };
-    const sel = (list, val) => { const s = mk('select'); s.style.cssText = 'background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit;max-width:230px'; list.forEach(([v, t]) => { const o = mk('option', null, t); o.value = v; s.appendChild(o); }); s.value = val; return s; };
+    const sel = (list, val) => { const s = mk('select'); s.style.cssText = css + ';max-width:230px'; list.forEach(([v, t]) => { const o = mk('option', null, t); o.value = v; s.appendChild(o); }); s.value = val; return s; };
+    const num = (v, a, b, step) => { const el = mk('input'); el.type = 'number'; el.min = a; el.max = b; el.step = step || 1; el.value = v; el.style.cssText = css + ';width:90px'; return el; };
+    const chk = (on) => { const el = mk('input'); el.type = 'checkbox'; el.checked = !!on; return el; };
     const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [String(i + a).padStart(2, '0'), String(i + a).padStart(2, '0')]);
-    const paint = () => {
-      const W = wkData(); body.textContent = '';
-      body.appendChild(mk('div', 'muted tiny', 'เวลาเกมตอนนี้ ' + wkHHMM() + ' น. • ' + (W.cur ? 'กำลังทำ: ลง' + wkName(W.cur) : 'ว่าง') + (W.q.length ? ' • รอคิว ' + W.q.length + ' งาน' : '')));
-      const mat = sel(CHEM.map((m) => [m.id, m.name]), 'cao'), kg = mk('input'), rate = mk('input'), hh = sel(range(0, 23), String((Math.floor(alNow().sec / 3600) + 1) % 24).padStart(2, '0')), mm = sel(range(0, 59), '00'), daily = mk('input');
-      [[kg, 1, 200, 20], [rate, 10, 200, Number((state.cfg.tank || {}).rate) || 60]].forEach(([el, a, b, v]) => { el.type = 'number'; el.min = a; el.max = b; el.value = v; el.style.cssText = 'width:90px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 8px;font:inherit'; });
-      daily.type = 'checkbox'; const tm = mk('span'); tm.append(hh, mk('span', null, ' : '), mm);
-      body.appendChild(mk('div', 'tk-t', '📋 สั่งงาน: ลงปูน / สารเคมี'));
-      body.append(field('ชนิด', mat), field('ปริมาณ (กก.)', kg), field('อัตราปล่อย (ล./นาที)', rate), field('เวลา', tm), field('ทำทุกวัน', daily));
-      const row = mk('div', 'row'), ok = mk('button', 'btn', '✅ สั่งงาน'), rel = mk('button', 'btn ghost', '📍 ย้ายจุดปล่อย'); ok.type = rel.type = 'button'; row.append(ok, rel); body.appendChild(row);
+    const inRange = (el, label) => { const v = Number(el.value); if (el.value === '' || !(v >= Number(el.min) && v <= Number(el.max))) { toast(label + ' ต้องอยู่ระหว่าง ' + el.min + ' – ' + el.max); return null; } return v; };
+    const head2 = (t) => body.appendChild(mk('div', 'tk-t', t));
+    if (type !== 'list') {
+      let read = null, rel = null;
+      const add = (label, el) => { body.appendChild(field(label, el)); return el; };
+      if (type === 'lime') {
+        const mat = add('ชนิด', sel(CHEM.map((m) => [m.id, m.name]), 'cao')), kg = add('ปริมาณ (กก.)', num(20, 1, 200)), rate = add('อัตราปล่อย (ล./นาที)', num(Number((c.tank || {}).rate) || 60, 10, 200)); rel = '__relC';
+        read = () => { const q = inRange(kg, 'ปริมาณ'), r = inRange(rate, 'อัตราปล่อย'); return q == null || r == null ? null : { mat: mat.value, kg: q, rate: r }; };
+      } else if (type === 'micro') {
+        const prod = add('หัวเชื้อ', sel(PROBIO.map((m) => [m.id, m.name]), PROBIO[0].id)), g = add('หัวเชื้อ (กรัม)', num(100, 1, 1000)), sug = add('กากน้ำตาล (กก.)', num(3, 0, 30)), hrs = add('หมักกี่ชั่วโมง', num(24, 1, 72)), rate = add('อัตราปล่อย (ล./นาที)', num(20, 5, 60)); rel = '__relM';
+        read = () => { const a = inRange(g, 'หัวเชื้อ'), b = inRange(sug, 'กากน้ำตาล'), h = inRange(hrs, 'ชั่วโมงหมัก'), r = inRange(rate, 'อัตราปล่อย'); return a == null || b == null || h == null || r == null ? null : { prod: prod.value, g: a, sug: b, hrs: h, rate: r }; };
+      } else if (type === 'aer') {
+        const on = add('คำสั่ง', sel([['1', 'เปิดเครื่องตีน้ำทั้งหมด'], ['0', 'ปิดเครื่องตีน้ำทั้งหมด']], '1')); read = () => ({ on: on.value === '1' });
+      } else if (type === 'tray') {
+        const dump = add('เทอาหารเหลือทิ้งด้วย', chk(false)); read = () => ({ dump: dump.checked });
+      } else if (type === 'water') {
+        const dir = add('คำสั่ง', sel([['in', 'สูบน้ำเข้า (จากบ่อพัก)'], ['out', 'สูบน้ำออก (ปั๊มที่ติดตั้งไว้)']], 'in')), lv = add('ระดับน้ำเป้าหมาย (ม.)', num(Number(c.level) || 1.2, 0.8, 3, 0.05));
+        const pump = add('ปั๊มสูบเข้า', sel([].concat(...Object.keys(PUMPS).map((m) => PUMPS[m].map((p, i) => [m + ':' + i, (m === 'engine' ? 'เครื่องยนต์ ' : 'ไฟฟ้า ') + p.label]))), 'engine:0'));
+        dir.addEventListener('change', () => { pump.parentElement.hidden = dir.value !== 'in'; pump.parentElement.style.display = dir.value === 'in' ? 'flex' : 'none'; });
+        read = () => { const v = inRange(lv, 'ระดับน้ำ'), p = pump.value.split(':'); return v == null ? null : { dir: dir.value, level: v, mode: p[0], idx: Number(p[1]) }; };
+      } else if (type === 'sludge') {
+        const hrs = add('เดินปั๊มกี่ชั่วโมง', num(2, 1, 12)); read = () => { const h = inRange(hrs, 'ชั่วโมง'); return h == null ? null : { hrs: h }; };
+      } else read = () => ({});
+      const hh = sel(range(0, 23), String((Math.floor(alNow().sec / 3600) + 1) % 24).padStart(2, '0')), mm = sel(range(0, 59), '00'), tm = mk('span'); tm.append(hh, mk('span', null, ' : '), mm);
+      add('เวลา', tm); const daily = add('ทำทุกวัน', chk(false));
+      const row = mk('div', 'row'), ok = mk('button', 'btn', '✅ สั่งตามเวลา'), now = mk('button', 'btn', '▶ ทำเลย'); ok.type = now.type = 'button'; row.append(ok, now);
+      if (rel) { const m = mk('button', 'btn ghost', '📍 ย้ายจุดปล่อย'); m.type = 'button'; m.addEventListener('click', () => { close(); tankInit(state.cfg); startRelMove(rel); }); row.appendChild(m); }
+      body.appendChild(row); body.appendChild(mk('div', 'muted tiny', 'เวลาเกมตอนนี้ ' + wkHHMM() + ' น.'));
       ok.addEventListener('click', () => {
-        const time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time), q = Math.round(Number(kg.value)), rt = Math.round(Number(rate.value));
-        if (!(q >= 1 && q <= 200)) { toast('ใส่ปริมาณ 1–200 กก.'); return; }
-        W.jobs.push({ id: 'w' + Date.now().toString(36), mat: mat.value, kg: q, rate: Math.max(10, Math.min(200, rt || 60)), time, daily: daily.checked, day: daily.checked ? null : n.day + (past ? 1 : 0), lastKey: past ? n.day : null });
-        log('📋 สั่งคนงาน ' + time + ' น. ลง' + wkName(W.jobs[W.jobs.length - 1])); toast(past ? 'เวลานี้ผ่านไปแล้ว คนงานจะทำพรุ่งนี้ ' + time + ' น.' : 'สั่งงานแล้ว ' + time + ' น.'); saveGame(true); paint();
+        const p = read(); if (!p) return; const W = wkData(), time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time);
+        const j = Object.assign({ type }, p, { id: 'w' + Date.now().toString(36), time, daily: daily.checked, day: daily.checked ? null : n.day + (past ? 1 : 0), lastKey: past ? n.day : null }); W.jobs.push(j);
+        log('📋 สั่งคนงาน ' + time + ' น. ' + wkName(j)); close(); toast(past ? 'เวลานี้ผ่านไปแล้ว คนงานจะทำพรุ่งนี้ ' + time + ' น.' : 'สั่งงานแล้ว ' + time + ' น.'); saveGame(true);
       });
-      rel.addEventListener('click', () => { close(); tankInit(state.cfg); startRelMove('__relC'); });
-      body.appendChild(mk('div', 'tk-t', '🗒️ งานที่สั่งไว้'));
-      if (!W.jobs.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีงาน'));
-      W.jobs.slice().sort((a, b) => alTod(a.time) - alTod(b.time)).forEach((j) => { const d = mk('div'), del = mk('button', 'btn small ghost', '🗑'); del.type = 'button'; d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:14px'; d.append(mk('span', null, j.time + ' น. • ลง' + wkName(j) + (j.daily ? ' • ทุกวัน' : j.day > alNow().day ? ' • พรุ่งนี้' : '')), del); del.addEventListener('click', () => { W.jobs.splice(W.jobs.indexOf(j), 1); saveGame(true); paint(); }); body.appendChild(d); });
-    };
-    paint(); ($('stage') || document.body).appendChild(box);
+      now.addEventListener('click', () => { const p = read(); if (!p) return; const j = Object.assign({ type }, p); wkData().q.push(j); log('📋 สั่งคนงานทำเลย: ' + wkName(j)); close(); if (!state.speed) setSpeed(60); toast('👷 คนงานกำลังไป: ' + wkName(j)); saveGame(true); });
+    } else {
+      const paint = () => {
+        const W = wkData(); body.textContent = '';
+        const doing = (W.cur ? [W.cur] : []).concat(W.runs);
+        head2('🔧 กำลังทำ'); if (!doing.length && !W.q.length) body.appendChild(mk('div', 'muted tiny', 'ว่าง'));
+        doing.forEach((j) => body.appendChild(mk('div', 'tiny', (j.ph === 'wait' ? '⏳ รออยู่: ' : '• ') + wkName(j)))); W.q.forEach((j) => body.appendChild(mk('div', 'tiny', '⏳ รอคิว: ' + wkName(j))));
+        head2('📋 งานที่สั่งไว้'); if (!W.jobs.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีงาน'));
+        W.jobs.slice().sort((a, b) => alTod(a.time) - alTod(b.time)).forEach((j) => { const d = mk('div'), del = mk('button', 'btn small ghost', '🗑'); del.type = 'button'; d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:14px'; d.append(mk('span', null, j.time + ' น. • ' + wkName(j) + (j.daily ? ' • ทุกวัน' : j.day > alNow().day ? ' • พรุ่งนี้' : '')), del); del.addEventListener('click', () => { W.jobs.splice(W.jobs.indexOf(j), 1); saveGame(true); paint(); }); body.appendChild(d); });
+        head2('📨 รายงานจากคนงาน'); if (!W.rep.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีรายงาน'));
+        W.rep.forEach((r) => { const d = mk('div', 'tiny', 'วันที่ ' + r.d + ' ' + r.t + ' น. — ' + r.m); d.style.cssText = 'padding:3px 0;border-bottom:1px solid rgba(120,140,190,.25)'; body.appendChild(d); });
+      };
+      paint();
+    }
+    ($('stage') || document.body).appendChild(box);
   }
   // ===== ป๊อปอัพข้อมูลสั้นกลางจอ: แตะ "วันที่เลี้ยง" / "น้ำ °C" / "pH" (เจ้าของสั่ง 2026-12-03) — การ์ดเล็ก ตัวใหญ่ แตะที่ใดก็ได้เพื่อปิด =====
   let infoKey = '', infoClosedAt = 0;
