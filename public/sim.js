@@ -3567,13 +3567,13 @@
         const hrs = add('เดินปั๊มกี่ชั่วโมง', num(2, 1, 12)); read = () => { const h = inRange(hrs, 'ชั่วโมง'); return h == null ? null : { hrs: h }; };
       } else read = () => ({});
       const hh = sel(range(0, 23), String((Math.floor(alNow().sec / 3600) + 1) % 24).padStart(2, '0')), mm = sel(range(0, 59), '00'), tm = mk('span'); tm.append(hh, mk('span', null, ' : '), mm);
-      add('เวลา', tm); const daily = add('ทำทุกวัน', chk(false));
-      const row = mk('div', 'row'), ok = mk('button', 'btn', '✅ สั่งตามเวลา'), now = mk('button', 'btn', '▶ ทำเลย'); ok.type = now.type = 'button'; row.append(ok, now);
-      if (rel) { const m = mk('button', 'btn ghost', '📍 ย้ายจุดปล่อย'); m.type = 'button'; m.addEventListener('click', () => { close(); tankInit(state.cfg); startRelMove(rel); }); row.appendChild(m); }
+      add('เวลา', tm); if (Math.floor(alNow().sec / 3600) === 23) { hh.value = '23'; mm.value = '59'; } const pick = mk('span'), opt = (label, on) => { const l = mk('label'), r = mk('input'); r.type = 'radio'; r.name = 'wkDay'; r.checked = on; l.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-left:16px;cursor:pointer'; l.append(r, mk('span', null, label)); pick.appendChild(l); return r; }; opt('วันนี้', true); const daily = opt('ทุกวัน', false); const dr = mk('div'); dr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px'; dr.append(mk('span', null, 'ทำเมื่อไหร่'), pick); body.appendChild(dr);   /* เจ้าของสั่ง 2027-01-02: ให้ติ๊กว่าวันนี้หรือทุกวัน */
+      const row = mk('div', 'row'), ok = mk('button', 'btn', '✅ สั่งตามเวลา'), now = mk('button', 'btn', '▶ ทำเลย'); ok.type = now.type = 'button'; row.style.flexWrap = 'wrap'; ok.style.whiteSpace = now.style.whiteSpace = 'nowrap'; row.append(ok, now);
+      if (rel) { const m = mk('button', 'btn ghost', '📍 ย้ายจุดปล่อย'); m.type = 'button'; m.style.whiteSpace = 'nowrap'; m.addEventListener('click', () => { close(); tankInit(state.cfg); startRelMove(rel); }); row.appendChild(m); }
       body.appendChild(row); body.appendChild(mk('div', 'muted tiny', 'เวลาเกมตอนนี้ ' + wkHHMM() + ' น.'));
       ok.addEventListener('click', () => {
-        const p = read(); if (!p) return; const W = wkData(), time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time);
-        const j = Object.assign({ type }, p, { id: 'w' + Date.now().toString(36), time, daily: daily.checked, day: daily.checked ? null : n.day + (past ? 1 : 0), lastKey: past ? n.day : null }); W.jobs.push(j);
+        const p = read(); if (!p) return; const W = wkData(), time = hh.value + ':' + mm.value, n = alNow(), past = n.sec >= alTod(time); if (past && !daily.checked) { toast('วันนี้เวลา ' + time + ' น. ผ่านไปแล้ว เลือกเวลาใหม่ หรือกด "ทำเลย"'); return; }
+        const j = Object.assign({ type }, p, { id: 'w' + Date.now().toString(36), time, daily: daily.checked, day: daily.checked ? null : n.day, lastKey: past ? n.day : null }); W.jobs.push(j);
         log('📋 สั่งคนงาน ' + time + ' น. ' + wkName(j)); close(); toast(past ? 'เวลานี้ผ่านไปแล้ว คนงานจะทำพรุ่งนี้ ' + time + ' น.' : 'สั่งงานแล้ว ' + time + ' น.'); saveGame(true);
       });
       now.addEventListener('click', () => { const p = read(); if (!p) return; const j = Object.assign({ type }, p); wkData().q.push(j); log('📋 สั่งคนงานทำเลย: ' + wkName(j)); close(); if (!state.speed) setSpeed(60); toast('👷 คนงานกำลังไป: ' + wkName(j)); saveGame(true); });
@@ -3584,7 +3584,7 @@
         head2('🔧 กำลังทำ'); if (!doing.length && !W.q.length) body.appendChild(mk('div', 'muted tiny', 'ว่าง'));
         doing.forEach((j) => body.appendChild(mk('div', 'tiny', (j.ph === 'wait' ? '⏳ รออยู่: ' : '• ') + wkName(j)))); W.q.forEach((j) => body.appendChild(mk('div', 'tiny', '⏳ รอคิว: ' + wkName(j))));
         head2('📋 งานที่สั่งไว้'); if (!W.jobs.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีงาน'));
-        W.jobs.slice().sort((a, b) => alTod(a.time) - alTod(b.time)).forEach((j) => { const d = mk('div'), del = mk('button', 'btn small ghost', '🗑'); del.type = 'button'; d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:14px'; d.append(mk('span', null, j.time + ' น. • ' + wkName(j) + (j.daily ? ' • ทุกวัน' : j.day > alNow().day ? ' • พรุ่งนี้' : '')), del); del.addEventListener('click', () => { W.jobs.splice(W.jobs.indexOf(j), 1); saveGame(true); paint(); }); body.appendChild(d); });
+        W.jobs.slice().sort((a, b) => alTod(a.time) - alTod(b.time)).forEach((j) => { const d = mk('div'), del = mk('button', 'btn small ghost', '🗑'); del.type = 'button'; d.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:14px'; d.append(mk('span', null, j.time + ' น. • ' + wkName(j) + (j.daily ? ' • ทุกวัน' : j.day > alNow().day ? ' • พรุ่งนี้' : ' • วันนี้')), del); del.addEventListener('click', () => { W.jobs.splice(W.jobs.indexOf(j), 1); saveGame(true); paint(); }); body.appendChild(d); });
         head2('📨 รายงานจากคนงาน'); if (!W.rep.length) body.appendChild(mk('div', 'muted tiny', 'ยังไม่มีรายงาน'));
         W.rep.forEach((r) => { const d = mk('div', 'tiny', 'วันที่ ' + r.d + ' ' + r.t + ' น. — ' + r.m); d.style.cssText = 'padding:3px 0;border-bottom:1px solid rgba(120,140,190,.25)'; body.appendChild(d); });
       };
