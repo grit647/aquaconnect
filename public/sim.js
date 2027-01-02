@@ -110,7 +110,8 @@
     if (r.water > 0.01 && c.rwq) r.cfg.wq = JSON.parse(JSON.stringify(c.rwq));
     s.left = {}; s.left[i] = state.simSec; delete p.water; delete p.cost; p.water = r.water;
   }
-  function pondBusy() { const c = state.cfg; if (window.__mission) return 'มิสชั่นใช้บ่อเดียวครับ'; if (hvActive() || c.harvest) return 'กำลังจับกุ้งอยู่ จบการจับก่อนค่อยสลับบ่อครับ'; if (c.flush) return 'กำลังฉีดเลนอยู่ จบงานก่อนค่อยสลับบ่อครับ'; if ((c.trucks || []).some((t) => t.st !== 'gone')) return 'รถลูกกุ้งยังอยู่ ปล่อยกุ้งให้จบก่อนครับ'; if (c.brine) return 'รถน้ำเค็มยังทำงานอยู่ รอจบก่อนครับ'; return ''; }
+  function pondBusy() { const c = state.cfg; if (window.__mission) return 'มิสชั่นใช้บ่อเดียวครับ'; const h = c.harvest, hvOn = !!(h && (h.started || h.tow || h.part || (h.pump && h.pump.on) || (h.tubs || []).some((v) => v > 0)));   /* แค่เปิดดูหน้าจับกุ้งก็มี cfg.harvest ว่างๆ : ไม่นับว่ากำลังจับ */
+    if (hvActive() || hvOn) return 'กำลังจับกุ้งอยู่ จบการจับก่อนค่อยสลับบ่อครับ'; if (c.flush) return 'กำลังฉีดเลนอยู่ จบงานก่อนค่อยสลับบ่อครับ'; if ((c.trucks || []).some((t) => t.st !== 'gone')) return 'รถลูกกุ้งยังอยู่ ปล่อยกุ้งให้จบก่อนครับ'; if (c.brine) return 'รถน้ำเค็มยังทำงานอยู่ รอจบก่อนครับ'; return ''; }
   /* พิกัดในฉาก 3 มิติ: บ่อที่จัดการอยู่ที่ (0,0) เสมอ ; จัดการบ่อ 2 = เลื่อนของส่วนกลาง (อุปกรณ์บ่อพัก/จุดปล่อยปูน/อาคาร/รถ) ให้อยู่ที่เดิมบนแผนที่ ; cfg.vs = ระยะที่เลื่อนไว้แล้ว */
   const FARM_EQ = (e) => e.pond === 'reservoir' || e.type === 'pump_rc';
   const moveXZ = (o, dx, dz) => { if (!o) return; if (typeof o.x === 'number') o.x += dx; if (typeof o.z === 'number') o.z += dz; if (typeof o.sx === 'number') o.sx += dx; if (typeof o.sz === 'number') o.sz += dz; };
@@ -118,9 +119,10 @@
     const c = state.cfg; if (!c) return; const p = c.pond2, on = p && curPond() === 1, tx = on ? -p.x : 0, tz = on ? -p.z : 0, v = c.vs || { x: 0, z: 0 }, dx = tx - v.x, dz = tz - v.z; if (!dx && !dz) return;
     (c.equip || []).filter(FARM_EQ).forEach((e) => moveXZ(e, dx, dz)); if (c.relR) { moveXZ(c.relR.chem, dx, dz); moveXZ(c.relR.mic, dx, dz); } [c.bld, c.veh].forEach((m) => Object.values(m || {}).forEach((o) => moveXZ(o, dx, dz))); c.vs = { x: tx, z: tz };
   }
+  function whyBox(text) { const o = document.createElement('div'); o.className = 'modal'; o.style.zIndex = '70'; const card = document.createElement('div'); card.className = 'card'; card.style.maxWidth = '340px'; const t = document.createElement('div'); t.className = 'card-t'; t.textContent = '⚠️ ยังสลับบ่อไม่ได้'; const m = document.createElement('div'); m.style.margin = '8px 0 12px'; m.textContent = text; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'รับทราบ'; b.addEventListener('click', () => o.remove()); card.append(t, m, b); o.appendChild(card); ($('stage') || document.body).appendChild(o); }
   function switchPond(i, then) {
     const c = state.cfg; if (window.__spectate || !state.started || !c || !c.pond2 || window.__catchUp) return; if (i === curPond()) { if (then) then(); return; }
-    const why = pondBusy(); if (why) { toast(why); return; }
+    const why = pondBusy(); if (why) { toast(why); whyBox(why); return; }
     setSpeed(0); pondStoreInit(); const s = c.pondStore, cur = s.active;
     const pop = state.pop, live = { pop: pop && window.Shrimp ? Shrimp.save(pop) : state.popSaved, mass: (pop && pop.mass) || state.massSaved, floor: window.__p3Export ? window.__p3Export() : null };
     pondMem[cur] = pop || null; (s.left || (s.left = {}))[cur] = state.simSec;
