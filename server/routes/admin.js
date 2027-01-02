@@ -535,6 +535,27 @@ router.put('/sim-items', async (req, res) => {
   } catch (err) { console.error('admin sim-items save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
 });
 router.readSimItems = readSimItems;
+
+// ราคากลางกุ้งตามไซส์ (ตัว/กก. → บาท/กก.) เจ้าของสั่ง 2027-01-02 ; แถวที่เว้นว่าง = ไม่ใช้ ; ว่างทั้งตาราง = ผู้เล่นกรอกเองแบบเดิม
+const SHRIMP_SIZES = [20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 120, 150, 200];
+async function readShrimpPrice() {
+  const r = await query("SELECT value FROM app_settings WHERE key = 'shrimp_price'"), saved = (r.rows[0] && r.rows[0].value) || {}, out = {};
+  SHRIMP_SIZES.forEach((c) => { const n = Number(saved[c]); if (Number.isFinite(n) && n > 0 && n <= 10000) out[c] = n; });
+  return out;
+}
+router.get('/shrimp-price', async (req, res) => {
+  try { res.json({ sizes: SHRIMP_SIZES, prices: await readShrimpPrice() }); }
+  catch (err) { console.error('admin shrimp-price error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.put('/shrimp-price', async (req, res) => {
+  try {
+    const b = (req.body && req.body.prices) || {}, next = {};
+    for (const c of SHRIMP_SIZES) { const v = b[c]; if (v === undefined || v === null || v === '') continue; const n = Number(v); if (!Number.isFinite(n) || n <= 0 || n > 10000) return res.status(400).json({ error: 'ไซส์ ' + c + ': ราคาต้องมากกว่า 0 และไม่เกิน 10,000' }); next[c] = Math.round(n * 100) / 100; }
+    await query("INSERT INTO app_settings (key, value) VALUES ('shrimp_price', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [JSON.stringify(next)]);
+    res.json({ ok: true, prices: next });
+  } catch (err) { console.error('admin shrimp-price save error:', err); res.status(500).json({ error: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์' }); }
+});
+router.readShrimpPrice = readShrimpPrice;
 router.readSimModules = readSimModules;
 
 // แดชบอร์ดผู้เล่นเกม (OA เกม): นับเฉพาะคนที่ "ล็อกอินด้วย LINE" ผ่านเกม — ผู้เล่นทดลองที่ไม่ล็อกอิน/ผู้ใช้เลขาที่เข้าเล่นเกมไม่นับ (เวลาไทย)
