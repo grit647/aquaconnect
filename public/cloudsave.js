@@ -13,9 +13,15 @@
   const api = async (url, opt) => fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opt));
 
   /* กันกุ้งหาย (เจ้าของสั่ง 2026-12-27): สรุปฟาร์มไว้เทียบกัน — "หายผิดปกติ" = ฟาร์มเดียวกัน ไม่ได้จับกุ้ง เวลาเกมใกล้กัน แต่กุ้งเหลือไม่ถึง 10% โดยยอดตายไม่ได้เพิ่มตาม */
-  const sum = (d) => { const g = (d && d.game) || {}, c = g.cfg || {}, p = g.pop || {}, st = p.stats || {};
-    const dead = Math.max(Number(st.dead) || 0, Object.keys(st).reduce((a, k) => a + (/^dead./.test(k) ? Number(st[k]) || 0 : 0), 0));
-    return { name: c.name || '', t: Number(g.simSec) || 0, at: (d && d.savedAt) || 0, on: !!g.stocked, alive: g.stocked ? Math.round(Number(p.alive) || 0) : 0, dead, harv: (c.harvestLog || []).length + (c.harvest ? 1000 : 0), got: ((c.harvest && c.harvest.hauls) || []).length }; };
+  /* หลายบ่อ: ต้องนับรวมทุกบ่อ (บ่อที่กำลังดู + บ่อที่พักใน cfg.pondStore) ไม่งั้นสลับไปบ่อเปล่าจะเข้าใจผิดว่ากุ้งหาย */
+  const sum = (d) => { const g = (d && d.game) || {}, c = g.cfg || {};
+    const ponds = [{ c, p: g.pop, on: g.stocked }].concat(((c.pondStore && c.pondStore.recs) || []).filter(Boolean).map((r) => ({ c: r.cfg || {}, p: r.pop, on: r.stocked })));
+    const o = { name: c.name || '', t: Number(g.simSec) || 0, at: (d && d.savedAt) || 0, on: false, alive: 0, dead: 0, harv: 0, got: 0 };
+    ponds.forEach((q) => { const st = (q.p && q.p.stats) || {};
+      o.dead += Math.max(Number(st.dead) || 0, Object.keys(st).reduce((a, k) => a + (/^dead./.test(k) ? Number(st[k]) || 0 : 0), 0));
+      if (q.on) { o.on = true; o.alive += Math.round(Number(q.p && q.p.alive) || 0); }
+      o.harv += (q.c.harvestLog || []).length + (q.c.harvest ? 1000 : 0); o.got += ((q.c.harvest && q.c.harvest.hauls) || []).length; });
+    return o; };
   const lost = (poor, rich) => !((poor.got || 0) > (rich.got || 0)) /* ลากอวนเพิ่ม = จับออกเอง ไม่ใช่กุ้งหาย */ && rich.alive > 1000 && poor.alive < rich.alive * 0.1 && poor.name === rich.name && poor.harv === rich.harv && Math.abs(poor.t - rich.t) <= 2 * 86400 && poor.dead - rich.dead < (rich.alive - poor.alive) * 0.5;
   const tell = (where, poor, rich) => { if (window.__report) window.__report('shrimp-lost', 'กุ้งหายผิดปกติ (' + where + ')', { poor, rich }); };
   let keepAsked = false;

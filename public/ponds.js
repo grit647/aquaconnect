@@ -16,7 +16,9 @@
     // รุ่นการเลี้ยง จับกุ้ง รายงาน
     'harvest', 'harvestLog', 'partials', 'crops', 'cid', 'costBase', 'viewBase', 'viewN', 'alarms', 'journal', 'wlog', 'riskDone', 'riskNow', 'failSeen', 'minGain', 'minKey'
   ];
-  const SHARED_COST = ['capexBaht'];   // เงินลงทุนอุปกรณ์ = ของฟาร์ม
+  const SHARED_COST = ['capexBaht', 'res', 'can', 'farmBaht'];   // เงินลงทุนอุปกรณ์ + คลอง/บ่อพัก/ของส่วนกลาง = ของฟาร์ม
+  /* ยอดรวม (kwh ฯลฯ) ในเกมมีส่วนของฟาร์มปนอยู่ : เก็บบ่อต้องหักออก ใช้บ่อต้องบวกกลับ */
+  const farmPart = (cost) => { const R = (cost && cost.res) || {}, C = (cost && cost.can) || {}, o = {}; ['kwh', 'fuelL', 'matBaht', 'micBaht'].forEach((k) => { o[k] = (R[k] || 0) + (C[k] || 0); }); o.otherBaht = (cost && cost.farmBaht) || 0; return o; };
   const POOL_KEYS = ['kwh', 'fuelL', 'matBaht', 'micBaht', 'brineBaht', 'otherBaht'];   // ต้นทุนบ่อพัก/สูบจากคลองที่รอปันเข้าบ่อ
   const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
@@ -25,6 +27,7 @@
     const c = state.cfg, cfg = {}, cost = {};
     POND_CFG.forEach((k) => { if (c[k] !== undefined) cfg[k] = clone(c[k]); });
     Object.keys(state.cost || {}).forEach((k) => { if (SHARED_COST.indexOf(k) < 0) cost[k] = clone(state.cost[k]); });
+    const fp = farmPart(state.cost); Object.keys(fp).forEach((k) => { if (fp[k] && cost[k] !== undefined) cost[k] = Math.max(0, cost[k] - fp[k]); });
     return { cfg, cost, hist: clone(c.hist && c.hist.culture), water: state.water || 0, stocked: !!state.stocked, pump: clone(state.pumps && state.pumps.culture) || null,
       pop: clone((live && live.pop) || state.popSaved) || null, mass: clone((live && live.mass) || state.massSaved) || null, floor: clone(live && live.floor) || null, alMsg: state.alMsg || null };
   }
@@ -35,6 +38,7 @@
     POND_CFG.forEach((k) => { delete c[k]; if (rec.cfg[k] !== undefined) c[k] = clone(rec.cfg[k]); });
     SHARED_COST.forEach((k) => { if (state.cost && state.cost[k] !== undefined) shared[k] = state.cost[k]; });
     state.cost = Object.assign({ fuelL: 0, kwh: 0 }, clone(rec.cost), shared);
+    const fp = farmPart(state.cost); Object.keys(fp).forEach((k) => { if (fp[k]) state.cost[k] = (state.cost[k] || 0) + fp[k]; });
     const hist = c.hist || (c.hist = {}); delete hist.culture; if (rec.hist) hist.culture = clone(rec.hist);
     state.water = rec.water || 0; state.stocked = !!rec.stocked;
     state.pumps = Object.assign({ reservoir: null, culture: null }, state.pumps, { culture: clone(rec.pump) || null });
@@ -86,6 +90,6 @@
     return moved;
   }
 
-  const api = { POND_CFG, SHARED_COST, POOL_KEYS, capture, apply, blank, add, switchTo, addPool, drawShare, count, active };
+  const api = { farmPart, POND_CFG, SHARED_COST, POOL_KEYS, capture, apply, blank, add, switchTo, addPool, drawShare, count, active };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ponds = api;
 })(typeof window !== 'undefined' ? window : globalThis);

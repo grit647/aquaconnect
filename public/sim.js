@@ -97,25 +97,67 @@
   }
   // ===== โหมดจัดการบ่อ (เจ้าของสั่ง 2026-12-15): กดสัญลักษณ์วงแหวนที่บ่อในฉาก 3 มิติ → เข้าโหมดบ่อนั้น (รอบ 1: ป้ายโหมด + เลือกบ่อ; รอบถัดไปจะผูกอุปกรณ์/ต้นทุนกับโหมด) =====
   window.__pondMode = 'culture';
-  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; if (k === 'culture') state.costScope = 'p1'; pmLabel(); if (state.cfg) state.cfg.pondMode = k; { const tc = $('tankCard'), pc = $('ptankCard'), ec = $('eqCard'); if (tc) tc.hidden = true; if (pc) pc.hidden = true; if (ec && !ec.hidden) { ec.hidden = true; try { eqSel = null; selPush(); } catch (e) { /* ข้าม */ } } } selectPond(k); document.body.dataset.pmode = k; try { if (window.__p3FocusPond) window.__p3FocusPond(k); } catch (e) { /* ข้าม */ } const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); try { renderCatalog(); } catch (e) { /* ข้าม */ } if (k !== 'culture') { const sh = document.querySelector('.tab[data-tab="shrimp"]'); if (sh && sh.classList.contains('on')) { const wt = document.querySelector('.tab[data-tab="water"]'); if (wt) wt.click(); } } };
-  const pmLabel = () => { const el = $('p3PondModeTxt'); if (el) el.textContent = ({ canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' })[window.__pondMode || 'culture'] || ''; };   // ป้ายบอกบ่อที่กำลังจัดการ
+  window.__setPondMode = (k) => { if (!PONDS[k]) return; window.__pondMode = k; if (k === 'culture') state.costScope = state.cfg && state.cfg.pondStore && state.cfg.pondStore.active ? 'p2' : 'p1'; pmLabel(); if (state.cfg) state.cfg.pondMode = k; { const tc = $('tankCard'), pc = $('ptankCard'), ec = $('eqCard'); if (tc) tc.hidden = true; if (pc) pc.hidden = true; if (ec && !ec.hidden) { ec.hidden = true; try { eqSel = null; selPush(); } catch (e) { /* ข้าม */ } } } selectPond(k); document.body.dataset.pmode = k; try { if (window.__p3FocusPond) window.__p3FocusPond(k); } catch (e) { /* ข้าม */ } const nm = { canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' }[k]; toast('🧭 โหมดจัดการ: ' + nm); try { renderCatalog(); } catch (e) { /* ข้าม */ } if (k !== 'culture') { const sh = document.querySelector('.tab[data-tab="shrimp"]'); if (sh && sh.classList.contains('on')) { const wt = document.querySelector('.tab[data-tab="water"]'); if (wt) wt.click(); } } };
+  const pmLabel = () => { const el = $('p3PondModeTxt'); if (el) el.textContent = ({ canal: '① คลอง', reservoir: '② บ่อพัก', culture: '③ บ่อเลี้ยง' + (state.cfg && state.cfg.pond2 ? ' ' + ((state.cfg.pondStore ? state.cfg.pondStore.active : 0) + 1) : '') })[window.__pondMode || 'culture'] || ''; };   // ป้ายบอกบ่อที่กำลังจัดการ
   window.__pmLabel = pmLabel; { const pb = $('p3PondMode'); if (pb) pb.addEventListener('click', () => window.__openPondPick()); }
-  function pond2Card() {   /* บ่อเลี้ยง 2 : การ์ดจัดการ (ตอนนี้มีเติมน้ำ/แก้บ่อ/ดูต้นทุนน้ำ) */
-    const p = state.cfg && state.cfg.pond2; if (!p) return; if (window.__pondMode && window.__pondMode !== 'culture') window.__setPondMode('culture'); state.costScope = 'p2'; refreshSim();
-    setTimeout(() => { if (window.__p3FocusXZ) window.__p3FocusXZ(p.x, p.z, 70); }, 960);   /* รอกล้องของบ่อ 1 เลื่อนจบก่อน */
-    let o = document.getElementById('pond2Box'); if (o) o.remove(); o = document.createElement('div'); o.id = 'pond2Box'; o.style.cssText = 'position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding-bottom:90px';
-    const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:1px solid #2b3a63;border-radius:14px;padding:14px;min-width:260px;max-width:88vw;color:#e8eefc';
-    const line = (t, css) => { const d = document.createElement('div'); d.textContent = t; if (css) d.style.cssText = css; box.appendChild(d); };
-    const k = p.cost || {};
-    line('🦐 บ่อเลี้ยง 2', 'font-weight:800;margin-bottom:6px'); line((p.pe ? 'บ่อ PE' : 'บ่อดิน') + ' • ' + p.rai + ' ไร่'); line('น้ำ ' + pondLevel('pond2').toFixed(2) + ' / ' + pondTarget('pond2').toFixed(1) + ' ม.' + (state.pumps.pond2 ? ' • กำลังสูบ' : '')); line('ค่าน้ำมัน/ไฟสูบน้ำสะสม ' + baht((k.fuelL || 0) * PRICE.diesel + (k.kwh || 0) * PRICE.kwh)); line('เลี้ยงกุ้งในบ่อนี้ยังไม่เปิด', 'opacity:.7;font-size:12px;margin:4px 0 8px');
-    const btn = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = t; b.addEventListener('click', () => { o.remove(); fn(); }); box.appendChild(b); };
-    if (!window.__spectate) { btn(state.pumps.pond2 ? '🚰 ดู/หยุดการสูบ' : '🚰 สูบน้ำเข้าบ่อ 2', () => openPump('pond2')); btn('⚙️ แก้ชนิด / ระดับน้ำ / ขนาดบ่อ', openAddPond); }
-    btn('ปิด', () => {}); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);
+  /* ===== สลับบ่อทั้งหน้าจอ (คุณต้นสั่ง 2027-01-02) : บ่อที่ดูอยู่ใช้ state/cfg ตามเดิม ; บ่อที่พักเก็บใน cfg.pondStore ; ตอนสลับกลับคำนวณเวลาที่ผ่านไปให้ครบ (catchUp) ===== */
+  const pondMem = {};   /* กุ้งตัวจริงของบ่อที่พัก (ในเครื่อง ไม่ต้องสร้างใหม่จากตัวอย่างเซฟ) */
+  const multiPond = () => !!(state.cfg && state.cfg.pond2), curPond = () => (state.cfg && state.cfg.pondStore ? state.cfg.pondStore.active : 0);
+  function pondStoreInit() {   /* แปลง cfg.pond2 เดิม (น้ำ/ต้นทุน/ปั๊ม) เป็นบ่อในคลังบ่อ */
+    const c = state.cfg, p = c.pond2; if (c.pondStore) return;
+    const i = Ponds.add(state, { rai: p.rai, pe: p.pe }), s = c.pondStore, r = s.recs[i];
+    r.cfg.level = p.level || c.level; r.water = p.water || 0; if (p.cost) Object.assign(r.cost, p.cost); r.pump = state.pumps.pond2 || null; state.pumps.pond2 = null;
+    if (r.water > 0.01 && c.rwq) r.cfg.wq = JSON.parse(JSON.stringify(c.rwq));
+    s.left = {}; s.left[i] = state.simSec; delete p.water; delete p.cost; p.water = r.water;
   }
+  function pondBusy() { const c = state.cfg; if (window.__mission) return 'มิสชั่นใช้บ่อเดียวครับ'; if (hvActive() || c.harvest) return 'กำลังจับกุ้งอยู่ จบการจับก่อนค่อยสลับบ่อครับ'; if (c.flush) return 'กำลังฉีดเลนอยู่ จบงานก่อนค่อยสลับบ่อครับ'; if ((c.trucks || []).some((t) => t.st !== 'gone')) return 'รถลูกกุ้งยังอยู่ ปล่อยกุ้งให้จบก่อนครับ'; if (c.brine) return 'รถน้ำเค็มยังทำงานอยู่ รอจบก่อนครับ'; return ''; }
+  function switchPond(i, then) {
+    const c = state.cfg; if (window.__spectate || !state.started || !c || !c.pond2 || window.__catchUp) return; if (i === curPond()) { if (then) then(); return; }
+    const why = pondBusy(); if (why) { toast(why); return; }
+    setSpeed(0); pondStoreInit(); const s = c.pondStore, cur = s.active;
+    const pop = state.pop, live = { pop: pop && window.Shrimp ? Shrimp.save(pop) : state.popSaved, mass: (pop && pop.mass) || state.massSaved, floor: window.__p3Export ? window.__p3Export() : null };
+    pondMem[cur] = pop || null; (s.left || (s.left = {}))[cur] = state.simSec;
+    const res = Ponds.switchTo(state, i, live); if (!res) return;
+    const other = s.recs[cur]; c.pond2 = { rai: other.cfg.rai, pe: other.cfg.system === 'pe', level: other.cfg.level, x: c.pond2.x, z: c.pond2.z, water: other.water };
+    if (window.__p3Import) { window.__p3Import(null); window.__p3Import(res.floor); }
+    state.pop = pondMem[i] || null; if (state.pop) { state.popSaved = null; state.massSaved = null; } window.__shrimpPop = state.pop; bioTick._fs = null; bioTick._kgT = 0; refreshSim._sw = null; state.costScope = i ? 'p2' : 'p1';
+    if (window.__pondMode !== 'culture') window.__setPondMode('culture');
+    paintGame(); pmLabel(); if (window.__p3Tick) window.__p3Tick(0); refreshSim();
+    catchUp(s.left[i] == null ? state.simSec : s.left[i], () => { saveGame(true); toast('🧭 จัดการบ่อเลี้ยง ' + (i + 1) + ' • บ่อเลี้ยง ' + (cur + 1) + ' อยู่ด้านหลัง'); if (then) then(); });
+  }
+  function catchUp(from, done) {   /* เดินเวลาของบ่อที่เพิ่งกลับมา ทีละ 150 วิเกม (เท่ากับเล่นความเร็ว ×600) ; ของส่วนกลางเดินไปแล้ว จึงคืนค่าเดิมหลังคำนวณ */
+    const c = state.cfg, now = state.simSec, idle = !(state.water > 0.01) && !state.pumps.culture && !state.pop && !state.popSaved;
+    if (idle || now - from < 150) { done(); return; }
+    const MAXS = 30 * 86400, STEP = 150; let t = Math.max(from, now - MAXS);
+    const keep = JSON.stringify({ reservoir: c.reservoir, rwq: c.rwq, rbio: c.rbio, wasteLevel: c.wasteLevel }), res0 = JSON.parse(JSON.stringify(state.cost.res || {})), can0 = JSON.parse(JSON.stringify(state.cost.can || {})), hist0 = c.hist && c.hist.reservoir ? JSON.stringify(c.hist.reservoir) : null;
+    let drawn = 0; const farmPumps = { reservoir: state.pumps.reservoir, resout: state.pumps.resout }; state.pumps.reservoir = null; state.pumps.resout = null;   /* ปั๊มของฟาร์ม (คลอง/ระบายบ่อพัก) เดินไปแล้ว ไม่เดินซ้ำ */
+    const o = document.createElement('div'); o.id = 'catchBox'; o.style.cssText = 'position:absolute;inset:0;z-index:80;background:rgba(6,11,24,.75);display:flex;align-items:center;justify-content:center;color:#e8eefc;font-weight:800;text-align:center'; ($('stage') || document.body).appendChild(o);
+    window.__catchUp = true; const noSave0 = window.__noSave; window.__noSave = true; const t0 = t;
+    const step = () => {
+      const until = performance.now() + (document.hidden ? 700 : 80);
+      try {
+        while (t < now && performance.now() < until) {
+          const dt = Math.min(STEP, now - t); t += dt; state.simSec = t; const lv = c.reservoir.level, pumping = !!state.pumps.culture;
+          truckTick(dt); pumpTick(dt); if (pumping) drawn += Math.max(0, lv - c.reservoir.level);
+          rainTick(dt); overflowTick(dt); equipTick(dt); autoFeedTick(); boatTick(dt); tankTick(dt); ptankTick(dt); chemTick(dt); bioTick(dt); shrimpTick(dt); jrTick(); if (window.__p3Tick) window.__p3Tick(dt);
+        }
+      } catch (e) { console.error(e); t = now; }
+      state.simSec = t; o.textContent = '⏳ กำลังคำนวณเวลาที่ผ่านไปของบ่อนี้ ' + Math.round((t - t0) / Math.max(1, now - t0) * 100) + '%';
+      if (t < now) { setTimeout(step, 0); return; }
+      const k = JSON.parse(keep);
+      [['res', res0], ['can', can0]].forEach(([key, v0]) => { const v = state.cost[key]; if (!v) return; ['kwh', 'fuelL', 'matBaht', 'micBaht'].forEach((q) => { const d = (v[q] || 0) - (v0[q] || 0); if (d > 0) state.cost[q] = Math.max(0, (state.cost[q] || 0) - d); }); state.cost[key] = v0; });
+      Object.assign(state.pumps, farmPumps); Object.assign(c, k); c.reservoir.level = Math.max(0, k.reservoir.level - drawn);
+      if (hist0) c.hist.reservoir = JSON.parse(hist0);
+      window.__catchUp = false; window.__noSave = noSave0; o.remove(); lastT = performance.now(); refreshSim(); done();
+    };
+    step();
+  }
+  /* บ่อเลี้ยง 2 : การ์ดจัดการ เลิกใช้ เปลี่ยนเป็นสลับทั้งหน้าจอ */
   window.__openPondPick = () => {   // หน้าต่างเลือกบ่อที่จะจัดการ
     let o = document.getElementById('pmPick'); if (o) o.remove(); o = document.createElement('div'); o.id = 'pmPick'; o.style.cssText = 'position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center';
     const box = document.createElement('div'); box.style.cssText = 'background:#101a33;border:1px solid #2b3a63;border-radius:14px;padding:16px;min-width:260px;max-width:88vw;color:#e8eefc'; const h = document.createElement('div'); h.textContent = '🧭 เลือกบ่อที่จะจัดการ'; h.style.cssText = 'font-weight:800;margin-bottom:10px'; box.appendChild(h);
-    const p2 = state.cfg && state.cfg.pond2; [['canal', '① คลอง (แหล่งน้ำธรรมชาติ)'], ['reservoir', '② บ่อพัก'], ['culture', p2 ? '③ บ่อเลี้ยง 1' : '③ บ่อเลี้ยง']].concat(p2 ? [['pond2', '③ บ่อเลี้ยง 2']] : []).forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (window.__pondMode === k ? ' on' : ''); b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = (window.__pondMode === k ? '✓ ' : '') + lb; b.addEventListener('click', () => { o.remove(); if (k === 'pond2') pond2Card(); else window.__setPondMode(k); }); box.appendChild(b); });
+    const p2 = state.cfg && state.cfg.pond2, on_ = (k) => (k === 'pond2' ? window.__pondMode === 'culture' && curPond() === 1 : k === 'culture' && p2 ? window.__pondMode === 'culture' && curPond() === 0 : window.__pondMode === k); [['canal', '① คลอง (แหล่งน้ำธรรมชาติ)'], ['reservoir', '② บ่อพัก'], ['culture', p2 ? '③ บ่อเลี้ยง 1' : '③ บ่อเลี้ยง']].concat(p2 ? [['pond2', '③ บ่อเลี้ยง 2']] : []).forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip' + (on_(k) ? ' on' : ''); b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = (on_(k) ? '✓ ' : '') + lb; b.addEventListener('click', () => { o.remove(); if (p2 && (k === 'pond2' || k === 'culture')) switchPond(k === 'pond2' ? 1 : 0, () => window.__setPondMode('culture')); else window.__setPondMode(k); }); box.appendChild(b); });
+    if (p2 && !window.__spectate) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = '⚙️ แก้ชนิด / ระดับน้ำ / ขนาดบ่อ 2'; b.addEventListener('click', () => { o.remove(); openAddPond(); }); box.appendChild(b); }
     { const h2 = document.createElement('div'); h2.textContent = '📍 ย้ายกล้องไปดู'; h2.style.cssText = 'font-weight:800;margin:12px 0 4px;font-size:13px;opacity:.85'; box.appendChild(h2);
       [['shed', '🏭 โรงคัดกุ้ง'], ['warehouse', '📦 โกดังอาหาร']].forEach(([k, lb]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fchip'; b.style.cssText = 'display:block;width:100%;margin:6px 0;text-align:left'; b.textContent = lb; b.addEventListener('click', () => { o.remove(); if (!(window.__p3FocusSpot && window.__p3FocusSpot(k))) toast('ยังโหลดโมเดลไม่เสร็จ ลองอีกครั้งครับ'); }); box.appendChild(b); }); }   // ย้ายกล้องไปโรงคัด/โกดัง (ไม่เปลี่ยนโหมดบ่อ)
     const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.textContent = 'ปิด'; x.style.marginTop = '6px'; x.addEventListener('click', () => o.remove()); box.appendChild(x); o.appendChild(box); o.addEventListener('click', (e) => { if (e.target === o) o.remove(); }); ($('stage') || document.body).appendChild(o);   /* ใส่ใน #stage เพื่อหมุนตามเกมบนมือถือแนวตั้ง */
@@ -236,15 +278,21 @@
       const tot = $('costTotal').parentNode; farmRow = mkRow('costFarmRow', '🐦 ของส่วนกลาง (ไล่นก ฯลฯ)', 'kv', 'costFarmVal'); pn.insertBefore(farmRow, tot); allRow = mkRow('costAllRow', 'รวมต้นทุนทั้งฟาร์ม', 'kv total', 'costAllVal'); pn.insertBefore(allRow, tot.nextSibling); }
     const mine = [bar, farmRow, allRow];
     if (!multi) { mine.forEach((el) => { el.style.display = 'none'; }); if (!otherMode && pn._scoped) Array.from(pn.children).forEach((ch) => { if (mine.indexOf(ch) < 0) ch.style.display = ''; }); pn._scoped = false; return; }
-    const sc = state.costScope || 'p1', z = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }, R = K.res || z, C = K.can || z, P = p2.cost || z, fb = K.farmBaht || 0;
-    const kwhF = (R.kwh || 0) + (C.kwh || 0), fuelF = (R.fuelL || 0) + (C.fuelL || 0), matF = R.matBaht || 0, micF = R.micBaht || 0, brine = K.brineBaht || 0;
-    const t1 = { kwh: Math.max(0, (K.kwh || 0) - kwhF), fuel: Math.max(0, (K.fuelL || 0) - fuelF), mat: Math.max(0, (K.matBaht || 0) - matF - brine), mic: Math.max(0, (K.micBaht || 0) - micF), other: Math.max(0, (K.otherBaht || 0) - fb) };
-    const sum1 = t1.kwh * PRICE.kwh + t1.fuel * PRICE.diesel + t1.mat + t1.mic + t1.other + brine + (K.feedBaht || 0) + (K.plBaht || 0), sum2 = (P.kwh || 0) * PRICE.kwh + (P.fuelL || 0) * PRICE.diesel, sumF = kwhF * PRICE.kwh + fuelF * PRICE.diesel + matF + micF + fb;
+    const act = state.cfg.pondStore ? state.cfg.pondStore.active : 0, sc = state.costScope || (act ? 'p2' : 'p1'), z = { kwh: 0, fuelL: 0, matBaht: 0, micBaht: 0 }, raw = state.cost || {}, R = raw.res || z, C = raw.can || z, fb = raw.farmBaht || 0;
+    const kwhF = (R.kwh || 0) + (C.kwh || 0), fuelF = (R.fuelL || 0) + (C.fuelL || 0), matF = R.matBaht || 0, micF = R.micBaht || 0;
+    const minus = (a, b) => Math.max(0, (a || 0) - (b || 0)), parts = (K_, own) => { const kr = own ? K_.res || z : z, kc = own ? K_.can || z : z, brine = K_.brineBaht || 0; return { kwh: minus(K_.kwh, (kr.kwh || 0) + (kc.kwh || 0)), fuel: minus(K_.fuelL, (kr.fuelL || 0) + (kc.fuelL || 0)), mat: minus(K_.matBaht, (kr.matBaht || 0) + brine), mic: minus(K_.micBaht, kr.micBaht), other: minus(K_.otherBaht, own ? K_.farmBaht : 0), brine, feed: K_.feedBaht || 0, feedKg: K_.feedKg || 0, pl: K_.plBaht || 0 }; };
+    const sum = (t) => t.kwh * PRICE.kwh + t.fuel * PRICE.diesel + t.mat + t.mic + t.other + t.brine + t.feed + t.pl;
+    let parked = { kwh: 0, fuel: 0, mat: 0, mic: 0, other: 0, brine: 0, feed: 0, feedKg: 0, pl: 0 };
+    const store = state.cfg.pondStore, rec = store && store.recs[act ? 0 : 1];
+    if (rec) { const base = rec.cfg.viewBase, bf = base ? Ponds.farmPart(base) : {}, o_ = {}; ['kwh', 'fuelL', 'matBaht', 'micBaht', 'otherBaht', 'brineBaht', 'feedBaht', 'feedKg', 'plBaht'].forEach((q) => { o_[q] = minus(rec.cost[q], base ? minus(base[q], bf[q]) : 0); }); parked = parts(o_, false); }
+    else if (p2.cost) parked = parts(p2.cost, false);
+    const here = parts(K, true), t1 = act ? parked : here, t2 = act ? here : parked;
+    const sum1 = sum(t1), sum2 = sum(t2), sumF = kwhF * PRICE.kwh + fuelF * PRICE.diesel + matF + micF + fb;
     const put = (id, txt) => { $(id).textContent = txt; }, energy = (kwh, fuel) => { put('costElec', baht(kwh * PRICE.kwh) + ' (' + kwh.toFixed(1) + ' หน่วย)'); put('costFuel', baht(fuel * PRICE.diesel) + ' (' + fuel.toFixed(1) + ' ล.)'); };
-    let show;
-    if (sc === 'p2') { energy(P.kwh || 0, P.fuelL || 0); put('costTotal', baht(sum2)); show = ['costElec', 'costFuel', 'costTotal']; }
-    else if (sc === 'farm') { energy(kwhF, fuelF); put('costMat', baht(matF)); put('costMic', baht(micF)); put('costFarmVal', baht(fb)); put('costTotal', baht(sumF)); show = ['costElec', 'costFuel', 'costMat', 'costMic', 'costFarmVal', 'costTotal']; }
-    else { energy(t1.kwh, t1.fuel); put('costMat', baht(t1.mat)); put('costMic', baht(t1.mic)); put('costOther', baht(t1.other)); put('costTotal', baht(sum1)); show = null; }
+    const pondRows = (t) => { energy(t.kwh, t.fuel); put('costPl', baht(t.pl)); put('costFeed', baht(t.feed) + ' (' + t.feedKg.toFixed(1) + ' กก.)'); put('costBrine', baht(t.brine)); put('costMat', baht(t.mat)); put('costMic', baht(t.mic)); put('costOther', baht(t.other)); put('costTotal', baht(sum(t))); };
+    let show = null;
+    if (sc === 'farm') { energy(kwhF, fuelF); put('costMat', baht(matF)); put('costMic', baht(micF)); put('costFarmVal', baht(fb)); put('costTotal', baht(sumF)); show = ['costElec', 'costFuel', 'costMat', 'costMic', 'costFarmVal', 'costTotal']; }
+    else pondRows(sc === 'p2' ? t2 : t1);
     put('costAllVal', baht(sum1 + sum2 + sumF));
     const rows = show && show.map((id) => $(id).parentNode);
     Array.from(pn.children).forEach((ch, i) => { ch.style.display = !rows || i === 0 || ch === bar || ch === allRow || rows.indexOf(ch) >= 0 ? '' : 'none'; });
@@ -816,7 +864,7 @@
   // วาดหน้าจอเกมจากข้อมูลใน state.cfg (ใช้ทั้งตอนเริ่มเกมใหม่และตอนโหลดเกมที่บันทึกไว้)
   function paintGame() {
     const c = state.cfg, sel = (id) => { const s = $(id); return s.options[s.selectedIndex].text; };
-    $('farmName').textContent = c.name;
+    $('farmName').textContent = c.name; pmLabel();
     $('kvFarm').textContent = c.name; $('kvSpecies').textContent = sel('fSpecies'); $('kvSystem').textContent = sel('fSystem');
     $('kvSalinity').textContent = sel('fSalinity'); $('kvSize').textContent = sel('fSize'); $('kvStock').textContent = fmt(c.stock) + ' ตัว';
     $('kvDensity').textContent = (c.stock / (c.rai * 1600 * c.level)).toFixed(1) + ' ตัว/ลบ.ม.'; $('kvLevel').textContent = c.level.toFixed(1) + ' ม.';
@@ -881,18 +929,21 @@
     if (!state.cfg || window.__spectate) return;
     const ov = document.createElement('div'); ov.className = 'modal'; ov.style.zIndex = '60'; const card = document.createElement('div'); card.className = 'card'; card.style.maxWidth = '360px';
     const title = document.createElement('div'); title.className = 'card-t'; title.textContent = '➕ เพิ่มบ่อเลี้ยง (ทดลอง)'; const note = document.createElement('div'); note.className = 'muted'; note.style.margin = '6px 0 10px';
-    const old = state.cfg.pond2; note.textContent = old ? 'มีบ่อที่ 2 (' + (old.pe ? 'PE' : 'ดิน') + ' ' + old.rai + ' ไร่ • ระดับน้ำ ' + Number(old.level || state.cfg.level).toFixed(1) + ' ม.) แล้ว • เลือกชนิด/ระดับน้ำแล้วแตะขนาดเพื่อเปลี่ยน (ยังเลี้ยงกุ้งในบ่อนี้ไม่ได้)' : 'เลือกชนิด ระดับน้ำ และขนาดบ่อ ระบบจะสร้างต่อจากบ่อ 1 ให้เอง • ขั้นนี้ยังเลี้ยงกุ้งในบ่อใหม่ไม่ได้';
+    if (curPond() === 1) { toast('สลับไปบ่อเลี้ยง 1 ก่อน แล้วค่อยแก้บ่อ 2 ครับ'); return; }
+    const rec2 = () => state.cfg.pondStore && state.cfg.pondStore.recs[1], stocked2 = () => { const r = rec2(); return !!(r && (r.stocked || r.pop)); };
+    const old = state.cfg.pond2; note.textContent = old ? 'มีบ่อที่ 2 (' + (old.pe ? 'PE' : 'ดิน') + ' ' + old.rai + ' ไร่ • ระดับน้ำ ' + Number(old.level || state.cfg.level).toFixed(1) + ' ม.) แล้ว • เลือกชนิด/ระดับน้ำแล้วแตะขนาดเพื่อเปลี่ยน' : 'เลือกชนิด ระดับน้ำ และขนาดบ่อ ระบบจะสร้างต่อจากบ่อ 1 ให้เอง';
     card.append(title, note);
     const btn = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.style.cssText = 'margin:4px;min-width:90px'; b.textContent = text; b.addEventListener('click', () => { ov.remove(); if (fn) fn(); }); card.appendChild(b); };
     const place = (rai) => {
+      if (old && old.rai !== rai && stocked2()) { toast('บ่อ 2 มีกุ้งอยู่ เปลี่ยนขนาดไม่ได้ครับ'); return; }
       const at = old && old.rai === rai ? old : window.__p3PondAuto && window.__p3PondAuto(rai); if (!at) { toast('เปิดภาพ 3 มิติบ่อก่อน แล้วลองอีกครั้ง'); return; }
-      state.cfg.pond2 = { rai, pe, level: lv, x: at.x, z: at.z, water: (old && old.water) || 0, cost: (old && old.cost) || { fuelL: 0, kwh: 0 } }; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = state.cfg.pond2; saveGame(true); const kind = pe ? 'บ่อ PE' : 'บ่อดิน'; const dt = kind + ' ' + rai + ' ไร่ ระดับน้ำ ' + lv.toFixed(1) + ' ม.'; log('➕ สร้างบ่อเลี้ยงที่ 2 ' + dt); toast('สร้างบ่อที่ 2 ' + dt + ' แล้ว'); setTimeout(() => window.__p3PondLook && window.__p3PondLook(at), 700);
+      state.cfg.pond2 = { rai, pe, level: lv, x: at.x, z: at.z, water: (old && old.water) || 0, cost: (old && old.cost) || { fuelL: 0, kwh: 0 } }; if (rec2()) { const r = rec2(), p = state.cfg.pond2; Object.assign(r.cfg, { rai, level: lv, system: pe ? 'pe' : 'earth' }); p.water = r.water; delete p.cost; } if (window.__pond3dCfg) window.__pond3dCfg.pond2 = state.cfg.pond2; saveGame(true); const kind = pe ? 'บ่อ PE' : 'บ่อดิน'; const dt = kind + ' ' + rai + ' ไร่ ระดับน้ำ ' + lv.toFixed(1) + ' ม.'; log('➕ สร้างบ่อเลี้ยงที่ 2 ' + dt); toast('สร้างบ่อที่ 2 ' + dt + ' แล้ว'); setTimeout(() => window.__p3PondLook && window.__p3PondLook(at), 700);
     };
     let pe = old ? !!old.pe : false;
     let lv = Number((old && old.level) || state.cfg.level) || 1.2;   /* ระดับน้ำเป้าหมายของบ่อ 2 */
     { const row = document.createElement('div'); row.style.cssText = 'margin:0 0 8px'; const kinds = [[false, '🟤 บ่อดิน'], [true, '⬛ บ่อ PE']].map(([v, text]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.style.cssText = 'margin:4px;min-width:110px'; b.addEventListener('click', () => { pe = v; mark(); }); row.appendChild(b); return [v, b]; }); const mark = () => kinds.forEach(([v, b]) => { b.className = v === pe ? 'btn small' : 'btn ghost small'; }); mark(); const h1 = document.createElement('div'); h1.textContent = '① ชนิดบ่อ'; const h3 = document.createElement('div'); h3.textContent = '② ระดับน้ำที่ใช้เลี้ยง (เมตร)'; const lr = document.createElement('div'); lr.style.cssText = 'display:flex;gap:10px;align-items:center;margin:6px 4px 10px'; const rg = document.createElement('input'); rg.type = 'range'; rg.id = 'p2Level'; rg.min = '0.8'; rg.max = '3'; rg.step = '0.1'; rg.value = String(lv); rg.style.flex = '1'; const out = document.createElement('b'); const show = () => { out.textContent = lv.toFixed(1) + ' ม.'; }; show(); rg.addEventListener('input', () => { lv = Number(rg.value); show(); }); lr.append(rg, out); const h2 = document.createElement('div'); h2.textContent = '③ ขนาดบ่อ (แตะเพื่อสร้าง)'; card.append(h1, row, h3, lr, h2); }
     const sizes = () => [1, 1.5, 2, 2.5, 3, 4, 5].forEach((rai) => btn(rai + ' ไร่', 'btn small', () => place(rai)));
-    if (old) { sizes(); btn('ลบบ่อที่ 2', 'btn ghost small', () => { delete state.cfg.pond2; if (state.pumps) state.pumps.pond2 = null; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = null; saveGame(true); toast('ลบบ่อที่ 2 แล้ว'); }); }
+    if (old) { sizes(); btn('ลบบ่อที่ 2', 'btn ghost small', () => { if (stocked2()) { toast('บ่อ 2 มีกุ้งอยู่ ลบไม่ได้ครับ'); return; } delete state.cfg.pondStore; delete pondMem[1]; state.costScope = 'p1'; delete state.cfg.pond2; if (state.pumps) state.pumps.pond2 = null; if (window.__pond3dCfg) window.__pond3dCfg.pond2 = null; saveGame(true); toast('ลบบ่อที่ 2 แล้ว'); }); }
     else sizes();
     btn('ปิด', 'btn ghost small'); ov.appendChild(card); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov);
   }
@@ -962,7 +1013,7 @@
     const card = document.createElement('div'); card.className = 'card pick-card'; card.style.maxWidth = '380px';
     const t = document.createElement('div'); t.className = 'card-t'; t.textContent = '🚰 จะเอาน้ำเข้าบ่อไหน'; card.appendChild(t);
     const btn = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.style.cssText = 'display:block;width:100%;margin:6px 0'; b.addEventListener('click', () => { o.remove(); if (fn) fn(); }); card.appendChild(b); };
-    [['culture', '③ บ่อเลี้ยง 1'], ['pond2', 'บ่อเลี้ยง 2']].forEach(([k, name]) => btn(name + ' • ' + pondArea(k) / 1600 + ' ไร่ • น้ำ ' + pondLevel(k).toFixed(2) + ' / ' + pondTarget(k).toFixed(1) + ' ม.' + (state.pumps[k] ? ' • กำลังสูบ' : ''), 'btn primary', () => openPump(k, true)));
+    [0, 1].forEach((i) => { const here = i === curPond(), k = here ? 'culture' : 'pond2'; btn('บ่อเลี้ยง ' + (i + 1) + ' • ' + pondArea(k) / 1600 + ' ไร่ • น้ำ ' + pondLevel(k).toFixed(2) + ' / ' + pondTarget(k).toFixed(1) + ' ม.' + (here ? ' • กำลังดูอยู่' : ''), 'btn primary', () => { if (here) openPump('culture', true); else switchPond(i, () => openPump('culture', true)); }); });
     btn('ปิด', 'btn ghost small'); o.appendChild(card); document.body.appendChild(o);
   }
   function openPump(k, picked) {
@@ -3543,6 +3594,7 @@
   window.__perfTop = (reset, quiet) => { const fmt = (P) => Object.keys(P).map((k) => ({ ส่วน: k, ครั้ง: P[k].n, เฉลี่ยms: +(P[k].sum / Math.max(1, P[k].n)).toFixed(2), สูงสุดms: +P[k].max.toFixed(1), เกิน30ms: P[k].over30, รวมms: Math.round(P[k].sum) })).sort((a, b) => b.รวมms - a.รวมms); const out = { ลูปเกม: fmt(PS), เฟรม3มิติ: fmt(window.__p3Prof || {}), เฟรมที่ช้า: { เฟรมทั้งหมด: FR.n, เกิน33ms: FR.gt33, เกิน50ms: FR.gt50, เกิน100ms: FR.gt100, ช้าสุดms: Math.round(FR.max) }, longtask: { ครั้ง: LT.n, ช้าสุดms: Math.round(LT.max), รวมms: Math.round(LT.total) }, ความเร็วเกม: state.speed }; if (reset) { Object.keys(PS).forEach((k) => delete PS[k]); const P3 = window.__p3Prof || {}; Object.keys(P3).forEach((k) => delete P3[k]); FR.n = FR.gt33 = FR.gt50 = FR.gt100 = FR.max = 0; LT.n = LT.max = LT.total = 0; } if (!quiet) { console.table(out.ลูปเกม); console.table(out.เฟรม3มิติ); console.log(JSON.stringify({ เฟรมที่ช้า: out.เฟรมที่ช้า, longtask: out.longtask, ความเร็วเกม: out.ความเร็วเกม })); } return JSON.stringify(out); };
   const tkRec = (sp, ms) => { const a = TK[sp] || (TK[sp] = []); a.push(ms); if (a.length > 240) a.shift(); };
   function simLoop() {
+    if (window.__catchUp) return;
     const now = performance.now(), dtReal = Math.min(60, (now - lastT) / 1000); lastT = now;
     if (!state.started) return; if (!state.speed) { shrimpTick(0); riskTick(); feedMenuSubUpd(); return; }   // เวลาหยุด: ยังสร้าง/โหลดกุ้งให้ภาพ 3 มิติ แต่ไม่คำนวณชีวิตกุ้ง
     const dt = dtReal * state.speed; state.simSec += dt;
